@@ -17,7 +17,7 @@ const lato = Lato({
 });
 
 export const metadata: Metadata = {
-  title: 'MeowAcc',
+  title: 'DreamBees Art',
   description: 'Powered by Google Gemini 3 Pro & Nano Banana Pro',
 };
 

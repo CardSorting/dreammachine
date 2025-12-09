@@ -205,7 +205,7 @@ export const ctaContent = {
 
 export const footerContent = {
   brand: {
-    name: 'MeowAcc',
+    name: 'DreamBees Art',
     description: 'Transform your music into stunning visual storybooks powered by AI.',
     technologies: 'Powered by Google Gemini 3 Pro & Nano Banana Pro',
   },
@@ -222,6 +222,6 @@ export const footerContent = {
       { label: 'Terms of Service', href: '#terms' },
     ],
   },
-  copyright: `© ${new Date().getFullYear()} MeowAcc. All rights reserved.`,
+  copyright: `© ${new Date().getFullYear()} DreamBees Art. All rights reserved.`,
 };
 
