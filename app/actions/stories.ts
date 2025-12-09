@@ -1,79 +1,49 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
 import { requireServerUserId } from '@/lib/supabase/auth/server';
 import { getErrorMessage } from '@/lib/supabase/errors';
+import * as storyService from '@/lib/supabase/server/services/storyService';
 import type { Story } from '@/types';
 import { revalidatePath } from 'next/cache';
 import { uploadImage } from '@/services/storage/storyStorage';
 
 export async function saveStoryAction(story: Story): Promise<{ id: string | null; error: string | null }> {
   try {
-    const supabase = await createClient();
     const userId = await requireServerUserId();
-    // Prepare story data
-    const storyData = {
-      user_id: userId,
-      title: story.title,
-      style_id: story.styleId || null,
-      audio_id: story.audioId || null,
-    };
 
     let storyId: string;
 
     if (story.id) {
       // Update existing story
-      const { data, error } = await supabase
-        .from('stories')
-        .update(storyData)
-        .eq('id', story.id)
-        .eq('user_id', userId)
-        .select()
-        .single();
-
-      if (error) {
-        return { id: null, error: `Failed to update story: ${error.message}` };
+      try {
+        await storyService.updateStory(story.id, {
+          title: story.title,
+          styleId: story.styleId,
+          audioId: story.audioId,
+          pages: story.pages,
+        });
+        storyId = story.id;
+      } catch (error) {
+        return { id: null, error: getErrorMessage(error) };
       }
-
-      storyId = story.id;
-
-      // Delete existing pages
-      await supabase
-        .from('story_pages')
-        .delete()
-        .eq('story_id', storyId);
     } else {
       // Create new story
-      const { data, error } = await supabase
-        .from('stories')
-        .insert(storyData)
-        .select()
-        .single();
-
-      if (error) {
-        return { id: null, error: `Failed to create story: ${error.message}` };
+      try {
+        storyId = await storyService.createStory({
+          title: story.title,
+          styleId: story.styleId,
+          audioId: story.audioId,
+          pages: story.pages.map((page) => ({
+            slideTitle: page.slideTitle,
+            narration: page.narration,
+            imagePrompt: page.imagePrompt,
+            imageData: page.imageData,
+            startTime: page.startTime,
+          })),
+        });
+      } catch (error) {
+        return { id: null, error: getErrorMessage(error) };
       }
-
-      storyId = data.id;
-    }
-
-    // Insert story pages
-    const pagesData = story.pages.map((page, index) => ({
-      story_id: storyId,
-      page_number: page.pageNumber || index + 1,
-      slide_title: page.slideTitle || null,
-      narration: page.narration,
-      image_prompt: page.imagePrompt,
-      image_data: page.imageData || null,
-      start_time: page.startTime || null,
-    }));
-
-    const { error: pagesError } = await supabase
-      .from('story_pages')
-      .insert(pagesData);
-
-    if (pagesError) {
-      return { id: null, error: `Failed to save story pages: ${pagesError.message}` };
     }
 
     // Upload images if present (base64 images that aren't already URLs)
@@ -82,12 +52,9 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
         try {
           const pageId = `page-${page.pageNumber || story.pages.indexOf(page) + 1}`;
           const imageUrl = await uploadImage(page.imageData, storyId, pageId, userId);
-          // Update page with image URL
-          await supabase
-            .from('story_pages')
-            .update({ image_data: imageUrl })
-            .eq('story_id', storyId)
-            .eq('page_number', page.pageNumber || story.pages.indexOf(page) + 1);
+          // Update page with image URL using service layer
+          const pageNumber = page.pageNumber || story.pages.indexOf(page) + 1;
+          await storyService.updateStoryPageImage(storyId, pageNumber, imageUrl);
         } catch (error) {
           console.error('Error uploading image:', error);
           // Continue without image - non-critical
@@ -106,22 +73,9 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
 
 export async function deleteStoryAction(storyId: string): Promise<{ error: string | null }> {
   try {
-    const supabase = await createClient();
-    const userId = await requireServerUserId();
-
-    const { error } = await supabase
-      .from('stories')
-      .delete()
-      .eq('id', storyId)
-      .eq('user_id', userId);
-
-    if (error) {
-      return { error: `Failed to delete story: ${error.message}` };
-    }
-
+    await storyService.deleteStory(storyId);
     revalidatePath('/stories');
     revalidatePath('/dashboard');
-
     return { error: null };
   } catch (error: unknown) {
     return { error: getErrorMessage(error) };
@@ -130,54 +84,19 @@ export async function deleteStoryAction(storyId: string): Promise<{ error: strin
 
 export async function getStoryAction(storyId: string): Promise<{ story: Story | null; error: string | null }> {
   try {
-    const supabase = await createClient();
-    const userId = await requireServerUserId();
-
-    const { data: story, error } = await supabase
-      .from('stories')
-      .select('*')
-      .eq('id', storyId)
-      .eq('user_id', userId)
-      .single();
-
-    if (error) {
-      if (error.code === 'PGRST116') {
-        return { story: null, error: null }; // Story not found
-      }
-      return { story: null, error: `Failed to fetch story: ${error.message}` };
-    }
-
-    const { data: pages, error: pagesError } = await supabase
-      .from('story_pages')
-      .select('*')
-      .eq('story_id', storyId)
-      .order('page_number', { ascending: true });
-
-    if (pagesError) {
-      return { story: null, error: `Failed to fetch story pages: ${pagesError.message}` };
-    }
-
-    const storyPages = (pages || []).map((page) => ({
-      pageNumber: page.page_number,
-      slideTitle: page.slide_title || undefined,
-      narration: page.narration,
-      imagePrompt: page.image_prompt,
-      imageData: page.image_data || undefined,
-      startTime: page.start_time || undefined,
-    }));
-
-    return {
-      story: {
-        id: story.id,
-        title: story.title,
-        pages: storyPages,
-        styleId: story.style_id || undefined,
-        audioId: story.audio_id || undefined,
-      } as Story,
-      error: null,
-    };
+    const story = await storyService.getStoryById(storyId);
+    return { story, error: null };
   } catch (error: unknown) {
     return { story: null, error: getErrorMessage(error) };
+  }
+}
+
+export async function getUserStoriesAction(): Promise<{ stories: Story[]; error: string | null }> {
+  try {
+    const stories = await storyService.getUserStories();
+    return { stories, error: null };
+  } catch (error: unknown) {
+    return { stories: [], error: getErrorMessage(error) };
   }
 }
 

@@ -11,7 +11,7 @@ import { AsyncPageIllustration } from './AsyncPageIllustration';
 import { ErrorBoundary } from './ErrorBoundary';
 import { formatTime } from '../utils/timeUtils';
 import { useAuth } from '../hooks/useAuth';
-import { saveStory } from '@/lib/supabase/client/services/storyService';
+import { saveStoryAction } from '@/app/actions/stories';
 
 interface BookViewerProps {
   story: Story;
@@ -74,10 +74,16 @@ export const BookViewer: React.FC<BookViewerProps> = ({ story: initialStory, onR
     setSaveStatus('idle');
 
     try {
-      const savedStoryId = await saveStory(storyRef.current, user.id);
-      storyRef.current.id = savedStoryId;
-      setSaveStatus('success');
-      setTimeout(() => setSaveStatus('idle'), 3000);
+      const { id: savedStoryId, error } = await saveStoryAction(storyRef.current);
+      if (error) {
+        console.error('Failed to save story:', error);
+        setSaveStatus('error');
+        setTimeout(() => setSaveStatus('idle'), 3000);
+      } else if (savedStoryId) {
+        storyRef.current.id = savedStoryId;
+        setSaveStatus('success');
+        setTimeout(() => setSaveStatus('idle'), 3000);
+      }
     } catch (error) {
       console.error('Failed to save story:', error);
       setSaveStatus('error');

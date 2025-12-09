@@ -4,7 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { LoadingState } from '@/components/LoadingState';
-import { getUserStories, deleteStory } from '@/lib/supabase/client/services/storyService';
+import { getUserStories } from '@/lib/supabase/client/services/storyService';
+import { deleteStoryAction, getUserStoriesAction } from '@/app/actions/stories';
 import type { Story } from '@/types';
 import Link from 'next/link';
 import { Button } from '@/components/Button';
@@ -32,8 +33,12 @@ export default function StoriesPage() {
     try {
       setIsLoading(true);
       setError(null);
-      const userStories = await getUserStories();
-      setStories(userStories);
+      const { stories: userStories, error: storiesError } = await getUserStoriesAction();
+      if (storiesError) {
+        setError(storiesError);
+      } else {
+        setStories(userStories);
+      }
     } catch (err: any) {
       setError(err.message || 'Failed to load stories');
     } finally {
@@ -48,8 +53,12 @@ export default function StoriesPage() {
 
     try {
       setDeletingId(storyId);
-      await deleteStory(storyId);
-      setStories(stories.filter((s) => s.id !== storyId));
+      const { error } = await deleteStoryAction(storyId);
+      if (error) {
+        alert(`Failed to delete story: ${error}`);
+      } else {
+        setStories(stories.filter((s) => s.id !== storyId));
+      }
     } catch (err: any) {
       alert(`Failed to delete story: ${err.message}`);
     } finally {

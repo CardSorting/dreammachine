@@ -331,3 +331,48 @@ export async function updateStoryPages(
   return data || [];
 }
 
+/**
+ * Update a single story page's image data
+ * 
+ * @param storyId - Story ID
+ * @param pageNumber - Page number
+ * @param imageData - Image URL or data
+ * @throws {DatabaseError} If update fails
+ * @throws {NotFoundError} If story or page not found
+ * 
+ * @example
+ * ```ts
+ * await updateStoryPageImage(storyId, 1, 'https://example.com/image.png');
+ * ```
+ */
+export async function updateStoryPageImage(
+  storyId: string,
+  pageNumber: number,
+  imageData: string
+): Promise<void> {
+  const supabase = await createClient();
+  const userId = await requireServerUserId();
+
+  // Verify user owns the story
+  const { data: story } = await supabase
+    .from('stories')
+    .select('id')
+    .eq('id', storyId)
+    .eq('user_id', userId)
+    .single();
+
+  if (!story) {
+    throw new NotFoundError('Story not found', 'story', storyId);
+  }
+
+  const { error } = await supabase
+    .from('story_pages')
+    .update({ image_data: imageData })
+    .eq('story_id', storyId)
+    .eq('page_number', pageNumber);
+
+  if (error) {
+    throw handleDatabaseError(error);
+  }
+}
+

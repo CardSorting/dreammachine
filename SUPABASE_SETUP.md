@@ -209,7 +209,8 @@ Alternatively, you can manually copy types from the Supabase dashboard:
 
 2. **RLS policies** are critical - they ensure users can only access their own data
    - All queries respect RLS policies automatically
-   - Use query builders from `lib/supabase/queries/` for type-safe operations
+   - Use query builders from `lib/supabase/server/queries/` for type-safe server-side operations
+   - Use services from `lib/supabase/server/services/` for higher-level operations
 
 3. **Storage policies** should be restrictive - users should only access their own files
    - Storage operations validate user ownership before allowing access
@@ -233,7 +234,9 @@ The Supabase integration is organized as follows:
 
 - **Clients**: `lib/supabase/client.ts`, `server.ts`, `admin.ts` - Client instances
 - **Configuration**: `lib/supabase/config.ts`, `env.ts` - Environment and config
-- **Queries**: `lib/supabase/queries/` - Reusable query builders
+- **Server Queries**: `lib/supabase/server/queries/` - Server-side query builders
+- **Server Services**: `lib/supabase/server/services/` - Server-side business logic
+- **Client Services**: `lib/supabase/client/services/` - Client-side read operations (read-only)
 - **Storage**: `services/storage/storyStorage.ts` - Server-side storage operations
 - **Security**: `lib/supabase/security.ts` - Validation and rate limiting
 - **Errors**: `lib/supabase/errors.ts`, `result.ts` - Error handling
@@ -247,7 +250,9 @@ If you're migrating from the old Supabase setup:
 1. **Storage operations**: Update imports from `@/lib/supabase/storage` to `@/services/storage/storyStorage`
 2. **Client usage**: Clients now use singleton pattern - no changes needed to usage
 3. **Error handling**: Use new error classes from `@/lib/supabase/errors`
-4. **Queries**: Consider using query builders from `@/lib/supabase/queries` for type safety
+4. **Queries**: Use query builders from `@/lib/supabase/server/queries` for server-side operations
+5. **Services**: Use services from `@/lib/supabase/server/services` for business logic
+6. **Mutations**: All mutations must use server actions from `@/app/actions` instead of client services
 
 ## Additional Resources
 

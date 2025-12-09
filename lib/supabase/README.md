@@ -27,10 +27,10 @@ lib/supabase/
 ├── result.ts          # Result type pattern
 ├── security.ts        # Security utilities
 ├── types.ts           # Auto-generated types
-├── storage.ts         # Storage operations (deprecated, use services/storage/)
-└── queries/           # Reusable query builders
-    ├── stories.ts
-    └── profiles.ts
+└── server/            # Server-side utilities
+    ├── index.ts       # Server exports
+    ├── queries/       # Server query builders
+    └── services/      # Server services
 ```
 
 ## Client Usage
@@ -128,17 +128,23 @@ const newStory = await createStory({
 
 For higher-level operations, use services instead of queries:
 
-**Client-side:**
+**Client-side (Read-only):**
 ```ts
 'use client';
 
+// Client services are read-only - use for fetching data
 import { getUserStories, getStoryById } from '@/lib/supabase/client/services/storyService';
+
+// All mutations must use server actions
+import { saveStoryAction, deleteStoryAction } from '@/app/actions/stories';
 ```
 
 **Server-side:**
 ```ts
-import { getUserStories, getStoryById } from '@/lib/supabase/server/services/storyService';
+import { getUserStories, getStoryById, createStory, updateStory, deleteStory } from '@/lib/supabase/server/services/storyService';
 ```
+
+**Important**: All mutation operations (create, update, delete) must use server actions from `@/app/actions` instead of client services. This ensures proper security, validation, and server-side processing. Client services are read-only and should only be used for fetching data.
 
 ## Error Handling
 
@@ -261,7 +267,7 @@ This requires the Supabase CLI to be installed and your project to be linked.
 
 **Before:**
 ```ts
-import { uploadAudio } from '@/lib/supabase/storage';
+import { uploadAudio } from '@/lib/supabase/storage'; // Deprecated
 ```
 
 **After:**
@@ -293,34 +299,122 @@ const stories = await getStories();
 
 **Before:**
 ```ts
-import { getUserStories } from '@/services/storyService';
+import { getUserStories, saveStory, deleteStory } from '@/services/storyService';
 import { getCurrentProfile } from '@/lib/supabase/auth/services/profileService';
 ```
 
 **After:**
 ```ts
-// Client-side
+// Client-side (reads only)
 'use client';
 import { getUserStories } from '@/lib/supabase/client/services/storyService';
 import { getCurrentProfile } from '@/lib/supabase/client/services/profileService';
+
+// Mutations must use server actions
+import { saveStoryAction, deleteStoryAction } from '@/app/actions/stories';
 
 // Server-side
 import { getUserStories } from '@/lib/supabase/server/services/storyService';
 import { getCurrentProfileServer } from '@/lib/supabase/server/services/profileService';
 ```
 
+### Migrating from Client Mutations to Server Actions
+
+**Before (Client Service Mutation):**
+```ts
+'use client';
+import { saveStory, deleteStory } from '@/lib/supabase/client/services/storyService';
+
+// ❌ Don't do this anymore
+await saveStory(story, userId);
+await deleteStory(storyId);
+```
+
+**After (Server Actions):**
+```ts
+'use client';
+import { saveStoryAction, deleteStoryAction } from '@/app/actions/stories';
+
+// ✅ Use server actions for mutations
+const { id, error } = await saveStoryAction(story);
+if (error) {
+  // Handle error
+}
+
+const { error } = await deleteStoryAction(storyId);
+if (error) {
+  // Handle error
+}
+```
+
+## Server Actions for Mutations
+
+**All mutation operations must use server actions** instead of client services or direct Supabase calls. This ensures:
+
+- **Security**: Server-side validation and authentication
+- **Consistency**: Centralized business logic
+- **Error Handling**: Proper error propagation
+- **Performance**: Server-side optimizations
+
+### Using Server Actions
+
+```ts
+'use client';
+
+import { saveStoryAction, deleteStoryAction, getUserStoriesAction } from '@/app/actions/stories';
+
+// Save a story
+const { id, error } = await saveStoryAction(story);
+if (error) {
+  console.error('Failed to save:', error);
+}
+
+// Delete a story
+const { error } = await deleteStoryAction(storyId);
+if (error) {
+  console.error('Failed to delete:', error);
+}
+
+// Get stories (can also use client service for reads)
+const { stories, error } = await getUserStoriesAction();
+```
+
+### Server Actions Architecture
+
+Server actions use the service layer internally:
+
+```
+Client Component
+  ↓
+Server Action (@/app/actions)
+  ↓
+Server Service (@/lib/supabase/server/services)
+  ↓
+Server Query (@/lib/supabase/server/queries)
+  ↓
+Supabase Client
+```
+
+This layered approach ensures:
+- Client components remain simple
+- Business logic is centralized in services
+- Queries handle database operations
+- Proper error handling at each layer
+
 ## Best Practices
 
-1. **Always use query builders or services** when possible for type safety and consistency
-2. **Use client utilities** (`@/lib/supabase/client`) in client components
-3. **Use server utilities** (`@/lib/supabase/server`) in Server Components, Server Actions, and Route Handlers
-4. **Never mix client and server code** - use the appropriate utilities for each context
-5. **Never expose admin client** to client-side code
-6. **Validate all inputs** using security utilities
-7. **Handle errors** using the centralized error classes
-8. **Use Result type** for operations that may fail
-9. **Respect rate limits** using the rate limiting utilities
-10. **Keep storage operations server-side** for security
+1. **Always use server actions for mutations** - Never use client services for create/update/delete operations
+2. **Use client services for reads only** - Client services are read-only and can be used for fetching data
+3. **Always use query builders or services** when possible for type safety and consistency
+4. **Use client utilities** (`@/lib/supabase/client`) in client components for reads
+5. **Use server utilities** (`@/lib/supabase/server`) in Server Components, Server Actions, and Route Handlers
+6. **Never mix client and server code** - use the appropriate utilities for each context
+7. **Never expose admin client** to client-side code
+8. **Validate all inputs** using security utilities
+9. **Handle errors** using the centralized error classes
+10. **Use Result type** for operations that may fail
+11. **Respect rate limits** using the rate limiting utilities
+12. **Keep storage operations server-side** for security
 
 ## Troubleshooting
 

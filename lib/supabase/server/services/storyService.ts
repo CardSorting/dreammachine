@@ -157,3 +157,18 @@ export async function deleteStory(storyId: string): Promise<void> {
   await storyQueries.deleteStory(storyId);
 }
 
+/**
+ * Update a story page's image URL
+ * 
+ * @param storyId - Story ID
+ * @param pageNumber - Page number
+ * @param imageUrl - Image URL
+ */
+export async function updateStoryPageImage(
+  storyId: string,
+  pageNumber: number,
+  imageUrl: string
+): Promise<void> {
+  await storyQueries.updateStoryPageImage(storyId, pageNumber, imageUrl);
+}
+

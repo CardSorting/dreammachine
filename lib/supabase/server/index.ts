@@ -36,6 +36,7 @@ export {
   deleteStory as deleteStoryQuery,
   createStoryPages,
   updateStoryPages,
+  updateStoryPageImage,
 } from './queries/stories';
 
 export {

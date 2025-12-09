@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { AppState, Story } from '../types';
 import { generateStoryStructure, generateStoryStructureFromAudio } from '../services/geminiService';
 import { saveAudio } from '../services/storageService';
-import { saveStory } from '@/lib/supabase/client/services/storyService';
+import { saveStoryAction } from '@/app/actions/stories';
 import { useAuth } from './useAuth';
 import { enqueueStoryGenerationTextAction, enqueueStoryGenerationAudioAction } from '../app/actions/queue';
 import type { JobStatusResponse } from '../lib/queues/types';
@@ -202,8 +202,13 @@ export const useStoryGeneration = (initialState: AppState = AppState.INPUT) => {
       // Step 2: Save to Supabase if user is authenticated
       if (user) {
         try {
-          const savedStoryId = await saveStory(generatedStory, user.id);
-          generatedStory.id = savedStoryId;
+          const { id: savedStoryId, error } = await saveStoryAction(generatedStory);
+          if (!error && savedStoryId) {
+            generatedStory.id = savedStoryId;
+          } else if (error) {
+            console.error('Failed to save story:', error);
+            // Continue even if save fails
+          }
         } catch (error) {
           console.error('Failed to save story:', error);
           // Continue even if save fails

@@ -4,7 +4,7 @@ import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { LoadingState } from '@/components/LoadingState';
-import { getUserStories } from '@/lib/supabase/client/services/storyService';
+import { getUserStoriesAction } from '@/app/actions/stories';
 import type { Story } from '@/types';
 import Link from 'next/link';
 
@@ -29,8 +29,12 @@ export default function DashboardPage() {
   const loadStories = async () => {
     try {
       setIsLoading(true);
-      const userStories = await getUserStories();
-      setStories(userStories);
+      const { stories: userStories, error: storiesError } = await getUserStoriesAction();
+      if (storiesError) {
+        setError(storiesError);
+      } else {
+        setStories(userStories);
+      }
     } catch (err: any) {
       setError(err.message || 'Failed to load stories');
     } finally {

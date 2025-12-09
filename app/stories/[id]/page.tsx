@@ -4,7 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { LoadingState } from '@/components/LoadingState';
-import { getStoryById, deleteStory } from '@/lib/supabase/client/services/storyService';
+import { getStoryById } from '@/lib/supabase/client/services/storyService';
+import { getStoryAction, deleteStoryAction } from '@/app/actions/stories';
 import { BookViewer } from '@/components/BookViewer';
 import type { Story } from '@/types';
 import Link from 'next/link';
@@ -35,8 +36,10 @@ export default function StoryViewPage() {
     try {
       setIsLoading(true);
       setError(null);
-      const loadedStory = await getStoryById(storyId);
-      if (!loadedStory) {
+      const { story: loadedStory, error: storyError } = await getStoryAction(storyId);
+      if (storyError) {
+        setError(storyError);
+      } else if (!loadedStory) {
         setError('Story not found');
       } else {
         setStory(loadedStory);
@@ -55,8 +58,13 @@ export default function StoryViewPage() {
 
     try {
       setIsDeleting(true);
-      await deleteStory(storyId);
-      router.push('/stories');
+      const { error } = await deleteStoryAction(storyId);
+      if (error) {
+        alert(`Failed to delete story: ${error}`);
+        setIsDeleting(false);
+      } else {
+        router.push('/stories');
+      }
     } catch (err: any) {
       alert(`Failed to delete story: ${err.message}`);
       setIsDeleting(false);
