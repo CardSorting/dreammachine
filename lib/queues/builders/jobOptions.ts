@@ -1,5 +1,4 @@
 import type { JobsOptions } from 'bullmq';
-import { retryConfigToJobOptions, type RetryConfig } from '../config/retry';
 
 /**
  * Job options builder for creating consistent job configurations
@@ -10,19 +9,11 @@ export class JobOptionsBuilder {
   private options: Partial<JobsOptions> = {};
 
   /**
-   * Set retry configuration using RetryConfig helper
-   * Uses native BullMQ retry mechanism
-   */
-  withRetry(config: RetryConfig): this {
-    const retryOptions = retryConfigToJobOptions(config);
-    this.options.attempts = retryOptions.attempts;
-    this.options.backoff = retryOptions.backoff;
-    return this;
-  }
-
-  /**
-   * Set retry options directly using BullMQ's native types
-   * This provides direct access to BullMQ's retry mechanism
+   * Set retry options using BullMQ's native types
+   * Uses native BullMQ retry mechanism directly
+   * 
+   * @param attempts - Number of retry attempts
+   * @param backoff - Native BullMQ backoff configuration (fixed, exponential, or custom)
    */
   withRetryOptions(attempts: number, backoff?: JobsOptions['backoff']): this {
     this.options.attempts = attempts;

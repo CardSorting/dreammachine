@@ -1,5 +1,4 @@
 import type { JobsOptions, WorkerOptions, QueueOptions } from 'bullmq';
-import { RetryConfigs, retryConfigToJobOptions } from './config/retry';
 import { redisConfig } from '../redis/config';
 
 /**
@@ -64,7 +63,12 @@ export type WorkerConfig = Partial<WorkerOptions>;
  * Uses native BullMQ JobsOptions directly
  */
 export const defaultStoryJobOptions: JobsOptions = {
-  ...retryConfigToJobOptions(RetryConfigs.default()),
+  // Native BullMQ retry configuration
+  attempts: 3,
+  backoff: {
+    type: 'exponential',
+    delay: 2000,
+  },
   
   // Remove completed jobs after 24 hours (native BullMQ cleanup)
   removeOnComplete: CleanupPolicies.default(),
@@ -126,7 +130,12 @@ export const workerConfigs: Record<string, WorkerConfig> = {
 export function getQueueConfig(queueName: string): QueueConfig {
   return queueConfigs[queueName] ?? {
     defaultJobOptions: {
-      ...retryConfigToJobOptions(RetryConfigs.default()),
+      // Native BullMQ retry configuration
+      attempts: 3,
+      backoff: {
+        type: 'exponential',
+        delay: 2000,
+      },
       removeOnComplete: CleanupPolicies.default(),
       removeOnFail: CleanupPolicies.conservative(),
     },
