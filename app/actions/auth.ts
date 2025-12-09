@@ -1,89 +1,68 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
-import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
+/**
+ * Server Actions for authentication
+ * 
+ * These actions use the server-side auth service for consistent
+ * error handling and business logic.
+ */
 
+import * as authServerService from '@/lib/supabase/auth/services/authServerService';
+import type { OAuthProvider } from '@/lib/supabase/auth/types';
+
+/**
+ * Sign up a new user
+ * 
+ * @param email - User email address
+ * @param password - User password
+ * @param fullName - Optional full name
+ * @returns Auth result with user data or error
+ */
 export async function signUp(email: string, password: string, fullName?: string) {
-  const supabase = await createClient();
-
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      data: {
-        full_name: fullName,
-      },
-    },
-  });
-
-  if (error) {
-    return { error: error.message };
-  }
-
-  return { data, error: null };
+  return authServerService.signUp(email, password, fullName);
 }
 
+/**
+ * Sign in a user
+ * 
+ * @param email - User email address
+ * @param password - User password
+ * @returns Auth result with user data or error
+ */
 export async function signIn(email: string, password: string) {
-  const supabase = await createClient();
-
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  });
-
-  if (error) {
-    return { error: error.message };
-  }
-
-  revalidatePath('/', 'layout');
-  return { data, error: null };
+  return authServerService.signIn(email, password);
 }
 
-export async function signOut() {
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signOut();
-
-  if (error) {
-    return { error: error.message };
-  }
-
-  revalidatePath('/', 'layout');
-  redirect('/');
+/**
+ * Sign out the current user
+ * 
+ * This will redirect to the home page after sign out.
+ * 
+ * @returns Never returns (redirects)
+ */
+export async function signOut(): Promise<never> {
+  return authServerService.signOut();
 }
 
-export async function signInWithOAuth(provider: 'google' | 'github') {
-  const supabase = await createClient();
-
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider,
-    options: {
-      redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'}/auth/callback`,
-    },
-  });
-
-  if (error) {
-    return { error: error.message };
-  }
-
-  if (data.url) {
-    redirect(data.url);
-  }
-
-  return { data, error: null };
+/**
+ * Sign in with OAuth provider
+ * 
+ * This will redirect to the OAuth provider.
+ * 
+ * @param provider - OAuth provider (google, github)
+ * @returns Never returns (redirects)
+ */
+export async function signInWithOAuth(provider: OAuthProvider) {
+  return authServerService.signInWithOAuth(provider);
 }
 
+/**
+ * Request password reset email
+ * 
+ * @param email - User email address
+ * @returns Auth result indicating success or error
+ */
 export async function resetPassword(email: string) {
-  const supabase = await createClient();
-
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'}/auth/reset-password`,
-  });
-
-  if (error) {
-    return { error: error.message };
-  }
-
-  return { error: null };
+  return authServerService.resetPassword(email);
 }
 

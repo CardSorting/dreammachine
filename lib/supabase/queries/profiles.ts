@@ -6,6 +6,7 @@
  */
 
 import { createClient } from '../server';
+import { getServerUser, requireServerUserId } from '../auth/server';
 import type { Database } from '../types';
 import { DatabaseError, NotFoundError, handleDatabaseError } from '../errors';
 
@@ -26,12 +27,8 @@ type ProfileUpdate = Database['public']['Tables']['profiles']['Update'];
 export async function getCurrentProfile(): Promise<Profile | null> {
   const supabase = await createClient();
 
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
+  const { user } = await getServerUser();
+  if (!user) {
     return null;
   }
 
@@ -66,17 +63,10 @@ export async function getCurrentProfile(): Promise<Profile | null> {
 export async function getProfileById(userId: string): Promise<Profile | null> {
   const supabase = await createClient();
 
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    throw new DatabaseError('User not authenticated');
-  }
+  const authenticatedUserId = await requireServerUserId();
 
   // Users can only view their own profile
-  if (user.id !== userId) {
+  if (authenticatedUserId !== userId) {
     throw new DatabaseError('Access denied');
   }
 
@@ -114,19 +104,12 @@ export async function updateProfile(
 ): Promise<Profile> {
   const supabase = await createClient();
 
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    throw new DatabaseError('User not authenticated');
-  }
+  const userId = await requireServerUserId();
 
   const { data, error } = await supabase
     .from('profiles')
     .update(updates)
-    .eq('id', user.id)
+    .eq('id', userId)
     .select()
     .single();
 
@@ -135,7 +118,7 @@ export async function updateProfile(
   }
 
   if (!data) {
-    throw new NotFoundError('Profile not found', 'profile', user.id);
+    throw new NotFoundError('Profile not found', 'profile', userId);
   }
 
   return data;
@@ -160,12 +143,8 @@ export async function getProfileByEmail(
 ): Promise<Profile | null> {
   const supabase = await createClient();
 
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
+  const { user } = await getServerUser();
+  if (!user) {
     throw new DatabaseError('User not authenticated');
   }
 

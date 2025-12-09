@@ -6,6 +6,7 @@
  */
 
 import { createClient } from '../server';
+import { requireServerUserId } from '../auth/server';
 import type { Database } from '../types';
 import { DatabaseError, NotFoundError, handleDatabaseError } from '../errors';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -39,15 +40,7 @@ export async function getStories(options: {
   orderDirection?: 'asc' | 'desc';
 } = {}) {
   const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    throw new DatabaseError('User not authenticated');
-  }
+  const userId = await requireServerUserId();
 
   const {
     limit = 20,
@@ -59,7 +52,7 @@ export async function getStories(options: {
   const query = supabase
     .from('stories')
     .select('*')
-    .eq('user_id', user.id)
+    .eq('user_id', userId)
     .order(orderBy, { ascending: orderDirection === 'asc' })
     .range(offset, offset + limit - 1);
 
@@ -89,22 +82,14 @@ export async function getStoryById(storyId: string): Promise<{
   pages: StoryPage[];
 } | null> {
   const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    throw new DatabaseError('User not authenticated');
-  }
+  const userId = await requireServerUserId();
 
   // Get story
   const { data: story, error: storyError } = await supabase
     .from('stories')
     .select('*')
     .eq('id', storyId)
-    .eq('user_id', user.id)
+    .eq('user_id', userId)
     .single();
 
   if (storyError) {
@@ -154,21 +139,13 @@ export async function createStory(
   storyData: Omit<StoryInsert, 'user_id' | 'created_at' | 'updated_at'>
 ): Promise<Story> {
   const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    throw new DatabaseError('User not authenticated');
-  }
+  const userId = await requireServerUserId();
 
   const { data, error } = await supabase
     .from('stories')
     .insert({
       ...storyData,
-      user_id: user.id,
+      user_id: userId,
     })
     .select()
     .single();
@@ -203,21 +180,13 @@ export async function updateStory(
   updates: StoryUpdate
 ): Promise<Story> {
   const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    throw new DatabaseError('User not authenticated');
-  }
+  const userId = await requireServerUserId();
 
   const { data, error } = await supabase
     .from('stories')
     .update(updates)
     .eq('id', storyId)
-    .eq('user_id', user.id)
+    .eq('user_id', userId)
     .select()
     .single();
 
@@ -246,21 +215,13 @@ export async function updateStory(
  */
 export async function deleteStory(storyId: string): Promise<void> {
   const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    throw new DatabaseError('User not authenticated');
-  }
+  const userId = await requireServerUserId();
 
   const { error } = await supabase
     .from('stories')
     .delete()
     .eq('id', storyId)
-    .eq('user_id', user.id);
+    .eq('user_id', userId);
 
   if (error) {
     throw handleDatabaseError(error);
@@ -287,22 +248,14 @@ export async function createStoryPages(
   pages: Omit<StoryPageInsert, 'story_id' | 'created_at'>[]
 ): Promise<StoryPage[]> {
   const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    throw new DatabaseError('User not authenticated');
-  }
+  const userId = await requireServerUserId();
 
   // Verify user owns the story
   const { data: story } = await supabase
     .from('stories')
     .select('id')
     .eq('id', storyId)
-    .eq('user_id', user.id)
+    .eq('user_id', userId)
     .single();
 
   if (!story) {
@@ -341,22 +294,14 @@ export async function updateStoryPages(
   pages: Omit<StoryPageInsert, 'story_id' | 'created_at'>[]
 ): Promise<StoryPage[]> {
   const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    throw new DatabaseError('User not authenticated');
-  }
+  const userId = await requireServerUserId();
 
   // Verify user owns the story
   const { data: story } = await supabase
     .from('stories')
     .select('id')
     .eq('id', storyId)
-    .eq('user_id', user.id)
+    .eq('user_id', userId)
     .single();
 
   if (!story) {

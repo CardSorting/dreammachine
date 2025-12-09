@@ -1,185 +1,112 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { User, Session, AuthError } from '@supabase/supabase-js';
-import { createClient } from '../lib/supabase/client';
-import type { Database } from '../lib/supabase/types';
+import React, { createContext, useContext, useMemo } from 'react';
+import { AuthError } from '@supabase/supabase-js';
+import { useAuthState } from '../lib/supabase/auth/hooks/useAuthState';
+import { useAuthActions } from '../lib/supabase/auth/hooks/useAuthActions';
+import type { Profile } from '../lib/supabase/auth/types';
+import type { User, Session } from '@supabase/supabase-js';
+import type { OAuthProvider } from '../lib/supabase/auth/types';
 
-type Profile = Database['public']['Tables']['profiles']['Row'];
-
+/**
+ * Combined authentication context type
+ * Merges state and actions for a complete auth experience
+ */
 interface AuthContextType {
+  // State
   user: User | null;
   profile: Profile | null;
   session: Session | null;
   loading: boolean;
   error: AuthError | null;
+  
+  // Actions
   signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
   signUp: (email: string, password: string, fullName?: string) => Promise<{ error: AuthError | null }>;
-  signOut: () => Promise<void>;
-  signInWithOAuth: (provider: 'google' | 'github') => Promise<void>;
+  signOut: () => Promise<{ error: AuthError | null }>;
+  signInWithOAuth: (provider: OAuthProvider) => Promise<{ error: AuthError | null }>;
   resetPassword: (email: string) => Promise<{ error: AuthError | null }>;
+  
+  // Loading state for actions
+  isLoading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+/**
+ * Authentication provider component
+ * 
+ * Combines auth state and actions into a single context provider.
+ * Uses the new hooks-based architecture for better separation of concerns.
+ * 
+ * @example
+ * ```tsx
+ * <AuthProvider>
+ *   <App />
+ * </AuthProvider>
+ * ```
+ */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<AuthError | null>(null);
-  const supabase = createClient();
+  // Get auth state (user, profile, session, loading, error)
+  const authState = useAuthState();
+  
+  // Get auth actions with error handling
+  const authActions = useAuthActions({
+    onError: (error) => {
+      // Error is already handled in useAuthState, but we can add additional handling here
+      console.error('Auth action error:', error);
+    },
+  });
 
-  useEffect(() => {
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session }, error }) => {
-      if (error) {
-        setError(error);
-        setLoading(false);
-        return;
-      }
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        loadProfile(session.user.id);
-      } else {
-        setLoading(false);
-      }
-    });
-
-    // Listen for auth changes
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, session) => {
-      try {
-        setSession(session);
-        setUser(session?.user ?? null);
-        setError(null);
-
-        if (session?.user) {
-          await loadProfile(session.user.id);
-        } else {
-          setProfile(null);
-          setLoading(false);
-        }
-      } catch (err) {
-        console.error('Error in auth state change:', err);
-        setLoading(false);
-      }
-    });
-
-    return () => {
-      subscription.unsubscribe();
-    };
-  }, []);
-
-  const loadProfile = async (userId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .single();
-
-      if (error) {
-        console.error('Error loading profile:', error);
-        // Don't set auth error for database query errors
-      } else {
-        setProfile(data);
-      }
-    } catch (err) {
-      console.error('Error loading profile:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const signIn = async (email: string, password: string) => {
-    setError(null);
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    if (error) {
-      setError(error);
-    }
-    return { error };
-  };
-
-  const signUp = async (email: string, password: string, fullName?: string) => {
-    setError(null);
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: fullName,
-        },
-      },
-    });
-    if (error) {
-      setError(error);
-    }
-    return { error };
-  };
-
-  const signOut = async () => {
-    setError(null);
-    const { error } = await supabase.auth.signOut();
-    if (error) {
-      setError(error);
-    } else {
-      setUser(null);
-      setProfile(null);
-      setSession(null);
-    }
-  };
-
-  const signInWithOAuth = async (provider: 'google' | 'github') => {
-    setError(null);
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider,
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-      },
-    });
-    if (error) {
-      setError(error);
-    }
-  };
-
-  const resetPassword = async (email: string) => {
-    setError(null);
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/reset-password`,
-    });
-    if (error) {
-      setError(error);
-    }
-    return { error };
-  };
+  // Combine state and actions into context value
+  const contextValue = useMemo<AuthContextType>(
+    () => ({
+      // State
+      user: authState.user,
+      profile: authState.profile,
+      session: authState.session,
+      loading: authState.loading,
+      error: authState.error,
+      
+      // Actions
+      signIn: authActions.signIn,
+      signUp: authActions.signUp,
+      signOut: authActions.signOut,
+      signInWithOAuth: authActions.signInWithOAuth,
+      resetPassword: authActions.resetPassword,
+      
+      // Loading state
+      isLoading: authActions.isLoading,
+    }),
+    [authState, authActions]
+  );
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        profile,
-        session,
-        loading,
-        error,
-        signIn,
-        signUp,
-        signOut,
-        signInWithOAuth,
-        resetPassword,
-      }}
-    >
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   );
 }
 
-export function useAuth() {
+/**
+ * Hook to access authentication context
+ * 
+ * @returns Auth context with state and actions
+ * @throws Error if used outside AuthProvider
+ * 
+ * @example
+ * ```tsx
+ * function MyComponent() {
+ *   const { user, signIn, loading } = useAuth();
+ *   
+ *   if (loading) return <Loading />;
+ *   if (!user) return <LoginForm onSignIn={signIn} />;
+ *   
+ *   return <div>Welcome, {user.email}</div>;
+ * }
+ * ```
+ */
+export function useAuth(): AuthContextType {
   const context = useContext(AuthContext);
   if (context === undefined) {
     throw new Error('useAuth must be used within an AuthProvider');

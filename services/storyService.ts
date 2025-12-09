@@ -1,11 +1,12 @@
-import { createClient } from '../lib/supabase/client';
+import { getBrowserClient } from '../lib/supabase/auth/client';
+import { getClientUser } from '../lib/supabase/auth/client';
 import type { Story, StoryPage } from '../types';
 
 /**
  * Save a story to Supabase database and storage
  */
 export async function saveStory(story: Story, userId: string): Promise<string> {
-  const supabase = createClient();
+  const supabase = getBrowserClient();
 
   // Prepare story data
   const storyData = {
@@ -86,21 +87,21 @@ export async function saveStory(story: Story, userId: string): Promise<string> {
  * Get all stories for the current user
  */
 export async function getUserStories(): Promise<Story[]> {
-  const supabase = createClient();
+  const supabase = getBrowserClient();
 
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
+  const { user, error: authError } = await getClientUser();
+  if (authError || !user) {
     throw new Error('User not authenticated');
   }
 
-  const { data: stories, error } = await supabase
+  const { data: stories, error: storiesError } = await supabase
     .from('stories')
     .select('*')
     .eq('user_id', user.id)
     .order('created_at', { ascending: false });
 
-  if (error) {
-    throw new Error(`Failed to fetch stories: ${error.message}`);
+  if (storiesError) {
+    throw new Error(`Failed to fetch stories: ${storiesError.message}`);
   }
 
   if (!stories || stories.length === 0) {
@@ -147,25 +148,29 @@ export async function getUserStories(): Promise<Story[]> {
  * Get a single story by ID
  */
 export async function getStoryById(storyId: string): Promise<Story | null> {
-  const supabase = createClient();
+  const supabase = getBrowserClient();
 
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
+  const { user, error: authError } = await getClientUser();
+  if (authError || !user) {
     throw new Error('User not authenticated');
   }
 
-  const { data: story, error } = await supabase
+  const { data: story, error: storyError } = await supabase
     .from('stories')
     .select('*')
     .eq('id', storyId)
     .eq('user_id', user.id)
     .single();
 
-  if (error) {
-    if (error.code === 'PGRST116') {
+  if (storyError) {
+    if (storyError.code === 'PGRST116') {
       return null; // Story not found
     }
-    throw new Error(`Failed to fetch story: ${error.message}`);
+    throw new Error(`Failed to fetch story: ${storyError.message}`);
+  }
+
+  if (!story) {
+    return null;
   }
 
   const { data: pages, error: pagesError } = await supabase
@@ -193,7 +198,7 @@ export async function getStoryById(storyId: string): Promise<Story | null> {
     pages: storyPages,
     styleId: story.style_id || undefined,
     audioId: story.audio_id || undefined,
-  } as Story;
+  };
 }
 
 /**
@@ -203,10 +208,10 @@ export async function updateStory(
   storyId: string,
   updates: Partial<Story>
 ): Promise<void> {
-  const supabase = createClient();
+  const supabase = getBrowserClient();
 
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
+  const { user, error: authError } = await getClientUser();
+  if (authError || !user) {
     throw new Error('User not authenticated');
   }
 
@@ -260,10 +265,10 @@ export async function updateStory(
  * Delete a story
  */
 export async function deleteStory(storyId: string): Promise<void> {
-  const supabase = createClient();
+  const supabase = getBrowserClient();
 
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
+  const { user, error: authError } = await getClientUser();
+  if (authError || !user) {
     throw new Error('User not authenticated');
   }
 
@@ -271,14 +276,14 @@ export async function deleteStory(storyId: string): Promise<void> {
   // Storage operations require server-side Supabase client
 
   // Delete story (cascade will delete pages)
-  const { error } = await supabase
+  const { error: deleteError } = await supabase
     .from('stories')
     .delete()
     .eq('id', storyId)
     .eq('user_id', user.id);
 
-  if (error) {
-    throw new Error(`Failed to delete story: ${error.message}`);
+  if (deleteError) {
+    throw new Error(`Failed to delete story: ${deleteError.message}`);
   }
 }
 

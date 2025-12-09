@@ -2,7 +2,8 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import type { Database } from './types';
 import { supabaseConfig } from './config';
-import { SupabaseError } from './errors';
+import { AuthenticationError } from './errors';
+import { isPublicRoute } from './auth/utils/routeProtection';
 
 /**
  * Update Supabase session in middleware
@@ -29,6 +30,8 @@ export async function updateSession(request: NextRequest) {
   });
 
   try {
+    // Create Supabase client with cookie handler
+    // Note: We need to create the handler inline to properly update supabaseResponse
     const supabase = createServerClient<Database>(
       supabaseConfig.url,
       supabaseConfig.anonKey,
@@ -38,15 +41,15 @@ export async function updateSession(request: NextRequest) {
             return request.cookies.getAll();
           },
           setAll(cookiesToSet) {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              request.cookies.set(name, value)
-            );
+            cookiesToSet.forEach(({ name, value }) => {
+              request.cookies.set(name, value);
+            });
             supabaseResponse = NextResponse.next({
               request,
             });
-            cookiesToSet.forEach(({ name, value, options }) =>
-              supabaseResponse.cookies.set(name, value, options)
-            );
+            cookiesToSet.forEach(({ name, value, options }) => {
+              supabaseResponse.cookies.set(name, value, options);
+            });
           },
         },
       }
@@ -62,19 +65,17 @@ export async function updateSession(request: NextRequest) {
     } = await supabase.auth.getUser();
 
     // Log auth errors but don't block the request
-    if (authError) {
+    // Skip logging "missing session" errors as they're expected for unauthenticated users
+    if (authError && !authError.message.includes('session missing')) {
       console.error('Auth error in middleware:', authError.message);
     }
 
-    // Protected routes that require authentication
-    const isProtectedRoute =
-      !request.nextUrl.pathname.startsWith('/auth') &&
-      !request.nextUrl.pathname.startsWith('/api/auth') &&
-      request.nextUrl.pathname !== '/' &&
-      !request.nextUrl.pathname.startsWith('/_next') &&
-      !request.nextUrl.pathname.startsWith('/api');
+    // Check if route is public
+    const pathname = request.nextUrl.pathname;
+    const publicRoute = isPublicRoute(pathname);
 
-    if (!user && isProtectedRoute) {
+    // Protected routes that require authentication
+    if (!user && !publicRoute) {
       // Redirect unauthenticated users to home page
       const url = request.nextUrl.clone();
       url.pathname = '/';
@@ -85,9 +86,21 @@ export async function updateSession(request: NextRequest) {
     console.error('Error in updateSession:', error);
     
     // In production, you might want to handle this differently
-    if (error instanceof SupabaseError) {
-      console.error('Supabase configuration error:', error.message);
+    if (error instanceof AuthenticationError) {
+      console.error('Supabase authentication error:', error.message);
     }
+    
+    // Always return a response even on error to prevent blocking requests
+    // Allow public routes to proceed even if there's an error
+    const pathname = request.nextUrl.pathname;
+    if (isPublicRoute(pathname)) {
+      return supabaseResponse;
+    }
+    
+    // For protected routes, redirect to home on error
+    const url = request.nextUrl.clone();
+    url.pathname = '/';
+    return NextResponse.redirect(url);
   }
 
   // IMPORTANT: You *must* return the supabaseResponse object as it is. If you're

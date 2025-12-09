@@ -1,22 +1,19 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
+import { requireServerUserId } from '@/lib/supabase/auth/server';
+import { getErrorMessage } from '@/lib/supabase/errors';
 import type { Story } from '@/types';
 import { revalidatePath } from 'next/cache';
 import { uploadImage } from '@/services/storage/storyStorage';
 
 export async function saveStoryAction(story: Story): Promise<{ id: string | null; error: string | null }> {
-  const supabase = await createClient();
-
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) {
-    return { id: null, error: 'User not authenticated' };
-  }
-
   try {
+    const supabase = await createClient();
+    const userId = await requireServerUserId();
     // Prepare story data
     const storyData = {
-      user_id: user.id,
+      user_id: userId,
       title: story.title,
       style_id: story.styleId || null,
       audio_id: story.audioId || null,
@@ -30,7 +27,7 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
         .from('stories')
         .update(storyData)
         .eq('id', story.id)
-        .eq('user_id', user.id)
+        .eq('user_id', userId)
         .select()
         .single();
 
@@ -84,7 +81,7 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
       if (page.imageData && !page.imageData.startsWith('http')) {
         try {
           const pageId = `page-${page.pageNumber || story.pages.indexOf(page) + 1}`;
-          const imageUrl = await uploadImage(page.imageData, storyId, pageId, user.id);
+          const imageUrl = await uploadImage(page.imageData, storyId, pageId, userId);
           // Update page with image URL
           await supabase
             .from('story_pages')
@@ -102,25 +99,21 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
     revalidatePath('/dashboard');
 
     return { id: storyId, error: null };
-  } catch (error: any) {
-    return { id: null, error: error.message || 'Failed to save story' };
+  } catch (error: unknown) {
+    return { id: null, error: getErrorMessage(error) };
   }
 }
 
 export async function deleteStoryAction(storyId: string): Promise<{ error: string | null }> {
-  const supabase = await createClient();
-
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) {
-    return { error: 'User not authenticated' };
-  }
-
   try {
+    const supabase = await createClient();
+    const userId = await requireServerUserId();
+
     const { error } = await supabase
       .from('stories')
       .delete()
       .eq('id', storyId)
-      .eq('user_id', user.id);
+      .eq('user_id', userId);
 
     if (error) {
       return { error: `Failed to delete story: ${error.message}` };
@@ -130,25 +123,21 @@ export async function deleteStoryAction(storyId: string): Promise<{ error: strin
     revalidatePath('/dashboard');
 
     return { error: null };
-  } catch (error: any) {
-    return { error: error.message || 'Failed to delete story' };
+  } catch (error: unknown) {
+    return { error: getErrorMessage(error) };
   }
 }
 
 export async function getStoryAction(storyId: string): Promise<{ story: Story | null; error: string | null }> {
-  const supabase = await createClient();
-
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) {
-    return { story: null, error: 'User not authenticated' };
-  }
-
   try {
+    const supabase = await createClient();
+    const userId = await requireServerUserId();
+
     const { data: story, error } = await supabase
       .from('stories')
       .select('*')
       .eq('id', storyId)
-      .eq('user_id', user.id)
+      .eq('user_id', userId)
       .single();
 
     if (error) {
@@ -187,8 +176,8 @@ export async function getStoryAction(storyId: string): Promise<{ story: Story | 
       } as Story,
       error: null,
     };
-  } catch (error: any) {
-    return { story: null, error: error.message || 'Failed to fetch story' };
+  } catch (error: unknown) {
+    return { story: null, error: getErrorMessage(error) };
   }
 }
 

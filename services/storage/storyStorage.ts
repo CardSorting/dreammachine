@@ -6,6 +6,7 @@
  */
 
 import { createClient } from '@/lib/supabase/server';
+import { requireServerUserId } from '@/lib/supabase/auth/server';
 import { supabaseConfig } from '@/lib/supabase/config';
 import { StorageError, ValidationError } from '@/lib/supabase/errors';
 
@@ -66,12 +67,8 @@ export async function uploadAudio(
   const supabase = await createClient();
 
   // Verify user is authenticated and matches userId
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user || user.id !== userId) {
+  const authenticatedUserId = await requireServerUserId();
+  if (authenticatedUserId !== userId) {
     throw new StorageError('Unauthorized: User does not match', 401);
   }
 
@@ -220,12 +217,8 @@ export async function getAudioUrl(
   const supabase = await createClient();
 
   // Verify user is authenticated and matches userId
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user || user.id !== userId) {
+  const authenticatedUserId = await requireServerUserId();
+  if (authenticatedUserId !== userId) {
     throw new StorageError('Unauthorized: User does not match', 401);
   }
 
@@ -337,12 +330,8 @@ export async function deleteAudio(storyId: string, userId: string): Promise<void
   const supabase = await createClient();
 
   // Verify user is authenticated and matches userId
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user || user.id !== userId) {
+  const authenticatedUserId = await requireServerUserId();
+  if (authenticatedUserId !== userId) {
     throw new StorageError('Unauthorized: User does not match', 401);
   }
 
@@ -402,12 +391,8 @@ export async function deleteImage(
   const supabase = await createClient();
 
   // Verify user is authenticated and matches userId
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user || user.id !== userId) {
+  const authenticatedUserId = await requireServerUserId();
+  if (authenticatedUserId !== userId) {
     throw new StorageError('Unauthorized: User does not match', 401);
   }
 

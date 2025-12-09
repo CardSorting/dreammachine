@@ -1,6 +1,7 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { requireServerUserId } from '@/lib/supabase/auth/server';
+import { getErrorMessage } from '@/lib/supabase/errors';
 import { enqueueStoryGeneration } from '@/lib/queues/queueService';
 import type {
   GenerateStoryTextJobData,
@@ -15,16 +16,11 @@ export async function enqueueStoryGenerationTextAction(input: {
   context?: string;
   styleId?: string;
 }): Promise<{ jobId: string | null; error: string | null }> {
-  const supabase = await createClient();
-
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) {
-    return { jobId: null, error: 'User not authenticated' };
-  }
-
   try {
+    const userId = await requireServerUserId();
+
     const jobData: Omit<GenerateStoryTextJobData, 'jobId'> = {
-      userId: user.id,
+      userId,
       type: 'generate-story-text',
       input: {
         text: input.text,
@@ -35,11 +31,11 @@ export async function enqueueStoryGenerationTextAction(input: {
 
     const { jobId } = await enqueueStoryGeneration(jobData);
     return { jobId, error: null };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Failed to enqueue story generation:', error);
     return {
       jobId: null,
-      error: error.message || 'Failed to enqueue story generation',
+      error: getErrorMessage(error),
     };
   }
 }
@@ -54,16 +50,11 @@ export async function enqueueStoryGenerationAudioAction(input: {
   styleId?: string;
   audioId?: string;
 }): Promise<{ jobId: string | null; error: string | null }> {
-  const supabase = await createClient();
-
-  const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError || !user) {
-    return { jobId: null, error: 'User not authenticated' };
-  }
-
   try {
+    const userId = await requireServerUserId();
+
     const jobData: Omit<GenerateStoryAudioJobData, 'jobId'> = {
-      userId: user.id,
+      userId,
       type: 'generate-story-audio',
       input: {
         audioBase64: input.audioBase64,
@@ -76,11 +67,11 @@ export async function enqueueStoryGenerationAudioAction(input: {
 
     const { jobId } = await enqueueStoryGeneration(jobData);
     return { jobId, error: null };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Failed to enqueue story generation:', error);
     return {
       jobId: null,
-      error: error.message || 'Failed to enqueue story generation',
+      error: getErrorMessage(error),
     };
   }
 }

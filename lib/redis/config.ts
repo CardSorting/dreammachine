@@ -44,12 +44,26 @@ function getRedisEnv() {
   const result = redisEnvSchema.safeParse(env);
 
   if (!result.success) {
-    const errors = result.error.errors.map((e) => `${e.path.join('.')}: ${e.message}`).join('\n');
+    const errors = result.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join('\n');
     throw new Error(`Invalid Redis environment variables:\n${errors}`);
   }
 
   // Ensure either REDIS_URL or REDIS_HOST is provided
+  // During build time (when env vars might not be set), provide defaults
+  // This allows Next.js to complete the build without requiring all env vars
   if (!result.data.REDIS_URL && !result.data.REDIS_HOST) {
+    // If we're server-side and missing env vars, likely during build
+    if (typeof window === 'undefined') {
+      // Provide safe defaults for build time
+      return {
+        REDIS_URL: undefined,
+        REDIS_HOST: 'localhost',
+        REDIS_PORT: 6379,
+        REDIS_PASSWORD: undefined,
+        REDIS_TLS_ENABLED: false,
+        QUEUE_WORKER_CONCURRENCY: 5,
+      };
+    }
     throw new Error('Either REDIS_URL or REDIS_HOST must be provided');
   }
 

@@ -234,7 +234,9 @@ class RedisConnectionManager {
       } catch (error) {
         console.error('❌ Error closing Redis connection:', error);
         // Force disconnect if quit fails
-        this.connection.disconnect();
+        if (this.connection) {
+          this.connection.disconnect();
+        }
         this.connection = null;
         this.state.status = 'disconnected';
       }

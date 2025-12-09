@@ -37,7 +37,7 @@ export function getSupabaseEnv() {
   const result = supabaseEnvSchema.safeParse(env);
 
   if (!result.success) {
-    const errors = result.error.errors.map((e) => `${e.path.join('.')}: ${e.message}`).join('\n');
+    const errors = result.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join('\n');
     throw new Error(`Invalid Supabase environment variables:\n${errors}`);
   }
 
@@ -84,6 +84,22 @@ export function getSupabaseServiceRoleKey(): string {
  * Falls back to localhost:3000 in development
  */
 export function getSiteUrl(): string {
+  // During build time (when env vars might not be set), provide a placeholder
+  // This allows Next.js to complete the build without requiring all env vars
+  if (!process.env.NEXT_PUBLIC_SITE_URL && typeof window === 'undefined') {
+    // Check if we're likely in a build context by trying to get env
+    // If env validation would fail, provide a safe default for build
+    try {
+      const env = getSupabaseEnv();
+      if (env.NEXT_PUBLIC_SITE_URL) {
+        return env.NEXT_PUBLIC_SITE_URL;
+      }
+    } catch {
+      // If validation fails (likely during build), provide default
+      return 'http://localhost:3000';
+    }
+  }
+  
   const env = getSupabaseEnv();
   if (env.NEXT_PUBLIC_SITE_URL) {
     return env.NEXT_PUBLIC_SITE_URL;

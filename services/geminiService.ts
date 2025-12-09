@@ -214,7 +214,7 @@ export const generatePageImage = async (imagePrompt: string, styleModifier: stri
 
   // Extract image
   for (const part of response.candidates?.[0]?.content?.parts || []) {
-    if (part.inlineData) {
+    if (part.inlineData?.data) {
       return part.inlineData.data;
     }
   }
