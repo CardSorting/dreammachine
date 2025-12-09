@@ -1,0 +1,92 @@
+import type { Story } from '@/types';
+import type { Job } from 'bullmq';
+
+/**
+ * Queue name constants
+ */
+export const QUEUE_NAMES = {
+  STORY_GENERATION: 'story-generation',
+} as const;
+
+/**
+ * Job type identifiers
+ */
+export type JobType = 'generate-story-text' | 'generate-story-audio';
+
+/**
+ * Base job data interface
+ */
+export interface BaseJobData {
+  userId: string;
+  jobId: string;
+}
+
+/**
+ * Story generation job data for text input
+ */
+export interface GenerateStoryTextJobData extends BaseJobData {
+  type: 'generate-story-text';
+  input: {
+    text: string;
+    context?: string;
+    styleId?: string;
+  };
+}
+
+/**
+ * Story generation job data for audio input
+ */
+export interface GenerateStoryAudioJobData extends BaseJobData {
+  type: 'generate-story-audio';
+  input: {
+    audioBase64: string;
+    mimeType: string;
+    context?: string;
+    styleId?: string;
+    audioId?: string; // Reference to stored audio file
+  };
+}
+
+/**
+ * Union type for all story generation job data
+ */
+export type StoryGenerationJobData = GenerateStoryTextJobData | GenerateStoryAudioJobData;
+
+/**
+ * Job result interface
+ */
+export interface StoryGenerationJobResult {
+  success: boolean;
+  story?: Story;
+  error?: string;
+  storyId?: string;
+}
+
+/**
+ * Job progress data
+ */
+export interface StoryGenerationJobProgress {
+  stage: 'validating' | 'generating' | 'saving' | 'complete';
+  progress: number; // 0-100
+  message?: string;
+}
+
+/**
+ * Typed job for story generation
+ */
+export type StoryGenerationJob = Job<StoryGenerationJobData, StoryGenerationJobResult>;
+
+/**
+ * Job status response
+ */
+export interface JobStatusResponse {
+  id: string;
+  state: 'waiting' | 'active' | 'completed' | 'failed' | 'delayed' | 'paused';
+  progress?: StoryGenerationJobProgress;
+  result?: StoryGenerationJobResult;
+  error?: string;
+  createdAt?: number;
+  processedAt?: number;
+  finishedAt?: number;
+}
+
