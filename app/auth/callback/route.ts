@@ -1,4 +1,4 @@
-import { exchangeCodeForSession, getAuthErrorMessage } from '@/lib/supabase/auth/services/authServerService';
+import { exchangeCodeForSession, getAuthErrorMessage } from '@/lib/supabase/server/services/authService';
 import { getAuthenticatedRedirect } from '@/lib/supabase/auth/utils/routeProtection';
 import { NextResponse } from 'next/server';
 

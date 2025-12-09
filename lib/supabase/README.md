@@ -86,10 +86,30 @@ export async function AdminOperation() {
 
 ## Query Builders
 
-Use the query builders for type-safe database operations:
+Use the query builders for type-safe database operations. Choose client or server based on where your code runs:
+
+### Client-Side Queries
+
+Use in React components marked with `'use client'`:
 
 ```ts
-import { getStories, getStoryById, createStory } from '@/lib/supabase/queries/stories';
+'use client';
+
+import { getStories, getStoryById } from '@/lib/supabase/client/queries/stories';
+
+// Get all stories
+const stories = await getStories({ limit: 10 });
+
+// Get a single story
+const story = await getStoryById(storyId);
+```
+
+### Server-Side Queries
+
+Use in Server Components, Server Actions, and Route Handlers:
+
+```ts
+import { getStories, getStoryById, createStory } from '@/lib/supabase/server/queries/stories';
 
 // Get all stories
 const stories = await getStories({ limit: 10 });
@@ -102,6 +122,22 @@ const newStory = await createStory({
   title: 'My Story',
   style_id: 'anime',
 });
+```
+
+### Services
+
+For higher-level operations, use services instead of queries:
+
+**Client-side:**
+```ts
+'use client';
+
+import { getUserStories, getStoryById } from '@/lib/supabase/client/services/storyService';
+```
+
+**Server-side:**
+```ts
+import { getUserStories, getStoryById } from '@/lib/supabase/server/services/storyService';
 ```
 
 ## Error Handling
@@ -243,20 +279,48 @@ const { data } = await supabase.from('stories').select();
 
 **After (using query builders):**
 ```ts
-import { getStories } from '@/lib/supabase/queries/stories';
+// Client-side
+'use client';
+import { getStories } from '@/lib/supabase/client/queries/stories';
 const stories = await getStories();
+
+// Server-side
+import { getStories } from '@/lib/supabase/server/queries/stories';
+const stories = await getStories();
+```
+
+### From Old Service Imports
+
+**Before:**
+```ts
+import { getUserStories } from '@/services/storyService';
+import { getCurrentProfile } from '@/lib/supabase/auth/services/profileService';
+```
+
+**After:**
+```ts
+// Client-side
+'use client';
+import { getUserStories } from '@/lib/supabase/client/services/storyService';
+import { getCurrentProfile } from '@/lib/supabase/client/services/profileService';
+
+// Server-side
+import { getUserStories } from '@/lib/supabase/server/services/storyService';
+import { getCurrentProfileServer } from '@/lib/supabase/server/services/profileService';
 ```
 
 ## Best Practices
 
-1. **Always use query builders** when possible for type safety and consistency
-2. **Use server client** for all server-side operations
-3. **Never expose admin client** to client-side code
-4. **Validate all inputs** using security utilities
-5. **Handle errors** using the centralized error classes
-6. **Use Result type** for operations that may fail
-7. **Respect rate limits** using the rate limiting utilities
-8. **Keep storage operations server-side** for security
+1. **Always use query builders or services** when possible for type safety and consistency
+2. **Use client utilities** (`@/lib/supabase/client`) in client components
+3. **Use server utilities** (`@/lib/supabase/server`) in Server Components, Server Actions, and Route Handlers
+4. **Never mix client and server code** - use the appropriate utilities for each context
+5. **Never expose admin client** to client-side code
+6. **Validate all inputs** using security utilities
+7. **Handle errors** using the centralized error classes
+8. **Use Result type** for operations that may fail
+9. **Respect rate limits** using the rate limiting utilities
+10. **Keep storage operations server-side** for security
 
 ## Troubleshooting
 

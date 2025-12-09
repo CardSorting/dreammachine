@@ -1,56 +1,38 @@
 'use client';
 
-import { createBrowserClient } from '@supabase/ssr';
-import type { Database } from '../types';
-import { supabaseConfig } from '../config';
-import { AuthenticationError, handleAuthError } from '../errors';
+import { createClient as createSupabaseClient } from '../client';
+import { handleAuthError } from '../errors';
 import type { UserResult, SessionResult } from './types';
 import type { User, Session } from '@supabase/supabase-js';
 
 /**
- * Singleton instance of the Supabase browser client
- * Created once per module load and reused across the application
- */
-let clientInstance: ReturnType<typeof createBrowserClient<Database>> | null = null;
-
-/**
- * Create or get the singleton Supabase browser client
+ * @deprecated Use `createClient` from '@/lib/supabase/client' instead.
+ * This function will be removed in a future version.
+ * 
+ * Get the singleton Supabase browser client
  * 
  * This function returns a singleton client instance that is
  * reused across the application for optimal performance.
  * 
  * @returns Supabase client instance
- * @throws {AuthenticationError} If configuration is invalid
  * 
  * @example
  * ```ts
+ * // Prefer this:
+ * import { createClient } from '@/lib/supabase/client';
+ * const supabase = createClient();
+ * 
+ * // Instead of:
  * const supabase = getBrowserClient();
- * const { data: { user } } = await supabase.auth.getUser();
  * ```
  */
 export function getBrowserClient() {
-  // Return existing instance if available
-  if (clientInstance) {
-    return clientInstance;
-  }
-
-  // Validate configuration
-  try {
-    clientInstance = createBrowserClient<Database>(
-      supabaseConfig.url,
-      supabaseConfig.anonKey
-    );
-    return clientInstance;
-  } catch (error) {
-    const authError = error && typeof error === 'object' && 'status' in error 
-      ? error as import('@supabase/supabase-js').AuthError 
-      : undefined;
-    throw new AuthenticationError(
-      'Failed to create Supabase browser client',
-      undefined,
-      authError
+  if (process.env.NODE_ENV !== 'production') {
+    console.warn(
+      'getBrowserClient() is deprecated. Use createClient() from "@/lib/supabase/client" instead.'
     );
   }
+  return createSupabaseClient();
 }
 
 /**
@@ -169,10 +151,17 @@ export function ensureAuthState(
 }
 
 /**
+ * @deprecated Use `resetClient` from '@/lib/supabase/client' instead.
  * Reset the client instance (useful for testing or re-authentication)
  * @internal
  */
 export function resetBrowserClient() {
-  clientInstance = null;
+  if (process.env.NODE_ENV !== 'production') {
+    console.warn(
+      'resetBrowserClient() is deprecated. Use resetClient() from "@/lib/supabase/client" instead.'
+    );
+  }
+  const { resetClient } = require('../client');
+  resetClient();
 }
 

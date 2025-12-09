@@ -7,7 +7,7 @@
  * error handling and business logic.
  */
 
-import * as authServerService from '@/lib/supabase/auth/services/authServerService';
+import * as authServerService from '@/lib/supabase/server/services/authService';
 import type { OAuthProvider } from '@/lib/supabase/auth/types';
 
 /**

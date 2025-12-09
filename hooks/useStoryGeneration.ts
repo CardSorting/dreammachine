@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { AppState, Story } from '../types';
 import { generateStoryStructure, generateStoryStructureFromAudio } from '../services/geminiService';
 import { saveAudio } from '../services/storageService';
-import { saveStory } from '../services/storyService';
+import { saveStory } from '@/lib/supabase/client/services/storyService';
 import { useAuth } from './useAuth';
 import { enqueueStoryGenerationTextAction, enqueueStoryGenerationAudioAction } from '../app/actions/queue';
 import type { JobStatusResponse } from '../lib/queues/types';

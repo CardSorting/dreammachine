@@ -10,10 +10,11 @@ The authentication module is organized into several layers:
 
 ```
 lib/supabase/auth/
-├── services/          # Business logic layer
+├── services/          # Business logic layer (legacy - use client/server/services)
 │   ├── authService.ts           # Client-side auth operations
-│   ├── authServerService.ts     # Server-side auth operations
-│   └── profileService.ts        # Profile management
+│   ├── authServerService.ts     # Server-side auth operations (moved to server/services)
+│   ├── profileService.ts        # Profile management (moved to client/services)
+│   └── profileServiceServer.ts  # Server profile management (moved to server/services)
 ├── hooks/             # React hooks for auth state and actions
 │   ├── useAuthState.ts          # Auth state management hook
 │   └── useAuthActions.ts        # Auth actions hook
@@ -27,6 +28,10 @@ lib/supabase/auth/
 ├── types.ts           # Type definitions
 └── index.ts           # Centralized exports
 ```
+
+**Note**: Services have been reorganized. Use:
+- Client-side: `@/lib/supabase/client/services` for story and profile services
+- Server-side: `@/lib/supabase/server/services` for story, profile, and auth services
 
 ## Services Layer
 
@@ -56,34 +61,43 @@ if (data?.url) {
 const { error } = await resetPassword('user@example.com');
 ```
 
-### Server-Side Service (`authServerService.ts`)
+### Server-Side Service
 
 Provides server-side authentication operations for Server Actions and Route Handlers:
 
 ```typescript
-import * as authServerService from '@/lib/supabase/auth/services/authServerService';
+import * as authService from '@/lib/supabase/server/services/authService';
 
 // In Server Action
 export async function myServerAction() {
-  const { data, error } = await authServerService.signIn(email, password);
+  const { data, error } = await authService.signIn(email, password);
   // ...
 }
 ```
 
-### Profile Service (`profileService.ts`)
+**Note**: The server auth service has been moved to `@/lib/supabase/server/services/authService`.
+
+### Profile Service
 
 Manages user profiles for both client and server contexts:
 
+**Client-side:**
 ```typescript
-import { getCurrentProfile, updateProfile } from '@/lib/supabase/auth/services/profileService';
+'use client';
 
-// Client-side
+import { getCurrentProfile, updateProfile } from '@/lib/supabase/client/services/profileService';
+
 const profile = await getCurrentProfile();
+```
 
-// Server-side
-import { getCurrentProfileServer, updateProfileServer } from '@/lib/supabase/auth/services/profileService';
+**Server-side:**
+```typescript
+import { getCurrentProfileServer, updateProfileServer } from '@/lib/supabase/server/services/profileService';
+
 const profile = await getCurrentProfileServer();
 ```
+
+**Note**: Profile services have been moved to `@/lib/supabase/client/services/profileService` and `@/lib/supabase/server/services/profileService`.
 
 ## Hooks Layer
 
@@ -198,7 +212,7 @@ Server Actions use the server-side service:
 
 ```typescript
 // app/actions/auth.ts
-import * as authServerService from '@/lib/supabase/auth/services/authServerService';
+import * as authService from '@/lib/supabase/server/services/authService';
 
 export async function signIn(email: string, password: string) {
   return authServerService.signIn(email, password);

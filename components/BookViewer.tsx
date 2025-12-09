@@ -11,7 +11,7 @@ import { AsyncPageIllustration } from './AsyncPageIllustration';
 import { ErrorBoundary } from './ErrorBoundary';
 import { formatTime } from '../utils/timeUtils';
 import { useAuth } from '../hooks/useAuth';
-import { saveStory } from '../services/storyService';
+import { saveStory } from '@/lib/supabase/client/services/storyService';
 
 interface BookViewerProps {
   story: Story;
