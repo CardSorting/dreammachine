@@ -1,16 +1,17 @@
 import type { JobsOptions } from 'bullmq';
-import { retryConfigToJobOptions, type RetryConfig } from '../strategies/retry';
-import { type CleanupPolicy } from '../config';
+import { retryConfigToJobOptions, type RetryConfig } from '../config/retry';
 
 /**
  * Job options builder for creating consistent job configurations
- * Provides a fluent API for building job options
+ * Provides a fluent API for building native BullMQ job options
+ * All methods use native BullMQ types directly
  */
 export class JobOptionsBuilder {
   private options: Partial<JobsOptions> = {};
 
   /**
-   * Set retry configuration
+   * Set retry configuration using RetryConfig helper
+   * Uses native BullMQ retry mechanism
    */
   withRetry(config: RetryConfig): this {
     const retryOptions = retryConfigToJobOptions(config);
@@ -20,10 +21,12 @@ export class JobOptionsBuilder {
   }
 
   /**
-   * Set job timeout in milliseconds
+   * Set retry options directly using BullMQ's native types
+   * This provides direct access to BullMQ's retry mechanism
    */
-  withTimeout(timeout: number): this {
-    (this.options as any).timeout = timeout;
+  withRetryOptions(attempts: number, backoff?: JobsOptions['backoff']): this {
+    this.options.attempts = attempts;
+    this.options.backoff = backoff;
     return this;
   }
 
@@ -44,17 +47,17 @@ export class JobOptionsBuilder {
   }
 
   /**
-   * Set cleanup policy for completed jobs
+   * Set cleanup policy for completed jobs using native BullMQ type
    */
-  withCompletedCleanup(policy: CleanupPolicy): this {
+  withCompletedCleanup(policy: JobsOptions['removeOnComplete']): this {
     this.options.removeOnComplete = policy;
     return this;
   }
 
   /**
-   * Set cleanup policy for failed jobs
+   * Set cleanup policy for failed jobs using native BullMQ type
    */
-  withFailedCleanup(policy: CleanupPolicy): this {
+  withFailedCleanup(policy: JobsOptions['removeOnFail']): this {
     this.options.removeOnFail = policy;
     return this;
   }

@@ -40,16 +40,18 @@ class QueueFactory {
     const config = getQueueConfig(queueName);
     const redisConnection = getRedisConnection();
 
-    // Merge default options with overrides
+    // Merge default options with overrides (native BullMQ JobsOptions)
     const jobOptions: JobsOptions = {
       ...config.defaultJobOptions,
       ...options,
     };
 
-    // Create queue instance
+    // Create queue instance using native BullMQ QueueOptions
     const queue = new Queue<TData, TResult>(queueName, {
       connection: redisConnection,
       defaultJobOptions: jobOptions,
+      // Merge any queue-level options from config
+      ...config.queueOptions,
     });
 
     // Set up event listeners

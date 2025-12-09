@@ -87,16 +87,19 @@ export async function checkQueueHealth(): Promise<QueueHealthCheck> {
         continue;
       }
 
-      const [waiting, active, completed, failed, delayed, isPaused] = await Promise.all([
-        queue.getWaitingCount(),
-        queue.getActiveCount(),
-        queue.getCompletedCount(),
-        queue.getFailedCount(),
-        queue.getDelayedCount(),
+      // Use native BullMQ getJobCounts() for better efficiency
+      const [counts, isPaused] = await Promise.all([
+        queue.getJobCounts(),
         queue.isPaused(),
       ]);
       
       const paused = isPaused ? 1 : 0;
+      
+      const waiting = counts.waiting || 0;
+      const active = counts.active || 0;
+      const completed = counts.completed || 0;
+      const failed = counts.failed || 0;
+      const delayed = counts.delayed || 0;
 
       result.queues.push({
         name: queueName,
@@ -139,12 +142,9 @@ export async function getQueueMetrics(queueName: string): Promise<QueueMetrics |
       return null;
     }
 
-    const [waiting, active, completed, failed, delayed, isPaused] = await Promise.all([
-      queue.getWaitingCount(),
-      queue.getActiveCount(),
-      queue.getCompletedCount(),
-      queue.getFailedCount(),
-      queue.getDelayedCount(),
+    // Use native BullMQ getJobCounts() for better efficiency
+    const [counts, isPaused] = await Promise.all([
+      queue.getJobCounts(),
       queue.isPaused(),
     ]);
     
@@ -152,11 +152,11 @@ export async function getQueueMetrics(queueName: string): Promise<QueueMetrics |
 
     return {
       queueName,
-      waiting,
-      active,
-      completed,
-      failed,
-      delayed,
+      waiting: counts.waiting || 0,
+      active: counts.active || 0,
+      completed: counts.completed || 0,
+      failed: counts.failed || 0,
+      delayed: counts.delayed || 0,
       paused,
       timestamp: Date.now(),
     };
@@ -186,8 +186,8 @@ export async function getWorkerMetrics(workerName: string): Promise<WorkerMetric
 
     return {
       workerName,
-      active: isRunning ? config.concurrency : 0,
-      concurrency: config.concurrency,
+      active: isRunning ? (config.concurrency ?? 0) : 0,
+      concurrency: config.concurrency ?? 0,
       timestamp: Date.now(),
     };
   } catch (error) {
@@ -214,18 +214,21 @@ export async function getDetailedQueueStats(queueName: string = 'story-generatio
       throw new Error(`Queue not found: ${queueName}`);
     }
 
-    const [waiting, active, completed, failed, delayed, isPaused] = await Promise.all([
-      queue.getWaitingCount(),
-      queue.getActiveCount(),
-      queue.getCompletedCount(),
-      queue.getFailedCount(),
-      queue.getDelayedCount(),
+    // Use native BullMQ getJobCounts() for better efficiency
+    const [counts, isPaused] = await Promise.all([
+      queue.getJobCounts(),
       queue.isPaused(),
     ]);
     
     const paused = isPaused ? 1 : 0;
+    
+    const waiting = counts.waiting || 0;
+    const active = counts.active || 0;
+    const completed = counts.completed || 0;
+    const failed = counts.failed || 0;
+    const delayed = counts.delayed || 0;
 
-    // Get additional job details
+    // Get additional job details using native BullMQ method
     const jobs = await queue.getJobs(['waiting', 'active'], 0, 100);
 
     return {

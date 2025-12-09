@@ -22,7 +22,7 @@ export async function enqueueStoryGeneration(
   const fullJobData: StoryGenerationJobData = {
     ...jobData,
     jobId,
-  };
+  } as StoryGenerationJobData;
 
   // Build job options with custom job ID
   const jobOptions = buildJobOptions()
@@ -49,16 +49,28 @@ export async function getJobStatus(jobId: string): Promise<JobStatusResponse | n
     return null;
   }
 
-  const state = await job.getState();
+  const rawState = await job.getState();
   const progress = job.progress as any;
-  const result = (await job.finished().catch(() => null)) as StoryGenerationJobResult | null;
+  
+  // Get result from returnvalue if job is completed
+  const result: StoryGenerationJobResult | undefined = 
+    rawState === 'completed' && job.returnvalue 
+      ? (job.returnvalue as StoryGenerationJobResult)
+      : undefined;
+  
   const failedReason = job.failedReason || undefined;
+
+  // Map BullMQ states to our JobStatusResponse state type
+  // "prioritized" maps to "waiting" as it's essentially a waiting job with priority
+  const state: JobStatusResponse['state'] = 
+    rawState === 'prioritized' ? 'waiting' : 
+    (rawState as JobStatusResponse['state']) || 'waiting';
 
   return {
     id: job.id!,
     state,
     progress,
-    result: result || undefined,
+    result,
     error: failedReason,
     createdAt: job.timestamp,
     processedAt: job.processedOn || undefined,
@@ -67,7 +79,7 @@ export async function getJobStatus(jobId: string): Promise<JobStatusResponse | n
 }
 
 /**
- * Cancel a job
+ * Cancel a job using native BullMQ methods
  * 
  * @param jobId - Job ID to cancel
  * @returns Success status
@@ -82,10 +94,14 @@ export async function cancelJob(jobId: string): Promise<{ success: boolean; erro
     }
 
     const state = await job.getState();
+    
+    // Use native BullMQ state handling
     if (state === 'completed' || state === 'failed') {
       return { success: false, error: `Job already ${state}` };
     }
 
+    // For active jobs, use native remove() method
+    // BullMQ will handle state transitions automatically
     await job.remove();
     return { success: true };
   } catch (error) {
@@ -97,7 +113,8 @@ export async function cancelJob(jobId: string): Promise<{ success: boolean; erro
 }
 
 /**
- * Get queue statistics
+ * Get queue statistics using native BullMQ getJobCounts()
+ * More efficient than individual count methods
  * 
  * @returns Queue statistics
  */
@@ -110,47 +127,44 @@ export async function getQueueStats(): Promise<{
   paused: number;
 }> {
   const queue = getStoryQueue();
-  const [waiting, active, completed, failed, delayed, isPaused] = await Promise.all([
-    queue.getWaitingCount(),
-    queue.getActiveCount(),
-    queue.getCompletedCount(),
-    queue.getFailedCount(),
-    queue.getDelayedCount(),
+  
+  // Use native BullMQ getJobCounts() for better efficiency
+  const [counts, isPaused] = await Promise.all([
+    queue.getJobCounts(),
     queue.isPaused(),
   ]);
   
   const paused = isPaused ? 1 : 0;
 
   return {
-    waiting,
-    active,
-    completed,
-    failed,
-    delayed,
+    waiting: counts.waiting || 0,
+    active: counts.active || 0,
+    completed: counts.completed || 0,
+    failed: counts.failed || 0,
+    delayed: counts.delayed || 0,
     paused,
   };
 }
 
 /**
- * Clean old jobs from the queue
+ * Clean old jobs from the queue using native BullMQ clean() method
+ * More efficient than manually iterating and removing jobs
  * 
- * @param maxAge - Maximum age in seconds for completed jobs to keep
+ * @param maxAge - Maximum age in milliseconds for completed jobs to keep
+ * @param limit - Maximum number of jobs to clean per call (default: 1000)
  * @returns Number of jobs removed
  */
-export async function cleanOldJobs(maxAge: number = 24 * 60 * 60): Promise<number> {
+export async function cleanOldJobs(
+  maxAge: number = 24 * 60 * 60 * 1000, // Default: 24 hours in milliseconds
+  limit: number = 1000
+): Promise<number> {
   const queue = getStoryQueue();
-  const jobs = await queue.getJobs(['completed', 'failed'], 0, 1000);
+  
+  // Use native BullMQ clean() method for efficient bulk cleanup
+  const [completed, failed] = await Promise.all([
+    queue.clean(maxAge, limit, 'completed'),
+    queue.clean(maxAge, limit, 'failed'),
+  ]);
 
-  let removed = 0;
-  const cutoffTime = Date.now() - maxAge * 1000;
-
-  for (const job of jobs) {
-    const finishedOn = job.finishedOn || job.timestamp;
-    if (finishedOn && finishedOn < cutoffTime) {
-      await job.remove();
-      removed++;
-    }
-  }
-
-  return removed;
+  return completed.length + failed.length;
 }

@@ -1,136 +1,75 @@
-import type { JobsOptions, WorkerOptions } from 'bullmq';
-import { RetryStrategies, retryConfigToJobOptions, type RetryConfig } from './strategies/retry';
+import type { JobsOptions, WorkerOptions, QueueOptions } from 'bullmq';
+import { RetryConfigs, retryConfigToJobOptions } from './config/retry';
 import { redisConfig } from '../redis/config';
 
 /**
- * Cleanup policy configuration
- */
-export interface CleanupPolicy {
-  /**
-   * Maximum age in seconds for completed jobs to keep
-   */
-  age?: number;
-  /**
-   * Maximum number of completed jobs to keep
-   */
-  count?: number;
-}
-
-/**
- * Default cleanup policies
+ * Native BullMQ cleanup policy helpers
+ * Uses BullMQ's native removeOnComplete and removeOnFail types directly
  */
 export const CleanupPolicies = {
   /**
    * Keep completed jobs for 24 hours, max 1000 jobs
    */
-  default: (): CleanupPolicy => ({
-    age: 24 * 60 * 60, // 24 hours
+  default: (): JobsOptions['removeOnComplete'] => ({
+    age: 24 * 60 * 60, // 24 hours in seconds
     count: 1000,
   }),
 
   /**
    * Aggressive cleanup: 1 hour, max 100 jobs
    */
-  aggressive: (): CleanupPolicy => ({
-    age: 60 * 60, // 1 hour
+  aggressive: (): JobsOptions['removeOnComplete'] => ({
+    age: 60 * 60, // 1 hour in seconds
     count: 100,
   }),
 
   /**
    * Conservative cleanup: 7 days, max 5000 jobs
    */
-  conservative: (): CleanupPolicy => ({
-    age: 7 * 24 * 60 * 60, // 7 days
+  conservative: (): JobsOptions['removeOnComplete'] => ({
+    age: 7 * 24 * 60 * 60, // 7 days in seconds
     count: 5000,
   }),
 
   /**
-   * No cleanup
+   * No cleanup - keep all jobs
    */
-  none: (): CleanupPolicy => ({}),
+  none: (): false => false,
 } as const;
 
 /**
  * Queue configuration interface
+ * Uses native BullMQ QueueOptions directly
  */
 export interface QueueConfig {
+  /**
+   * Native BullMQ queue options
+   */
+  queueOptions?: Partial<QueueOptions>;
+  
   /**
    * Default job options for this queue
    */
   defaultJobOptions: JobsOptions;
-
-  /**
-   * Queue-specific settings
-   */
-  settings?: {
-    /**
-     * Maximum number of stalled jobs to process
-     */
-    maxStalledCount?: number;
-
-    /**
-     * Interval to check for stalled jobs (ms)
-     */
-    stalledInterval?: number;
-  };
 }
 
 /**
- * Worker configuration interface
+ * Worker configuration type
+ * Uses native BullMQ WorkerOptions directly - no custom abstraction needed
  */
-export interface WorkerConfig {
-  /**
-   * Worker concurrency (number of jobs to process simultaneously)
-   */
-  concurrency: number;
-
-  /**
-   * Stalled jobs configuration
-   */
-  stalled?: {
-    /**
-     * Maximum number of times a job can be stalled before failing
-     */
-    maxStalledCount?: number;
-
-    /**
-     * Interval to check for stalled jobs (ms)
-     */
-    stalledInterval?: number;
-  };
-
-  /**
-   * Lock duration (how long a job is locked while processing) in ms
-   */
-  lockDuration?: number;
-
-  /**
-   * Cleanup policies
-   */
-  cleanup?: {
-    completed?: CleanupPolicy;
-    failed?: CleanupPolicy;
-  };
-}
+export type WorkerConfig = Partial<WorkerOptions>;
 
 /**
  * Default job options for story generation queue
+ * Uses native BullMQ JobsOptions directly
  */
 export const defaultStoryJobOptions: JobsOptions = {
-  ...retryConfigToJobOptions(RetryStrategies.default()),
+  ...retryConfigToJobOptions(RetryConfigs.default()),
   
-  // Job timeout (30 minutes for long-running story generation)
-  // Note: timeout is not a standard JobsOptions property, but may be used by custom processors
-  // @ts-ignore - timeout is used by our custom job processing
-  timeout: 30 * 60 * 1000,
+  // Remove completed jobs after 24 hours (native BullMQ cleanup)
+  removeOnComplete: CleanupPolicies.default(),
   
-  // Remove completed jobs after 24 hours
-  removeOnComplete: {
-    age: 24 * 60 * 60, // 24 hours in seconds
-    count: 1000, // Keep last 1000 completed jobs
-  },
-  
-  // Remove failed jobs after 7 days
+  // Remove failed jobs after 7 days (native BullMQ cleanup)
   removeOnFail: {
     age: 7 * 24 * 60 * 60, // 7 days in seconds
   },
@@ -138,41 +77,43 @@ export const defaultStoryJobOptions: JobsOptions = {
 
 /**
  * Default worker configuration for story generation
+ * Uses native BullMQ WorkerOptions directly
  */
-export const defaultStoryWorkerConfig: WorkerConfig = {
+export const defaultStoryWorkerConfig: Partial<WorkerOptions> = {
   concurrency: redisConfig.workerConcurrency,
   
-  stalled: {
-    maxStalledCount: 2,
-    stalledInterval: 30 * 1000, // Check for stalled jobs every 30 seconds
-  },
+  // Native BullMQ stalled job handling
+  maxStalledCount: 2,
+  stalledInterval: 30 * 1000, // Check for stalled jobs every 30 seconds
   
   // Lock duration (how long a job is locked while processing)
-  lockDuration: 30 * 60 * 1000, // 30 minutes (matches job timeout)
+  // This should be longer than the expected job processing time
+  lockDuration: 30 * 60 * 1000, // 30 minutes
   
-  cleanup: {
-    completed: CleanupPolicies.default(),
-    failed: CleanupPolicies.conservative(),
-  },
+  // Native BullMQ cleanup options
+  // Note: Job timeout is handled at the job level via JobsOptions or in the processor
+  // Note: WorkerOptions.removeOnComplete accepts same type as JobsOptions
+  removeOnComplete: CleanupPolicies.default() as WorkerOptions['removeOnComplete'],
+  removeOnFail: {
+    age: 7 * 24 * 60 * 60, // 7 days in seconds
+  } as WorkerOptions['removeOnFail'],
 };
 
 /**
  * Queue configuration registry
- * Maps queue names to their configurations
+ * Maps queue names to their configurations using native BullMQ types
  */
 export const queueConfigs: Record<string, QueueConfig> = {
   'story-generation': {
     defaultJobOptions: defaultStoryJobOptions,
-    settings: {
-      maxStalledCount: 2,
-      stalledInterval: 30 * 1000,
-    },
+    // Queue-level settings can be added here if needed
+    // Most settings are handled at the Worker level in BullMQ
   },
 };
 
 /**
  * Worker configuration registry
- * Maps queue names to their worker configurations
+ * Maps queue names to their worker configurations using native BullMQ WorkerOptions
  */
 export const workerConfigs: Record<string, WorkerConfig> = {
   'story-generation': defaultStoryWorkerConfig,
@@ -180,11 +121,12 @@ export const workerConfigs: Record<string, WorkerConfig> = {
 
 /**
  * Get queue configuration by name
+ * Returns native BullMQ configuration
  */
 export function getQueueConfig(queueName: string): QueueConfig {
   return queueConfigs[queueName] ?? {
     defaultJobOptions: {
-      ...retryConfigToJobOptions(RetryStrategies.default()),
+      ...retryConfigToJobOptions(RetryConfigs.default()),
       removeOnComplete: CleanupPolicies.default(),
       removeOnFail: CleanupPolicies.conservative(),
     },
@@ -193,31 +135,29 @@ export function getQueueConfig(queueName: string): QueueConfig {
 
 /**
  * Get worker configuration by name
+ * Returns native BullMQ WorkerOptions directly
  */
 export function getWorkerConfig(queueName: string): WorkerConfig {
   return workerConfigs[queueName] ?? {
     concurrency: redisConfig.workerConcurrency,
-    stalled: {
-      maxStalledCount: 2,
-      stalledInterval: 30 * 1000,
-    },
+    maxStalledCount: 2,
+    stalledInterval: 30 * 1000,
+    jobTimeout: 30 * 60 * 1000, // 30 minutes default
+    removeOnComplete: CleanupPolicies.default(),
+    removeOnFail: CleanupPolicies.conservative(),
   };
 }
 
 /**
  * Convert worker config to BullMQ WorkerOptions
+ * Since config is already WorkerOptions, this is now a simple pass-through
+ * Kept for backward compatibility but config can be used directly
  */
 export function workerConfigToOptions(
   config: WorkerConfig,
-  queueName: string
+  _queueName?: string
 ): Partial<WorkerOptions> {
-  return {
-    concurrency: config.concurrency,
-    maxStalledCount: config.stalled?.maxStalledCount ?? 2,
-    stalledInterval: config.stalled?.stalledInterval ?? 30 * 1000,
-    lockDuration: config.lockDuration,
-    removeOnComplete: config.cleanup?.completed,
-    removeOnFail: config.cleanup?.failed,
-  };
+  // Config is already WorkerOptions, return as-is
+  return config;
 }
 
