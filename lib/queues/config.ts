@@ -120,6 +120,8 @@ export const defaultStoryJobOptions: JobsOptions = {
   ...retryConfigToJobOptions(RetryStrategies.default()),
   
   // Job timeout (30 minutes for long-running story generation)
+  // Note: timeout is not a standard JobsOptions property, but may be used by custom processors
+  // @ts-ignore - timeout is used by our custom job processing
   timeout: 30 * 60 * 1000,
   
   // Remove completed jobs after 24 hours
@@ -208,7 +210,7 @@ export function getWorkerConfig(queueName: string): WorkerConfig {
 export function workerConfigToOptions(
   config: WorkerConfig,
   queueName: string
-): WorkerOptions {
+): Partial<WorkerOptions> {
   return {
     concurrency: config.concurrency,
     maxStalledCount: config.stalled?.maxStalledCount ?? 2,

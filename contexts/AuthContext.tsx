@@ -83,7 +83,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (error) {
         console.error('Error loading profile:', error);
-        setError(error as AuthError);
+        // Don't set auth error for database query errors
       } else {
         setProfile(data);
       }

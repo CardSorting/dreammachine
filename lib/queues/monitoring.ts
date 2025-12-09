@@ -87,14 +87,16 @@ export async function checkQueueHealth(): Promise<QueueHealthCheck> {
         continue;
       }
 
-      const [waiting, active, completed, failed, delayed, paused] = await Promise.all([
+      const [waiting, active, completed, failed, delayed, isPaused] = await Promise.all([
         queue.getWaitingCount(),
         queue.getActiveCount(),
         queue.getCompletedCount(),
         queue.getFailedCount(),
         queue.getDelayedCount(),
-        queue.getPausedCount(),
+        queue.isPaused(),
       ]);
+      
+      const paused = isPaused ? 1 : 0;
 
       result.queues.push({
         name: queueName,
@@ -137,14 +139,16 @@ export async function getQueueMetrics(queueName: string): Promise<QueueMetrics |
       return null;
     }
 
-    const [waiting, active, completed, failed, delayed, paused] = await Promise.all([
+    const [waiting, active, completed, failed, delayed, isPaused] = await Promise.all([
       queue.getWaitingCount(),
       queue.getActiveCount(),
       queue.getCompletedCount(),
       queue.getFailedCount(),
       queue.getDelayedCount(),
-      queue.getPausedCount(),
+      queue.isPaused(),
     ]);
+    
+    const paused = isPaused ? 1 : 0;
 
     return {
       queueName,
@@ -210,14 +214,16 @@ export async function getDetailedQueueStats(queueName: string = 'story-generatio
       throw new Error(`Queue not found: ${queueName}`);
     }
 
-    const [waiting, active, completed, failed, delayed, paused] = await Promise.all([
+    const [waiting, active, completed, failed, delayed, isPaused] = await Promise.all([
       queue.getWaitingCount(),
       queue.getActiveCount(),
       queue.getCompletedCount(),
       queue.getFailedCount(),
       queue.getDelayedCount(),
-      queue.getPausedCount(),
+      queue.isPaused(),
     ]);
+    
+    const paused = isPaused ? 1 : 0;
 
     // Get additional job details
     const jobs = await queue.getJobs(['waiting', 'active'], 0, 100);

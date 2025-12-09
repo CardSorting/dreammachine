@@ -1,7 +1,5 @@
 import { createClient } from '../lib/supabase/client';
 import type { Story, StoryPage } from '../types';
-import { uploadAudio, uploadImage, deleteAudio } from '../lib/supabase/storage';
-import { saveAudio, getAudio } from './storageService';
 
 /**
  * Save a story to Supabase database and storage
@@ -55,19 +53,8 @@ export async function saveStory(story: Story, userId: string): Promise<string> {
     storyId = data.id;
   }
 
-  // Upload audio if present
-  if (story.audioId) {
-    try {
-      const audioBlob = await getAudio(story.audioId);
-      if (audioBlob) {
-        const audioFile = new File([audioBlob], 'audio.mp3', { type: audioBlob.type });
-        await uploadAudio(audioFile, storyId, userId);
-      }
-    } catch (error) {
-      console.error('Error uploading audio:', error);
-      // Continue without audio
-    }
-  }
+  // Note: Audio upload should be handled via server actions
+  // Storage uploads require server-side Supabase client
 
   // Insert story pages
   const pagesData = story.pages.map((page, index) => ({
@@ -88,24 +75,9 @@ export async function saveStory(story: Story, userId: string): Promise<string> {
     throw new Error(`Failed to save story pages: ${pagesError.message}`);
   }
 
-  // Upload images if present
-  for (const page of story.pages) {
-    if (page.imageData && !page.imageData.startsWith('http')) {
-      try {
-        const pageId = pagesData[story.pages.indexOf(page)]?.id || `page-${page.pageNumber}`;
-        const imageUrl = await uploadImage(page.imageData, storyId, pageId, userId);
-        // Update page with image URL
-        await supabase
-          .from('story_pages')
-          .update({ image_data: imageUrl })
-          .eq('story_id', storyId)
-          .eq('page_number', page.pageNumber || story.pages.indexOf(page) + 1);
-      } catch (error) {
-        console.error('Error uploading image:', error);
-        // Continue without image
-      }
-    }
-  }
+  // Note: Image upload should be handled via server actions
+  // Storage uploads require server-side Supabase client
+  // Images are stored as base64 in image_data field for now
 
   return storyId;
 }
@@ -295,12 +267,8 @@ export async function deleteStory(storyId: string): Promise<void> {
     throw new Error('User not authenticated');
   }
 
-  // Delete audio from storage
-  try {
-    await deleteAudio(storyId, user.id);
-  } catch (error) {
-    console.error('Error deleting audio:', error);
-  }
+  // Note: Audio deletion should be handled via server actions
+  // Storage operations require server-side Supabase client
 
   // Delete story (cascade will delete pages)
   const { error } = await supabase

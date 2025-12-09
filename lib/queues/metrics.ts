@@ -144,14 +144,16 @@ export class ConsoleMetricsCollector implements MetricsCollector {
         return null;
       }
 
-      const [waiting, active, completed, failed, delayed, paused] = await Promise.all([
+      const [waiting, active, completed, failed, delayed, isPaused] = await Promise.all([
         queue.getWaitingCount(),
         queue.getActiveCount(),
         queue.getCompletedCount(),
         queue.getFailedCount(),
         queue.getDelayedCount(),
-        queue.getPausedCount(),
+        queue.isPaused(),
       ]);
+      
+      const paused = isPaused ? 1 : 0;
 
       return {
         queueName,

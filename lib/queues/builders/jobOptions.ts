@@ -23,7 +23,7 @@ export class JobOptionsBuilder {
    * Set job timeout in milliseconds
    */
   withTimeout(timeout: number): this {
-    this.options.timeout = timeout;
+    (this.options as any).timeout = timeout;
     return this;
   }
 

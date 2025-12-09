@@ -6,7 +6,8 @@ import type {
   StoryGenerationJobProgress,
 } from '../types';
 import type { Story } from '@/types';
-import { saveStory } from '@/services/storyService';
+import { createClient } from '@/lib/supabase/server';
+import { uploadImage } from '@/services/storage/storyStorage';
 
 // --- CONSTANTS & CONFIGURATION ---
 
@@ -261,7 +262,71 @@ export async function processStoryGenerationJob(
 
     let storyId: string | undefined;
     try {
-      storyId = await saveStory(generatedStory, userId);
+      const supabase = await createClient();
+      
+      // Prepare story data
+      const storyData = {
+        user_id: userId,
+        title: generatedStory.title,
+        style_id: generatedStory.styleId || null,
+        audio_id: generatedStory.audioId || null,
+      };
+
+      // Create new story
+      const { data: storyRecord, error: storyError } = await supabase
+        .from('stories')
+        .insert(storyData)
+        .select()
+        .single();
+
+      if (storyError) {
+        throw new Error(`Failed to create story: ${storyError.message}`);
+      }
+
+      storyId = storyRecord.id;
+
+      if (!storyId) {
+        throw new Error('Failed to get story ID after creation');
+      }
+
+      // Insert story pages
+      const pagesData = generatedStory.pages.map((page, index) => ({
+        story_id: storyId!,
+        page_number: page.pageNumber || index + 1,
+        slide_title: page.slideTitle || null,
+        narration: page.narration,
+        image_prompt: page.imagePrompt,
+        image_data: page.imageData || null,
+        start_time: page.startTime || null,
+      }));
+
+      const { error: pagesError } = await supabase
+        .from('story_pages')
+        .insert(pagesData);
+
+      if (pagesError) {
+        throw new Error(`Failed to save story pages: ${pagesError.message}`);
+      }
+
+      // Upload images if present (base64 images that aren't already URLs)
+      for (const page of generatedStory.pages) {
+        if (page.imageData && !page.imageData.startsWith('http')) {
+          try {
+            const pageId = `page-${page.pageNumber || generatedStory.pages.indexOf(page) + 1}`;
+            const imageUrl = await uploadImage(page.imageData, storyId, pageId, userId);
+            // Update page with image URL
+            await supabase
+              .from('story_pages')
+              .update({ image_data: imageUrl })
+              .eq('story_id', storyId)
+              .eq('page_number', page.pageNumber || generatedStory.pages.indexOf(page) + 1);
+          } catch (error) {
+            console.error('Error uploading image:', error);
+            // Continue without image - non-critical
+          }
+        }
+      }
+
       generatedStory.id = storyId;
     } catch (error) {
       console.error('Failed to save story:', error);

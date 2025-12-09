@@ -104,29 +104,19 @@ class QueueFactory {
       console.error(`❌ Queue error [${queueName}]:`, error);
     });
 
+    // Note: Some events like 'active' and 'stalled' are on Worker, not Queue
+    // These are handled in workerFactory.ts
     queue.on('waiting', (job) => {
-      console.log(`⏳ Job waiting [${queueName}]:`, job.id);
-    });
-
-    queue.on('active', (job) => {
-      console.log(`🔄 Job active [${queueName}]:`, job.id);
-    });
-
-    queue.on('stalled', (job) => {
-      console.warn(`⚠️ Job stalled [${queueName}]:`, job.id);
+      console.log(`⏳ Job waiting [${queueName}]:`, typeof job === 'string' ? job : job.id);
     });
 
     queue.on('progress', (job, progress) => {
-      console.log(`📊 Job progress [${queueName}]:`, job.id, progress);
+      const jobId = typeof job === 'string' ? job : (job as any).id;
+      console.log(`📊 Job progress [${queueName}]:`, jobId, progress);
     });
 
-    queue.on('completed', (job) => {
-      console.log(`✅ Job completed [${queueName}]:`, job.id);
-    });
-
-    queue.on('failed', (job, err) => {
-      console.error(`❌ Job failed [${queueName}]:`, job?.id, err);
-    });
+    // Note: 'completed' and 'failed' events are emitted by Worker, not Queue
+    // These are handled in workerFactory.ts
 
     queue.on('paused', () => {
       console.log(`⏸️ Queue paused [${queueName}]`);

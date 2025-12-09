@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import type { Story } from '@/types';
 import { revalidatePath } from 'next/cache';
+import { uploadImage } from '@/services/storage/storyStorage';
 
 export async function saveStoryAction(story: Story): Promise<{ id: string | null; error: string | null }> {
   const supabase = await createClient();
@@ -76,6 +77,25 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
 
     if (pagesError) {
       return { id: null, error: `Failed to save story pages: ${pagesError.message}` };
+    }
+
+    // Upload images if present (base64 images that aren't already URLs)
+    for (const page of story.pages) {
+      if (page.imageData && !page.imageData.startsWith('http')) {
+        try {
+          const pageId = `page-${page.pageNumber || story.pages.indexOf(page) + 1}`;
+          const imageUrl = await uploadImage(page.imageData, storyId, pageId, user.id);
+          // Update page with image URL
+          await supabase
+            .from('story_pages')
+            .update({ image_data: imageUrl })
+            .eq('story_id', storyId)
+            .eq('page_number', page.pageNumber || story.pages.indexOf(page) + 1);
+        } catch (error) {
+          console.error('Error uploading image:', error);
+          // Continue without image - non-critical
+        }
+      }
     }
 
     revalidatePath('/stories');
