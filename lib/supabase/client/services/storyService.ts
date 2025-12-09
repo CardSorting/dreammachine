@@ -2,7 +2,8 @@
 
 import { createClient } from '../../client';
 import { getClientUser } from '../../auth/client';
-import type { Story, StoryPage } from '@/types';
+import { convertStoryRowToStory } from '../../shared/converters';
+import type { Story } from '@/types';
 
 /**
  * Client-side story service (read-only)
@@ -51,22 +52,7 @@ export async function getUserStories(): Promise<Story[]> {
         return null;
       }
 
-      const storyPages: StoryPage[] = (pages || []).map((page) => ({
-        pageNumber: page.page_number,
-        slideTitle: page.slide_title || undefined,
-        narration: page.narration,
-        imagePrompt: page.image_prompt,
-        imageData: page.image_data || undefined,
-        startTime: page.start_time || undefined,
-      }));
-
-      return {
-        id: story.id,
-        title: story.title,
-        pages: storyPages,
-        styleId: story.style_id || undefined,
-        audioId: story.audio_id || undefined,
-      } as Story;
+      return convertStoryRowToStory(story, pages || []);
     })
   );
 
@@ -112,22 +98,7 @@ export async function getStoryById(storyId: string): Promise<Story | null> {
     throw new Error(`Failed to fetch story pages: ${pagesError.message}`);
   }
 
-  const storyPages: StoryPage[] = (pages || []).map((page) => ({
-    pageNumber: page.page_number,
-    slideTitle: page.slide_title || undefined,
-    narration: page.narration,
-    imagePrompt: page.image_prompt,
-    imageData: page.image_data || undefined,
-    startTime: page.start_time || undefined,
-  }));
-
-  return {
-    id: story.id,
-    title: story.title,
-    pages: storyPages,
-    styleId: story.style_id || undefined,
-    audioId: story.audio_id || undefined,
-  };
+  return convertStoryRowToStory(story, pages || []);
 }
 
 

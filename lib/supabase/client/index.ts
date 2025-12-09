@@ -29,17 +29,12 @@ export {
 // Note: Mutation operations must use server actions from @/app/actions
 export * from './services';
 
-// Queries (lower level - use services when possible)
+// Queries (read-only - lower level - use services when possible)
 // Note: Some function names may conflict with services. Use explicit imports if needed.
-// WARNING: Mutation queries should not be used directly - use server actions instead.
+// WARNING: Only read operations are exported. All mutations must use server actions.
 export {
   getStories as getStoriesQuery,
   getStoryById as getStoryByIdQuery,
-  createStory as createStoryQuery,
-  updateStory as updateStoryQuery,
-  deleteStory as deleteStoryQuery,
-  createStoryPages,
-  updateStoryPages,
 } from './queries/stories';
 
 export {

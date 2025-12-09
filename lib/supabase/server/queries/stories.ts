@@ -7,15 +7,16 @@
 
 import { createClient } from '../../server';
 import { requireServerUserId } from '../../auth/server';
-import type { Database } from '../../types';
 import { DatabaseError, NotFoundError, handleDatabaseError } from '../../errors';
-import type { SupabaseClient } from '@supabase/supabase-js';
-
-type Story = Database['public']['Tables']['stories']['Row'];
-type StoryInsert = Database['public']['Tables']['stories']['Insert'];
-type StoryUpdate = Database['public']['Tables']['stories']['Update'];
-type StoryPage = Database['public']['Tables']['story_pages']['Row'];
-type StoryPageInsert = Database['public']['Tables']['story_pages']['Insert'];
+import type {
+  StoryRow,
+  StoryInsert,
+  StoryUpdate,
+  StoryPageRow,
+  StoryPageInsert,
+  StoryQueryOptions,
+  StoryWithPagesResult,
+} from '../../shared/types';
 
 /**
  * Get all stories for the authenticated user
@@ -33,12 +34,7 @@ type StoryPageInsert = Database['public']['Tables']['story_pages']['Insert'];
  * const stories = await getStories({ limit: 10, offset: 0 });
  * ```
  */
-export async function getStories(options: {
-  limit?: number;
-  offset?: number;
-  orderBy?: keyof Story;
-  orderDirection?: 'asc' | 'desc';
-} = {}) {
+export async function getStories(options: StoryQueryOptions = {}): Promise<StoryRow[]> {
   const supabase = await createClient();
   const userId = await requireServerUserId();
 
@@ -77,10 +73,7 @@ export async function getStories(options: {
  * const story = await getStoryById(storyId);
  * ```
  */
-export async function getStoryById(storyId: string): Promise<{
-  story: Story;
-  pages: StoryPage[];
-} | null> {
+export async function getStoryById(storyId: string): Promise<StoryWithPagesResult | null> {
   const supabase = await createClient();
   const userId = await requireServerUserId();
 
@@ -137,7 +130,7 @@ export async function getStoryById(storyId: string): Promise<{
  */
 export async function createStory(
   storyData: Omit<StoryInsert, 'user_id' | 'created_at' | 'updated_at'>
-): Promise<Story> {
+): Promise<StoryRow> {
   const supabase = await createClient();
   const userId = await requireServerUserId();
 
@@ -178,7 +171,7 @@ export async function createStory(
 export async function updateStory(
   storyId: string,
   updates: StoryUpdate
-): Promise<Story> {
+): Promise<StoryRow> {
   const supabase = await createClient();
   const userId = await requireServerUserId();
 
@@ -246,7 +239,7 @@ export async function deleteStory(storyId: string): Promise<void> {
 export async function createStoryPages(
   storyId: string,
   pages: Omit<StoryPageInsert, 'story_id' | 'created_at'>[]
-): Promise<StoryPage[]> {
+): Promise<StoryPageRow[]> {
   const supabase = await createClient();
   const userId = await requireServerUserId();
 
@@ -292,7 +285,7 @@ export async function createStoryPages(
 export async function updateStoryPages(
   storyId: string,
   pages: Omit<StoryPageInsert, 'story_id' | 'created_at'>[]
-): Promise<StoryPage[]> {
+): Promise<StoryPageRow[]> {
   const supabase = await createClient();
   const userId = await requireServerUserId();
 

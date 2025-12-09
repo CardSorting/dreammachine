@@ -7,33 +7,9 @@
  */
 
 import * as storyQueries from '../queries/stories';
-import type { Database } from '../../types';
+import { convertStoryRowToStory, convertStoryPageToInsert, convertStoryToInsert } from '../shared/converters';
 import type { Story, StoryPage } from '@/types';
-
-type StoryRow = Database['public']['Tables']['stories']['Row'];
-type StoryPageRow = Database['public']['Tables']['story_pages']['Row'];
-
-/**
- * Convert database story row to application Story type
- */
-function convertStoryRowToStory(story: StoryRow, pages: StoryPageRow[]): Story {
-  const storyPages: StoryPage[] = pages.map((page) => ({
-    pageNumber: page.page_number,
-    slideTitle: page.slide_title || undefined,
-    narration: page.narration,
-    imagePrompt: page.image_prompt,
-    imageData: page.image_data || undefined,
-    startTime: page.start_time || undefined,
-  }));
-
-  return {
-    id: story.id,
-    title: story.title,
-    pages: storyPages,
-    styleId: story.style_id || undefined,
-    audioId: story.audio_id || undefined,
-  };
-}
+import type { StoryQueryOptions } from '../shared/types';
 
 /**
  * Get all stories for the authenticated user
@@ -41,12 +17,7 @@ function convertStoryRowToStory(story: StoryRow, pages: StoryPageRow[]): Story {
  * @param options - Query options
  * @returns Array of stories
  */
-export async function getUserStories(options: {
-  limit?: number;
-  offset?: number;
-  orderBy?: keyof StoryRow;
-  orderDirection?: 'asc' | 'desc';
-} = {}): Promise<Story[]> {
+export async function getUserStories(options: StoryQueryOptions = {}): Promise<Story[]> {
   const stories = await storyQueries.getStories(options);
   
   // Fetch pages for each story
@@ -89,21 +60,18 @@ export async function createStory(storyData: {
   audioId?: string;
   pages: Omit<StoryPage, 'pageNumber'>[];
 }): Promise<string> {
-  const story = await storyQueries.createStory({
+  const storyInsert = convertStoryToInsert({
     title: storyData.title,
-    style_id: storyData.styleId || null,
-    audio_id: storyData.audioId || null,
+    styleId: storyData.styleId,
+    audioId: storyData.audioId,
   });
 
+  const story = await storyQueries.createStory(storyInsert);
+
   // Create pages
-  const pagesData = storyData.pages.map((page, index) => ({
-    page_number: index + 1,
-    slide_title: page.slideTitle || null,
-    narration: page.narration,
-    image_prompt: page.imagePrompt,
-    image_data: page.imageData || null,
-    start_time: page.startTime || null,
-  }));
+  const pagesData = storyData.pages.map((page, index) =>
+    convertStoryPageToInsert(page, index + 1)
+  );
 
   await storyQueries.createStoryPages(story.id, pagesData);
 
@@ -135,14 +103,9 @@ export async function updateStory(
   }
 
   if (updates.pages) {
-    const pagesData = updates.pages.map((page) => ({
-      page_number: page.pageNumber,
-      slide_title: page.slideTitle || null,
-      narration: page.narration,
-      image_prompt: page.imagePrompt,
-      image_data: page.imageData || null,
-      start_time: page.startTime || null,
-    }));
+    const pagesData = updates.pages.map((page) =>
+      convertStoryPageToInsert(page, page.pageNumber)
+    );
 
     await storyQueries.updateStoryPages(storyId, pagesData);
   }

@@ -1,25 +1,27 @@
 'use client';
 
 /**
- * Client-side query builders for stories
+ * Client-side query builders for stories (read-only)
  * 
- * This module provides type-safe query builders for common story operations.
+ * This module provides type-safe query builders for read operations only.
+ * All mutation operations must use server actions from @/app/actions/stories.
  * All queries use the browser Supabase client and respect Row Level Security (RLS) policies.
+ * 
+ * @deprecated Mutation functions (createStory, updateStory, deleteStory, etc.) have been removed.
+ * Use server actions from @/app/actions/stories for all mutations.
  */
 
 import { createClient } from '../../client';
 import { getClientUser } from '../../auth/client';
-import type { Database } from '../../types';
-import { DatabaseError, NotFoundError, handleDatabaseError } from '../../errors';
-
-type Story = Database['public']['Tables']['stories']['Row'];
-type StoryInsert = Database['public']['Tables']['stories']['Insert'];
-type StoryUpdate = Database['public']['Tables']['stories']['Update'];
-type StoryPage = Database['public']['Tables']['story_pages']['Row'];
-type StoryPageInsert = Database['public']['Tables']['story_pages']['Insert'];
+import { DatabaseError, handleDatabaseError } from '../../errors';
+import type {
+  StoryRow,
+  StoryQueryOptions,
+  StoryWithPagesResult,
+} from '../shared/types';
 
 /**
- * Get all stories for the authenticated user
+ * Get all stories for the authenticated user (read-only)
  * 
  * @param options - Query options
  * @param options.limit - Maximum number of stories to return
@@ -34,12 +36,7 @@ type StoryPageInsert = Database['public']['Tables']['story_pages']['Insert'];
  * const stories = await getStories({ limit: 10, offset: 0 });
  * ```
  */
-export async function getStories(options: {
-  limit?: number;
-  offset?: number;
-  orderBy?: keyof Story;
-  orderDirection?: 'asc' | 'desc';
-} = {}) {
+export async function getStories(options: StoryQueryOptions = {}): Promise<StoryRow[]> {
   const supabase = createClient();
   const { user, error: authError } = await getClientUser();
   
@@ -71,7 +68,7 @@ export async function getStories(options: {
 }
 
 /**
- * Get a single story by ID
+ * Get a single story by ID (read-only)
  * 
  * @param storyId - Story ID
  * @returns Story with all pages, or null if not found
@@ -82,10 +79,7 @@ export async function getStories(options: {
  * const story = await getStoryById(storyId);
  * ```
  */
-export async function getStoryById(storyId: string): Promise<{
-  story: Story;
-  pages: StoryPage[];
-} | null> {
+export async function getStoryById(storyId: string): Promise<StoryWithPagesResult | null> {
   const supabase = createClient();
   const { user, error: authError } = await getClientUser();
   
@@ -127,236 +121,5 @@ export async function getStoryById(storyId: string): Promise<{
     story,
     pages: pages || [],
   };
-}
-
-/**
- * Create a new story
- * 
- * @param storyData - Story data to insert
- * @returns Created story
- * @throws {DatabaseError} If creation fails
- * 
- * @example
- * ```ts
- * const story = await createStory({
- *   title: 'My Story',
- *   style_id: 'anime',
- * });
- * ```
- */
-export async function createStory(
-  storyData: Omit<StoryInsert, 'user_id' | 'created_at' | 'updated_at'>
-): Promise<Story> {
-  const supabase = createClient();
-  const { user, error: authError } = await getClientUser();
-  
-  if (authError || !user) {
-    throw new DatabaseError('User not authenticated');
-  }
-
-  const { data, error } = await supabase
-    .from('stories')
-    .insert({
-      ...storyData,
-      user_id: user.id,
-    })
-    .select()
-    .single();
-
-  if (error) {
-    throw handleDatabaseError(error);
-  }
-
-  if (!data) {
-    throw new DatabaseError('Failed to create story');
-  }
-
-  return data;
-}
-
-/**
- * Update an existing story
- * 
- * @param storyId - Story ID
- * @param updates - Story updates
- * @returns Updated story
- * @throws {DatabaseError} If update fails
- * @throws {NotFoundError} If story not found
- * 
- * @example
- * ```ts
- * const updated = await updateStory(storyId, { title: 'New Title' });
- * ```
- */
-export async function updateStory(
-  storyId: string,
-  updates: StoryUpdate
-): Promise<Story> {
-  const supabase = createClient();
-  const { user, error: authError } = await getClientUser();
-  
-  if (authError || !user) {
-    throw new DatabaseError('User not authenticated');
-  }
-
-  const { data, error } = await supabase
-    .from('stories')
-    .update(updates)
-    .eq('id', storyId)
-    .eq('user_id', user.id)
-    .select()
-    .single();
-
-  if (error) {
-    throw handleDatabaseError(error);
-  }
-
-  if (!data) {
-    throw new NotFoundError('Story not found', 'story', storyId);
-  }
-
-  return data;
-}
-
-/**
- * Delete a story
- * 
- * @param storyId - Story ID
- * @throws {DatabaseError} If deletion fails
- * @throws {NotFoundError} If story not found
- * 
- * @example
- * ```ts
- * await deleteStory(storyId);
- * ```
- */
-export async function deleteStory(storyId: string): Promise<void> {
-  const supabase = createClient();
-  const { user, error: authError } = await getClientUser();
-  
-  if (authError || !user) {
-    throw new DatabaseError('User not authenticated');
-  }
-
-  const { error } = await supabase
-    .from('stories')
-    .delete()
-    .eq('id', storyId)
-    .eq('user_id', user.id);
-
-  if (error) {
-    throw handleDatabaseError(error);
-  }
-}
-
-/**
- * Create story pages
- * 
- * @param storyId - Story ID
- * @param pages - Array of page data
- * @returns Created pages
- * @throws {DatabaseError} If creation fails
- * 
- * @example
- * ```ts
- * const pages = await createStoryPages(storyId, [
- *   { page_number: 1, narration: '...', image_prompt: '...' },
- * ]);
- * ```
- */
-export async function createStoryPages(
-  storyId: string,
-  pages: Omit<StoryPageInsert, 'story_id' | 'created_at'>[]
-): Promise<StoryPage[]> {
-  const supabase = createClient();
-  const { user, error: authError } = await getClientUser();
-  
-  if (authError || !user) {
-    throw new DatabaseError('User not authenticated');
-  }
-
-  // Verify user owns the story
-  const { data: story } = await supabase
-    .from('stories')
-    .select('id')
-    .eq('id', storyId)
-    .eq('user_id', user.id)
-    .single();
-
-  if (!story) {
-    throw new NotFoundError('Story not found', 'story', storyId);
-  }
-
-  const { data, error } = await supabase
-    .from('story_pages')
-    .insert(pages.map((page) => ({ ...page, story_id: storyId })))
-    .select();
-
-  if (error) {
-    throw handleDatabaseError(error);
-  }
-
-  return data || [];
-}
-
-/**
- * Update story pages (replaces all pages)
- * 
- * @param storyId - Story ID
- * @param pages - Array of page data
- * @returns Updated pages
- * @throws {DatabaseError} If update fails
- * 
- * @example
- * ```ts
- * const pages = await updateStoryPages(storyId, [
- *   { page_number: 1, narration: '...', image_prompt: '...' },
- * ]);
- * ```
- */
-export async function updateStoryPages(
-  storyId: string,
-  pages: Omit<StoryPageInsert, 'story_id' | 'created_at'>[]
-): Promise<StoryPage[]> {
-  const supabase = createClient();
-  const { user, error: authError } = await getClientUser();
-  
-  if (authError || !user) {
-    throw new DatabaseError('User not authenticated');
-  }
-
-  // Verify user owns the story
-  const { data: story } = await supabase
-    .from('stories')
-    .select('id')
-    .eq('id', storyId)
-    .eq('user_id', user.id)
-    .single();
-
-  if (!story) {
-    throw new NotFoundError('Story not found', 'story', storyId);
-  }
-
-  // Delete existing pages
-  const { error: deleteError } = await supabase
-    .from('story_pages')
-    .delete()
-    .eq('story_id', storyId);
-
-  if (deleteError) {
-    throw handleDatabaseError(deleteError);
-  }
-
-  // Insert new pages
-  const { data, error } = await supabase
-    .from('story_pages')
-    .insert(pages.map((page) => ({ ...page, story_id: storyId })))
-    .select();
-
-  if (error) {
-    throw handleDatabaseError(error);
-  }
-
-  return data || [];
 }
 

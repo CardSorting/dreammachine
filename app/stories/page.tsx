@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { LoadingState } from '@/components/LoadingState';
-import { getUserStories } from '@/lib/supabase/client/services/storyService';
 import { deleteStoryAction, getUserStoriesAction } from '@/app/actions/stories';
 import type { Story } from '@/types';
 import Link from 'next/link';

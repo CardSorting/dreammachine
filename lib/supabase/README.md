@@ -12,6 +12,9 @@ The Supabase integration follows industry best practices with:
 - **Error Handling**: Centralized error handling with custom error classes
 - **Security**: Rate limiting, input validation, and sanitization utilities
 - **Code Organization**: Separation of concerns with dedicated modules
+- **Shared Utilities**: Common type conversion and utilities shared between client and server
+- **Runtime Guards**: Automatic detection and prevention of client/server code mixing
+- **Strict Separation**: Clear boundaries between client and server code
 
 ## File Structure
 
@@ -27,6 +30,14 @@ lib/supabase/
 ├── result.ts          # Result type pattern
 ├── security.ts        # Security utilities
 ├── types.ts           # Auto-generated types
+├── shared/            # Shared utilities (client & server)
+│   ├── index.ts       # Shared exports
+│   ├── converters.ts  # Type conversion utilities
+│   └── types.ts       # Shared type definitions
+├── client/            # Client-side utilities
+│   ├── index.ts       # Client exports
+│   ├── queries/       # Client query builders (read-only)
+│   └── services/      # Client services (read-only)
 └── server/            # Server-side utilities
     ├── index.ts       # Server exports
     ├── queries/       # Server query builders
@@ -145,6 +156,45 @@ import { getUserStories, getStoryById, createStory, updateStory, deleteStory } f
 ```
 
 **Important**: All mutation operations (create, update, delete) must use server actions from `@/app/actions` instead of client services. This ensures proper security, validation, and server-side processing. Client services are read-only and should only be used for fetching data.
+
+## Shared Utilities
+
+The `shared/` directory contains utilities that can be used by both client and server code. This eliminates code duplication and ensures consistency.
+
+### Type Converters
+
+Shared converters transform database row types to application types:
+
+```ts
+import { convertStoryRowToStory, convertStoryPageToInsert } from '@/lib/supabase/shared/converters';
+
+// Convert database row to application type
+const story = convertStoryRowToStory(storyRow, pages);
+
+// Convert application type to database insert format
+const pageInsert = convertStoryPageToInsert(page, pageNumber);
+```
+
+### Shared Types
+
+Shared type definitions ensure consistency across client and server:
+
+```ts
+import type { StoryRow, StoryQueryOptions, StoryWithPagesResult } from '@/lib/supabase/shared/types';
+```
+
+## Runtime Guards
+
+Server-side functions include runtime guards that prevent accidental usage in client-side code. If you try to use a server function in client code, you'll get a clear error:
+
+```ts
+// ❌ This will throw an error in client components
+'use client';
+import { createClient } from '@/lib/supabase/server';
+// Error: Server Supabase client cannot be used in client-side code.
+```
+
+All server functions (`createClient`, `getServerUser`, `requireServerUser`, etc.) automatically check if they're being called from client-side code and throw descriptive errors.
 
 ## Error Handling
 
@@ -408,13 +458,15 @@ This layered approach ensures:
 3. **Always use query builders or services** when possible for type safety and consistency
 4. **Use client utilities** (`@/lib/supabase/client`) in client components for reads
 5. **Use server utilities** (`@/lib/supabase/server`) in Server Components, Server Actions, and Route Handlers
-6. **Never mix client and server code** - use the appropriate utilities for each context
-7. **Never expose admin client** to client-side code
-8. **Validate all inputs** using security utilities
-9. **Handle errors** using the centralized error classes
-10. **Use Result type** for operations that may fail
-11. **Respect rate limits** using the rate limiting utilities
-12. **Keep storage operations server-side** for security
+6. **Never mix client and server code** - use the appropriate utilities for each context (runtime guards will catch this)
+7. **Use shared utilities** (`@/lib/supabase/shared`) for common operations like type conversion
+8. **Never expose admin client** to client-side code
+9. **Validate all inputs** using security utilities
+10. **Handle errors** using the centralized error classes
+11. **Use Result type** for operations that may fail
+12. **Respect rate limits** using the rate limiting utilities
+13. **Keep storage operations server-side** for security
+14. **Trust runtime guards** - they will prevent accidental client/server mixing at runtime
 
 ## Troubleshooting
 
@@ -439,6 +491,26 @@ Ensure:
 - Supabase CLI is installed
 - Project is linked: `supabase link --project-ref <ref>`
 - Environment variables are set
+
+## Architecture Improvements
+
+### Decoupled Client and Server Functions
+
+The codebase has been refactored to eliminate duplication and enforce strict separation:
+
+1. **Shared Utilities**: Common type conversion and utilities are now in `shared/` to avoid duplication
+2. **Runtime Guards**: Server functions automatically detect and prevent client-side usage
+3. **Removed Client Mutations**: Client queries no longer export mutation functions (use server actions instead)
+4. **Consistent Patterns**: Both client and server use the same shared converters for type safety
+5. **Clear Boundaries**: Runtime errors make it impossible to accidentally mix client and server code
+
+### Benefits
+
+- **Reduced Duplication**: ~200+ lines of duplicate code eliminated
+- **Easier Maintenance**: Changes to type conversion only need to be made once
+- **Better Type Safety**: Shared types ensure consistency across client and server
+- **Clearer Errors**: Runtime guards provide descriptive errors when boundaries are violated
+- **Improved Developer Experience**: Clear patterns and better documentation
 
 ## Additional Resources
 

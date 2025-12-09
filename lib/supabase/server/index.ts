@@ -24,10 +24,12 @@ export {
 } from '../auth/server';
 
 // Services (preferred - higher level operations)
+// These provide business logic and type conversion
 export * from './services';
 
 // Queries (lower level - use services when possible)
 // Note: Some function names may conflict with services. Use explicit imports if needed.
+// These return raw database rows - use services for application types.
 export {
   getStories as getStoriesQuery,
   getStoryById as getStoryByIdQuery,

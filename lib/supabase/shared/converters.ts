@@ -1,0 +1,88 @@
+/**
+ * Shared type conversion utilities
+ * 
+ * These functions convert database row types to application types.
+ * Used by both client and server code to ensure consistency.
+ */
+
+import type { Database } from '../types';
+import type { Story, StoryPage } from '@/types';
+
+type StoryRow = Database['public']['Tables']['stories']['Row'];
+type StoryPageRow = Database['public']['Tables']['story_pages']['Row'];
+
+/**
+ * Convert a database story page row to application StoryPage type
+ * 
+ * @param page - Database story page row
+ * @returns Application StoryPage type
+ */
+export function convertStoryPageRowToStoryPage(page: StoryPageRow): StoryPage {
+  return {
+    pageNumber: page.page_number,
+    slideTitle: page.slide_title || undefined,
+    narration: page.narration,
+    imagePrompt: page.image_prompt,
+    imageData: page.image_data || undefined,
+    startTime: page.start_time || undefined,
+  };
+}
+
+/**
+ * Convert database story row and pages to application Story type
+ * 
+ * @param story - Database story row
+ * @param pages - Array of database story page rows
+ * @returns Application Story type
+ */
+export function convertStoryRowToStory(story: StoryRow, pages: StoryPageRow[]): Story {
+  const storyPages: StoryPage[] = pages.map(convertStoryPageRowToStoryPage);
+
+  return {
+    id: story.id,
+    title: story.title,
+    pages: storyPages,
+    styleId: story.style_id || undefined,
+    audioId: story.audio_id || undefined,
+  };
+}
+
+/**
+ * Convert application StoryPage to database insert format
+ * 
+ * @param page - Application StoryPage type
+ * @param pageNumber - Page number (if not in page object)
+ * @returns Database insert format
+ */
+export function convertStoryPageToInsert(
+  page: Omit<StoryPage, 'pageNumber'> | StoryPage,
+  pageNumber?: number
+): Omit<Database['public']['Tables']['story_pages']['Insert'], 'story_id' | 'created_at'> {
+  const num = 'pageNumber' in page ? page.pageNumber : (pageNumber ?? 1);
+  
+  return {
+    page_number: num,
+    slide_title: page.slideTitle || null,
+    narration: page.narration,
+    image_prompt: page.imagePrompt,
+    image_data: page.imageData || null,
+    start_time: page.startTime || null,
+  };
+}
+
+/**
+ * Convert application Story to database insert format (without pages)
+ * 
+ * @param story - Application Story type
+ * @returns Database insert format (without user_id, created_at, updated_at)
+ */
+export function convertStoryToInsert(
+  story: Omit<Story, 'id' | 'pages'>
+): Omit<Database['public']['Tables']['stories']['Insert'], 'user_id' | 'created_at' | 'updated_at'> {
+  return {
+    title: story.title,
+    style_id: story.styleId || null,
+    audio_id: story.audioId || null,
+  };
+}
+
