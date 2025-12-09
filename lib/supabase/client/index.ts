@@ -12,20 +12,33 @@
  */
 
 // Client creation
-export { createClient, resetClient } from './client';
+export { createClient, resetClient } from '../client';
 
 // Auth utilities
 export {
-  getBrowserClient,
   getClientUser,
   getClientSession,
   ensureAuthState,
-  resetBrowserClient,
-} from './auth/client';
+} from '../auth/client';
 
-// Services
-export * from './client/services';
+// Services (preferred - higher level operations)
+export * from './services';
 
-// Queries
-export * from './client/queries';
+// Queries (lower level - use services when possible)
+// Note: Some function names may conflict with services. Use explicit imports if needed.
+export {
+  getStories as getStoriesQuery,
+  getStoryById as getStoryByIdQuery,
+  createStory as createStoryQuery,
+  updateStory as updateStoryQuery,
+  deleteStory as deleteStoryQuery,
+  createStoryPages,
+  updateStoryPages,
+} from './queries/stories';
+
+export {
+  getCurrentProfile as getCurrentProfileQuery,
+  getProfileById as getProfileByIdQuery,
+  updateProfile as updateProfileQuery,
+} from './queries/profiles';
 

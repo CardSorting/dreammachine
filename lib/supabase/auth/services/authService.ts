@@ -8,7 +8,7 @@
 
 'use client';
 
-import { getBrowserClient } from '../client';
+import { createClient } from '../../client';
 import { handleAuthError, getErrorMessage } from '../../errors';
 import type { AuthResult, OAuthProvider, UserResult, SessionResult } from '../types';
 import type { User, Session, AuthError } from '@supabase/supabase-js';
@@ -32,7 +32,7 @@ export async function signUp(
   fullName?: string
 ): Promise<AuthResult<{ user: User | null; session: Session | null }>> {
   try {
-    const supabase = getBrowserClient();
+    const supabase = createClient();
     
     const { data, error } = await supabase.auth.signUp({
       email,
@@ -83,7 +83,7 @@ export async function signIn(
   password: string
 ): Promise<AuthResult<{ user: User; session: Session }>> {
   try {
-    const supabase = getBrowserClient();
+    const supabase = createClient();
     
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
@@ -134,7 +134,7 @@ export async function signIn(
  */
 export async function signOut(): Promise<AuthResult<void>> {
   try {
-    const supabase = getBrowserClient();
+    const supabase = createClient();
     
     const { error } = await supabase.auth.signOut();
 
@@ -177,7 +177,7 @@ export async function signInWithOAuth(
   redirectTo?: string
 ): Promise<AuthResult<{ url: string }>> {
   try {
-    const supabase = getBrowserClient();
+    const supabase = createClient();
     
     const callbackUrl = redirectTo || `${window.location.origin}/auth/callback`;
     
@@ -238,7 +238,7 @@ export async function resetPassword(
   redirectTo?: string
 ): Promise<AuthResult<void>> {
   try {
-    const supabase = getBrowserClient();
+    const supabase = createClient();
     
     const resetUrl = redirectTo || `${window.location.origin}/auth/reset-password`;
     
@@ -277,7 +277,7 @@ export async function resetPassword(
  */
 export async function getCurrentUser(): Promise<UserResult> {
   try {
-    const supabase = getBrowserClient();
+    const supabase = createClient();
     const { data: { user }, error } = await supabase.auth.getUser();
 
     if (error) {
@@ -311,7 +311,7 @@ export async function getCurrentUser(): Promise<UserResult> {
  */
 export async function getCurrentSession(): Promise<SessionResult> {
   try {
-    const supabase = getBrowserClient();
+    const supabase = createClient();
     const { data: { session }, error } = await supabase.auth.getSession();
 
     if (error) {
@@ -348,7 +348,7 @@ export async function updatePassword(
   newPassword: string
 ): Promise<AuthResult<void>> {
   try {
-    const supabase = getBrowserClient();
+    const supabase = createClient();
     
     const { error } = await supabase.auth.updateUser({
       password: newPassword,

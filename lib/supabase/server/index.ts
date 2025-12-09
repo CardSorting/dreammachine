@@ -11,7 +11,7 @@
  */
 
 // Server client creation
-export { createClient } from './server';
+export { createClient } from '../server';
 
 // Auth utilities
 export {
@@ -21,11 +21,27 @@ export {
   requireServerSession,
   getServerUserId,
   requireServerUserId,
-} from './auth/server';
+} from '../auth/server';
 
-// Services
-export * from './server/services';
+// Services (preferred - higher level operations)
+export * from './services';
 
-// Queries
-export * from './server/queries';
+// Queries (lower level - use services when possible)
+// Note: Some function names may conflict with services. Use explicit imports if needed.
+export {
+  getStories as getStoriesQuery,
+  getStoryById as getStoryByIdQuery,
+  createStory as createStoryQuery,
+  updateStory as updateStoryQuery,
+  deleteStory as deleteStoryQuery,
+  createStoryPages,
+  updateStoryPages,
+} from './queries/stories';
+
+export {
+  getCurrentProfile as getCurrentProfileQuery,
+  getProfileById as getProfileByIdQuery,
+  updateProfile as updateProfileQuery,
+  getProfileByEmail,
+} from './queries/profiles';
 

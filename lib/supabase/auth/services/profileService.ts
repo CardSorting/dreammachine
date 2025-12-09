@@ -4,7 +4,7 @@
  * This service provides client-side operations for fetching and updating user profiles.
  */
 
-import { getBrowserClient } from '../client';
+import { createClient } from '../../client';
 import { DatabaseError, NotFoundError, handleDatabaseError, isPostgrestError } from '../../errors';
 import type { Database } from '../../types';
 import type { Profile } from '../types';
@@ -25,7 +25,7 @@ type ProfileUpdate = Database['public']['Tables']['profiles']['Update'];
  */
 export async function getCurrentProfile(): Promise<Profile | null> {
   try {
-    const supabase = getBrowserClient();
+    const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
     
     if (!user) {
@@ -75,7 +75,7 @@ export async function getCurrentProfile(): Promise<Profile | null> {
  */
 export async function getProfileById(userId: string): Promise<Profile | null> {
   try {
-    const supabase = getBrowserClient();
+    const supabase = createClient();
     
     const { data, error } = await supabase
       .from('profiles')
@@ -123,7 +123,7 @@ export async function updateProfile(
   updates: ProfileUpdate
 ): Promise<Profile> {
   try {
-    const supabase = getBrowserClient();
+    const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
     
     if (!user) {

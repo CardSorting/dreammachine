@@ -9,7 +9,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { User, Session, AuthError } from '@supabase/supabase-js';
-import { getBrowserClient, ensureAuthState } from '../client';
+import { createClient, ensureAuthState } from '../client';
 import { getCurrentProfile } from '../services/profileService';
 import type { Profile } from '../types';
 import { hasValidSession } from '../utils/sessionUtils';
@@ -46,7 +46,7 @@ export function useAuthState(): AuthState {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<AuthError | null>(null);
-  const supabase = getBrowserClient();
+  const supabase = createClient();
 
   /**
    * Load user profile
