@@ -52,6 +52,13 @@ export function convertStoryRowToStory(
     creatorName: story.creator_name || undefined,
     creatorAvatar: story.creator_avatar || undefined,
     userId: story.user_id || undefined,
+    // Video fields
+    videoUrl: (story as any).video_url || undefined,
+    videoThumbnailUrl: (story as any).video_thumbnail_url || undefined,
+    videoDescription: (story as any).video_description || undefined,
+    hasVideo: (story as any).has_video || undefined,
+    videoDuration: (story as any).video_duration || undefined,
+    videoViews: (story as any).video_views || undefined,
   };
 }
 

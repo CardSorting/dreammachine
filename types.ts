@@ -35,6 +35,13 @@ export interface Story {
     isFollowing?: boolean;
   };
   trendingScore?: number; // Calculated trending score
+  // Video fields
+  videoUrl?: string; // URL to uploaded video
+  videoThumbnailUrl?: string; // URL to video thumbnail
+  videoDescription?: string; // Caption/description for video
+  hasVideo?: boolean; // Flag indicating video exists
+  videoDuration?: number; // Video duration in seconds
+  videoViews?: number; // Video-specific view count
 }
 
 export enum AppState {
@@ -101,4 +108,24 @@ export interface UserProfile {
   createdAt: string;
   updatedAt: string;
   isFollowing?: boolean; // Whether current user is following this profile
+}
+
+// ============================================================================
+// Discovery Types
+// ============================================================================
+
+export interface DiscoverSlide {
+  storyId: string;
+  pageIndex: number;
+  imageData: string;
+  slideTitle?: string;
+  narration: string;
+  storyTitle: string;
+  creatorName?: string;
+  creatorAvatar?: string;
+  creatorId?: string;
+  likeCount?: number;
+  viewCount?: number;
+  commentCount?: number;
+  trendingScore?: number;
 }

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { StoryCard } from './StoryCard';
+import { VideoStoryCard } from './VideoStoryCard';
 import { LoadingState } from '@/components/LoadingState';
 import type { Story } from '@/types';
 
@@ -136,20 +137,39 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
       className="h-screen overflow-y-scroll snap-y snap-mandatory scrollbar-hide"
       style={{ scrollBehavior: 'smooth' }}
     >
-      {stories.map((story, index) => (
-        <div
-          key={story.id || index}
-          data-story-index={index}
-          className="h-screen snap-start snap-always"
-        >
-          <StoryCard
-            story={story}
-            isActive={index === currentIndex && !isScrolling}
-            onNext={index === stories.length - 1 ? handleNext : undefined}
-            onPrev={index === 0 ? handlePrev : undefined}
-          />
-        </div>
-      ))}
+      {stories.map((story, index) => {
+        const isVideo = story.hasVideo && story.videoUrl;
+        const StoryComponent = isVideo ? VideoStoryCard : StoryCard;
+        
+        return (
+          <div
+            key={story.id || index}
+            data-story-index={index}
+            className="h-screen snap-start snap-always"
+          >
+            {isVideo ? (
+              <VideoStoryCard
+                story={story}
+                isActive={index === currentIndex && !isScrolling}
+                onNext={index === stories.length - 1 ? handleNext : undefined}
+                onPrev={index === 0 ? handlePrev : undefined}
+                onVideoEnd={() => {
+                  if (index === stories.length - 1 && handleNext) {
+                    handleNext();
+                  }
+                }}
+              />
+            ) : (
+              <StoryCard
+                story={story}
+                isActive={index === currentIndex && !isScrolling}
+                onNext={index === stories.length - 1 ? handleNext : undefined}
+                onPrev={index === 0 ? handlePrev : undefined}
+              />
+            )}
+          </div>
+        );
+      })}
 
       {isLoading && (
         <div className="h-screen flex items-center justify-center bg-stone-50">

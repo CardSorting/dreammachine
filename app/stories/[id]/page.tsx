@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useRouter, useParams } from 'next/navigation';
+import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { LoadingState } from '@/components/LoadingState';
 import { getStoryAction, deleteStoryAction, incrementStoryViewsAction } from '@/app/actions/stories';
@@ -22,6 +22,7 @@ export default function StoryViewPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const params = useParams();
+  const searchParams = useSearchParams();
   const storyId = params.id as string;
   const [story, setStory] = useState<Story | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -305,7 +306,21 @@ export default function StoryViewPage() {
           </div>
         )}
 
-        <BookViewer story={story} onReset={handleReset} />
+        <BookViewer 
+          story={story} 
+          onReset={handleReset}
+          initialPageIndex={(() => {
+            if (!story) return undefined;
+            const pageParam = searchParams.get('page');
+            if (pageParam) {
+              const pageIndex = parseInt(pageParam, 10);
+              if (!isNaN(pageIndex) && pageIndex >= 0 && pageIndex < story.pages.length) {
+                return pageIndex;
+              }
+            }
+            return undefined;
+          })()}
+        />
       </div>
 
       {/* Comments Section */}

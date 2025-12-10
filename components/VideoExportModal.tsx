@@ -1,9 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Story } from '../types';
 import { Button } from './Button';
 import { useVideoExport } from '../hooks/useVideoExport';
+import { useAuth } from '../hooks/useAuth';
 
 interface VideoExportModalProps {
   story: Story;
@@ -11,21 +12,31 @@ interface VideoExportModalProps {
 }
 
 export const VideoExportModal: React.FC<VideoExportModalProps> = ({ story, onClose }) => {
+  const { user } = useAuth();
+  const [description, setDescription] = useState('');
+  const [showDescription, setShowDescription] = useState(false);
+  
   const {
     exportState,
     progress,
     recordedUrl,
     errorMsg,
+    uploadSuccess,
     startExport,
+    uploadVideo,
     cancelExport,
     downloadVideo
   } = useVideoExport(story);
 
   const handleClose = () => {
-    if (exportState === 'preparing' || exportState === 'encoding') {
+    if (exportState === 'preparing' || exportState === 'encoding' || exportState === 'uploading') {
         cancelExport();
     }
     onClose();
+  };
+
+  const handleUpload = async () => {
+    await uploadVideo(description.trim() || undefined);
   };
 
   return (
@@ -64,23 +75,58 @@ export const VideoExportModal: React.FC<VideoExportModalProps> = ({ story, onClo
             {exportState === 'idle' && "Export to Video"}
             {exportState === 'preparing' && "Preparing Assets..."}
             {exportState === 'encoding' && "Rendering Video..."}
-            {exportState === 'done' && "Ready to Download!"}
+            {exportState === 'uploading' && "Uploading to Feed..."}
+            {exportState === 'done' && (uploadSuccess ? "Uploaded Successfully!" : "Ready to Download!")}
             {exportState === 'error' && "Export Failed"}
           </h3>
 
           <p className="text-stone-500 mb-8">
             {exportState === 'idle' && "Create a high-quality 1080p MP4 video of your story for Instagram, TikTok, or YouTube."}
             {(exportState === 'preparing' || exportState === 'encoding') && "Please keep this tab open. We are rendering your video offline for maximum quality."}
-            {exportState === 'done' && "Your video has been rendered successfully."}
+            {exportState === 'uploading' && "Uploading your video to the feed..."}
+            {exportState === 'done' && (uploadSuccess 
+              ? "Your video has been uploaded and is now available in the feed!" 
+              : "Your video has been rendered successfully. Upload it to share with others!")}
             {exportState === 'error' && (errorMsg || "Something went wrong.")}
           </p>
 
-          {(exportState === 'preparing' || exportState === 'encoding') && (
+          {(exportState === 'preparing' || exportState === 'encoding' || exportState === 'uploading') && (
             <div className="w-full bg-stone-100 rounded-full h-3 mb-2 overflow-hidden">
               <div 
                 className="bg-indigo-600 h-3 rounded-full transition-all duration-300"
                 style={{ width: `${progress}%` }}
               ></div>
+            </div>
+          )}
+
+          {/* Description Input */}
+          {exportState === 'done' && !uploadSuccess && user && (
+            <div className="mb-6">
+              {!showDescription ? (
+                <button
+                  onClick={() => setShowDescription(true)}
+                  className="text-sm text-indigo-600 hover:text-indigo-700 mb-2"
+                >
+                  + Add description (optional)
+                </button>
+              ) : (
+                <div className="space-y-2">
+                  <label className="block text-sm font-medium text-stone-700">
+                    Video Description
+                  </label>
+                  <textarea
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Add a caption, hashtags, or description for your video..."
+                    className="w-full px-4 py-2 border border-stone-300 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    rows={3}
+                    maxLength={500}
+                  />
+                  <div className="text-xs text-stone-500 text-right">
+                    {description.length}/500
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -92,18 +138,40 @@ export const VideoExportModal: React.FC<VideoExportModalProps> = ({ story, onClo
               </>
             )}
 
-            {exportState === 'done' && (
+            {exportState === 'done' && !uploadSuccess && (
+              <>
+                {user ? (
+                  <>
+                    <Button variant="secondary" onClick={() => recordedUrl && downloadVideo(recordedUrl)}>
+                      Download Only
+                    </Button>
+                    <Button onClick={handleUpload}>
+                      Upload to Feed
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button variant="secondary" onClick={handleClose}>Close</Button>
+                    <Button onClick={() => recordedUrl && downloadVideo(recordedUrl)}>
+                      Download Video
+                    </Button>
+                  </>
+                )}
+              </>
+            )}
+
+            {exportState === 'done' && uploadSuccess && (
               <>
                 <Button variant="secondary" onClick={handleClose}>Close</Button>
-                <Button onClick={() => recordedUrl && downloadVideo(recordedUrl)}>
-                  Download Again
+                <Button onClick={() => window.location.href = '/feed'}>
+                  View in Feed
                 </Button>
               </>
             )}
              
-             {exportState === 'error' && (
-               <Button onClick={startExport}>Try Again</Button>
-             )}
+            {exportState === 'error' && (
+              <Button onClick={startExport}>Try Again</Button>
+            )}
           </div>
         </div>
       </div>

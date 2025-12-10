@@ -1,8 +1,8 @@
 
 import { useState } from 'react';
 
-export const useStoryNavigation = (totalPages: number) => {
-  const [currentPageIndex, setCurrentPageIndex] = useState(0);
+export const useStoryNavigation = (totalPages: number, initialPage?: number) => {
+  const [currentPageIndex, setCurrentPageIndex] = useState(initialPage ?? 0);
 
   const goToNext = () => {
     if (currentPageIndex < totalPages - 1) {

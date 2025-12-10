@@ -16,9 +16,10 @@ import { saveStoryAction } from '@/app/actions/stories';
 interface BookViewerProps {
   story: Story;
   onReset: () => void;
+  initialPageIndex?: number;
 }
 
-export const BookViewer: React.FC<BookViewerProps> = ({ story: initialStory, onReset }) => {
+export const BookViewer: React.FC<BookViewerProps> = ({ story: initialStory, onReset, initialPageIndex }) => {
   // We use a ref to track the story object because we might update its pages 
   // with generated image data, but we don't necessarily need to trigger a full re-render
   // of the viewer for that, as AsyncPageIllustration handles the visual part.
@@ -38,7 +39,7 @@ export const BookViewer: React.FC<BookViewerProps> = ({ story: initialStory, onR
     goToPrev, 
     isFirstPage, 
     isLastPage 
-  } = useStoryNavigation(totalPages);
+  } = useStoryNavigation(totalPages, initialPageIndex);
 
   const { 
     audioRef, 

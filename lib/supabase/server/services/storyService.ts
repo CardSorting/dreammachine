@@ -182,3 +182,31 @@ export async function toggleStoryVisibility(storyId: string, isPublic: boolean):
   await storyQueries.toggleStoryVisibility(storyId, isPublic);
 }
 
+/**
+ * Update story video information
+ * 
+ * @param storyId - Story ID
+ * @param videoData - Video data to update
+ */
+export async function updateStoryVideo(
+  storyId: string,
+  videoData: {
+    videoUrl?: string;
+    videoThumbnailUrl?: string;
+    videoDescription?: string;
+    hasVideo?: boolean;
+    videoDuration?: number;
+  }
+): Promise<void> {
+  const storyUpdates: any = {};
+  if (videoData.videoUrl !== undefined) storyUpdates.video_url = videoData.videoUrl;
+  if (videoData.videoThumbnailUrl !== undefined) storyUpdates.video_thumbnail_url = videoData.videoThumbnailUrl;
+  if (videoData.videoDescription !== undefined) storyUpdates.video_description = videoData.videoDescription;
+  if (videoData.hasVideo !== undefined) storyUpdates.has_video = videoData.hasVideo;
+  if (videoData.videoDuration !== undefined) storyUpdates.video_duration = videoData.videoDuration;
+
+  if (Object.keys(storyUpdates).length > 0) {
+    await storyQueries.updateStory(storyId, storyUpdates);
+  }
+}
+

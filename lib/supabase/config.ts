@@ -39,6 +39,7 @@ export const supabaseConfig = {
   storage: {
     audio: 'story-audio',
     images: 'story-images',
+    videos: 'story-videos',
   },
 
   /**
