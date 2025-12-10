@@ -184,8 +184,16 @@ const parseStoryResponse = (text?: string): Story => {
 /**
  * Generates an image for a single page.
  * Uses 'gemini-3-pro-image-preview' (Nano Banana Pro) for high quality images.
+ * 
+ * @param imagePrompt - Visual description for the image
+ * @param styleModifier - Optional style modifier to apply
+ * @param aspectRatio - Optional aspect ratio ("1:1" for square, "9:16" for portrait)
  */
-export const generatePageImage = async (imagePrompt: string, styleModifier: string = ''): Promise<string> => {
+export const generatePageImage = async (
+  imagePrompt: string, 
+  styleModifier: string = '',
+  aspectRatio: "1:1" | "9:16" = "1:1"
+): Promise<string> => {
   const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error("Gemini API key not found. Please set NEXT_PUBLIC_GEMINI_API_KEY or GEMINI_API_KEY environment variable.");
@@ -206,7 +214,7 @@ export const generatePageImage = async (imagePrompt: string, styleModifier: stri
     },
     config: {
       imageConfig: {
-        aspectRatio: "1:1", // Square for storybook
+        aspectRatio: aspectRatio,
         imageSize: "1K"
       }
     }
@@ -220,4 +228,18 @@ export const generatePageImage = async (imagePrompt: string, styleModifier: stri
   }
 
   throw new Error("No image generated.");
+};
+
+/**
+ * Generates a portrait (9:16) image for video export.
+ * Uses the same prompt as the square image but with portrait aspect ratio.
+ * 
+ * @param imagePrompt - Visual description for the image
+ * @param styleModifier - Optional style modifier to apply
+ */
+export const generatePageImagePortrait = async (
+  imagePrompt: string,
+  styleModifier: string = ''
+): Promise<string> => {
+  return generatePageImage(imagePrompt, styleModifier, "9:16");
 };

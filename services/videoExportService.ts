@@ -3,7 +3,7 @@ import { getAudio } from './storageService';
 // @ts-ignore
 import * as Mp4Muxer from 'mp4-muxer';
 import { decodeAudioBlob, processAudioTrack } from '../utils/audioProcessing';
-import { drawFrame, CANVAS_SIZE } from '../utils/canvasRenderer';
+import { drawFrame, CANVAS_WIDTH, CANVAS_HEIGHT } from '../utils/canvasRenderer';
 import { ImageBufferService } from './imageBufferService';
 import { getWordTimingsForPage } from './wordTiming/client/wordTimingClient';
 import { extractAndSplitTranscriptAction } from '@/app/actions/wordTiming';
@@ -112,13 +112,13 @@ export const renderStoryToVideo = async (
     });
   }
   
-  // 5. Initialize Image Buffer
-  const imageBuffer = new ImageBufferService(storyWithTimings);
+  // 5. Initialize Image Buffer (use portrait images for video export)
+  const imageBuffer = new ImageBufferService(storyWithTimings, true);
 
   // 6. Setup Encoders & Muxer
   const muxer = new Mp4Muxer.Muxer({
     target: new Mp4Muxer.ArrayBufferTarget(),
-    video: { codec: 'avc', width: CANVAS_SIZE, height: CANVAS_SIZE },
+    video: { codec: 'avc', width: CANVAS_WIDTH, height: CANVAS_HEIGHT },
     audio: { codec: 'aac', numberOfChannels: audioBuffer.numberOfChannels, sampleRate: audioBuffer.sampleRate },
     fastStart: 'in-memory',
   });
@@ -136,8 +136,8 @@ export const renderStoryToVideo = async (
   try {
     videoEncoder.configure({
       codec: 'avc1.4d002a', // Main Profile Level 4.2
-      width: CANVAS_SIZE,
-      height: CANVAS_SIZE,
+      width: CANVAS_WIDTH,
+      height: CANVAS_HEIGHT,
       bitrate: VIDEO_BITRATE,
       framerate: FPS
     });
@@ -157,8 +157,8 @@ export const renderStoryToVideo = async (
 
     // 6. Render & Encode Video Track
     const canvas = document.createElement('canvas');
-    canvas.width = CANVAS_SIZE;
-    canvas.height = CANVAS_SIZE;
+    canvas.width = CANVAS_WIDTH;
+    canvas.height = CANVAS_HEIGHT;
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) throw new Error("Could not create canvas context");
 
@@ -200,8 +200,8 @@ export const renderStoryToVideo = async (
          }
       }
 
-      // Draw with karaoke-style word timings
-      drawFrame({ ctx, story: storyWithTimings, timeInSeconds, currentImage, nextImage });
+      // Draw with karaoke-style word timings (now supports Veo videos)
+      await drawFrame({ ctx, story: storyWithTimings, timeInSeconds, currentImage, nextImage });
 
       // Encode
       const frame = new VideoFrame(canvas, { timestamp: timestampMicro });

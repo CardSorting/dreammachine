@@ -1,21 +1,24 @@
 
 import { Story } from "../types";
-import { generatePageImage } from "./geminiService";
+import { generatePageImage, generatePageImagePortrait } from "./geminiService";
 import { getCachedResource, writeResource } from "../utils/resourceCache";
 import { getStylePromptModifier } from "../data/styles/registry";
 
 /**
  * Manages lazy loading and caching of images for the video renderer.
  * Ensures we don't hold 200+ high-res images in memory at once.
+ * Supports both 1:1 (square) and 9:16 (portrait) image formats.
  */
 export class ImageBufferService {
   private cache = new Map<number, HTMLImageElement>();
   private pending = new Map<number, Promise<HTMLImageElement | null>>();
   private styleModifier: string;
   private readonly WINDOW_SIZE = 4; // Number of images to look ahead
+  private usePortrait: boolean; // Whether to use portrait images for video export
 
-  constructor(private story: Story) {
+  constructor(private story: Story, usePortrait: boolean = true) {
     this.styleModifier = getStylePromptModifier(story.styleId);
+    this.usePortrait = usePortrait;
   }
 
   /**
@@ -63,25 +66,51 @@ export class ImageBufferService {
 
   private async loadImageInternal(index: number): Promise<HTMLImageElement | null> {
     const page = this.story.pages[index];
-    let imageData = page.imageData;
+    
+    // For video export, prefer portrait images (9:16), fallback to square (1:1)
+    // For UI display, use square images (1:1)
+    let imageData: string | undefined;
+    let cacheKey: string;
+    
+    if (this.usePortrait) {
+      // Prefer portrait image for video export
+      imageData = page.imageDataPortrait;
+      cacheKey = `img-portrait-${index}-${page.imagePrompt.substring(0, 32)}`;
+      
+      // If portrait not available, fallback to square
+      if (!imageData) {
+        imageData = page.imageData;
+        cacheKey = `img-${index}-${page.imagePrompt.substring(0, 32)}`;
+      }
+    } else {
+      // Use square image for UI
+      imageData = page.imageData;
+      cacheKey = `img-${index}-${page.imagePrompt.substring(0, 32)}`;
+    }
 
     // If data is missing in the story object, check global cache or generate
     if (!imageData) {
-       const cacheKey = `img-${index}-${page.imagePrompt.substring(0, 32)}`;
-       imageData = getCachedResource(cacheKey);
+      imageData = getCachedResource(cacheKey);
 
-       if (!imageData) {
-         try {
-           // On-demand generation
-           // console.log(`Buffer: Generating image for page ${index}`);
-           imageData = await generatePageImage(page.imagePrompt, this.styleModifier);
-           writeResource(cacheKey, imageData);
-           page.imageData = imageData; // Update story ref
-         } catch (e) {
-           console.error(`Failed to generate image for page ${index}`, e);
-           return null;
-         }
-       }
+      if (!imageData) {
+        try {
+          // On-demand generation
+          if (this.usePortrait && !page.imageDataPortrait) {
+            // Generate portrait image for video export
+            imageData = await generatePageImagePortrait(page.imagePrompt, this.styleModifier);
+            writeResource(cacheKey, imageData);
+            page.imageDataPortrait = imageData; // Update story ref
+          } else {
+            // Generate square image for UI
+            imageData = await generatePageImage(page.imagePrompt, this.styleModifier);
+            writeResource(cacheKey, imageData);
+            page.imageData = imageData; // Update story ref
+          }
+        } catch (e) {
+          console.error(`Failed to generate image for page ${index}`, e);
+          return null;
+        }
+      }
     }
 
     if (!imageData) return null;

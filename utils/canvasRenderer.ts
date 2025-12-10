@@ -2,8 +2,12 @@
 import { Story, StoryPage } from '../types';
 import { createCanvasKaraokeRenderer } from '../lib/karaoke/renderer';
 import { CANVAS_KARAOKE_CONFIG } from '../lib/karaoke/config';
+import { RendererFactory } from './veoVideoRenderer';
 
-export const CANVAS_SIZE = 1080;
+// Video export uses 9:16 portrait aspect ratio to match Veo videos
+export const CANVAS_WIDTH = 1080;
+export const CANVAS_HEIGHT = 1920; // 9:16 aspect ratio
+export const CANVAS_SIZE = CANVAS_WIDTH; // Keep for backward compatibility, but use CANVAS_WIDTH/HEIGHT
 const FONT_FACE = '"Crimson Pro", serif';
 const CROSSFADE_DURATION = 0.8; // seconds
 
@@ -17,8 +21,9 @@ interface DrawFrameOptions {
 
 /**
  * Renders a single frame to the canvas context.
+ * Now supports Veo video rendering through strategy pattern.
  */
-export const drawFrame = ({ ctx, story, timeInSeconds, currentImage, nextImage }: DrawFrameOptions) => {
+export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextImage }: DrawFrameOptions) => {
   // Find active page
   let activePageIndex = 0;
   for (let i = 0; i < story.pages.length; i++) {
@@ -33,7 +38,7 @@ export const drawFrame = ({ ctx, story, timeInSeconds, currentImage, nextImage }
   const nextPageIndex = activePageIndex + 1 < story.pages.length ? activePageIndex + 1 : -1;
   const nextPage = nextPageIndex !== -1 ? story.pages[nextPageIndex] : null;
 
-  // Crossfade Logic
+  // Crossfade Logic (for static images)
   let alpha = 1; // Alpha for next image
   let showNext = false;
 
@@ -45,36 +50,48 @@ export const drawFrame = ({ ctx, story, timeInSeconds, currentImage, nextImage }
       }
   }
 
-  // Draw Background
-  ctx.fillStyle = '#fafaf9'; // stone-50
-  ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+  // Use renderer factory to get appropriate renderer
+  const renderer = RendererFactory.createRenderer(
+    currentPage,
+    timeInSeconds,
+    currentImage,
+    nextImage,
+    nextPage || undefined
+  );
 
-  // Helper to draw image cover
-  const drawImg = (img: HTMLImageElement | null, opacity: number) => {
-    if (!img || !img.width) return;
-    ctx.globalAlpha = opacity;
-    const scale = Math.max(CANVAS_SIZE / img.width, CANVAS_SIZE / img.height);
-    const x = (CANVAS_SIZE / 2) - (img.width / 2) * scale;
-    const y = (CANVAS_SIZE / 2) - (img.height / 2) * scale;
-    ctx.drawImage(img, x, y, img.width * scale, img.height * scale);
-  };
-
-  // Draw Current Image (Base)
-  drawImg(currentImage, 1);
-
-  // Draw Next Image (Overlay)
-  if (showNext && nextImage) {
-    drawImg(nextImage, alpha);
+  // Render the visual content (images or video frames)
+  try {
+    await renderer.render(ctx, story, timeInSeconds, activePageIndex);
+  } catch (error) {
+    console.warn('Renderer failed, falling back to static image:', error);
+    // Fallback to static image rendering
+    ctx.fillStyle = '#fafaf9';
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    
+    const drawImg = (img: HTMLImageElement | null, opacity: number) => {
+      if (!img || !img.width) return;
+      ctx.globalAlpha = opacity;
+      const scale = Math.max(CANVAS_WIDTH / img.width, CANVAS_HEIGHT / img.height);
+      const scaledWidth = img.width * scale;
+      const scaledHeight = img.height * scale;
+      const x = (CANVAS_WIDTH / 2) - (scaledWidth / 2);
+      const y = (CANVAS_HEIGHT / 2) - (scaledHeight / 2);
+      ctx.drawImage(img, x, y, scaledWidth, scaledHeight);
+    };
+    
+    drawImg(currentImage, 1);
+    if (showNext && nextImage) {
+      drawImg(nextImage, alpha);
+    }
+    ctx.globalAlpha = 1;
   }
-  
-  ctx.globalAlpha = 1;
 
   // Darken bottom for text legibility
-  const gradient = ctx.createLinearGradient(0, CANVAS_SIZE * 0.6, 0, CANVAS_SIZE);
+  const gradient = ctx.createLinearGradient(0, CANVAS_HEIGHT * 0.6, 0, CANVAS_HEIGHT);
   gradient.addColorStop(0, 'transparent');
   gradient.addColorStop(0.8, 'rgba(0,0,0,0.8)');
   ctx.fillStyle = gradient;
-  ctx.fillRect(0, CANVAS_SIZE * 0.5, CANVAS_SIZE, CANVAS_SIZE * 0.5);
+  ctx.fillRect(0, CANVAS_HEIGHT * 0.5, CANVAS_WIDTH, CANVAS_HEIGHT * 0.5);
 
   // Determine which text to show (fade text with image?)
   // Generally keeps text of the dominant image
@@ -89,7 +106,7 @@ export const drawFrame = ({ ctx, story, timeInSeconds, currentImage, nextImage }
       if (textPage.slideTitle) {
         ctx.font = `italic 40px ${FONT_FACE}`;
         ctx.fillStyle = '#fbbf24'; // amber-400
-        ctx.fillText(textPage.slideTitle, CANVAS_SIZE / 2, CANVAS_SIZE - 250);
+        ctx.fillText(textPage.slideTitle, CANVAS_WIDTH / 2, CANVAS_HEIGHT - 250);
       }
 
       // Text rendering - use karaoke style if transcript and word timings are available
@@ -108,15 +125,15 @@ export const drawFrame = ({ ctx, story, timeInSeconds, currentImage, nextImage }
         const karaokeRenderer = createCanvasKaraokeRenderer(ctx, CANVAS_KARAOKE_CONFIG);
         karaokeRenderer.render(wordTimings, {
           currentTime: relativeTime,
-          x: CANVAS_SIZE / 2,
-          y: CANVAS_SIZE - 220,
+          x: CANVAS_WIDTH / 2,
+          y: CANVAS_HEIGHT - 220,
           maxWidth: CANVAS_KARAOKE_CONFIG.layout.maxWidth,
           lineHeight: CANVAS_KARAOKE_CONFIG.typography.lineHeight
         });
       } else {
         // Fallback to regular text rendering with narration
         ctx.fillStyle = 'white';
-        drawWrappedText(ctx, textPage.narration, CANVAS_SIZE / 2, CANVAS_SIZE - 220, CANVAS_KARAOKE_CONFIG.layout.maxWidth, CANVAS_KARAOKE_CONFIG.typography.lineHeight);
+        drawWrappedText(ctx, textPage.narration, CANVAS_WIDTH / 2, CANVAS_HEIGHT - 220, CANVAS_KARAOKE_CONFIG.layout.maxWidth, CANVAS_KARAOKE_CONFIG.typography.lineHeight);
       }
   }
 };
