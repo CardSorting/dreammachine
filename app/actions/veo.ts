@@ -13,12 +13,25 @@ import {
   VideoExtensionGenerator,
   ReferenceImageGenerator,
 } from '@/services/veo';
-import { getVeoVideoRepository } from '@/services/storage/repositories/veoVideoRepository';
 import type { 
   VeoVideoConfig, 
   VeoReferenceImage, 
   VeoVideoExtensionConfig 
 } from '@/services/veo/types';
+import {
+  validatePrompt,
+  validateImageData,
+  validateVideoUri,
+  validateAudioId,
+  validateStoryId,
+  validateReferenceImages,
+} from '@/lib/veo/actions/validation';
+import {
+  uploadVideoIfNeeded,
+  uploadExtendedVideoIfNeeded,
+} from '@/lib/veo/actions/uploadHelpers';
+import { downloadVideoFromUri } from '@/services/veo/server/videoDownloadService';
+import { getAudioBlobFromStorage } from '@/services/veo/server/audioStorageService';
 
 /**
  * Generate a Veo video from a text prompt
@@ -44,10 +57,7 @@ export async function generateVeoVideoAction(
 }> {
   try {
     const userId = await requireServerUserId();
-
-    if (!prompt || prompt.trim().length === 0) {
-      return { success: false, error: 'Prompt is required' };
-    }
+    validatePrompt(prompt);
 
     const generator = new TextToVideoGenerator();
     const result = await generator.generateWithPrompt(
@@ -56,12 +66,13 @@ export async function generateVeoVideoAction(
       { returnOperationOnly }
     );
 
-    // Upload to storage if storyId provided and not operation-only
-    let videoUrl: string | undefined;
-    if (storyId && !returnOperationOnly && result.videoBlob.size > 0) {
-      const repository = getVeoVideoRepository();
-      videoUrl = await repository.uploadVeoVideo(result.videoBlob, storyId, userId, pageNumber);
-    }
+    const videoUrl = await uploadVideoIfNeeded(
+      storyId,
+      userId,
+      pageNumber,
+      result.videoBlob,
+      returnOperationOnly
+    );
 
     return {
       success: true,
@@ -102,14 +113,8 @@ export async function generateVeoVideoFromImageAction(
 }> {
   try {
     const userId = await requireServerUserId();
-
-    if (!prompt || prompt.trim().length === 0) {
-      return { success: false, error: 'Prompt is required' };
-    }
-
-    if (!imageData || imageData.trim().length === 0) {
-      return { success: false, error: 'Image data is required' };
-    }
+    validatePrompt(prompt);
+    validateImageData(imageData);
 
     const generator = new ImageToVideoGenerator();
     const result = await generator.generateFromImage(
@@ -119,12 +124,13 @@ export async function generateVeoVideoFromImageAction(
       { returnOperationOnly }
     );
 
-    // Upload to storage if storyId provided and not operation-only
-    let videoUrl: string | undefined;
-    if (storyId && !returnOperationOnly && result.videoBlob.size > 0) {
-      const repository = getVeoVideoRepository();
-      videoUrl = await repository.uploadVeoVideo(result.videoBlob, storyId, userId, pageNumber);
-    }
+    const videoUrl = await uploadVideoIfNeeded(
+      storyId,
+      userId,
+      pageNumber,
+      result.videoBlob,
+      returnOperationOnly
+    );
 
     return {
       success: true,
@@ -166,14 +172,8 @@ export async function extendVeoVideoAction(
 }> {
   try {
     const userId = await requireServerUserId();
-
-    if (!videoUrl || videoUrl.trim().length === 0) {
-      return { success: false, error: 'Video URL is required' };
-    }
-
-    if (!prompt || prompt.trim().length === 0) {
-      return { success: false, error: 'Prompt is required' };
-    }
+    validateVideoUri(videoUrl);
+    validatePrompt(prompt);
 
     const generator = new VideoExtensionGenerator();
     const result = await generator.extendVideo(
@@ -183,17 +183,12 @@ export async function extendVeoVideoAction(
       baseConfig
     );
 
-    // Upload extended video to storage if storyId provided
-    let extendedVideoUrl: string | undefined;
-    if (storyId && result.videoBlob.size > 0) {
-      const repository = getVeoVideoRepository();
-      extendedVideoUrl = await repository.uploadExtendedVeoVideo(
-        result.videoBlob, 
-        storyId, 
-        userId, 
-        pageNumber
-      );
-    }
+    const extendedVideoUrl = await uploadExtendedVideoIfNeeded(
+      storyId,
+      userId,
+      pageNumber,
+      result.videoBlob
+    );
 
     return {
       success: true,
@@ -233,18 +228,8 @@ export async function generateVeoVideoWithReferencesAction(
 }> {
   try {
     const userId = await requireServerUserId();
-
-    if (!prompt || prompt.trim().length === 0) {
-      return { success: false, error: 'Prompt is required' };
-    }
-
-    if (!referenceImages || referenceImages.length === 0) {
-      return { success: false, error: 'At least one reference image is required' };
-    }
-
-    if (referenceImages.length > 3) {
-      return { success: false, error: 'Maximum 3 reference images allowed' };
-    }
+    validatePrompt(prompt);
+    validateReferenceImages(referenceImages);
 
     const generator = new ReferenceImageGenerator();
     const result = await generator.generateWithReferences(
@@ -253,12 +238,13 @@ export async function generateVeoVideoWithReferencesAction(
       config
     );
 
-    // Upload to storage if storyId provided
-    let videoUrl: string | undefined;
-    if (storyId && result.videoBlob.size > 0) {
-      const repository = getVeoVideoRepository();
-      videoUrl = await repository.uploadVeoVideo(result.videoBlob, storyId, userId, pageNumber);
-    }
+    const videoUrl = await uploadVideoIfNeeded(
+      storyId,
+      userId,
+      pageNumber,
+      result.videoBlob,
+      false
+    );
 
     return {
       success: true,
@@ -299,14 +285,8 @@ export async function generateVeoTransitionAction(
 }> {
   try {
     const userId = await requireServerUserId();
-
-    if (!prompt || prompt.trim().length === 0) {
-      return { success: false, error: 'Prompt is required' };
-    }
-
-    if (!startImageData || startImageData.trim().length === 0) {
-      return { success: false, error: 'Start image data is required' };
-    }
+    validatePrompt(prompt);
+    validateImageData(startImageData);
 
     const generator = new ImageToVideoGenerator();
     
@@ -316,12 +296,13 @@ export async function generateVeoTransitionAction(
       // This is a simplified version - full implementation would use the interpolation API
       const result = await generator.generateFromImage(prompt, startImageData, config);
       
-      // Upload to storage if storyId provided
-      let videoUrl: string | undefined;
-      if (storyId && result.videoBlob.size > 0) {
-        const repository = getVeoVideoRepository();
-        videoUrl = await repository.uploadVeoVideo(result.videoBlob, storyId, userId, pageNumber);
-      }
+      const videoUrl = await uploadVideoIfNeeded(
+        storyId,
+        userId,
+        pageNumber,
+        result.videoBlob,
+        false
+      );
 
       return {
         success: true,
@@ -332,12 +313,13 @@ export async function generateVeoTransitionAction(
       // Simple image-to-video transition
       const result = await generator.generateFromImage(prompt, startImageData, config);
       
-      // Upload to storage if storyId provided
-      let videoUrl: string | undefined;
-      if (storyId && result.videoBlob.size > 0) {
-        const repository = getVeoVideoRepository();
-        videoUrl = await repository.uploadVeoVideo(result.videoBlob, storyId, userId, pageNumber);
-      }
+      const videoUrl = await uploadVideoIfNeeded(
+        storyId,
+        userId,
+        pageNumber,
+        result.videoBlob,
+        false
+      );
 
       return {
         success: true,
@@ -345,6 +327,65 @@ export async function generateVeoTransitionAction(
         operationName: result.operationName,
       };
     }
+  } catch (error: unknown) {
+    return {
+      success: false,
+      error: getErrorMessage(error),
+    };
+  }
+}
+
+/**
+ * Extend Veo video and replace audio with story audio
+ * Queues a job to extend the video and replace its audio track
+ * 
+ * @param videoUri - URI of the original Veo video
+ * @param audioId - Story audio ID to use
+ * @param extensionConfig - Configuration for video extension
+ * @param storyId - Story ID
+ * @param pageNumber - Optional page number
+ * @returns Job ID and status, or error
+ */
+export async function extendVeoVideoWithAudioAction(
+  videoUri: string,
+  audioId: string,
+  extensionConfig: VeoVideoExtensionConfig,
+  storyId: string,
+  pageNumber?: number
+): Promise<{
+  success: boolean;
+  jobId?: string;
+  error?: string;
+}> {
+  try {
+    const userId = await requireServerUserId();
+    validateVideoUri(videoUri);
+    validateAudioId(audioId);
+    validateStoryId(storyId);
+
+    // Import queue service dynamically to avoid circular dependencies
+    const { enqueueVideoProcessing } = await import('@/lib/queues/queueService');
+    
+    const { jobId } = await enqueueVideoProcessing({
+      type: 'extend-and-replace-audio',
+      userId,
+      input: {
+        videoUri,
+        audioId,
+        extensionConfig: {
+          extensionSeconds: extensionConfig.extensionSeconds,
+          prompt: extensionConfig.prompt,
+          maxExtensions: extensionConfig.maxExtensions,
+        },
+        storyId,
+        pageNumber,
+      },
+    });
+
+    return {
+      success: true,
+      jobId,
+    };
   } catch (error: unknown) {
     return {
       success: false,
@@ -377,10 +418,7 @@ export async function generateKeyMomentClipAction(
 }> {
   try {
     const userId = await requireServerUserId();
-
-    if (!prompt || prompt.trim().length === 0) {
-      return { success: false, error: 'Prompt is required' };
-    }
+    validatePrompt(prompt);
 
     // Key moments typically use shorter durations (4-6 seconds)
     const keyMomentConfig: VeoVideoConfig = {
@@ -397,12 +435,13 @@ export async function generateKeyMomentClipAction(
       result = await generator.generateWithPrompt(prompt, keyMomentConfig);
     }
 
-    // Upload to storage if storyId provided
-    let videoUrl: string | undefined;
-    if (storyId && result.videoBlob.size > 0) {
-      const repository = getVeoVideoRepository();
-      videoUrl = await repository.uploadVeoVideo(result.videoBlob, storyId, userId, pageNumber);
-    }
+    const videoUrl = await uploadVideoIfNeeded(
+      storyId,
+      userId,
+      pageNumber,
+      result.videoBlob,
+      false
+    );
 
     return {
       success: true,
@@ -457,6 +496,54 @@ export async function pollVeoOperationAction(
     return {
       success: true,
       done: operation.done,
+    };
+  } catch (error: unknown) {
+    return {
+      success: false,
+      error: getErrorMessage(error),
+    };
+  }
+}
+
+/**
+ * Get video and audio blobs for client-side audio replacement
+ * 
+ * @param videoUri - URI of the Veo video
+ * @param audioId - Story audio ID
+ * @param storyId - Story ID
+ * @returns Video and audio blobs as base64 strings for client-side processing
+ */
+export async function getVideoAndAudioBlobsAction(
+  videoUri: string,
+  audioId: string,
+  storyId: string
+): Promise<{
+  success: boolean;
+  videoBlobBase64?: string;
+  audioBlobBase64?: string;
+  error?: string;
+}> {
+  try {
+    const userId = await requireServerUserId();
+    validateVideoUri(videoUri);
+    validateAudioId(audioId);
+    validateStoryId(storyId);
+
+    // Download video and audio blobs
+    const videoBlob = await downloadVideoFromUri(videoUri);
+    const audioBlob = await getAudioBlobFromStorage(audioId, userId, storyId);
+
+    // Convert to base64 for transfer to client
+    const videoArrayBuffer = await videoBlob.arrayBuffer();
+    const audioArrayBuffer = await audioBlob.arrayBuffer();
+    
+    const videoBase64 = Buffer.from(videoArrayBuffer).toString('base64');
+    const audioBase64 = Buffer.from(audioArrayBuffer).toString('base64');
+
+    return {
+      success: true,
+      videoBlobBase64: videoBase64,
+      audioBlobBase64: audioBase64,
     };
   } catch (error: unknown) {
     return {

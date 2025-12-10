@@ -22,6 +22,16 @@ export { VideoExtensionGenerator, extendVeoVideo } from './generators/videoExten
 export { ReferenceImageGenerator, generateVideoWithReferences } from './generators/referenceImageGenerator';
 export { BaseVeoGenerator } from './generators/baseGenerator';
 
+// Server-side services (use server)
+export { downloadVideoFromUri } from './server/videoDownloadService';
+export { getAudioBlobFromStorage, getAudioBlobFromId } from './server/audioStorageService';
+
+// Client-side services (browser only)
+export { replaceAudioTrack } from './client/audioReplacementService';
+
+// Shared types
+export type { AudioReplacementProgressCallback } from './shared/types';
+
 // Type exports
 export type {
   VeoVideoConfig,

@@ -12,7 +12,7 @@
  *   tsx scripts/worker.ts
  */
 
-import { startStoryWorker } from '../lib/queues/workers';
+import { startStoryWorker, startVideoProcessingWorker } from '../lib/queues/workers';
 import { startLifecycle, registerShutdownHandler } from '../lib/queues/lifecycle';
 
 console.log('🚀 Starting BullMQ workers...');
@@ -21,15 +21,21 @@ console.log('🚀 Starting BullMQ workers...');
 startLifecycle();
 
 // Start the story generation worker
-const worker = startStoryWorker();
+const storyWorker = startStoryWorker();
 
-// Register shutdown handler for the worker
+// Start the video processing worker
+const videoWorker = startVideoProcessingWorker();
+
+// Register shutdown handlers for the workers
 registerShutdownHandler(async () => {
-  console.log('Closing worker...');
-  await worker.close();
+  console.log('Closing workers...');
+  await Promise.all([
+    storyWorker.close(),
+    videoWorker.close(),
+  ]);
 });
 
-console.log('✅ Worker started. Press Ctrl+C to stop.');
+console.log('✅ Workers started. Press Ctrl+C to stop.');
 
 // Keep the process alive
 // The lifecycle manager will handle graceful shutdown on SIGTERM/SIGINT

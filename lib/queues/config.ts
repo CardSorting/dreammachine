@@ -104,6 +104,52 @@ export const defaultStoryWorkerConfig: Partial<WorkerOptions> = {
 };
 
 /**
+ * Default job options for video processing queue
+ * Video processing jobs may take longer, so we increase timeouts
+ */
+export const defaultVideoProcessingJobOptions: JobsOptions = {
+  // Native BullMQ retry configuration
+  attempts: 2, // Fewer attempts since video processing is expensive
+  backoff: {
+    type: 'exponential',
+    delay: 5000, // Longer delay between retries
+  },
+  
+  // Remove completed jobs after 24 hours (native BullMQ cleanup)
+  removeOnComplete: CleanupPolicies.default(),
+  
+  // Remove failed jobs after 7 days (native BullMQ cleanup)
+  removeOnFail: {
+    age: 7 * 24 * 60 * 60, // 7 days in seconds
+  },
+  
+  // Video processing can take a long time (up to 10+ minutes for multiple extensions)
+  timeout: 15 * 60 * 1000, // 15 minutes
+};
+
+/**
+ * Default worker configuration for video processing
+ * Lower concurrency since video processing is CPU-intensive
+ */
+export const defaultVideoProcessingWorkerConfig: Partial<WorkerOptions> = {
+  concurrency: Math.max(1, Math.floor((redisConfig.workerConcurrency || 5) / 2)), // Half of story generation concurrency
+  
+  // Native BullMQ stalled job handling
+  maxStalledCount: 1, // Lower since video jobs are long-running
+  stalledInterval: 60 * 1000, // Check every minute
+  
+  // Lock duration (how long a job is locked while processing)
+  // Video processing can take 10+ minutes
+  lockDuration: 20 * 60 * 1000, // 20 minutes
+  
+  // Native BullMQ cleanup options
+  removeOnComplete: CleanupPolicies.default() as WorkerOptions['removeOnComplete'],
+  removeOnFail: {
+    age: 7 * 24 * 60 * 60, // 7 days in seconds
+  } as WorkerOptions['removeOnFail'],
+};
+
+/**
  * Queue configuration registry
  * Maps queue names to their configurations using native BullMQ types
  */
@@ -113,6 +159,9 @@ export const queueConfigs: Record<string, QueueConfig> = {
     // Queue-level settings can be added here if needed
     // Most settings are handled at the Worker level in BullMQ
   },
+  'video-processing': {
+    defaultJobOptions: defaultVideoProcessingJobOptions,
+  },
 };
 
 /**
@@ -121,6 +170,7 @@ export const queueConfigs: Record<string, QueueConfig> = {
  */
 export const workerConfigs: Record<string, WorkerConfig> = {
   'story-generation': defaultStoryWorkerConfig,
+  'video-processing': defaultVideoProcessingWorkerConfig,
 };
 
 /**
