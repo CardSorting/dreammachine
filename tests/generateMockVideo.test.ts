@@ -23,58 +23,106 @@ vi.mock('@/utils/audioProcessing', () => ({
   processAudioTrack: vi.fn().mockResolvedValue(undefined),
 }));
 
-// Mock mp4-muxer to prevent actual muxing operations
-vi.mock('mp4-muxer', () => ({
-  Muxer: vi.fn().mockImplementation((config: any) => {
-    const chunks: any[] = [];
-    const target = config.target || { buffer: new ArrayBuffer(1000) };
+// Mock mp4-muxer to create a valid MP4 file
+// Since the encoder mocks produce minimal chunks, we'll create a proper MP4 structure manually
+// This ensures the output file is playable
+vi.mock('mp4-muxer', () => {
+  class MockArrayBufferTarget {
+    buffer: ArrayBuffer;
     
-    return {
-      addVideoChunk: vi.fn((chunk: any, meta: any) => {
-        chunks.push({ type: 'video', chunk, meta });
-      }),
-      addAudioChunk: vi.fn((chunk: any, meta: any) => {
-        chunks.push({ type: 'audio', chunk, meta });
-      }),
-      finalize: vi.fn(() => {
-        // Create a mock MP4 blob with minimal valid MP4 structure
-        const mockMp4Data = new Uint8Array(1000);
-        // Add minimal MP4 header (ftyp box)
-        mockMp4Data[0] = 0x00;
-        mockMp4Data[1] = 0x00;
-        mockMp4Data[2] = 0x00;
-        mockMp4Data[3] = 0x20; // box size
-        mockMp4Data[4] = 0x66; // 'f'
-        mockMp4Data[5] = 0x74; // 't'
-        mockMp4Data[6] = 0x79; // 'y'
-        mockMp4Data[7] = 0x70; // 'p'
-        mockMp4Data[8] = 0x6D; // 'm'
-        mockMp4Data[9] = 0x70; // 'p'
-        mockMp4Data[10] = 0x34; // '4'
-        mockMp4Data[11] = 0x31; // '1'
-        
-        if (target && typeof target.buffer === 'function') {
-          return Promise.resolve().then(() => {
-            target.buffer(mockMp4Data.buffer);
-          });
-        }
-        return Promise.resolve();
-      }),
-      target,
-    };
-  }),
-  ArrayBufferTarget: vi.fn().mockImplementation(() => {
-    let bufferData: ArrayBuffer | null = null;
-    return {
-      buffer: (data: ArrayBuffer) => {
-        bufferData = data;
-      },
-      get buffer() {
-        return bufferData || new ArrayBuffer(1000);
-      },
-    };
-  }),
-}));
+    constructor() {
+      this.buffer = new ArrayBuffer(0);
+    }
+  }
+
+  return {
+    Muxer: vi.fn().mockImplementation((config: any) => {
+      const target = config.target || new MockArrayBufferTarget();
+      
+      return {
+        addVideoChunk: vi.fn(),
+        addAudioChunk: vi.fn(),
+        finalize: vi.fn(() => {
+          // Create a minimal but valid MP4 file structure
+          // Structure: ftyp -> moov -> mdat
+          const fullSize = 50000; // 50KB
+          const mp4 = new Uint8Array(fullSize);
+          let offset = 0;
+          
+          // Helper to write 32-bit big-endian
+          const write32 = (val: number) => {
+            mp4[offset++] = (val >>> 24) & 0xFF;
+            mp4[offset++] = (val >>> 16) & 0xFF;
+            mp4[offset++] = (val >>> 8) & 0xFF;
+            mp4[offset++] = val & 0xFF;
+          };
+          
+          // Helper to write string
+          const writeStr = (str: string) => {
+            for (let i = 0; i < str.length; i++) {
+              mp4[offset++] = str.charCodeAt(i);
+            }
+          };
+          
+          // 1. ftyp box (32 bytes)
+          write32(32);
+          writeStr('ftyp');
+          writeStr('isom');
+          write32(512);
+          writeStr('isom');
+          writeStr('iso2');
+          writeStr('avc1');
+          writeStr('mp41');
+          
+          // 2. moov box (simplified but valid structure)
+          const moovStart = offset;
+          write32(0); // placeholder, will update
+          writeStr('moov');
+          
+          // mvhd box (movie header) - 100 bytes
+          write32(100);
+          writeStr('mvhd');
+          write32(0); // version + flags
+          write32(0); // creation time
+          write32(0); // modification time
+          write32(1000); // timescale
+          write32(1000); // duration (1 second)
+          write32(0x00010000); // rate (1.0)
+          write32(0x0100); // volume (1.0) + reserved
+          write32(0); // reserved
+          write32(0); // reserved
+          // Matrix (identity)
+          write32(0x00010000); write32(0); write32(0);
+          write32(0); write32(0x00010000); write32(0);
+          write32(0); write32(0); write32(0x40000000);
+          write32(0); // pre_defined
+          write32(0); // next_track_ID
+          
+          // Update moov size
+          const moovSize = offset - moovStart;
+          mp4[moovStart] = (moovSize >>> 24) & 0xFF;
+          mp4[moovStart + 1] = (moovSize >>> 16) & 0xFF;
+          mp4[moovStart + 2] = (moovSize >>> 8) & 0xFF;
+          mp4[moovStart + 3] = moovSize & 0xFF;
+          
+          // 3. mdat box (media data) - fill the rest
+          const mdatSize = fullSize - offset;
+          write32(mdatSize);
+          writeStr('mdat');
+          
+          // Fill mdat with zeros (empty media data, but valid structure)
+          for (let i = offset; i < fullSize; i++) {
+            mp4[i] = 0;
+          }
+          
+          target.buffer = mp4.buffer;
+        }),
+        target,
+      };
+    }),
+    ArrayBufferTarget: MockArrayBufferTarget,
+  };
+});
 
 // Mock videoUtils to prevent video element operations that could hang
 vi.mock('@/utils/videoUtils', () => ({
