@@ -3,7 +3,7 @@
  * Extracts frames from Veo video URLs using WebCodecs VideoDecoder or HTMLVideoElement fallback
  */
 
-import MP4Box from 'mp4box';
+import * as MP4Box from 'mp4box';
 
 // MP4Box type definitions
 interface MP4File {

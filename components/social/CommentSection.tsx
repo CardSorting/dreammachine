@@ -260,19 +260,19 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
                       <div className="mt-3 ml-4 space-y-3 border-l-2 border-stone-200 pl-4">
                         {comment.replies.map((reply) => (
                           <div key={reply.id} className="flex gap-3">
-                            <Avatar
-                              src={reply.user?.avatarUrl}
-                              alt={reply.user?.fullName || 'User'}
-                              size="sm"
-                              fallbackInitial={reply.user?.fullName}
-                              className="flex-shrink-0 bg-stone-100"
-                            />
-                              ) : (
-                                <span className="text-xs text-stone-600 font-semibold">
-                                  {reply.user?.fullName?.charAt(0).toUpperCase() || '?'}
-                                </span>
-                              )}
-                            </div>
+                            {reply.user?.avatarUrl ? (
+                              <Avatar
+                                src={reply.user?.avatarUrl}
+                                alt={reply.user?.fullName || 'User'}
+                                size="sm"
+                                fallbackInitial={reply.user?.fullName}
+                                className="flex-shrink-0 bg-stone-100"
+                              />
+                            ) : (
+                              <span className="text-xs text-stone-600 font-semibold">
+                                {reply.user?.fullName?.charAt(0).toUpperCase() || '?'}
+                              </span>
+                            )}
                             <div className="flex-1">
                               <div className="flex items-center gap-2 mb-1">
                                 <span className="font-semibold text-stone-800 text-xs">

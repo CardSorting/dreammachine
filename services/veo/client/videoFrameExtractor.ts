@@ -3,7 +3,7 @@
  * Provides efficient frame extraction from MP4 videos using proper container parsing
  */
 
-import MP4Box from 'mp4box';
+import * as MP4Box from 'mp4box';
 import type { AudioReplacementProgressCallback } from '../shared/types';
 
 // MP4Box type definitions (since types may not be exported)
