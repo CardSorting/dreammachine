@@ -92,20 +92,26 @@ export function createAudioData(
   }
 }
 
+import { EncoderManager } from './encoderManager';
+
 /**
- * Processes the audio buffer and encodes it into the muxer.
+ * Processes the audio buffer and encodes it using the encoder manager.
  * Chunks data into appropriate sizes for the AudioEncoder.
  * 
- * Phase 3.2 (Audio Encoding Optimization) — Implemented
- * Uses Web Worker for non-blocking audio processing
+ * Optimized to use EncoderManager for consistent backpressure handling
+ * Uses Web Worker for non-blocking audio processing when available
  */
 export const processAudioTrack = async (
-  audioEncoder: AudioEncoder, 
-  audioBuffer: AudioBuffer, 
-  signal: AbortSignal
-): Promise<void> => {
+  encoderManager: EncoderManager,
+  audioBuffer: AudioBuffer,
+  signal: AbortSignal,
+  onProgress?: (progress: number) => void
+): Promise<{ success: boolean; errorCount: number }> => {
   const samplesPerChunk = Math.floor(audioBuffer.sampleRate / 10); // 100ms chunks
-  
+  const totalSamples = audioBuffer.length;
+  let errorCount = 0;
+  let processedChunks = 0;
+
   // Check if Web Workers are supported
   if (typeof Worker !== 'undefined') {
     // Use Web Worker for parallel processing
@@ -113,20 +119,19 @@ export const processAudioTrack = async (
     
     try {
       // Process audio chunks in worker
-      const processedChunks = await workerManager.processAudioBuffer(
+      const processedChunksFromWorker = await workerManager.processAudioBuffer(
         audioBuffer,
         samplesPerChunk
       );
 
-      // Encode processed chunks on main thread (AudioEncoder must be on main thread)
-      // Optimization: Add backpressure handling for audio encoding
-      for (const chunk of processedChunks) {
-        if (signal.aborted) return;
-        if (audioEncoder.state !== 'configured') return;
+      // Encode processed chunks using encoder manager
+      for (const chunk of processedChunksFromWorker) {
+        if (signal.aborted) {
+          return { success: false, errorCount };
+        }
 
-        // Handle backpressure (if AudioEncoder supports encodeQueueSize)
-        if ('encodeQueueSize' in audioEncoder && (audioEncoder as any).encodeQueueSize > 10) {
-          await new Promise(r => setTimeout(r, 5));
+        if (encoderManager.getAudioEncoderState() !== 'configured') {
+          return { success: false, errorCount };
         }
 
         const planarData = new Float32Array(chunk.planarData);
@@ -140,8 +145,15 @@ export const processAudioTrack = async (
         });
 
         try {
-          audioEncoder.encode(audioData);
+          await encoderManager.encodeAudioData(audioData);
+          processedChunks++;
+          
+          // Report progress if callback provided
+          if (onProgress) {
+            onProgress(processedChunks / processedChunksFromWorker.length);
+          }
         } catch (encodeError: unknown) {
+          errorCount++;
           const errorMsg = encodeError instanceof Error ? encodeError.message : String(encodeError);
           console.warn(`⚠️  Audio encoding error: ${errorMsg}`);
           // Continue to next chunk instead of throwing
@@ -154,15 +166,15 @@ export const processAudioTrack = async (
     }
   } else {
     // Fallback to synchronous processing if Workers are not supported
-    const totalSamples = audioBuffer.length;
+    const totalChunks = Math.ceil(totalSamples / samplesPerChunk);
     
     for (let offset = 0; offset < totalSamples; offset += samplesPerChunk) {
-      if (signal.aborted) return;
-      if (audioEncoder.state !== 'configured') return;
+      if (signal.aborted) {
+        return { success: false, errorCount };
+      }
 
-      // Handle backpressure (if AudioEncoder supports encodeQueueSize)
-      if ('encodeQueueSize' in audioEncoder && (audioEncoder as any).encodeQueueSize > 10) {
-        await new Promise(r => setTimeout(r, 5));
+      if (encoderManager.getAudioEncoderState() !== 'configured') {
+        return { success: false, errorCount };
       }
 
       const length = Math.min(samplesPerChunk, totalSamples - offset);
@@ -170,7 +182,7 @@ export const processAudioTrack = async (
       // Use consolidated utility for audio data creation
       const result = createAudioData(audioBuffer, offset, length);
       if (!result) {
-        // Skip this chunk if creation failed
+        errorCount++;
         continue;
       }
 
@@ -182,8 +194,15 @@ export const processAudioTrack = async (
       }
 
       try {
-        audioEncoder.encode(audioData);
+        await encoderManager.encodeAudioData(audioData);
+        processedChunks++;
+        
+        // Report progress if callback provided
+        if (onProgress) {
+          onProgress(processedChunks / totalChunks);
+        }
       } catch (encodeError: unknown) {
+        errorCount++;
         const errorMsg = encodeError instanceof Error ? encodeError.message : String(encodeError);
         console.warn(`⚠️  Audio encoding error at offset ${offset}: ${errorMsg}`);
         // Continue to next chunk instead of throwing
@@ -192,4 +211,9 @@ export const processAudioTrack = async (
       }
     }
   }
+
+  return { 
+    success: errorCount < totalSamples / samplesPerChunk * 0.1, // Allow up to 10% errors
+    errorCount 
+  };
 };

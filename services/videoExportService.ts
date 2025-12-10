@@ -12,57 +12,13 @@ import {
   CanvasPool,
   createVideoFrameFromCanvas,
   validateCanvasContent,
-  BackpressureHandler,
   VideoEncodingConfig,
 } from '../utils/videoEncodingUtils';
-
-const FPS = DEFAULT_ENCODING_CONFIG.fps;
-const VIDEO_BITRATE = DEFAULT_ENCODING_CONFIG.videoBitrate;
-const AUDIO_BITRATE = DEFAULT_ENCODING_CONFIG.audioBitrate;
+import { PageIndexCache } from '../utils/pageIndexUtils';
+import { EncoderManager } from '../utils/encoderManager';
+import { ProgressManager } from '../utils/progressManager';
 
 export type ProgressCallback = (percent: number) => void;
-
-/**
- * Optimized page index finder with caching
- * Uses binary search for better performance on large stories
- */
-class PageIndexCache {
-  private cache: { index: number; time: number } = { index: 0, time: -1 };
-  private pages: Array<{ startTime?: number }>;
-
-  constructor(pages: Array<{ startTime?: number }>) {
-    this.pages = pages;
-  }
-
-  findActivePage(timeInSeconds: number): number {
-    // Use cached index if time hasn't changed significantly
-    if (this.cache.time >= 0 && Math.abs(timeInSeconds - this.cache.time) < 0.5) {
-      return this.cache.index;
-    }
-
-    // Binary search for optimal performance
-    let left = this.cache.index;
-    let right = this.pages.length - 1;
-    let result = this.cache.index;
-
-    // First, check if we've moved forward
-    for (let i = Math.max(0, this.cache.index); i < this.pages.length; i++) {
-      const pageTime = this.pages[i].startTime || 0;
-      if (pageTime <= timeInSeconds + 0.1) {
-        result = i;
-      } else {
-        break;
-      }
-    }
-
-    this.cache = { index: result, time: timeInSeconds };
-    return result;
-  }
-
-  reset(): void {
-    this.cache = { index: 0, time: -1 };
-  }
-}
 
 /**
  * Main entry point to render a story into an MP4 Blob.
@@ -215,7 +171,14 @@ export const renderStoryToVideo = async (
     // Continue with rendering - will fallback to static images
   }
 
-  // 7. Setup Encoders & Muxer
+  // 7. Setup Progress Manager
+  const progressManager = new ProgressManager({
+    onProgress,
+    startPercent: 0,
+    endPercent: 100,
+  });
+
+  // 8. Setup Encoders & Muxer
   // Create muxer - make audio optional in case encoding fails
   const muxer = new Mp4Muxer.Muxer({
     target: new Mp4Muxer.ArrayBufferTarget(),
@@ -224,23 +187,31 @@ export const renderStoryToVideo = async (
     fastStart: 'in-memory',
   });
 
-  const videoEncoder = new VideoEncoder({
-    output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
-    error: (e) => console.error("VideoEncoder error", e)
-  });
-
-  // Track audio encoding errors to decide if we should continue
-  let audioErrorCount = 0;
-  const audioEncoder = new AudioEncoder({
-    output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
-    error: (e) => {
-      audioErrorCount++;
-      if (audioErrorCount <= 3) {
-        // Only log first few errors to avoid spam
-        console.warn(`⚠️  AudioEncoder error (${audioErrorCount}):`, e instanceof Error ? e.message : String(e));
-      }
-      // Don't throw - let the process continue
-    }
+  // Create encoder manager for unified encoder lifecycle
+  const encoderManager = new EncoderManager({
+    config: {
+      video: {
+        codec: config.codec,
+        width: config.width,
+        height: config.height,
+        bitrate: config.videoBitrate,
+        framerate: config.fps,
+      },
+      audio: audioBuffer && audioBuffer.numberOfChannels > 0 && audioBuffer.sampleRate > 0
+        ? {
+            codec: config.audioCodec,
+            numberOfChannels: audioBuffer.numberOfChannels,
+            sampleRate: audioBuffer.sampleRate,
+            bitrate: config.audioBitrate,
+          }
+        : undefined,
+    },
+    muxer,
+    isTestMode,
+    onVideoError: (error) => console.error('VideoEncoder error:', error),
+    onAudioError: (error) => {
+      // Errors are tracked internally by encoder manager
+    },
   });
 
   // Declare canvas pool and canvas variables outside try for finally access
@@ -249,52 +220,53 @@ export const renderStoryToVideo = async (
   let ctx: CanvasRenderingContext2D | null = null;
 
   try {
-    videoEncoder.configure({
-      codec: config.codec,
-      width: config.width,
-      height: config.height,
-      bitrate: config.videoBitrate,
-      framerate: config.fps
-    });
+    // Initialize encoders
+    await encoderManager.initialize();
+    progressManager.set(8);
 
-    // Configure audio encoder only if we have valid audio buffer
-    if (audioBuffer && audioBuffer.numberOfChannels > 0 && audioBuffer.sampleRate > 0) {
-      audioEncoder.configure({
-        codec: config.audioCodec,
-        numberOfChannels: audioBuffer.numberOfChannels,
-        sampleRate: audioBuffer.sampleRate,
-        bitrate: config.audioBitrate
-      });
-    }
-
-    // 8. Encode Audio Track (if audio encoder is configured)
+    // 9. Encode Audio Track (if audio encoder is configured)
     if (signal.aborted) throw new Error("Aborted");
+    
     let audioEncodingSucceeded = false;
-    if (audioEncoder.state === 'configured' && audioBuffer) {
+    if (encoderManager.isAudioEncodingHealthy() && audioBuffer) {
       try {
         // Reset error count before encoding
-        audioErrorCount = 0;
+        encoderManager.resetAudioErrorCount();
         
-        // Track audio errors - the error handler is set in the constructor
-        // We'll catch errors in processAudioTrack instead
-        await processAudioTrack(audioEncoder, audioBuffer, signal);
+        // Process audio track with progress reporting
+        const audioProgressManager = new ProgressManager({
+          onProgress: (progress) => {
+            // Audio encoding takes 8-10% of total progress
+            progressManager.set(8 + progress * 2);
+          },
+          startPercent: 0,
+          endPercent: 1,
+        });
+
+        const result = await processAudioTrack(
+          encoderManager,
+          audioBuffer,
+          signal,
+          (progress) => audioProgressManager.update(progress)
+        );
         
-        // Check if we had too many errors
-        if (audioErrorCount > 10) {
-          console.warn(`⚠️  Audio encoding had ${audioErrorCount} errors, continuing with video only`);
-          audioEncodingSucceeded = false;
-        } else if (audioErrorCount > 0) {
-          console.warn(`⚠️  Audio encoding completed with ${audioErrorCount} errors (continuing with video)`);
-          audioEncodingSucceeded = false;
-        } else {
+        // Check encoding result
+        if (result.success && encoderManager.getAudioErrorCount() === 0) {
           audioEncodingSucceeded = true;
           console.log('✅ Audio encoding completed successfully');
+        } else {
+          const errorCount = encoderManager.getAudioErrorCount();
+          if (errorCount > 10) {
+            console.warn(`⚠️  Audio encoding had ${errorCount} errors, continuing with video only`);
+          } else if (errorCount > 0) {
+            console.warn(`⚠️  Audio encoding completed with ${errorCount} errors (continuing with video)`);
+          }
+          audioEncodingSucceeded = false;
         }
       } catch (audioError: unknown) {
         const errorMsg = audioError instanceof Error ? audioError.message : String(audioError);
         console.warn('⚠️  Audio encoding failed, continuing with video only:', errorMsg);
         // Continue without audio - video will still be generated
-        // The muxer will create a video-only file
         audioEncodingSucceeded = false;
       }
     } else {
@@ -302,7 +274,9 @@ export const renderStoryToVideo = async (
       audioEncodingSucceeded = false;
     }
 
-    // 9. Render & Encode Video Track
+    progressManager.set(10);
+
+    // 10. Render & Encode Video Track
     // Use resource pool for canvas reuse (reduces memory allocations)
     canvasPool = new CanvasPool(2);
     const acquired = canvasPool.acquire();
@@ -321,23 +295,33 @@ export const renderStoryToVideo = async (
     console.log(`🎬 Rendering ${totalFrames} frames (${(totalFrames / config.fps).toFixed(1)}s at ${config.fps}fps)`);
     
     // Optimization: Try to use ImageBitmap for better performance (if supported)
-    // Fallback to ImageData if ImageBitmap is not available
     const supportsImageBitmap = typeof createImageBitmap !== 'undefined';
     
-    // Optimization: Adaptive backpressure handling
-    const backpressureHandler = new BackpressureHandler(isTestMode);
-
-    // Optimization: Cache active page index calculation with binary search
+    // Optimization: Cache active page index calculation
     const pageIndexCache = new PageIndexCache(storyWithTimings.pages);
 
-    const frameSkipInterval = 1; // Always process every frame (we control count via totalFrames)
+    // Video frame progress manager (10% -> 100%)
+    const videoProgressManager = new ProgressManager({
+      onProgress: (progress) => {
+        progressManager.set(10 + progress * 90);
+      },
+      startPercent: 0,
+      endPercent: 1,
+    });
 
-    for (let frameIdx = 0; frameIdx < totalFrames; frameIdx += frameSkipInterval) {
+    // Prefetch images for first few frames (optimization)
+    const prefetchWindow = Math.min(3, storyWithTimings.pages.length);
+    const prefetchPromises: Promise<HTMLImageElement | null>[] = [];
+    for (let i = 0; i < prefetchWindow; i++) {
+      prefetchPromises.push(imageBuffer.getImage(i));
+    }
+    await Promise.all(prefetchPromises);
+
+    for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
       if (signal.aborted) throw new Error("Aborted");
-      if (videoEncoder.state !== 'configured') throw new Error("VideoEncoder closed unexpectedly");
-
-      // Optimized backpressure handling
-      await backpressureHandler.handle(videoEncoder);
+      if (encoderManager.getVideoEncoderState() !== 'configured') {
+        throw new Error("VideoEncoder closed unexpectedly");
+      }
 
       const timeInSeconds = frameIdx / config.fps;
       const timestampMicro = timeInSeconds * 1_000_000;
@@ -345,24 +329,22 @@ export const renderStoryToVideo = async (
       // Optimized: Use cached page index finder
       const activePageIndex = pageIndexCache.findActivePage(timeInSeconds);
 
-      // Fetch images from buffer (awaiting here allows the buffer to manage memory)
-      // Always fetch images, even in test mode, so the canvas has content to encode
+      // Fetch images from buffer
+      // Prefetch next image if we're close to transition (optimization)
       let currentImage: HTMLImageElement | null = null;
       let nextImage: HTMLImageElement | null = null;
       
       currentImage = await imageBuffer.getImage(activePageIndex);
       
-      // Look ahead for crossfade
+      // Look ahead for crossfade - only fetch if close to transition
       if (activePageIndex + 1 < storyWithTimings.pages.length) {
-         // Only fetch next image if we are close to transition (optimization)
-         const nextStartTime = storyWithTimings.pages[activePageIndex + 1].startTime;
-         if (nextStartTime && nextStartTime - timeInSeconds < 2.0) {
-             nextImage = await imageBuffer.getImage(activePageIndex + 1);
-         }
+        const nextStartTime = storyWithTimings.pages[activePageIndex + 1].startTime;
+        if (nextStartTime && nextStartTime - timeInSeconds < 2.0) {
+          nextImage = await imageBuffer.getImage(activePageIndex + 1);
+        }
       }
 
       // Draw with karaoke-style word timings (now supports Veo videos)
-      // drawFrame is mocked in tests, so it returns immediately
       const renderer = videoCoordinator.getRenderer(activePageIndex);
       
       // Debug: Log image loading status for first frame
@@ -388,36 +370,33 @@ export const renderStoryToVideo = async (
         validateCanvasContent(imageData, frameIdx, isTestMode);
       }
       
-      // Encode frame with optimized keyframe interval
+      // Encode frame with optimized keyframe interval using encoder manager
       const keyFrameInterval = config.keyframeInterval;
-      videoEncoder.encode(frame, { keyFrame: frameIdx % keyFrameInterval === 0 });
+      await encoderManager.encodeVideoFrame(frame, { 
+        keyFrame: frameIdx % keyFrameInterval === 0 
+      });
       frame.close();
 
-      // Report Progress (10% -> 100%)
-      // Report more frequently for better feedback
-      const progressInterval = Math.max(1, Math.floor(totalFrames / 20)); // Report every 5% instead of 50%
-      if (frameIdx % progressInterval === 0 || frameIdx === totalFrames - 1) {
-        const progress = 10 + (frameIdx / totalFrames) * 90;
-        onProgress(progress);
-        if (!isTestMode && (frameIdx % (config.fps * 2) === 0)) {
-          console.log(`📊 Progress: ${progress.toFixed(1)}% (frame ${frameIdx + 1}/${totalFrames})`);
-        }
+      // Report progress
+      videoProgressManager.update((frameIdx + 1) / totalFrames);
+      
+      // Log progress periodically
+      if (!isTestMode && frameIdx > 0 && frameIdx % (config.fps * 2) === 0) {
+        const currentProgress = progressManager.get();
+        console.log(`📊 Progress: ${currentProgress.toFixed(1)}% (frame ${frameIdx + 1}/${totalFrames})`);
       }
     }
 
-    // 7. Flush & Finalize
-    if (audioEncoder.state === 'configured' && audioEncodingSucceeded) {
-      try {
-        await audioEncoder.flush();
-        console.log('✅ Audio encoder flushed successfully');
-      } catch (e) {
-        console.warn('Audio encoder flush failed (continuing with video only):', e);
-      }
+    // 11. Flush & Finalize
+    const flushResults = await encoderManager.flush();
+    
+    if (!flushResults.video) {
+      throw new Error('Video encoder flush failed');
     }
-    await videoEncoder.flush();
-    console.log('✅ Video encoder flushed successfully');
+
     muxer.finalize();
     console.log('✅ Muxer finalized - video file ready');
+    progressManager.complete();
 
     const buffer = muxer.target.buffer;
     return new Blob([buffer], { type: 'video/mp4' });
@@ -428,8 +407,7 @@ export const renderStoryToVideo = async (
       canvasPool.release(canvas);
       canvasPool.clear();
     }
-    if (videoEncoder && videoEncoder.state !== 'closed') videoEncoder.close();
-    if (audioEncoder && audioEncoder.state !== 'closed') audioEncoder.close();
+    encoderManager.dispose();
     videoCoordinator.dispose();
   }
 };

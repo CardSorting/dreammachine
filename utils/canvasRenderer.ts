@@ -7,6 +7,7 @@ import {
   drawImageToCanvas,
   fillCanvasBackground,
 } from './renderUtils';
+import { findActivePageIndex } from './pageIndexUtils';
 
 // Video export uses 9:16 portrait aspect ratio to match Veo videos
 export const CANVAS_WIDTH = 1080;
@@ -30,15 +31,8 @@ interface DrawFrameOptions {
  * Uses pre-created renderer from coordinator if provided, otherwise falls back to factory.
  */
 export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextImage, renderer }: DrawFrameOptions) => {
-  // Find active page
-  let activePageIndex = 0;
-  for (let i = 0; i < story.pages.length; i++) {
-    if ((story.pages[i].startTime || 0) <= timeInSeconds + 0.1) {
-      activePageIndex = i;
-    } else {
-      break;
-    }
-  }
+  // Find active page using unified utility
+  const activePageIndex = findActivePageIndex(story.pages, timeInSeconds);
 
   const currentPage = story.pages[activePageIndex];
   const nextPageIndex = activePageIndex + 1 < story.pages.length ? activePageIndex + 1 : -1;
