@@ -24,9 +24,6 @@ export const Header: React.FC = () => {
             <Link href="/discover" className="text-sm font-medium text-stone-700 hover:text-indigo-600 transition-colors">
               Discover
             </Link>
-            <Link href="/gallery" className="text-sm font-medium text-stone-700 hover:text-indigo-600 transition-colors">
-              Gallery
-            </Link>
             {user ? (
               <>
                 <div className="text-xs font-medium bg-indigo-50 text-indigo-700 px-2 py-1 rounded border border-indigo-100">

@@ -123,7 +123,7 @@ export async function getDiscoverSlides(
         'calculate_story_score',
         { story_id_param: storyId }
       );
-      trendingScore = scoreData || 0;
+      trendingScore = typeof scoreData === 'number' ? scoreData : 0;
     } catch (error) {
       // Function might not exist, ignore
       console.error('Error calculating trending score:', error);
@@ -160,7 +160,7 @@ export async function getDiscoverSlides(
   );
 
   // Flatten pages into slides with story metadata
-  const slides: DiscoverSlideRow[] = (pages as StoryPageRow[]).map((page) => {
+  const slides = (pages as StoryPageRow[]).map((page): DiscoverSlideRow | null => {
     const story = storiesMap.get(page.story_id);
     if (!story) return null;
 
@@ -175,9 +175,9 @@ export async function getDiscoverSlides(
       creator_avatar: story.creator_avatar,
       creator_username: story.creator_username,
       creator_id: story.creator_id,
-      like_count: story.like_count,
+      like_count: story.like_count || 0,
       view_count: story.view_count || 0,
-      comment_count: story.comment_count,
+      comment_count: story.comment_count || 0,
       trending_score: story.trending_score,
     };
   }).filter((slide): slide is DiscoverSlideRow => slide !== null);

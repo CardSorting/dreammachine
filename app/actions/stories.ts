@@ -113,7 +113,7 @@ export async function toggleStoryVisibilityAction(storyId: string, isPublic: boo
   try {
     await storyService.toggleStoryVisibility(storyId, isPublic);
     revalidatePath('/stories');
-    revalidatePath('/gallery');
+    revalidatePath('/discover');
     revalidatePath(`/stories/${storyId}`);
     return { error: null };
   } catch (error: unknown) {

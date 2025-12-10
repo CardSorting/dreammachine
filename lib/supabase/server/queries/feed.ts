@@ -249,6 +249,7 @@ export async function getFeedStories(
         });
 
         if (styleIds.size > 0) {
+          const excludeStoryIds = Array.from(storyIds);
           const { data: styleStories, error: styleError } = await supabase
             .from('stories')
             .select(`
@@ -262,9 +263,8 @@ export async function getFeedStories(
             `)
             .in('style_id', Array.from(styleIds))
             .eq('is_public', true)
-            .not('id', 'in', `(${Array.from(storyIds).map((id) => `'${id}'`).join(',') || "''")}`)
             .order('created_at', { ascending: false })
-            .limit(styleCount * 2);
+            .limit(styleCount * 3);
 
           if (!styleError && styleStories) {
             (styleStories as any[]).forEach((story: any) => {
@@ -312,15 +312,14 @@ export async function getFeedStories(
           )
         `)
         .eq('is_public', true)
-        .not('user_id', 'in', `(${excludeIds.map((id) => `'${id}'`).join(',') || "''")}`)
         .order('created_at', { ascending: false })
-        .limit(newCount * 2);
+        .limit(newCount * 3);
 
       const { data: newStories, error: newError } = await query;
 
       if (!newError && newStories) {
         (newStories as any[]).forEach((story: any) => {
-          if (!storyIds.has(story.id) && feedStories.length < limit) {
+          if (!storyIds.has(story.id) && !excludeIds.includes(story.user_id) && feedStories.length < limit) {
             feedStories.push({
               ...story,
               creator_name: story.profiles?.full_name || null,
@@ -352,9 +351,8 @@ export async function getFeedStories(
         )
       `)
       .eq('is_public', true)
-      .not('id', 'in', `(${Array.from(storyIds).map((id) => `'${id}'`).join(',') || "''")}`)
       .order('created_at', { ascending: false })
-      .limit(remaining);
+      .limit(remaining * 2);
 
     if (!fillError && fillStories) {
       (fillStories as any[]).forEach((story: any) => {

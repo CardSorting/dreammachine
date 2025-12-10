@@ -4,6 +4,7 @@ import { getErrorMessage } from '@/lib/supabase/errors';
 import * as socialService from '@/lib/supabase/server/services/socialService';
 import { revalidatePath } from 'next/cache';
 import type { Database } from '@/lib/supabase/types';
+import type { StoryComment } from '@/types';
 
 type ProfileRow = Database['public']['Tables']['profiles']['Row'];
 type StoryCommentRow = Database['public']['Tables']['story_comments']['Row'];
@@ -19,7 +20,7 @@ export async function toggleStoryLikeAction(
     const isLiked = await socialService.toggleStoryLike(storyId);
     revalidatePath(`/stories/${storyId}`);
     revalidatePath('/feed');
-    revalidatePath('/gallery');
+    revalidatePath('/discover');
     return { isLiked, error: null };
   } catch (error: unknown) {
     return { isLiked: false, error: getErrorMessage(error) };
@@ -57,12 +58,31 @@ export async function addCommentAction(
   storyId: string,
   content: string,
   parentId?: string
-): Promise<{ comment: (StoryCommentRow & { user: ProfileRow }) | null; error: string | null }> {
+): Promise<{ comment: StoryComment | null; error: string | null }> {
   try {
     if (!content.trim()) {
       return { comment: null, error: 'Comment cannot be empty' };
     }
-    const comment = await socialService.addStoryComment(storyId, content.trim(), parentId);
+    const rawComment = await socialService.addStoryComment(storyId, content.trim(), parentId);
+    if (!rawComment) {
+      return { comment: null, error: 'Failed to create comment' };
+    }
+    // Transform snake_case to camelCase
+    const comment: StoryComment = {
+      id: rawComment.id,
+      storyId: rawComment.story_id,
+      userId: rawComment.user_id,
+      content: rawComment.content,
+      parentId: rawComment.parent_id || undefined,
+      createdAt: rawComment.created_at,
+      updatedAt: rawComment.updated_at,
+      user: rawComment.user ? {
+        id: rawComment.user.id,
+        fullName: rawComment.user.full_name || '',
+        avatarUrl: rawComment.user.avatar_url || undefined,
+        username: rawComment.user.username || undefined,
+      } : undefined,
+    };
     revalidatePath(`/stories/${storyId}`);
     return { comment, error: null };
   } catch (error: unknown) {
@@ -75,11 +95,37 @@ export async function getStoryCommentsAction(
   limit: number = 50,
   offset: number = 0
 ): Promise<{
-  comments: Array<StoryCommentRow & { user: ProfileRow; replies?: StoryCommentRow[] }>;
+  comments: StoryComment[];
   error: string | null;
 }> {
   try {
-    const comments = await socialService.getStoryComments(storyId, limit, offset);
+    const rawComments = await socialService.getStoryComments(storyId, limit, offset);
+    // Transform snake_case to camelCase
+    const comments: StoryComment[] = rawComments.map((comment) => ({
+      id: comment.id,
+      storyId: comment.story_id,
+      userId: comment.user_id,
+      content: comment.content,
+      parentId: comment.parent_id || undefined,
+      createdAt: comment.created_at,
+      updatedAt: comment.updated_at,
+      user: comment.user ? {
+        id: comment.user.id,
+        fullName: comment.user.full_name || '',
+        avatarUrl: comment.user.avatar_url || undefined,
+        username: comment.user.username || undefined,
+      } : undefined,
+      replies: comment.replies?.map((reply) => ({
+        id: reply.id,
+        storyId: reply.story_id,
+        userId: reply.user_id,
+        content: reply.content,
+        parentId: reply.parent_id || undefined,
+        createdAt: reply.created_at,
+        updatedAt: reply.updated_at,
+        user: undefined, // Replies don't have user data in the current query
+      })),
+    }));
     return { comments, error: null };
   } catch (error: unknown) {
     return { comments: [], error: getErrorMessage(error) };

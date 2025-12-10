@@ -140,7 +140,7 @@ export default function BookmarksPage() {
             <p className="text-stone-600 mb-6">
               Start exploring stories and bookmark your favorites!
             </p>
-            <Link href="/gallery">
+            <Link href="/discover">
               <Button>Explore Stories</Button>
             </Link>
           </div>

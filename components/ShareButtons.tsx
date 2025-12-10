@@ -46,7 +46,7 @@ export const ShareButtons: React.FC<ShareButtonsProps> = ({ storyId, storyTitle,
 
   return (
     <div className={`flex items-center gap-2 ${className}`}>
-      {navigator.share && (
+      {typeof navigator.share !== 'undefined' && (
         <button
           onClick={handleWebShare}
           className="p-2 rounded-lg bg-stone-100 hover:bg-stone-200 transition-colors"

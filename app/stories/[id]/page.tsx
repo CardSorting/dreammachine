@@ -175,8 +175,8 @@ export default function StoryViewPage() {
               <Button>Back to Stories</Button>
             </Link>
           ) : (
-            <Link href="/gallery">
-              <Button>Back to Gallery</Button>
+            <Link href="/discover">
+              <Button>Back to Discover</Button>
             </Link>
           )}
         </div>
@@ -197,8 +197,8 @@ export default function StoryViewPage() {
                 ← Back to Stories
               </Link>
             ) : (
-              <Link href="/gallery" className="text-indigo-600 hover:text-indigo-700 font-semibold">
-                ← Back to Gallery
+              <Link href="/discover" className="text-indigo-600 hover:text-indigo-700 font-semibold">
+                ← Back to Discover
               </Link>
             )}
             {isPublic && (

@@ -17,57 +17,108 @@ export type Database = {
       profiles: {
         Row: {
           avatar_url: string | null
+          bio: string | null
           created_at: string
           email: string
+          follower_count: number
+          following_count: number
           full_name: string | null
           id: string
+          story_count: number
           updated_at: string
+          username: string | null
         }
         Insert: {
           avatar_url?: string | null
+          bio?: string | null
           created_at?: string
           email: string
+          follower_count?: number
+          following_count?: number
           full_name?: string | null
           id: string
+          story_count?: number
           updated_at?: string
+          username?: string | null
         }
         Update: {
           avatar_url?: string | null
+          bio?: string | null
           created_at?: string
           email?: string
+          follower_count?: number
+          following_count?: number
           full_name?: string | null
           id?: string
+          story_count?: number
           updated_at?: string
+          username?: string | null
         }
         Relationships: []
       }
       stories: {
         Row: {
           audio_id: string | null
+          bookmark_count: number
+          comment_count: number
           created_at: string
+          has_video: boolean
           id: string
+          is_public: boolean
+          like_count: number
+          share_token: string | null
           style_id: string | null
           title: string
           updated_at: string
           user_id: string
+          video_description: string | null
+          video_duration: number | null
+          video_thumbnail_url: string | null
+          video_url: string | null
+          video_views: number
+          view_count: number
         }
         Insert: {
           audio_id?: string | null
+          bookmark_count?: number
+          comment_count?: number
           created_at?: string
+          has_video?: boolean
           id?: string
+          is_public?: boolean
+          like_count?: number
+          share_token?: string | null
           style_id?: string | null
           title: string
           updated_at?: string
           user_id: string
+          video_description?: string | null
+          video_duration?: number | null
+          video_thumbnail_url?: string | null
+          video_url?: string | null
+          video_views?: number
+          view_count?: number
         }
         Update: {
           audio_id?: string | null
+          bookmark_count?: number
+          comment_count?: number
           created_at?: string
+          has_video?: boolean
           id?: string
+          is_public?: boolean
+          like_count?: number
+          share_token?: string | null
           style_id?: string | null
           title?: string
           updated_at?: string
           user_id?: string
+          video_description?: string | null
+          video_duration?: number | null
+          video_thumbnail_url?: string | null
+          video_url?: string | null
+          video_views?: number
+          view_count?: number
         }
         Relationships: [
           {
@@ -119,6 +170,226 @@ export type Database = {
             columns: ["story_id"]
             isOneToOne: false
             referencedRelation: "stories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      story_likes: {
+        Row: {
+          created_at: string
+          id: string
+          story_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          story_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          story_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "story_likes_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: false
+            referencedRelation: "stories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "story_likes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      story_comments: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          parent_id: string | null
+          story_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          parent_id?: string | null
+          story_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          parent_id?: string | null
+          story_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "story_comments_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: false
+            referencedRelation: "stories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "story_comments_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "story_comments_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "story_comments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_follows: {
+        Row: {
+          created_at: string
+          follower_id: string
+          following_id: string
+          id: string
+        }
+        Insert: {
+          created_at?: string
+          follower_id: string
+          following_id: string
+          id?: string
+        }
+        Update: {
+          created_at?: string
+          follower_id?: string
+          following_id?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_follows_follower_id_fkey"
+            columns: ["follower_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_follows_following_id_fkey"
+            columns: ["following_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      story_bookmarks: {
+        Row: {
+          created_at: string
+          id: string
+          story_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          story_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          story_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "story_bookmarks_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: false
+            referencedRelation: "stories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "story_bookmarks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hashtags: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          updated_at: string
+          usage_count: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          updated_at?: string
+          usage_count?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          updated_at?: string
+          usage_count?: number
+        }
+        Relationships: []
+      }
+      story_hashtags: {
+        Row: {
+          created_at: string
+          hashtag_id: string
+          id: string
+          story_id: string
+        }
+        Insert: {
+          created_at?: string
+          hashtag_id: string
+          id?: string
+          story_id: string
+        }
+        Update: {
+          created_at?: string
+          hashtag_id?: string
+          id?: string
+          story_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "story_hashtags_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: false
+            referencedRelation: "stories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "story_hashtags_hashtag_id_fkey"
+            columns: ["hashtag_id"]
+            isOneToOne: false
+            referencedRelation: "hashtags"
             referencedColumns: ["id"]
           },
         ]
@@ -178,6 +449,62 @@ export type Database = {
           p_user_id: string
         }
         Returns: string
+      }
+      calculate_story_score: {
+        Args: { story_id_param: string }
+        Returns: number
+      }
+      add_hashtag_to_story: {
+        Args: { story_id_param: string; hashtag_name: string }
+        Returns: void
+      }
+      increment_story_likes: {
+        Args: { story_id_param: string }
+        Returns: void
+      }
+      decrement_story_likes: {
+        Args: { story_id_param: string }
+        Returns: void
+      }
+      increment_story_comments: {
+        Args: { story_id_param: string }
+        Returns: void
+      }
+      decrement_story_comments: {
+        Args: { story_id_param: string }
+        Returns: void
+      }
+      increment_user_followers: {
+        Args: { user_id_param: string }
+        Returns: void
+      }
+      decrement_user_followers: {
+        Args: { user_id_param: string }
+        Returns: void
+      }
+      increment_user_following: {
+        Args: { user_id_param: string }
+        Returns: void
+      }
+      decrement_user_following: {
+        Args: { user_id_param: string }
+        Returns: void
+      }
+      increment_story_bookmarks: {
+        Args: { story_id_param: string }
+        Returns: void
+      }
+      decrement_story_bookmarks: {
+        Args: { story_id_param: string }
+        Returns: void
+      }
+      increment_story_views: {
+        Args: { story_id_param: string }
+        Returns: void
+      }
+      increment_video_views: {
+        Args: { story_id_param: string }
+        Returns: void
       }
     }
     Enums: {

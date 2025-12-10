@@ -102,9 +102,9 @@ export default function ProfilePage() {
           </div>
           <h3 className="text-xl font-bold text-stone-800 mb-2">Profile Not Found</h3>
           <p className="text-stone-600 mb-6">{error || 'The profile you are looking for does not exist.'}</p>
-          <Link href="/gallery">
+          <Link href="/discover">
             <button className="px-6 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors">
-              Back to Gallery
+              Back to Discover
             </button>
           </Link>
         </div>

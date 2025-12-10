@@ -90,7 +90,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
       if (error) {
         console.error('Failed to add comment:', error);
       } else if (comment) {
-        setComments([comment as StoryComment, ...comments]);
+        setComments([comment, ...comments]);
         setNewComment('');
         if (onCommentCountChange) {
           onCommentCountChange(initialCommentCount + 1);
@@ -118,7 +118,7 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
           if (c.id === parentId) {
             return {
               ...c,
-              replies: [...(c.replies || []), comment as StoryComment],
+              replies: [...(c.replies || []), comment],
             };
           }
           return c;
