@@ -16,7 +16,7 @@ process.env.DEEPGRAM_API_KEY = 'test-deepgram-key';
 process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://test.supabase.co';
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'test-anon-key';
 process.env.NEXT_PUBLIC_SITE_URL = 'http://localhost:3000';
-process.env.NODE_ENV = 'test';
+(process.env as any).NODE_ENV = 'test';
 process.env.VITEST = 'true';
 
 // Setup DOM globals if not available (for Node.js environment)
@@ -48,11 +48,8 @@ async function generateVideo() {
       title: 'Mock Video Export Test',
       pages: [
         {
-          id: 'page-1',
-          storyId: 'mock-story-1',
           pageNumber: 1,
           narration: 'This is the first page of our mock story.',
-          imageUrl: 'https://test.com/image1.png',
           imagePrompt: 'A beautiful first page scene',
           imageData: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
           imageDataPortrait: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -71,11 +68,8 @@ async function generateVideo() {
           ],
         },
         {
-          id: 'page-2',
-          storyId: 'mock-story-1',
           pageNumber: 2,
           narration: 'This is the second page with more content.',
-          imageUrl: 'https://test.com/image2.png',
           imagePrompt: 'A beautiful second page scene',
           imageData: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
           imageDataPortrait: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',

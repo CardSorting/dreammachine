@@ -242,12 +242,9 @@ export const renderStoryToVideo = async (
 
       // Encode
       // In test mode, we render fewer frames but still encode them with correct timestamps
-      // node-webcodecs requires format, codedWidth, and codedHeight when creating from canvas
+      // When creating VideoFrame from canvas, format, codedWidth, and codedHeight are automatically inferred
       const frame = new VideoFrame(canvas, { 
         timestamp: timestampMicro,
-        format: 'RGBA',
-        codedWidth: CANVAS_WIDTH,
-        codedHeight: CANVAS_HEIGHT,
       });
       videoEncoder.encode(frame, { keyFrame: frameIdx % (FPS * 2) === 0 });
       frame.close();

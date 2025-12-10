@@ -24,7 +24,7 @@ process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'test-anon-key';
 process.env.NEXT_PUBLIC_SITE_URL = 'http://localhost:3000';
 
 // Set test environment flag for optimizations
-process.env.NODE_ENV = 'test';
+(process.env as any).NODE_ENV = 'test';
 process.env.VITEST = 'true';
 
 // Validate test environment
@@ -121,7 +121,7 @@ class MockImage {
       // Use queueMicrotask to ensure it happens before any setTimeout
       queueMicrotask(() => {
         if (this.onload) {
-          this.onload(new Event('load') as any);
+          this.onload.call(this as any, new Event('load') as any);
         }
       });
     } else {
@@ -129,7 +129,7 @@ class MockImage {
       Promise.resolve().then(() => {
         this.complete = true;
         if (this.onload) {
-          this.onload(new Event('load') as any);
+          this.onload.call(this as any, new Event('load') as any);
         }
       });
     }

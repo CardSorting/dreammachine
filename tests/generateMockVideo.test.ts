@@ -153,11 +153,8 @@ describe('Generate Mock Video', () => {
       title: 'Mock Video Export Test',
       pages: [
         {
-          id: 'page-1',
-          storyId: 'mock-story-1',
           pageNumber: 1,
           narration: 'This is the first page of our mock story.',
-          imageUrl: 'https://test.com/image1.png',
           imagePrompt: 'A beautiful first page scene',
           imageData: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
           imageDataPortrait: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -176,11 +173,8 @@ describe('Generate Mock Video', () => {
           ],
         },
         {
-          id: 'page-2',
-          storyId: 'mock-story-1',
           pageNumber: 2,
           narration: 'This is the second page with more content.',
-          imageUrl: 'https://test.com/image2.png',
           imagePrompt: 'A beautiful second page scene',
           imageData: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
           imageDataPortrait: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',

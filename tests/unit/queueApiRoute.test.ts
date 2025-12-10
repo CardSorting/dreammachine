@@ -3,7 +3,7 @@
  * Ensures production routes align with mocks and handle authentication correctly
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET } from '@/app/api/queue/status/[jobId]/route';
 import { getServerUser } from '@/lib/supabase/auth/server';
@@ -30,7 +30,13 @@ describe('Queue API Route', () => {
       // Mock unauthenticated user
       vi.mocked(getServerUser).mockResolvedValue({
         user: null,
-        error: { message: 'Not authenticated', status: 401 },
+        error: { 
+          message: 'Not authenticated', 
+          status: 401,
+          name: 'AuthError',
+          code: 'auth_not_authenticated',
+          __isAuthError: true,
+        } as any,
       });
 
       const request = new NextRequest('http://localhost:3000/api/queue/status/test-job-id');

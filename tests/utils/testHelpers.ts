@@ -2,7 +2,7 @@
  * Shared test utilities and helpers
  */
 
-import { vi } from 'vitest';
+import { vi, expect } from 'vitest';
 
 /**
  * Wait for a promise to resolve or reject

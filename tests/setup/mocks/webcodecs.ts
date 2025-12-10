@@ -161,7 +161,11 @@ export function setupWebCodecsMocks() {
       this.type = init.type;
       this.timestamp = init.timestamp;
       this.duration = init.duration;
-      this.data = new Uint8Array(init.data);
+      // Convert BufferSource to Uint8Array - handle both ArrayBuffer and ArrayBufferView
+      const buffer = init.data instanceof ArrayBuffer 
+        ? init.data 
+        : init.data.buffer.slice(init.data.byteOffset, init.data.byteOffset + init.data.byteLength);
+      this.data = new Uint8Array(buffer);
       this.byteLength = this.data.length;
     }
 
@@ -183,7 +187,11 @@ export function setupWebCodecsMocks() {
       this.type = init.type;
       this.timestamp = init.timestamp;
       this.duration = init.duration;
-      this.data = new Uint8Array(init.data);
+      // Convert BufferSource to Uint8Array - handle both ArrayBuffer and ArrayBufferView
+      const buffer = init.data instanceof ArrayBuffer 
+        ? init.data 
+        : init.data.buffer.slice(init.data.byteOffset, init.data.byteOffset + init.data.byteLength);
+      this.data = new Uint8Array(buffer);
       this.byteLength = this.data.length;
     }
 

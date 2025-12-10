@@ -90,7 +90,7 @@ describe('Video Export Flow Integration', () => {
       expect(onProgress).toHaveBeenCalled();
 
       // Upload video
-      await pipeline.uploadVideo(story.id, 'Test video description');
+      await pipeline.uploadVideo(story.id!, 'Test video description');
 
       // Verify upload completed
       expect(mockUploadStoryVideoAction).toHaveBeenCalledWith(
@@ -184,7 +184,7 @@ describe('Video Export Flow Integration', () => {
       });
 
       await expect(
-        pipeline.uploadVideo(story.id)
+        pipeline.uploadVideo(story.id!)
       ).rejects.toThrow('Upload failed');
 
       expect(pipeline.getState()).toBe('error');

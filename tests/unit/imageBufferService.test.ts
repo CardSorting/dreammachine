@@ -6,7 +6,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ImageBufferService } from '@/services/imageBufferService';
 import { generatePageImage, generatePageImagePortrait } from '@/services/geminiService';
-import { vi } from 'vitest';
 import { getCachedResource, writeResource } from '@/utils/resourceCache';
 import { createMockStory } from '../setup/fixtures/stories';
 import { MOCK_IMAGE_DATA } from '../setup/mocks/geminiImage';

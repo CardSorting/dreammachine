@@ -58,11 +58,11 @@ describe('renderStoryToVideo', () => {
       pages: [
         {
           transcript: 'This is the first page of the story.',
-          wordTimings: mockStory.pages[0].wordTimings,
+          wordTimings: mockStory.pages[0].wordTimings ?? [],
         },
         {
           transcript: 'This is the second page.',
-          wordTimings: mockStory.pages[1].wordTimings,
+          wordTimings: mockStory.pages[1].wordTimings ?? [],
         },
       ],
       error: null,

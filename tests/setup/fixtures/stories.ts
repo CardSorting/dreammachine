@@ -12,11 +12,8 @@ export const createMockStory = (overrides: Partial<Story> = {}): Story => ({
   audioId: 'test-audio-1',
   pages: [
     {
-      id: 'page-1',
-      storyId: 'test-story-1',
       pageNumber: 1,
       narration: 'This is the first page of the story.',
-      imageUrl: 'https://test.com/image1.png',
       imagePrompt: 'A beautiful first page scene',
       imageData: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
       imageDataPortrait: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -34,11 +31,8 @@ export const createMockStory = (overrides: Partial<Story> = {}): Story => ({
       ],
     },
     {
-      id: 'page-2',
-      storyId: 'test-story-1',
       pageNumber: 2,
       narration: 'This is the second page.',
-      imageUrl: 'https://test.com/image2.png',
       imagePrompt: 'A beautiful second page scene',
       imageData: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
       imageDataPortrait: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -53,8 +47,6 @@ export const createMockStory = (overrides: Partial<Story> = {}): Story => ({
       ],
     },
   ],
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString(),
   ...overrides,
 });
 
@@ -62,11 +54,8 @@ export const createStoryWithVeoVideos = (): Story => {
   return createMockStory({
     pages: [
       {
-        id: 'page-1',
-        storyId: 'test-story-1',
         pageNumber: 1,
         narration: 'Page with Veo video',
-        imageUrl: 'https://test.com/image1.png',
         imagePrompt: 'A page with Veo video',
         imageData: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
         imageDataPortrait: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -82,11 +71,8 @@ export const createStoryWithVeoVideos = (): Story => {
         ],
       },
       {
-        id: 'page-2',
-        storyId: 'test-story-1',
         pageNumber: 2,
         narration: 'Page without video',
-        imageUrl: 'https://test.com/image2.png',
         imagePrompt: 'A page without video',
         imageData: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
         imageDataPortrait: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -106,11 +92,8 @@ export const createStoryWithTransition = (): Story => {
   return createMockStory({
     pages: [
       {
-        id: 'page-1',
-        storyId: 'test-story-1',
         pageNumber: 1,
         narration: 'First page',
-        imageUrl: 'https://test.com/image1.png',
         imagePrompt: 'First page scene',
         imageData: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
         imageDataPortrait: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -125,11 +108,8 @@ export const createStoryWithTransition = (): Story => {
         ],
       },
       {
-        id: 'page-2',
-        storyId: 'test-story-1',
         pageNumber: 2,
         narration: 'Second page',
-        imageUrl: 'https://test.com/image2.png',
         imagePrompt: 'Second page scene',
         imageData: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
         imageDataPortrait: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -146,11 +126,8 @@ export const createStoryWithTransition = (): Story => {
 
 export const createLongStory = (pageCount: number = 5): Story => {
   const pages = Array.from({ length: pageCount }, (_, i) => ({
-    id: `page-${i + 1}`,
-    storyId: 'test-story-1',
     pageNumber: i + 1,
     narration: `This is page ${i + 1} of the story.`,
-    imageUrl: `https://test.com/image${i + 1}.png`,
     imagePrompt: `A beautiful scene for page ${i + 1}`,
     imageData: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
     imageDataPortrait: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',

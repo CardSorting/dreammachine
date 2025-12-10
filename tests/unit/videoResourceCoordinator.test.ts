@@ -18,17 +18,19 @@ describe('VideoResourceCoordinator', () => {
   let mockImageBuffer: {
     getImage: (index: number) => Promise<HTMLImageElement | null>;
   };
+  let mockGetImage: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     coordinator = new VideoResourceCoordinator();
+    mockGetImage = vi.fn().mockResolvedValue(
+      Object.assign(document.createElement('img'), {
+        src: 'https://test.com/image.png',
+        width: 1920,
+        height: 1080,
+      })
+    );
     mockImageBuffer = {
-      getImage: vi.fn().mockResolvedValue(
-        Object.assign(document.createElement('img'), {
-          src: 'https://test.com/image.png',
-          width: 1920,
-          height: 1080,
-        })
-      ),
+      getImage: mockGetImage,
     };
 
     vi.mocked(createVeoVideoFrameExtractor).mockResolvedValue({
@@ -45,8 +47,8 @@ describe('VideoResourceCoordinator', () => {
 
       expect(coordinator.isInitialized()).toBe(true);
       // getImage may be called for each page, and possibly for prefetching
-      expect(mockImageBuffer.getImage).toHaveBeenCalled();
-      expect(mockImageBuffer.getImage.mock.calls.length).toBeGreaterThanOrEqual(2);
+      expect(mockGetImage).toHaveBeenCalled();
+      expect(mockGetImage.mock.calls.length).toBeGreaterThanOrEqual(2);
     });
 
     it('should initialize extractors for stories with Veo videos', async () => {

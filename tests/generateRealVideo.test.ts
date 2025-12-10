@@ -204,7 +204,7 @@ vi.mock('@/app/actions/videos', () => ({
 describe('Generate Real Video (with real encoders)', () => {
   beforeEach(() => {
     // Setup environment
-    process.env.NODE_ENV = 'test';
+    // Note: NODE_ENV is read-only, but VITEST can be set
     process.env.VITEST = 'true';
     
     // Setup mocks (but NOT WebCodecs if we have real encoders)
@@ -239,11 +239,8 @@ describe('Generate Real Video (with real encoders)', () => {
       title: 'Real Video Export Test',
       pages: [
         {
-          id: 'page-1',
-          storyId: 'real-story-1',
           pageNumber: 1,
           narration: 'This is a test video with real encoding.',
-          imageUrl: 'https://test.com/image1.png',
           imagePrompt: 'A test scene',
           imageData: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
           imageDataPortrait: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
