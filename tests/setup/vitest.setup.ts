@@ -7,6 +7,12 @@ import { vi } from 'vitest';
 import { setupAllMocks } from './mocks';
 import { setupFetchMock, validateTestEnvironment } from './mockValidation';
 
+// Disable Web Workers immediately to prevent hangs in audio processing
+// This must be done before any modules that use Workers are imported
+if (typeof global.Worker !== 'undefined') {
+  delete (global as any).Worker;
+}
+
 // Mock environment variables to prevent real API calls
 process.env.NEXT_PUBLIC_GEMINI_API_KEY = 'test-gemini-key';
 process.env.GEMINI_API_KEY = 'test-gemini-key';
