@@ -7,6 +7,7 @@ import * as Mp4Muxer from 'mp4-muxer';
 import { decodeAudioBlob, processAudioTrack } from '@/utils/audioProcessing';
 import type { AudioReplacementProgressCallback } from '../shared/types';
 import { VideoFrameExtractor } from './videoFrameExtractor';
+import { EncoderManager } from '@/utils/encoderManager';
 
 declare class AudioData {
   constructor(init: {
@@ -375,7 +376,7 @@ export async function replaceAudioTrack(
   if (onProgress) onProgress(0);
   
   let videoEncoder: VideoEncoder | null = null;
-  let audioEncoder: AudioEncoder | null = null;
+  let encoderManager: EncoderManager | null = null;
   let frames: VideoFrame[] = [];
   
   try {
@@ -414,6 +415,7 @@ export async function replaceAudioTrack(
       }
     );
     
+    // Create video encoder (still using direct encoder for video frames)
     videoEncoder = createVideoEncoder(
       {
         codec: 'avc1.4d002a', // Main Profile Level 4.2
@@ -425,23 +427,37 @@ export async function replaceAudioTrack(
       muxer
     );
     
-    audioEncoder = createAudioEncoder(
-      {
-        codec: 'mp4a.40.2',
-        numberOfChannels: audioBuffer.numberOfChannels,
-        sampleRate: audioBuffer.sampleRate,
-        bitrate: AUDIO_BITRATE,
+    // Create EncoderManager for audio encoding (to use processAudioTrack)
+    encoderManager = new EncoderManager({
+      config: {
+        video: {
+          codec: 'avc1.4d002a',
+          width,
+          height,
+          bitrate: VIDEO_BITRATE,
+          framerate: DEFAULT_FPS,
+        },
+        audio: {
+          codec: 'mp4a.40.2',
+          numberOfChannels: audioBuffer.numberOfChannels,
+          sampleRate: audioBuffer.sampleRate,
+          bitrate: AUDIO_BITRATE,
+        },
       },
-      muxer
-    );
+      muxer,
+      onVideoError: (error) => console.error('VideoEncoder error:', error),
+      onAudioError: (error) => console.error('AudioEncoder error:', error),
+    });
+    
+    await encoderManager.initialize();
     
     if (onProgress) onProgress(65);
     
-    // 4. Encode audio track
+    // 4. Encode audio track using EncoderManager
     // Phase 3.2 (Audio Encoding Optimization) — Implemented
     // Uses Web Worker for non-blocking audio processing
     const signal = new AbortController().signal;
-    await processAudioTrack(audioEncoder, audioBuffer, signal);
+    await processAudioTrack(encoderManager, audioBuffer, signal);
     
     if (onProgress) onProgress(70);
     
@@ -451,7 +467,10 @@ export async function replaceAudioTrack(
     if (onProgress) onProgress(95);
     
     // 6. Flush encoders and finalize
-    await audioEncoder.flush();
+    const flushResults = await encoderManager.flush();
+    if (!flushResults.audio) {
+      console.warn('Audio encoder flush failed, continuing with video only');
+    }
     await videoEncoder.flush();
     muxer.finalize();
     
@@ -463,7 +482,7 @@ export async function replaceAudioTrack(
   } catch (error) {
     // Cleanup on error
     if (videoEncoder) videoEncoder.close();
-    if (audioEncoder) audioEncoder.close();
+    if (encoderManager) encoderManager.dispose();
     frames.forEach(frame => frame.close());
     
     if (error instanceof Error) {
@@ -475,8 +494,8 @@ export async function replaceAudioTrack(
     if (videoEncoder && videoEncoder.state !== 'closed') {
       videoEncoder.close();
     }
-    if (audioEncoder && audioEncoder.state !== 'closed') {
-      audioEncoder.close();
+    if (encoderManager) {
+      encoderManager.dispose();
     }
   }
 }

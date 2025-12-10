@@ -91,7 +91,7 @@ describe('renderStoryToVideo', () => {
     vi.mocked(VideoResourceCoordinator).mockImplementation(() => mockVideoCoordinator);
 
     // Mock processAudioTrack
-    vi.mocked(processAudioTrack).mockResolvedValue(undefined);
+    vi.mocked(processAudioTrack).mockResolvedValue({ success: true, errorCount: 0 });
   });
 
   afterEach(() => {

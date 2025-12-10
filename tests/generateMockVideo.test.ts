@@ -52,7 +52,7 @@ try {
     // Create a map to store real contexts for each canvas
     const canvasContextMap = new WeakMap<HTMLCanvasElement, CanvasRenderingContext2D>();
     
-    HTMLCanvasElement.prototype.getContext = function(contextId: string, ...args: any[]) {
+    HTMLCanvasElement.prototype.getContext = function(this: HTMLCanvasElement, contextId: string, ...args: any[]) {
       if (contextId === '2d' && hasRealEncoders) {
         // Check if we already have a real context for this canvas
         if (canvasContextMap.has(this)) {
@@ -64,7 +64,7 @@ try {
         realCanvas.width = this.width || 1080;
         realCanvas.height = this.height || 1920;
         const realCtx = realGetContext.call(realCanvas, contextId, ...args);
-        if (realCtx) {
+        if (realCtx && contextId === '2d') {
           // Make the context think it belongs to the original canvas
           Object.defineProperty(realCtx, 'canvas', { 
             get: () => this,
@@ -72,14 +72,16 @@ try {
           });
           
           // Store the context for this canvas
-          canvasContextMap.set(this, realCtx as CanvasRenderingContext2D);
+          const ctx2d = realCtx as CanvasRenderingContext2D;
+          canvasContextMap.set(this, ctx2d);
           
-          return realCtx;
+          return ctx2d;
         }
+        return realCtx;
       }
       // Fall back to mocked context for non-encoder cases
       return mockedGetContext.call(this, contextId, ...args);
-    };
+    } as typeof HTMLCanvasElement.prototype.getContext;
   }
   
   console.log('✅ node-webcodecs found - real encoders will be used');

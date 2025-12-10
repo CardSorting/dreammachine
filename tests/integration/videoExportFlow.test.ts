@@ -51,7 +51,7 @@ describe('Video Export Flow Integration', () => {
   beforeEach(() => {
     setupAllMocks();
     // Ensure processAudioTrack is mocked and resolves quickly
-    vi.mocked(processAudioTrack).mockResolvedValue(undefined);
+    vi.mocked(processAudioTrack).mockResolvedValue({ success: true, errorCount: 0 });
   });
 
   afterEach(() => {

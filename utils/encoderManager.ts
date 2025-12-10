@@ -63,7 +63,13 @@ export class EncoderManager {
 
     // Create and configure video encoder
     this.videoEncoder = new VideoEncoder({
-      output: (chunk, meta) => this.options.muxer.addVideoChunk(chunk, meta),
+      output: (chunk, meta) => {
+        if (!meta) {
+          console.warn('VideoEncoder output called without metadata, skipping chunk');
+          return;
+        }
+        this.options.muxer.addVideoChunk(chunk, meta);
+      },
       error: (e) => {
         const error = e instanceof Error ? e : new Error(String(e));
         console.error('VideoEncoder error:', error);
@@ -82,7 +88,13 @@ export class EncoderManager {
     // Create and configure audio encoder if audio config provided
     if (this.config.audio) {
       this.audioEncoder = new AudioEncoder({
-        output: (chunk, meta) => this.options.muxer.addAudioChunk(chunk, meta),
+        output: (chunk, meta) => {
+          if (!meta) {
+            console.warn('AudioEncoder output called without metadata, skipping chunk');
+            return;
+          }
+          this.options.muxer.addAudioChunk(chunk, meta);
+        },
         error: (e) => {
           this.audioErrorCount++;
           const error = e instanceof Error ? e : new Error(String(e));

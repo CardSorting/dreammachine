@@ -96,7 +96,7 @@ export class CanvasPool {
     const canvas = this.pool.acquire();
     let ctx = this.contextPool.get(canvas);
     if (!ctx) {
-      ctx = canvas.getContext('2d', { alpha: false });
+      ctx = canvas.getContext('2d', { alpha: false }) ?? undefined;
       if (!ctx) {
         throw new Error('Failed to create canvas context');
       }
