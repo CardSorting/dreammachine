@@ -11,16 +11,9 @@ interface ApiSelectionModalProps {
 export const ApiSelectionModal: React.FC<ApiSelectionModalProps> = ({ onSuccess }) => {
   const handleConnect = async () => {
     await openApiKeySelection();
-    // In a real scenario, we might want to poll or wait, but the instructions say
-    // "assume the key selection was successful... Do not add delay".
-    // However, it's safer to give the UI a moment to update or let the user click "Done".
-    // Since we can't detect when the dialog closes, we will rely on the user clicking "I have connected"
-    // or just assume success if we want to be aggressive. 
-    // Best UX: Trigger the open, then ask user to confirm they are done.
-    
-    // BUT the prompt says: "Assume the key selection was successful after triggering openSelectKey() ... Do not add delay".
-    // This is tricky because `openSelectKey` returns a promise but doesn't necessarily wait for selection.
-    // We will call onSuccess immediately as per strict instruction to avoid race condition mitigations that might be anti-patterns.
+    // openApiKeySelection() opens the Google Cloud API key selection dialog.
+    // We assume the key selection was successful and call onSuccess immediately
+    // as the dialog is non-blocking and we cannot detect when it closes.
     onSuccess(); 
   };
 
