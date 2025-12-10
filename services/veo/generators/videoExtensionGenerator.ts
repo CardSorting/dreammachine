@@ -5,11 +5,13 @@
 
 import { BaseVeoGenerator } from './baseGenerator';
 import { DEFAULT_VIDEO_EXTENSION_CONFIG, mergeVeoConfig, validateVeoConfig } from '../core/veoConfig';
-import { pollOperation, downloadVideoFromOperation } from '../core/veoOperationManager';
 import { getVeoClient } from '../core/veoClient';
-import type { VeoVideoConfig, VeoVideoExtensionConfig } from '../types';
+import type { VeoVideoConfig, VeoVideoExtensionConfig, VeoGenerationOptions } from '../types';
 
 export class VideoExtensionGenerator extends BaseVeoGenerator {
+  private currentVideoUri: string = '';
+  private currentPrompt: string = '';
+
   /**
    * Extend a Veo video
    * @param videoUri - URI of the original Veo video (must be from a previous Veo generation)
@@ -22,7 +24,7 @@ export class VideoExtensionGenerator extends BaseVeoGenerator {
     prompt: string,
     extensionConfig: VeoVideoExtensionConfig,
     baseConfig?: VeoVideoConfig,
-    options?: { onProgress?: (progress: number) => void; returnOperationOnly?: boolean }
+    options?: VeoGenerationOptions
   ): Promise<{ videoBlob: Blob; operationName?: string; videoUri?: string }> {
     if (!videoUri || videoUri.trim().length === 0) {
       throw new Error("Video URI is required");
@@ -40,6 +42,10 @@ export class VideoExtensionGenerator extends BaseVeoGenerator {
       throw new Error("Maximum extension is 140 seconds (20 extensions × 7 seconds)");
     }
 
+    // Store data for startGeneration
+    this.currentVideoUri = videoUri;
+    this.currentPrompt = prompt || "Continue the video seamlessly";
+
     // Merge configs - extension requires specific settings
     const finalConfig = mergeVeoConfig(
       DEFAULT_VIDEO_EXTENSION_CONFIG,
@@ -51,53 +57,8 @@ export class VideoExtensionGenerator extends BaseVeoGenerator {
     );
     validateVeoConfig(finalConfig);
 
-    const { onProgress, returnOperationOnly } = options || {};
-
-    // Start video extension
-    // Note: The video parameter should be a Video object from a previous generation
-    // For now, we'll use the URI directly - the API may need the full video object
-    const operation = await this.client.generateVideos({
-      prompt: prompt || "Continue the video seamlessly",
-      video: {
-        uri: videoUri,
-      },
-      config: {
-        aspectRatio: finalConfig.aspectRatio,
-        resolution: finalConfig.resolution,
-        durationSeconds: finalConfig.durationSeconds,
-        numberOfVideos: finalConfig.numberOfVideos || 1,
-        negativePrompt: finalConfig.negativePrompt,
-        personGeneration: finalConfig.personGeneration,
-      },
-    });
-
-    if (!operation.name) {
-      throw new Error("Failed to start video extension: no operation name returned");
-    }
-
-    // If only returning operation, return early
-    if (returnOperationOnly) {
-      return {
-        operationName: operation.name,
-        videoBlob: new Blob(),
-      };
-    }
-
-    // Poll until complete
-    if (onProgress) onProgress(5);
-    const completedOperation = await pollOperation(operation, { onProgress });
-
-    // Download video
-    const videoBlob = await downloadVideoFromOperation(completedOperation, onProgress);
-
-    // Extract video URI if available
-    const resultVideoUri = completedOperation.response?.generatedVideos?.[0]?.video?.uri;
-
-    return {
-      videoBlob,
-      operationName: operation.name,
-      videoUri: resultVideoUri,
-    };
+    // Use base class generate method (template method pattern)
+    return this.generate(finalConfig, options);
   }
 
   /**
@@ -150,7 +111,31 @@ export class VideoExtensionGenerator extends BaseVeoGenerator {
     config: VeoVideoConfig,
     onProgress?: (progress: number) => void
   ): Promise<{ name: string; done?: boolean }> {
-    throw new Error("Use extendVideo instead");
+    if (!this.currentVideoUri) {
+      throw new Error("Video URI must be set before calling startGeneration. Use extendVideo instead.");
+    }
+
+    if (onProgress) onProgress(1);
+
+    // Start video extension
+    // Note: The video parameter should be a Video object from a previous generation
+    // For now, we'll use the URI directly - the API may need the full video object
+    const operation = await this.client.generateVideos({
+      prompt: this.currentPrompt,
+      video: {
+        uri: this.currentVideoUri,
+      },
+      config: {
+        aspectRatio: config.aspectRatio,
+        resolution: config.resolution,
+        durationSeconds: config.durationSeconds,
+        numberOfVideos: config.numberOfVideos || 1,
+        negativePrompt: config.negativePrompt,
+        personGeneration: config.personGeneration,
+      },
+    });
+
+    return operation;
   }
 }
 

@@ -5,10 +5,12 @@
 
 import { BaseVeoGenerator } from './baseGenerator';
 import { DEFAULT_IMAGE_TO_VIDEO_CONFIG, mergeVeoConfig, validateVeoConfig } from '../core/veoConfig';
-import { pollOperation, downloadVideoFromOperation } from '../core/veoOperationManager';
-import type { VeoVideoConfig } from '../types';
+import type { VeoVideoConfig, VeoGenerationOptions } from '../types';
 
 export class ImageToVideoGenerator extends BaseVeoGenerator {
+  private currentPrompt: string = '';
+  private currentImageData: string = '';
+
   /**
    * Generate video from image
    */
@@ -16,7 +18,7 @@ export class ImageToVideoGenerator extends BaseVeoGenerator {
     prompt: string,
     imageData: string,
     config?: VeoVideoConfig,
-    options?: { onProgress?: (progress: number) => void; returnOperationOnly?: boolean }
+    options?: VeoGenerationOptions
   ): Promise<{ videoBlob: Blob; operationName?: string; videoUri?: string }> {
     if (!prompt || prompt.trim().length === 0) {
       throw new Error("Prompt is required");
@@ -26,64 +28,51 @@ export class ImageToVideoGenerator extends BaseVeoGenerator {
       throw new Error("Image data is required");
     }
 
+    // Store data for startGeneration
+    this.currentPrompt = prompt;
+    this.currentImageData = imageData;
+
     const finalConfig = mergeVeoConfig(DEFAULT_IMAGE_TO_VIDEO_CONFIG, config);
     validateVeoConfig(finalConfig);
 
-    const { onProgress, returnOperationOnly } = options || {};
-
-    // Convert base64 to image bytes
-    const imageBytes = Uint8Array.from(atob(imageData), c => c.charCodeAt(0));
-
-    // Start video generation
-    const operation = await this.client.generateVideos({
-      prompt,
-      image: {
-        imageBytes: imageBytes,
-        mimeType: "image/png"
-      },
-      config: {
-        aspectRatio: finalConfig.aspectRatio,
-        resolution: finalConfig.resolution,
-        durationSeconds: finalConfig.durationSeconds,
-        negativePrompt: finalConfig.negativePrompt,
-        personGeneration: finalConfig.personGeneration,
-      },
-    });
-
-    if (!operation.name) {
-      throw new Error("Failed to start video generation: no operation name returned");
-    }
-
-    // If only returning operation, return early
-    if (returnOperationOnly) {
-      return {
-        operationName: operation.name,
-        videoBlob: new Blob(),
-      };
-    }
-
-    // Poll until complete
-    if (onProgress) onProgress(5);
-    const completedOperation = await pollOperation(operation, { onProgress });
-
-    // Download video
-    const videoBlob = await downloadVideoFromOperation(completedOperation, onProgress);
-
-    // Extract video URI if available
-    const videoUri = completedOperation.response?.generatedVideos?.[0]?.video?.uri;
-
-    return {
-      videoBlob,
-      operationName: operation.name,
-      videoUri,
-    };
+    // Use base class generate method (template method pattern)
+    return this.generate(finalConfig, options);
   }
 
   protected async startGeneration(
     config: VeoVideoConfig,
     onProgress?: (progress: number) => void
   ): Promise<{ name: string; done?: boolean }> {
-    throw new Error("Use generateFromImage instead");
+    if (!this.currentPrompt) {
+      throw new Error("Prompt must be set before calling startGeneration. Use generateFromImage instead.");
+    }
+
+    if (!this.currentImageData) {
+      throw new Error("Image data must be set before calling startGeneration. Use generateFromImage instead.");
+    }
+
+    if (onProgress) onProgress(1);
+
+    // Convert base64 to image bytes
+    const imageBytes = Uint8Array.from(atob(this.currentImageData), c => c.charCodeAt(0));
+
+    // Start video generation
+    const operation = await this.client.generateVideos({
+      prompt: this.currentPrompt,
+      image: {
+        imageBytes: imageBytes,
+        mimeType: "image/png"
+      },
+      config: {
+        aspectRatio: config.aspectRatio,
+        resolution: config.resolution,
+        durationSeconds: config.durationSeconds,
+        negativePrompt: config.negativePrompt,
+        personGeneration: config.personGeneration,
+      },
+    });
+
+    return operation;
   }
 }
 

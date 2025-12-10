@@ -4,7 +4,7 @@
  */
 
 import { getVeoClient } from '../core/veoClient';
-import { pollOperation, waitForVideoUri, downloadVideoFromOperation } from '../core/veoOperationManager';
+import { pollOperation, downloadVideoFromOperation } from '../core/veoOperationManager';
 import type { VeoVideoConfig, VeoGenerationResult, VeoGenerationOptions } from '../types';
 
 /**
@@ -55,7 +55,32 @@ export abstract class BaseVeoGenerator {
   }
 
   /**
-   * Start the generation operation (to be implemented by subclasses)
+   * Start the generation operation
+   * 
+   * Subclasses must implement this method to initiate video generation using the Veo API.
+   * The implementation should:
+   * 1. Call `this.client.generateVideos()` with the appropriate parameters
+   * 2. Return the operation object with at least a `name` property
+   * 3. Optionally call `onProgress` callback to report initial progress (0-5%)
+   * 
+   * @param config - Video generation configuration
+   * @param onProgress - Optional progress callback (0-100)
+   * @returns Promise resolving to an operation object with at least a `name` property
+   * 
+   * @example
+   * ```typescript
+   * protected async startGeneration(
+   *   config: VeoVideoConfig,
+   *   onProgress?: (progress: number) => void
+   * ): Promise<{ name: string; done?: boolean }> {
+   *   if (onProgress) onProgress(1);
+   *   const operation = await this.client.generateVideos({
+   *     prompt: this.prompt,
+   *     config: { ...config }
+   *   });
+   *   return operation;
+   * }
+   * ```
    */
   protected abstract startGeneration(
     config: VeoVideoConfig,

@@ -5,10 +5,12 @@
 
 import { BaseVeoGenerator } from './baseGenerator';
 import { DEFAULT_TEXT_TO_VIDEO_CONFIG, mergeVeoConfig, validateVeoConfig } from '../core/veoConfig';
-import { pollOperation, downloadVideoFromOperation } from '../core/veoOperationManager';
-import type { VeoVideoConfig, VeoReferenceImage } from '../types';
+import type { VeoVideoConfig, VeoReferenceImage, VeoGenerationOptions } from '../types';
 
 export class ReferenceImageGenerator extends BaseVeoGenerator {
+  private currentPrompt: string = '';
+  private currentReferenceImages: VeoReferenceImage[] = [];
+  private currentImageData: string | null = null; // Optional source image for image-to-video with references
   /**
    * Generate video with reference images for character consistency
    * @param prompt - Text description for the video
@@ -19,7 +21,7 @@ export class ReferenceImageGenerator extends BaseVeoGenerator {
     prompt: string,
     referenceImages: VeoReferenceImage[],
     config?: VeoVideoConfig,
-    options?: { onProgress?: (progress: number) => void; returnOperationOnly?: boolean }
+    options?: VeoGenerationOptions
   ): Promise<{ videoBlob: Blob; operationName?: string; videoUri?: string }> {
     if (!prompt || prompt.trim().length === 0) {
       throw new Error("Prompt is required");
@@ -33,6 +35,11 @@ export class ReferenceImageGenerator extends BaseVeoGenerator {
       throw new Error("Maximum 3 reference images allowed");
     }
 
+    // Store data for startGeneration
+    this.currentPrompt = prompt;
+    this.currentReferenceImages = referenceImages;
+    this.currentImageData = null; // No source image for this method
+
     // Merge config - reference images require specific settings
     const finalConfig = mergeVeoConfig(
       DEFAULT_TEXT_TO_VIDEO_CONFIG,
@@ -45,60 +52,8 @@ export class ReferenceImageGenerator extends BaseVeoGenerator {
     );
     validateVeoConfig(finalConfig);
 
-    const { onProgress, returnOperationOnly } = options || {};
-
-    // Convert reference images to API format
-    const apiReferenceImages = referenceImages.map(ref => {
-      const imageBytes = Uint8Array.from(atob(ref.imageData), c => c.charCodeAt(0));
-      return {
-        image: {
-          imageBytes: imageBytes,
-          mimeType: "image/png"
-        },
-        referenceType: ref.referenceType
-      };
-    });
-
-    // Start video generation with reference images
-    const operation = await this.client.generateVideos({
-      prompt,
-      config: {
-        aspectRatio: finalConfig.aspectRatio,
-        resolution: finalConfig.resolution,
-        durationSeconds: finalConfig.durationSeconds,
-        negativePrompt: finalConfig.negativePrompt,
-        personGeneration: finalConfig.personGeneration,
-      },
-      referenceImages: apiReferenceImages,
-    });
-
-    if (!operation.name) {
-      throw new Error("Failed to start video generation: no operation name returned");
-    }
-
-    // If only returning operation, return early
-    if (returnOperationOnly) {
-      return {
-        operationName: operation.name,
-        videoBlob: new Blob(),
-      };
-    }
-
-    // Poll until complete
-    if (onProgress) onProgress(5);
-    const completedOperation = await pollOperation(operation, { onProgress });
-
-    // Download video
-    const videoBlob = await downloadVideoFromOperation(completedOperation, onProgress);
-
-    // Extract video URI if available
-    const videoUri = completedOperation.response?.generatedVideos?.[0]?.video?.uri;
-
-    return {
-      videoBlob,
-      operationName: operation.name,
-      videoUri,
-    };
+    // Use base class generate method (template method pattern)
+    return this.generate(finalConfig, options);
   }
 
   /**
@@ -109,7 +64,7 @@ export class ReferenceImageGenerator extends BaseVeoGenerator {
     imageData: string,
     referenceImages: VeoReferenceImage[],
     config?: VeoVideoConfig,
-    options?: { onProgress?: (progress: number) => void; returnOperationOnly?: boolean }
+    options?: VeoGenerationOptions
   ): Promise<{ videoBlob: Blob; operationName?: string; videoUri?: string }> {
     if (!prompt || prompt.trim().length === 0) {
       throw new Error("Prompt is required");
@@ -127,6 +82,11 @@ export class ReferenceImageGenerator extends BaseVeoGenerator {
       throw new Error("Maximum 3 reference images allowed");
     }
 
+    // Store data for startGeneration
+    this.currentPrompt = prompt;
+    this.currentReferenceImages = referenceImages;
+    this.currentImageData = imageData; // Source image for image-to-video
+
     // Merge config
     const finalConfig = mergeVeoConfig(
       DEFAULT_TEXT_TO_VIDEO_CONFIG,
@@ -138,74 +98,62 @@ export class ReferenceImageGenerator extends BaseVeoGenerator {
     );
     validateVeoConfig(finalConfig);
 
-    const { onProgress, returnOperationOnly } = options || {};
-
-    // Convert base64 to image bytes
-    const imageBytes = Uint8Array.from(atob(imageData), c => c.charCodeAt(0));
-
-    // Convert reference images
-    const apiReferenceImages = referenceImages.map(ref => {
-      const refImageBytes = Uint8Array.from(atob(ref.imageData), c => c.charCodeAt(0));
-      return {
-        image: {
-          imageBytes: refImageBytes,
-          mimeType: "image/png"
-        },
-        referenceType: ref.referenceType
-      };
-    });
-
-    // Start video generation
-    const operation = await this.client.generateVideos({
-      prompt,
-      image: {
-        imageBytes: imageBytes,
-        mimeType: "image/png"
-      },
-      config: {
-        aspectRatio: finalConfig.aspectRatio,
-        resolution: finalConfig.resolution,
-        durationSeconds: finalConfig.durationSeconds,
-        negativePrompt: finalConfig.negativePrompt,
-        personGeneration: finalConfig.personGeneration,
-      },
-      referenceImages: apiReferenceImages,
-    });
-
-    if (!operation.name) {
-      throw new Error("Failed to start video generation: no operation name returned");
-    }
-
-    // If only returning operation, return early
-    if (returnOperationOnly) {
-      return {
-        operationName: operation.name,
-        videoBlob: new Blob(),
-      };
-    }
-
-    // Poll until complete
-    if (onProgress) onProgress(5);
-    const completedOperation = await pollOperation(operation, { onProgress });
-
-    // Download video
-    const videoBlob = await downloadVideoFromOperation(completedOperation, onProgress);
-
-    // Extract video URI if available
-    const videoUri = completedOperation.response?.generatedVideos?.[0]?.video?.uri;
-
-    return {
-      videoBlob,
-      operationName: operation.name,
-      videoUri,
-    };
+    // Use base class generate method (template method pattern)
+    return this.generate(finalConfig, options);
   }
 
   protected async startGeneration(
     config: VeoVideoConfig,
     onProgress?: (progress: number) => void
   ): Promise<{ name: string; done?: boolean }> {
-    throw new Error("Use generateWithReferences or generateFromImageWithReferences instead");
+    if (!this.currentPrompt) {
+      throw new Error("Prompt must be set before calling startGeneration. Use generateWithReferences or generateFromImageWithReferences instead.");
+    }
+
+    if (!this.currentReferenceImages || this.currentReferenceImages.length === 0) {
+      throw new Error("Reference images must be set before calling startGeneration. Use generateWithReferences or generateFromImageWithReferences instead.");
+    }
+
+    if (onProgress) onProgress(1);
+
+    // Convert reference images to API format
+    const apiReferenceImages = this.currentReferenceImages.map(ref => {
+      const imageBytes = Uint8Array.from(atob(ref.imageData), c => c.charCodeAt(0));
+      return {
+        image: {
+          imageBytes: imageBytes,
+          mimeType: "image/png"
+        },
+        referenceType: ref.referenceType
+      };
+    });
+
+    // Build the request parameters
+    const requestParams: any = {
+      prompt: this.currentPrompt,
+      config: {
+        aspectRatio: config.aspectRatio,
+        resolution: config.resolution,
+        durationSeconds: config.durationSeconds,
+        negativePrompt: config.negativePrompt,
+        personGeneration: config.personGeneration,
+      },
+      referenceImages: apiReferenceImages,
+    };
+
+    // Add source image if provided (for image-to-video with references)
+    if (this.currentImageData) {
+      const imageBytes = Uint8Array.from(atob(this.currentImageData), c => c.charCodeAt(0));
+      requestParams.image = {
+        imageBytes: imageBytes,
+        mimeType: "image/png"
+      };
+    }
+
+    // Start video generation
+    const operation = await this.client.generateVideos(requestParams);
+
+    return operation;
   }
 }
 
