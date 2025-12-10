@@ -8,6 +8,7 @@ import { deleteStoryAction, getUserStoriesAction } from '@/app/actions/stories';
 import type { Story } from '@/types';
 import Link from 'next/link';
 import { Button } from '@/components/Button';
+import { EmptyState, ErrorState } from '@/components/ui';
 
 export default function StoriesPage() {
   const { user, loading } = useAuth();
@@ -91,18 +92,23 @@ export default function StoriesPage() {
         </div>
 
         {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
-            {error}
+          <div className="mb-6">
+            <ErrorState
+              title="Error Loading Stories"
+              message={error}
+            />
           </div>
         )}
 
         {stories.length === 0 ? (
-          <div className="bg-white rounded-xl shadow-sm border border-stone-200 p-12 text-center">
-            <p className="text-stone-600 mb-4">You haven't created any stories yet.</p>
-            <Link href="/create">
-              <Button>Create Your First Story</Button>
-            </Link>
-          </div>
+          <EmptyState
+            title="No stories yet"
+            description="You haven't created any stories yet."
+            action={{
+              label: 'Create Your First Story',
+              href: '/create',
+            }}
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {stories.map((story) => (

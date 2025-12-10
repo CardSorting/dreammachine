@@ -8,6 +8,7 @@ import { useAuth } from '@/hooks/useAuth';
 import type { Story } from '@/types';
 import Link from 'next/link';
 import { Button } from '@/components/Button';
+import { EmptyState, ErrorState } from '@/components/ui';
 
 export default function BookmarksPage() {
   const { user, loading: authLoading } = useAuth();
@@ -123,27 +124,31 @@ export default function BookmarksPage() {
 
         {/* Error State */}
         {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-center">
-            {error}
+          <div className="mb-6">
+            <ErrorState
+              title="Error Loading Bookmarks"
+              message={error}
+            />
           </div>
         )}
 
         {/* Empty State */}
         {!isLoading && stories.length === 0 && !error && (
-          <div className="bg-white rounded-xl shadow-sm border border-stone-200 p-12 text-center">
-            <div className="w-16 h-16 bg-stone-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg className="w-8 h-8 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-              </svg>
-            </div>
-            <h3 className="text-xl font-semibold text-stone-800 mb-2">No bookmarks yet</h3>
-            <p className="text-stone-600 mb-6">
-              Start exploring stories and bookmark your favorites!
-            </p>
-            <Link href="/discover">
-              <Button>Explore Stories</Button>
-            </Link>
-          </div>
+          <EmptyState
+            icon={
+              <div className="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg className="w-8 h-8 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                </svg>
+              </div>
+            }
+            title="No bookmarks yet"
+            description="Start exploring stories and bookmark your favorites!"
+            action={{
+              label: 'Explore Stories',
+              href: '/discover',
+            }}
+          />
         )}
 
         {/* Stories Grid */}

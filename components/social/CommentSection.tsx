@@ -9,6 +9,7 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import type { StoryComment } from '@/types';
 import { Button } from '@/components/Button';
+import { Avatar } from '@/components/ui';
 
 interface CommentSectionProps {
   storyId: string;
@@ -198,19 +199,13 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
               <div key={comment.id} className="space-y-3">
                 {/* Main Comment */}
                 <div className="flex gap-3">
-                  <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center flex-shrink-0">
-                    {comment.user?.avatarUrl ? (
-                      <img 
-                        src={comment.user.avatarUrl} 
-                        alt={comment.user.fullName || 'User'}
-                        className="w-full h-full rounded-full object-cover"
-                      />
-                    ) : (
-                      <span className="text-xs text-indigo-600 font-semibold">
-                        {comment.user?.fullName?.charAt(0).toUpperCase() || '?'}
-                      </span>
-                    )}
-                  </div>
+                  <Avatar
+                    src={comment.user?.avatarUrl}
+                    alt={comment.user?.fullName || 'User'}
+                    size="md"
+                    fallbackInitial={comment.user?.fullName}
+                    className="flex-shrink-0 bg-indigo-100"
+                  />
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-1">
                       <span className="font-semibold text-stone-800 text-sm">
@@ -265,13 +260,13 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
                       <div className="mt-3 ml-4 space-y-3 border-l-2 border-stone-200 pl-4">
                         {comment.replies.map((reply) => (
                           <div key={reply.id} className="flex gap-3">
-                            <div className="w-6 h-6 rounded-full bg-stone-100 flex items-center justify-center flex-shrink-0">
-                              {reply.user?.avatarUrl ? (
-                                <img 
-                                  src={reply.user.avatarUrl} 
-                                  alt={reply.user.fullName || 'User'}
-                                  className="w-full h-full rounded-full object-cover"
-                                />
+                            <Avatar
+                              src={reply.user?.avatarUrl}
+                              alt={reply.user?.fullName || 'User'}
+                              size="sm"
+                              fallbackInitial={reply.user?.fullName}
+                              className="flex-shrink-0 bg-stone-100"
+                            />
                               ) : (
                                 <span className="text-xs text-stone-600 font-semibold">
                                   {reply.user?.fullName?.charAt(0).toUpperCase() || '?'}

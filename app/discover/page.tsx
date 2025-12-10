@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { DiscoverGrid } from '@/components/discover/DiscoverGrid';
 import { LoadingState } from '@/components/LoadingState';
 import { Button } from '@/components/Button';
+import { ErrorState } from '@/components/ui';
 import { getDiscoverSlidesAction } from '@/app/actions/discover';
 import type { DiscoverSlide } from '@/types';
 
@@ -137,8 +138,11 @@ export default function DiscoverPage() {
 
         {/* Error State */}
         {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-center">
-            {error}
+          <div className="mb-6">
+            <ErrorState
+              title="Error Loading Content"
+              message={error}
+            />
           </div>
         )}
 

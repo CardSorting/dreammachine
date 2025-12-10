@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useRouter } from 'next/navigation';
 import { Button } from '../Button';
+import { Avatar } from '../ui';
 
 export const UserMenu: React.FC = () => {
   const { user, profile, signOut } = useAuth();
@@ -44,17 +45,12 @@ export const UserMenu: React.FC = () => {
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-stone-100 transition-colors"
       >
-        {avatarUrl ? (
-          <img
-            src={avatarUrl}
-            alt={displayName}
-            className="w-8 h-8 rounded-full"
-          />
-        ) : (
-          <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white font-semibold text-sm">
-            {displayName.charAt(0).toUpperCase()}
-          </div>
-        )}
+        <Avatar
+          src={avatarUrl}
+          alt={displayName}
+          size="md"
+          fallbackInitial={displayName}
+        />
         <span className="hidden md:block text-sm font-medium text-stone-700">
           {displayName}
         </span>

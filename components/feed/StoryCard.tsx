@@ -7,6 +7,7 @@ import { BookmarkButton } from '@/components/social/BookmarkButton';
 import { CommentSection } from '@/components/social/CommentSection';
 import { ShareButtons } from '@/components/ShareButtons';
 import { useAuth } from '@/hooks/useAuth';
+import { Avatar } from '@/components/ui';
 import Link from 'next/link';
 
 interface StoryCardProps {
@@ -158,19 +159,14 @@ export const StoryCard: React.FC<StoryCardProps> = ({
             className="absolute top-6 left-6 flex items-center gap-3 z-20 hover:opacity-80 transition-opacity"
             onClick={(e) => e.stopPropagation()}
           >
-            {story.creator.avatarUrl ? (
-              <img
-                src={story.creator.avatarUrl}
-                alt={story.creator.fullName || 'Creator'}
-                className="w-12 h-12 rounded-full border-2 border-white"
-              />
-            ) : (
-              <div className="w-12 h-12 rounded-full bg-indigo-500 border-2 border-white flex items-center justify-center">
-                <span className="text-white font-semibold">
-                  {story.creator.fullName?.charAt(0).toUpperCase() || '?'}
-                </span>
-              </div>
-            )}
+            <Avatar
+              src={story.creator.avatarUrl}
+              alt={story.creator.fullName || 'Creator'}
+              size="lg"
+              fallbackInitial={story.creator.fullName}
+              borderColor="border-white"
+              borderWidth={2}
+            />
             <div>
               <div className="font-semibold text-white">
                 {story.creator.username || story.creator.fullName || 'Anonymous'}

@@ -3,6 +3,7 @@
 import React from 'react';
 import type { Story } from '../types';
 import Link from 'next/link';
+import { Avatar } from '@/components/ui';
 
 interface PublicStoryCardProps {
   story: Story;
@@ -39,19 +40,13 @@ export const PublicStoryCard: React.FC<PublicStoryCardProps> = ({ story }) => {
         {/* Creator Info */}
         {(story.creatorName || story.creatorAvatar) && (
           <div className="flex items-center gap-2 mb-3">
-            {story.creatorAvatar ? (
-              <img
-                src={story.creatorAvatar}
-                alt={story.creatorName || 'Creator'}
-                className="w-6 h-6 rounded-full"
-              />
-            ) : (
-              <div className="w-6 h-6 rounded-full bg-indigo-100 flex items-center justify-center">
-                <span className="text-xs text-indigo-600 font-semibold">
-                  {story.creatorName?.charAt(0).toUpperCase() || '?'}
-                </span>
-              </div>
-            )}
+            <Avatar
+              src={story.creatorAvatar}
+              alt={story.creatorName || 'Creator'}
+              size="sm"
+              fallbackInitial={story.creatorName}
+              className="bg-indigo-100"
+            />
             <span className="text-sm text-stone-600">{story.creatorName || 'Anonymous'}</span>
           </div>
         )}
