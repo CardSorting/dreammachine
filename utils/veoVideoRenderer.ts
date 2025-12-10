@@ -5,7 +5,7 @@
 
 import { Story, StoryPage } from '../types';
 import { CANVAS_WIDTH, CANVAS_HEIGHT } from './canvasRenderer';
-import { createVeoVideoFrameExtractor, VeoVideoFrameExtractor } from '../lib/veo/client/veoVideoFrameExtractor';
+import { VeoVideoFrameExtractor } from '../lib/veo/client/veoVideoFrameExtractor';
 import type { ExtractedFrame } from '../lib/veo/client/veoVideoFrameExtractor';
 
 /**
@@ -92,23 +92,19 @@ export class StaticImageRenderer implements IRenderer {
 /**
  * Veo video renderer
  * Renders frames from Veo videos
+ * Extractors are pre-initialized by VideoResourceCoordinator
  */
 export class VeoVideoRenderer implements IRenderer {
-  private extractor: VeoVideoFrameExtractor | null = null;
+  private extractor: VeoVideoFrameExtractor;
   private videoUrl: string;
   private pageStartTime: number;
   private cachedFrame: ExtractedFrame | null = null;
   private cachedFrameTime: number = -1;
 
-  constructor(videoUrl: string, pageStartTime: number) {
+  constructor(videoUrl: string, pageStartTime: number, extractor: VeoVideoFrameExtractor) {
     this.videoUrl = videoUrl;
     this.pageStartTime = pageStartTime;
-  }
-
-  async initialize(): Promise<void> {
-    if (!this.extractor) {
-      this.extractor = await createVeoVideoFrameExtractor(this.videoUrl, false); // Use video element for now
-    }
+    this.extractor = extractor;
   }
 
   async render(
@@ -117,13 +113,6 @@ export class VeoVideoRenderer implements IRenderer {
     timeInSeconds: number,
     activePageIndex: number
   ): Promise<void> {
-    if (!this.extractor) {
-      await this.initialize();
-    }
-
-    if (!this.extractor) {
-      throw new Error('Failed to initialize video extractor');
-    }
 
     // Calculate relative time within the video
     const relativeTime = timeInSeconds - this.pageStartTime;
@@ -185,19 +174,20 @@ export class VeoVideoRenderer implements IRenderer {
   }
 
   dispose(): void {
-    if (this.extractor) {
-      this.extractor.dispose();
-      this.extractor = null;
-    }
+    // Note: Extractors are managed by VideoResourceCoordinator
+    // Don't dispose here to allow sharing between renderers
+    this.cachedFrame = null;
+    this.cachedFrameTime = -1;
   }
 }
 
 /**
  * Veo transition renderer
  * Renders Veo videos as transitions between static images
+ * Extractors are pre-initialized by VideoResourceCoordinator
  */
 export class VeoTransitionRenderer implements IRenderer {
-  private extractor: VeoVideoFrameExtractor | null = null;
+  private extractor: VeoVideoFrameExtractor;
   private videoUrl: string;
   private pageStartTime: number;
   private transitionDuration: number;
@@ -209,19 +199,15 @@ export class VeoTransitionRenderer implements IRenderer {
     pageStartTime: number,
     transitionDuration: number,
     startImage: HTMLImageElement | null,
-    endImage: HTMLImageElement | null
+    endImage: HTMLImageElement | null,
+    extractor: VeoVideoFrameExtractor
   ) {
     this.videoUrl = videoUrl;
     this.pageStartTime = pageStartTime;
     this.transitionDuration = transitionDuration;
     this.startImage = startImage;
     this.endImage = endImage;
-  }
-
-  async initialize(): Promise<void> {
-    if (!this.extractor) {
-      this.extractor = await createVeoVideoFrameExtractor(this.videoUrl, false);
-    }
+    this.extractor = extractor;
   }
 
   async render(
@@ -245,17 +231,6 @@ export class VeoTransitionRenderer implements IRenderer {
     }
 
     // During transition: show Veo video frame
-    if (!this.extractor) {
-      await this.initialize();
-    }
-
-    if (!this.extractor) {
-      // Fallback to crossfade between images
-      const alpha = relativeTime / this.transitionDuration;
-      this.drawImage(ctx, this.startImage, 1 - alpha);
-      this.drawImage(ctx, this.endImage, alpha);
-      return;
-    }
 
     try {
       const frame = await this.extractor.extractFrame({ timestamp: relativeTime });
@@ -320,10 +295,8 @@ export class VeoTransitionRenderer implements IRenderer {
   }
 
   dispose(): void {
-    if (this.extractor) {
-      this.extractor.dispose();
-      this.extractor = null;
-    }
+    // Note: Extractors are managed by VideoResourceCoordinator
+    // Don't dispose here to allow sharing between renderers
   }
 }
 

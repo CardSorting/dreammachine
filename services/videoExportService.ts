@@ -6,6 +6,7 @@ import { drawFrame, CANVAS_WIDTH, CANVAS_HEIGHT } from '../utils/canvasRenderer'
 import { ImageBufferService } from './imageBufferService';
 import { getWordTimingsForPage } from './wordTiming/client/wordTimingClient';
 import { extractAndSplitTranscriptAction } from '@/app/actions/wordTiming';
+import { VideoResourceCoordinator } from './videoResourceCoordinator';
 
 const FPS = 30;
 const VIDEO_BITRATE = 6_000_000; // 6 Mbps
@@ -105,7 +106,18 @@ export const renderStoryToVideo = async (
   // 5. Initialize Image Buffer (use portrait images for video export)
   const imageBuffer = new ImageBufferService(storyWithTimings, true);
 
-  // 6. Setup Encoders & Muxer
+  // 6. Initialize Video Resource Coordinator (pre-initializes all video extractors)
+  const videoCoordinator = new VideoResourceCoordinator();
+  try {
+    onProgress(8);
+    await videoCoordinator.initializeForStory(storyWithTimings, imageBuffer);
+    onProgress(10);
+  } catch (error) {
+    console.error('Failed to initialize video resources:', error);
+    // Continue with rendering - will fallback to static images
+  }
+
+  // 7. Setup Encoders & Muxer
   const muxer = new Mp4Muxer.Muxer({
     target: new Mp4Muxer.ArrayBufferTarget(),
     video: { codec: 'avc', width: CANVAS_WIDTH, height: CANVAS_HEIGHT },
@@ -139,13 +151,11 @@ export const renderStoryToVideo = async (
       bitrate: AUDIO_BITRATE
     });
 
-    onProgress(10);
-
-    // 5. Encode Audio Track
+    // 8. Encode Audio Track
     if (signal.aborted) throw new Error("Aborted");
     processAudioTrack(audioEncoder, audioBuffer, signal);
 
-    // 6. Render & Encode Video Track
+    // 9. Render & Encode Video Track
     const canvas = document.createElement('canvas');
     canvas.width = CANVAS_WIDTH;
     canvas.height = CANVAS_HEIGHT;
@@ -191,7 +201,16 @@ export const renderStoryToVideo = async (
       }
 
       // Draw with karaoke-style word timings (now supports Veo videos)
-      await drawFrame({ ctx, story: storyWithTimings, timeInSeconds, currentImage, nextImage });
+      // Get pre-created renderer from coordinator
+      const renderer = videoCoordinator.getRenderer(activePageIndex);
+      await drawFrame({ 
+        ctx, 
+        story: storyWithTimings, 
+        timeInSeconds, 
+        currentImage, 
+        nextImage,
+        renderer 
+      });
 
       // Encode
       const frame = new VideoFrame(canvas, { timestamp: timestampMicro });
@@ -216,5 +235,6 @@ export const renderStoryToVideo = async (
     // Cleanup
     if (videoEncoder.state !== 'closed') videoEncoder.close();
     if (audioEncoder.state !== 'closed') audioEncoder.close();
+    videoCoordinator.dispose();
   }
 };

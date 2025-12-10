@@ -2,7 +2,7 @@
 import { Story, StoryPage } from '../types';
 import { createCanvasKaraokeRenderer } from '../lib/karaoke/renderer';
 import { CANVAS_KARAOKE_CONFIG } from '../lib/karaoke/config';
-import { RendererFactory } from './veoVideoRenderer';
+import { RendererFactory, IRenderer } from './veoVideoRenderer';
 
 // Video export uses 9:16 portrait aspect ratio to match Veo videos
 export const CANVAS_WIDTH = 1080;
@@ -17,13 +17,15 @@ interface DrawFrameOptions {
   timeInSeconds: number;
   currentImage: HTMLImageElement | null;
   nextImage: HTMLImageElement | null;
+  renderer?: IRenderer | null; // Pre-created renderer from coordinator (optional for backward compatibility)
 }
 
 /**
  * Renders a single frame to the canvas context.
  * Now supports Veo video rendering through strategy pattern.
+ * Uses pre-created renderer from coordinator if provided, otherwise falls back to factory.
  */
-export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextImage }: DrawFrameOptions) => {
+export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextImage, renderer }: DrawFrameOptions) => {
   // Find active page
   let activePageIndex = 0;
   for (let i = 0; i < story.pages.length; i++) {
@@ -50,8 +52,8 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
       }
   }
 
-  // Use renderer factory to get appropriate renderer
-  const renderer = RendererFactory.createRenderer(
+  // Use provided renderer or fallback to factory (for backward compatibility)
+  const activeRenderer = renderer || RendererFactory.createRenderer(
     currentPage,
     timeInSeconds,
     currentImage,
@@ -61,7 +63,7 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
 
   // Render the visual content (images or video frames)
   try {
-    await renderer.render(ctx, story, timeInSeconds, activePageIndex);
+    await activeRenderer.render(ctx, story, timeInSeconds, activePageIndex);
   } catch (error) {
     console.warn('Renderer failed, falling back to static image:', error);
     // Fallback to static image rendering
