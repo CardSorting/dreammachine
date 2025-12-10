@@ -8,15 +8,12 @@ import { getVeoClient } from '../core/veoClient';
 import { pollOperation, downloadVideoFromOperation } from '../core/veoOperationManager';
 import { getVideoCache } from '../utils/videoCache';
 import { getRequestDeduplicator } from './requestDeduplicator';
+import { getGenerationStateManager } from '../services/generationStateManager';
+import { validateGenerationRequestOrThrow } from '../utils/validationService';
+import { handleGenerationError, logGenerationError } from '../utils/errorHandler';
 import { generateCacheKey, generateOperationKey } from '@/lib/veo/utils/generationKeyUtils';
 import { uploadVideoIfNeeded } from '@/lib/veo/actions/uploadHelpers';
 import { uploadExtendedVideoIfNeeded } from '@/lib/veo/actions/uploadHelpers';
-import {
-  validatePrompt,
-  validateImageData,
-  validateVideoUri,
-  validateReferenceImages,
-} from '@/lib/veo/actions/validation';
 import {
   DEFAULT_TEXT_TO_VIDEO_CONFIG,
   DEFAULT_IMAGE_TO_VIDEO_CONFIG,
@@ -47,6 +44,7 @@ export class VideoGenerationOrchestrator {
   private client = getVeoClient();
   private cache = getVideoCache();
   private deduplicator = getRequestDeduplicator();
+  private stateManager = getGenerationStateManager();
   private operations = new Map<string, OperationTracking>();
 
   /**
@@ -56,8 +54,8 @@ export class VideoGenerationOrchestrator {
     request: GenerationRequest,
     userId: string
   ): Promise<GenerationResult> {
-    // Validate request
-    this.validateRequest(request);
+    // Validate request using centralized validation service
+    validateGenerationRequestOrThrow(request);
 
     // Check cache first
     const cacheKey = generateCacheKey(request);
@@ -167,6 +165,9 @@ export class VideoGenerationOrchestrator {
     };
     this.operations.set(operationKey, tracking);
 
+    // Register in state manager
+    this.stateManager.registerOperation(operationKey, request, '', false);
+
     try {
       // Execute based on type
       let result: { videoBlob: Blob; operationName?: string; videoUri?: string };
@@ -227,34 +228,42 @@ export class VideoGenerationOrchestrator {
         });
       }
 
-      // Update tracking
-      tracking.status = 'completed';
-      tracking.completedAt = Date.now();
-      tracking.result = {
+      const generationResult: GenerationResult = {
         success: true,
         videoUrl,
         videoUri: result.videoUri,
         operationName: result.operationName,
       };
 
-      return {
-        success: true,
-        videoUrl,
-        videoUri: result.videoUri,
+      // Update tracking
+      tracking.status = 'completed';
+      tracking.completedAt = Date.now();
+      tracking.result = generationResult;
+
+      // Update state manager
+      this.stateManager.updateOperation(operationKey, {
+        status: 'completed',
+        result: generationResult,
         operationName: result.operationName,
-      };
+      });
+
+      return generationResult;
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      logGenerationError(error, { request, userId, operation: 'executeGeneration' });
+      const errorResult = handleGenerationError(error, request);
       
       // Update tracking
       tracking.status = 'failed';
       tracking.completedAt = Date.now();
-      tracking.error = errorMessage;
+      tracking.error = errorResult.error;
 
-      return {
-        success: false,
-        error: errorMessage,
-      };
+      // Update state manager
+      this.stateManager.updateOperation(operationKey, {
+        status: 'failed',
+        error: errorResult.error,
+      });
+
+      return errorResult;
     }
   }
 
@@ -446,37 +455,14 @@ export class VideoGenerationOrchestrator {
   }
 
   /**
-   * Validate request
+   * Get operation tracking (delegates to state manager)
    */
-  private validateRequest(request: GenerationRequest): void {
-    validatePrompt(request.prompt);
-
-    switch (request.type) {
-      case 'image-to-video':
-        validateImageData(request.imageData);
-        break;
-
-      case 'reference-images':
-        validateReferenceImages(request.referenceImages);
-        if (request.referenceImages.length === 0 || request.referenceImages.length > 3) {
-          throw new Error('Reference images must be between 1 and 3');
-        }
-        break;
-
-      case 'transition':
-        validateImageData(request.startImageData);
-        if (request.endImageData) {
-          validateImageData(request.endImageData);
-        }
-        break;
-
-      case 'extension':
-        validateVideoUri(request.videoUri);
-        if (!request.extensionConfig) {
-          throw new Error('Extension config is required');
-        }
-        break;
+  getOperationTracking(storyId?: string, pageNumber?: number): OperationTracking | null {
+    if (storyId !== undefined && pageNumber !== undefined) {
+      const operationKey = generateOperationKey(storyId, pageNumber);
+      return this.stateManager.getOperation(operationKey) || this.operations.get(operationKey) || null;
     }
+    return null;
   }
 }
 

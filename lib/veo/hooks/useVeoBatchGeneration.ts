@@ -1,11 +1,13 @@
 /**
  * React hook for batch Veo video generation
  * Optimized for story-wide transition generation with progress tracking
+ * Refactored to use shared utilities and generation coordinator
  */
 
-import { useState, useCallback, useMemo, useTransition } from 'react';
-import { getVideoGenerationOrchestrator } from '@/services/veo/orchestration/videoGenerationOrchestrator';
-import { getStaticVideoOrchestrator } from '@/services/veo/orchestration/staticOrchestrator';
+import { useCallback, useMemo } from 'react';
+import { getGenerationCoordinator } from '@/services/veo/services/generationCoordinator';
+import { convertPageResultsToBatchResult } from '@/services/veo/utils/resultMapper';
+import { useBatchGenerationState } from './shared/useGenerationState';
 import type { Story } from '@/types';
 import type { GenerationRequest, BatchGenerationResult } from '@/services/veo/orchestration/types';
 import type { StaticOrchestrationOptions } from '@/services/veo/orchestration/types';
@@ -30,10 +32,15 @@ export type BatchGenerationState =
 /**
  * Hook for batch video generation
  * Supports story-wide transition generation with collision-aware state management
+ * Refactored to use shared utilities and generation coordinator
  */
 export function useVeoBatchGeneration(options: UseVeoBatchGenerationOptions = {}) {
-  const [state, setState] = useState<BatchGenerationState>({ status: 'idle' });
-  const [isPending, startTransition] = useTransition();
+  // Use shared batch generation state management
+  const batchState = useBatchGenerationState({
+    onComplete: options.onComplete,
+    onError: options.onError,
+    onProgress: options.onProgress,
+  });
 
   const memoizedOptions = useMemo(() => options, [
     options.storyId,
@@ -50,23 +57,16 @@ export function useVeoBatchGeneration(options: UseVeoBatchGenerationOptions = {}
    */
   const generateBatch = useCallback(
     async (requests: GenerationRequest[], userId: string) => {
-      startTransition(() => {
-        setState({ status: 'generating', completed: 0, total: requests.length });
-      });
+      batchState.setGenerating(requests.length);
 
       try {
-        const orchestrator = getVideoGenerationOrchestrator();
+        const coordinator = getGenerationCoordinator();
         
-        const result = await orchestrator.generateBatch(requests, userId, {
+        const result = await coordinator.generateBatch(requests, userId, {
           concurrency: memoizedOptions.concurrency,
           continueOnError: memoizedOptions.continueOnError,
           onProgress: (completed, total) => {
-            startTransition(() => {
-              setState({ status: 'generating', completed, total });
-            });
-            if (memoizedOptions.onProgress) {
-              memoizedOptions.onProgress(completed, total);
-            }
+            batchState.updateProgress(completed, total);
           },
           onItemProgress: (index, itemResult) => {
             if (memoizedOptions.onItemProgress) {
@@ -79,49 +79,32 @@ export function useVeoBatchGeneration(options: UseVeoBatchGenerationOptions = {}
           },
         });
 
-        startTransition(() => {
-          setState({ status: 'success', result });
-          if (memoizedOptions.onComplete) {
-            memoizedOptions.onComplete(result);
-          }
-        });
+        batchState.setSuccess(result);
       } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-        startTransition(() => {
-          setState({ status: 'error', error: errorMessage });
-          if (memoizedOptions.onError) {
-            memoizedOptions.onError(errorMessage);
-          }
-        });
+        batchState.setError(error);
       }
     },
-    [memoizedOptions, startTransition]
+    [memoizedOptions, batchState]
   );
 
   /**
    * Generate transitions for a story
+   * Uses generation coordinator for collision prevention
    */
   const generateTransitionsForStory = useCallback(
     async (story: Story, userId: string, orchestrationOptions?: StaticOrchestrationOptions) => {
-      startTransition(() => {
-        setState({ status: 'generating', completed: 0, total: story.pages.length });
-      });
+      batchState.setGenerating(story.pages.length);
 
       try {
-        const staticOrchestrator = getStaticVideoOrchestrator();
+        const coordinator = getGenerationCoordinator();
         
-        const result = await staticOrchestrator.generateTransitionsForStory(
+        const result = await coordinator.generateTransitionsForStory(
           story,
           userId,
           {
             ...orchestrationOptions,
             onProgress: (completed, total) => {
-              startTransition(() => {
-                setState({ status: 'generating', completed, total });
-              });
-              if (memoizedOptions.onProgress) {
-                memoizedOptions.onProgress(completed, total);
-              }
+              batchState.updateProgress(completed, total);
             },
             onItemProgress: (index, itemResult) => {
               if (memoizedOptions.onItemProgress) {
@@ -135,59 +118,23 @@ export function useVeoBatchGeneration(options: UseVeoBatchGenerationOptions = {}
           }
         );
 
-        // Convert to BatchGenerationResult format
-        const batchResult: BatchGenerationResult = {
-          results: result.results.map(r => r.result),
-          total: result.total,
-          successful: result.successful,
-          failed: result.failed,
-          cached: 0, // Static orchestrator doesn't track cache hits separately
-        };
-
-        startTransition(() => {
-          setState({ status: 'success', result: batchResult });
-          if (memoizedOptions.onComplete) {
-            memoizedOptions.onComplete(batchResult);
-          }
-        });
+        batchState.setSuccess(result);
       } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-        startTransition(() => {
-          setState({ status: 'error', error: errorMessage });
-          if (memoizedOptions.onError) {
-            memoizedOptions.onError(errorMessage);
-          }
-        });
+        batchState.setError(error);
       }
     },
-    [memoizedOptions, startTransition]
+    [memoizedOptions, batchState]
   );
-
-  const reset = useCallback(() => {
-    startTransition(() => {
-      setState({ status: 'idle' });
-    });
-  }, [startTransition]);
-
-  // Computed values
-  const isGenerating = state.status === 'generating' || isPending;
-  const progress = state.status === 'generating'
-    ? state.total > 0
-      ? (state.completed / state.total) * 100
-      : 0
-    : state.status === 'success'
-    ? 100
-    : 0;
 
   return {
     // Modern discriminated union state
-    state,
+    state: batchState.state,
     // Computed properties
-    isGenerating,
-    progress,
+    isGenerating: batchState.isGenerating,
+    progress: batchState.progress,
     // Methods
     generateBatch,
     generateTransitionsForStory,
-    reset,
+    reset: batchState.reset,
   };
 }

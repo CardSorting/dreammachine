@@ -4,7 +4,11 @@
  */
 
 import { getVideoGenerationOrchestrator } from './videoGenerationOrchestrator';
+import { getGenerationStateManager } from '../services/generationStateManager';
 import { createTransitionRequestsForStory } from '@/lib/veo/utils/transitionGenerationUtils';
+import { mapBatchResultsToPages, mapBatchResultsToPageArray } from '../utils/resultMapper';
+import { mergeProgressCallbacks } from '../utils/progressCoordinator';
+import { generateOperationKey } from '@/lib/veo/utils/generationKeyUtils';
 import type { Story, StoryPage } from '@/types';
 import type {
   StaticOrchestrationOptions,
@@ -19,6 +23,7 @@ import type { VeoVideoConfig } from '../types';
  */
 export class StaticVideoOrchestrator {
   private orchestrator = getVideoGenerationOrchestrator();
+  private stateManager = getGenerationStateManager();
 
   /**
    * Generate transitions for all story pages
@@ -63,37 +68,48 @@ export class StaticVideoOrchestrator {
       usePortrait: false, // Can be made configurable
     });
 
+    // Register batch operations in state manager
+    for (let i = 0; i < requests.length; i++) {
+      const request = requests[i];
+      const operationKey = generateOperationKey(request.storyId, request.pageNumber);
+      this.stateManager.registerOperation(
+        operationKey,
+        request,
+        '',
+        true // isBatch
+      );
+    }
+
+    // Merge progress callbacks to prevent duplication
+    const mergedOptions = mergeProgressCallbacks(batchOptions);
+
     // Generate transitions in batch
     const batchResult = await this.orchestrator.generateBatch(
       requests,
       userId,
-      {
-        ...batchOptions,
-        onItemProgress: (index, result) => {
-          if (batchOptions.onItemProgress) {
-            batchOptions.onItemProgress(index, result);
-          }
-        },
-      }
+      mergedOptions
     );
 
-    // Map results back to page indices
-    const pageResults: Array<{ pageIndex: number; result: GenerationResult }> = [];
-    let pageIndex = 0;
-
-    for (let i = 0; i < story.pages.length - 1; i++) {
-      if (this.shouldGenerateTransition(story.pages[i], generateAllTransitions, skipExisting)) {
-        const resultIndex = pageIndex < batchResult.results.length ? pageIndex : batchResult.results.length - 1;
-        pageResults.push({
-          pageIndex: i,
-          result: batchResult.results[resultIndex] || {
-            success: false,
-            error: 'No result available',
-          },
+    // Update state manager with results
+    for (let i = 0; i < requests.length; i++) {
+      const request = requests[i];
+      const result = batchResult.results[i];
+      if (result) {
+        const operationKey = generateOperationKey(request.storyId, request.pageNumber);
+        this.stateManager.updateOperation(operationKey, {
+          status: result.success ? 'completed' : 'failed',
+          result: result.success ? result : undefined,
+          error: result.success ? undefined : result.error,
         });
-        pageIndex++;
       }
     }
+
+    // Map results back to page indices using result mapper utility
+    const pageResults = mapBatchResultsToPages(
+      batchResult.results,
+      story.pages,
+      (page, index) => this.shouldGenerateTransition(page, generateAllTransitions, skipExisting)
+    );
 
     return {
       results: pageResults,
@@ -122,21 +138,44 @@ export class StaticVideoOrchestrator {
       usePortrait: false,
     });
 
+    // Register batch operations in state manager
+    for (let i = 0; i < requests.length; i++) {
+      const request = requests[i];
+      const operationKey = generateOperationKey(request.storyId, request.pageNumber);
+      this.stateManager.registerOperation(
+        operationKey,
+        request,
+        '',
+        true // isBatch
+      );
+    }
+
+    // Merge progress callbacks
+    const mergedOptions = mergeProgressCallbacks(options);
+
     // Generate transitions in batch
     const batchResult = await this.orchestrator.generateBatch(
       requests,
       userId,
-      options
+      mergedOptions
     );
 
-    // Map results to page indices
-    const results: Array<{ pageIndex: number; result: GenerationResult }> = [];
-    for (let i = 0; i < pages.length - 1 && i < batchResult.results.length; i++) {
-      results.push({
-        pageIndex: i,
-        result: batchResult.results[i],
-      });
+    // Update state manager with results
+    for (let i = 0; i < requests.length; i++) {
+      const request = requests[i];
+      const result = batchResult.results[i];
+      if (result) {
+        const operationKey = generateOperationKey(request.storyId, request.pageNumber);
+        this.stateManager.updateOperation(operationKey, {
+          status: result.success ? 'completed' : 'failed',
+          result: result.success ? result : undefined,
+          error: result.success ? undefined : result.error,
+        });
+      }
     }
+
+    // Map results to page indices using result mapper utility
+    const results = mapBatchResultsToPageArray(batchResult.results, pages, pages.length - 1);
 
     return {
       results,
@@ -155,16 +194,16 @@ export class StaticVideoOrchestrator {
     inProgress: number;
     failed: number;
   } {
-    // This would typically query a database or cache
-    // For now, return basic stats from orchestrator
-    const deduplicator = require('./requestDeduplicator').getRequestDeduplicator();
-    const stats = deduplicator.getStats();
+    const operations = this.stateManager.getStoryOperations(storyId);
+    const inProgress = operations.filter(op => op.status === 'in-progress' || op.status === 'pending');
+    const completed = operations.filter(op => op.status === 'completed' || op.status === 'cached');
+    const failed = operations.filter(op => op.status === 'failed');
 
     return {
-      total: stats.inFlight,
-      completed: 0, // Would need to track completed operations
-      inProgress: stats.inFlight,
-      failed: 0, // Would need to track failed operations
+      total: operations.length,
+      completed: completed.length,
+      inProgress: inProgress.length,
+      failed: failed.length,
     };
   }
 

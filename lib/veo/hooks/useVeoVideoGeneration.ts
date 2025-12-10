@@ -2,9 +2,10 @@
  * React hook for Veo video generation
  * Modern implementation using server actions with orchestrator
  * Uses React 18+ patterns for optimal performance
+ * Refactored to use shared state management utilities
  */
 
-import { useState, useCallback, useMemo, useTransition } from 'react';
+import { useCallback, useMemo } from 'react';
 import {
   generateVeoVideoAction,
   generateVeoVideoFromImageAction,
@@ -12,6 +13,7 @@ import {
   generateVeoTransitionAction,
   generateKeyMomentClipAction,
 } from '@/app/actions/veo';
+import { useGenerationState } from './shared/useGenerationState';
 import type { VeoVideoConfig, VeoReferenceImage } from '@/services/veo/types';
 
 export interface UseVeoVideoGenerationOptions {
@@ -31,10 +33,18 @@ export type VeoVideoGenerationState =
 /**
  * Modern hook for Veo video generation
  * Uses discriminated unions for type-safe state management
+ * Refactored to use shared utilities for DRY principles
  */
 export function useVeoVideoGeneration(options: UseVeoVideoGenerationOptions = {}) {
-  const [state, setState] = useState<VeoVideoGenerationState>({ status: 'idle' });
-  const [isPending, startTransition] = useTransition();
+  // Use shared state management hook
+  const generationState = useGenerationState({
+    onSuccess: (result) => {
+      if (result.videoUrl && options.onSuccess) {
+        options.onSuccess(result.videoUrl);
+      }
+    },
+    onError: options.onError,
+  });
 
   const memoizedOptions = useMemo(() => options, [
     options.storyId,
@@ -46,9 +56,7 @@ export function useVeoVideoGeneration(options: UseVeoVideoGenerationOptions = {}
 
   const generateFromPrompt = useCallback(
     async (prompt: string, config?: VeoVideoConfig) => {
-      startTransition(() => {
-        setState({ status: 'generating', progress: 0 });
-      });
+      generationState.setGenerating();
 
       try {
         const result = await generateVeoVideoAction(
@@ -59,42 +67,21 @@ export function useVeoVideoGeneration(options: UseVeoVideoGenerationOptions = {}
           memoizedOptions.returnOperationOnly
         );
 
-        startTransition(() => {
-          if (result.success && result.videoUrl) {
-            setState({
-              status: 'success',
-              videoUrl: result.videoUrl,
-              operationName: result.operationName,
-            });
-            if (memoizedOptions.onSuccess) {
-              memoizedOptions.onSuccess(result.videoUrl);
-            }
-          } else {
-            const error = result.error || 'Unknown error occurred';
-            setState({ status: 'error', error });
-            if (memoizedOptions.onError) {
-              memoizedOptions.onError(error);
-            }
-          }
-        });
+        if (result.success && result.videoUrl) {
+          generationState.setSuccess(result.videoUrl, result.operationName);
+        } else {
+          generationState.setError(result.error || 'Unknown error occurred');
+        }
       } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-        startTransition(() => {
-          setState({ status: 'error', error: errorMessage });
-          if (memoizedOptions.onError) {
-            memoizedOptions.onError(errorMessage);
-          }
-        });
+        generationState.setError(error);
       }
     },
-    [memoizedOptions, startTransition]
+    [memoizedOptions, generationState]
   );
 
   const generateFromImage = useCallback(
     async (prompt: string, imageData: string, config?: VeoVideoConfig) => {
-      startTransition(() => {
-        setState({ status: 'generating', progress: 0 });
-      });
+      generationState.setGenerating();
 
       try {
         const result = await generateVeoVideoFromImageAction(
@@ -106,42 +93,21 @@ export function useVeoVideoGeneration(options: UseVeoVideoGenerationOptions = {}
           memoizedOptions.returnOperationOnly
         );
 
-        startTransition(() => {
-          if (result.success && result.videoUrl) {
-            setState({
-              status: 'success',
-              videoUrl: result.videoUrl,
-              operationName: result.operationName,
-            });
-            if (memoizedOptions.onSuccess) {
-              memoizedOptions.onSuccess(result.videoUrl);
-            }
-          } else {
-            const error = result.error || 'Unknown error occurred';
-            setState({ status: 'error', error });
-            if (memoizedOptions.onError) {
-              memoizedOptions.onError(error);
-            }
-          }
-        });
+        if (result.success && result.videoUrl) {
+          generationState.setSuccess(result.videoUrl, result.operationName);
+        } else {
+          generationState.setError(result.error || 'Unknown error occurred');
+        }
       } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-        startTransition(() => {
-          setState({ status: 'error', error: errorMessage });
-          if (memoizedOptions.onError) {
-            memoizedOptions.onError(errorMessage);
-          }
-        });
+        generationState.setError(error);
       }
     },
-    [memoizedOptions, startTransition]
+    [memoizedOptions, generationState]
   );
 
   const generateWithReferences = useCallback(
     async (prompt: string, referenceImages: VeoReferenceImage[], config?: VeoVideoConfig) => {
-      startTransition(() => {
-        setState({ status: 'generating', progress: 0 });
-      });
+      generationState.setGenerating();
 
       try {
         const result = await generateVeoVideoWithReferencesAction(
@@ -152,35 +118,16 @@ export function useVeoVideoGeneration(options: UseVeoVideoGenerationOptions = {}
           memoizedOptions.pageNumber
         );
 
-        startTransition(() => {
-          if (result.success && result.videoUrl) {
-            setState({
-              status: 'success',
-              videoUrl: result.videoUrl,
-              operationName: result.operationName,
-            });
-            if (memoizedOptions.onSuccess) {
-              memoizedOptions.onSuccess(result.videoUrl);
-            }
-          } else {
-            const error = result.error || 'Unknown error occurred';
-            setState({ status: 'error', error });
-            if (memoizedOptions.onError) {
-              memoizedOptions.onError(error);
-            }
-          }
-        });
+        if (result.success && result.videoUrl) {
+          generationState.setSuccess(result.videoUrl, result.operationName);
+        } else {
+          generationState.setError(result.error || 'Unknown error occurred');
+        }
       } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-        startTransition(() => {
-          setState({ status: 'error', error: errorMessage });
-          if (memoizedOptions.onError) {
-            memoizedOptions.onError(errorMessage);
-          }
-        });
+        generationState.setError(error);
       }
     },
-    [memoizedOptions, startTransition]
+    [memoizedOptions, generationState]
   );
 
   const generateTransition = useCallback(
@@ -190,9 +137,7 @@ export function useVeoVideoGeneration(options: UseVeoVideoGenerationOptions = {}
       endImageData?: string,
       config?: VeoVideoConfig
     ) => {
-      startTransition(() => {
-        setState({ status: 'generating', progress: 0 });
-      });
+      generationState.setGenerating();
 
       try {
         const result = await generateVeoTransitionAction(
@@ -204,42 +149,21 @@ export function useVeoVideoGeneration(options: UseVeoVideoGenerationOptions = {}
           memoizedOptions.pageNumber
         );
 
-        startTransition(() => {
-          if (result.success && result.videoUrl) {
-            setState({
-              status: 'success',
-              videoUrl: result.videoUrl,
-              operationName: result.operationName,
-            });
-            if (memoizedOptions.onSuccess) {
-              memoizedOptions.onSuccess(result.videoUrl);
-            }
-          } else {
-            const error = result.error || 'Unknown error occurred';
-            setState({ status: 'error', error });
-            if (memoizedOptions.onError) {
-              memoizedOptions.onError(error);
-            }
-          }
-        });
+        if (result.success && result.videoUrl) {
+          generationState.setSuccess(result.videoUrl, result.operationName);
+        } else {
+          generationState.setError(result.error || 'Unknown error occurred');
+        }
       } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-        startTransition(() => {
-          setState({ status: 'error', error: errorMessage });
-          if (memoizedOptions.onError) {
-            memoizedOptions.onError(errorMessage);
-          }
-        });
+        generationState.setError(error);
       }
     },
-    [memoizedOptions, startTransition]
+    [memoizedOptions, generationState]
   );
 
   const generateKeyMoment = useCallback(
     async (prompt: string, imageData?: string, config?: VeoVideoConfig) => {
-      startTransition(() => {
-        setState({ status: 'generating', progress: 0 });
-      });
+      generationState.setGenerating();
 
       try {
         const result = await generateKeyMomentClipAction(
@@ -250,65 +174,33 @@ export function useVeoVideoGeneration(options: UseVeoVideoGenerationOptions = {}
           memoizedOptions.pageNumber
         );
 
-        startTransition(() => {
-          if (result.success && result.videoUrl) {
-            setState({
-              status: 'success',
-              videoUrl: result.videoUrl,
-              operationName: result.operationName,
-            });
-            if (memoizedOptions.onSuccess) {
-              memoizedOptions.onSuccess(result.videoUrl);
-            }
-          } else {
-            const error = result.error || 'Unknown error occurred';
-            setState({ status: 'error', error });
-            if (memoizedOptions.onError) {
-              memoizedOptions.onError(error);
-            }
-          }
-        });
+        if (result.success && result.videoUrl) {
+          generationState.setSuccess(result.videoUrl, result.operationName);
+        } else {
+          generationState.setError(result.error || 'Unknown error occurred');
+        }
       } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-        startTransition(() => {
-          setState({ status: 'error', error: errorMessage });
-          if (memoizedOptions.onError) {
-            memoizedOptions.onError(errorMessage);
-          }
-        });
+        generationState.setError(error);
       }
     },
-    [memoizedOptions, startTransition]
+    [memoizedOptions, generationState]
   );
-
-  const reset = useCallback(() => {
-    startTransition(() => {
-      setState({ status: 'idle' });
-    });
-  }, [startTransition]);
-
-  // Computed values for backward compatibility
-  const isGenerating = state.status === 'generating' || isPending;
-  const progress = state.status === 'generating' ? state.progress : state.status === 'success' ? 100 : 0;
-  const videoUrl = state.status === 'success' ? state.videoUrl : null;
-  const error = state.status === 'error' ? state.error : null;
-  const operationName = state.status === 'success' ? state.operationName || null : null;
 
   return {
     // Modern discriminated union state
-    state,
+    state: generationState.state,
     // Backward compatible properties
-    isGenerating,
-    progress,
-    videoUrl,
-    error,
-    operationName,
+    isGenerating: generationState.isGenerating,
+    progress: generationState.progress,
+    videoUrl: generationState.videoUrl,
+    error: generationState.error,
+    operationName: generationState.operationName,
     // Generation methods
     generateFromPrompt,
     generateFromImage,
     generateWithReferences,
     generateTransition,
     generateKeyMoment,
-    reset,
+    reset: generationState.reset,
   };
 }

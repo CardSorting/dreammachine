@@ -1,22 +1,19 @@
 'use server';
 
 import { requireServerUserId } from '@/lib/supabase/auth/server';
-import { getErrorMessage } from '@/lib/supabase/errors';
-import { getVideoGenerationOrchestrator } from '@/services/veo/orchestration/videoGenerationOrchestrator';
+import { getGenerationCoordinator } from '@/services/veo/services/generationCoordinator';
+import { safeGetErrorMessage } from '@/services/veo/utils/errorHandler';
+import {
+  validateVideoUri,
+  validateAudioId,
+  validateStoryId,
+} from '@/services/veo/utils/validationService';
 import { pollOperationByName } from '@/services/veo/core/veoOperationManager';
 import type { 
   VeoVideoConfig, 
   VeoReferenceImage, 
   VeoVideoExtensionConfig 
 } from '@/services/veo/types';
-import {
-  validatePrompt,
-  validateImageData,
-  validateVideoUri,
-  validateAudioId,
-  validateStoryId,
-  validateReferenceImages,
-} from '@/lib/veo/actions/validation';
 import { downloadVideoFromUri } from '@/services/veo/server/videoDownloadService';
 import { getAudioBlobFromStorage } from '@/services/veo/server/audioStorageService';
 import { getVideoCache } from '@/services/veo/utils/videoCache';
@@ -46,9 +43,9 @@ export async function generateVeoVideoAction(
 }> {
   try {
     const userId = await requireServerUserId();
-    const orchestrator = getVideoGenerationOrchestrator();
+    const coordinator = getGenerationCoordinator();
 
-    const result = await orchestrator.generateVideo(
+    const result = await coordinator.generateVideo(
       {
         type: 'text-to-video',
         prompt,
@@ -64,7 +61,7 @@ export async function generateVeoVideoAction(
   } catch (error: unknown) {
     return {
       success: false,
-      error: getErrorMessage(error),
+      error: safeGetErrorMessage(error),
     };
   }
 }
@@ -95,9 +92,9 @@ export async function generateVeoVideoFromImageAction(
 }> {
   try {
     const userId = await requireServerUserId();
-    const orchestrator = getVideoGenerationOrchestrator();
+    const coordinator = getGenerationCoordinator();
 
-    const result = await orchestrator.generateVideo(
+    const result = await coordinator.generateVideo(
       {
         type: 'image-to-video',
         prompt,
@@ -114,7 +111,7 @@ export async function generateVeoVideoFromImageAction(
   } catch (error: unknown) {
     return {
       success: false,
-      error: getErrorMessage(error),
+      error: safeGetErrorMessage(error),
     };
   }
 }
@@ -147,11 +144,11 @@ export async function extendVeoVideoAction(
   try {
     const userId = await requireServerUserId();
     validateVideoUri(videoUrl);
-    validatePrompt(prompt);
+    // Prompt validation handled by coordinator
 
-    const orchestrator = getVideoGenerationOrchestrator();
+    const coordinator = getGenerationCoordinator();
 
-    const result = await orchestrator.generateVideo(
+    const result = await coordinator.generateVideo(
       {
         type: 'extension',
         prompt,
@@ -185,7 +182,7 @@ export async function extendVeoVideoAction(
   } catch (error: unknown) {
     return {
       success: false,
-      error: getErrorMessage(error),
+      error: safeGetErrorMessage(error),
     };
   }
 }
@@ -214,9 +211,9 @@ export async function generateVeoVideoWithReferencesAction(
 }> {
   try {
     const userId = await requireServerUserId();
-    const orchestrator = getVideoGenerationOrchestrator();
+    const coordinator = getGenerationCoordinator();
 
-    const result = await orchestrator.generateVideo(
+    const result = await coordinator.generateVideo(
       {
         type: 'reference-images',
         prompt,
@@ -232,7 +229,7 @@ export async function generateVeoVideoWithReferencesAction(
   } catch (error: unknown) {
     return {
       success: false,
-      error: getErrorMessage(error),
+      error: safeGetErrorMessage(error),
     };
   }
 }
@@ -263,9 +260,9 @@ export async function generateVeoTransitionAction(
 }> {
   try {
     const userId = await requireServerUserId();
-    const orchestrator = getVideoGenerationOrchestrator();
+    const coordinator = getGenerationCoordinator();
 
-    const result = await orchestrator.generateVideo(
+    const result = await coordinator.generateVideo(
       {
         type: 'transition',
         prompt,
@@ -282,7 +279,7 @@ export async function generateVeoTransitionAction(
   } catch (error: unknown) {
     return {
       success: false,
-      error: getErrorMessage(error),
+      error: safeGetErrorMessage(error),
     };
   }
 }
@@ -358,7 +355,7 @@ export async function extendVeoVideoWithAudioAction(
   } catch (error: unknown) {
     return {
       success: false,
-      error: getErrorMessage(error),
+      error: safeGetErrorMessage(error),
     };
   }
 }
@@ -387,9 +384,9 @@ export async function generateKeyMomentClipAction(
 }> {
   try {
     const userId = await requireServerUserId();
-    const orchestrator = getVideoGenerationOrchestrator();
+    const coordinator = getGenerationCoordinator();
 
-    const result = await orchestrator.generateVideo(
+    const result = await coordinator.generateVideo(
       {
         type: 'key-moment',
         prompt,
@@ -405,7 +402,7 @@ export async function generateKeyMomentClipAction(
   } catch (error: unknown) {
     return {
       success: false,
-      error: getErrorMessage(error),
+      error: safeGetErrorMessage(error),
     };
   }
 }
@@ -454,7 +451,7 @@ export async function pollVeoOperationAction(
   } catch (error: unknown) {
     return {
       success: false,
-      error: getErrorMessage(error),
+      error: safeGetErrorMessage(error),
     };
   }
 }
@@ -502,7 +499,7 @@ export async function getVideoAndAudioBlobsAction(
   } catch (error: unknown) {
     return {
       success: false,
-      error: getErrorMessage(error),
+      error: safeGetErrorMessage(error),
     };
   }
 }

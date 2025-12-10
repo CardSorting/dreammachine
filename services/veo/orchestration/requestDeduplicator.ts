@@ -1,10 +1,12 @@
 /**
  * Request deduplicator for video generation
  * Prevents duplicate API calls by sharing promises for identical requests
+ * Coordinates with lock manager for better collision detection
  */
 
 import type { GenerationRequest, GenerationResult, InFlightRequest } from './types';
 import { generateCacheKey } from '@/lib/veo/utils/generationKeyUtils';
+import { getGenerationStateManager } from '../services/generationStateManager';
 
 /**
  * Request deduplicator
@@ -13,6 +15,7 @@ import { generateCacheKey } from '@/lib/veo/utils/generationKeyUtils';
 export class RequestDeduplicator {
   private inFlightRequests = new Map<string, InFlightRequest>();
   private readonly requestTimeout: number; // Timeout in milliseconds
+  private stateManager = getGenerationStateManager();
 
   constructor(requestTimeout: number = 30 * 60 * 1000) {
     // Default 30 minutes timeout
@@ -25,6 +28,7 @@ export class RequestDeduplicator {
   /**
    * Get or create a request promise
    * Returns existing promise if request is in-flight, otherwise creates new one
+   * Checks state manager for conflicts before allowing new requests
    */
   getOrCreateRequest(
     request: GenerationRequest,
@@ -42,6 +46,18 @@ export class RequestDeduplicator {
       } else {
         // Remove stale request
         this.inFlightRequests.delete(cacheKey);
+      }
+    }
+
+    // Check for conflicts in state manager (page-level conflicts)
+    const conflict = this.stateManager.checkConflict(request);
+    if (conflict.hasConflict && conflict.conflictingOperation) {
+      // Conflict detected - this prevents duplicate operations on same page
+      // Return the existing operation's promise if we can track it
+      // Otherwise, allow through as deduplication will handle it
+      const existingOpPromise = this.findPromiseForConflict(conflict.conflictingOperation);
+      if (existingOpPromise) {
+        return existingOpPromise;
       }
     }
     
@@ -66,6 +82,24 @@ export class RequestDeduplicator {
       });
     
     return promise;
+  }
+
+  /**
+   * Try to find existing promise for conflicting operation
+   * This helps coordinate between state manager and deduplicator
+   */
+  private findPromiseForConflict(conflictingOperation: import('./types').OperationTracking): Promise<GenerationResult> | null {
+    // Try to find a matching in-flight request
+    for (const inFlight of this.inFlightRequests.values()) {
+      if (
+        inFlight.request.storyId === conflictingOperation.request.storyId &&
+        inFlight.request.pageNumber === conflictingOperation.request.pageNumber &&
+        inFlight.request.type === conflictingOperation.request.type
+      ) {
+        return inFlight.promise;
+      }
+    }
+    return null;
   }
 
   /**

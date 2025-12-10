@@ -176,3 +176,20 @@ export interface PageGenerationContext {
   narration?: string;
   existingVideoUrl?: string;
 }
+
+/**
+ * Coordinated generation result (includes lock and conflict metadata)
+ */
+export interface CoordinatedGenerationResult extends GenerationResult {
+  lockId?: string;
+  conflictResolved?: boolean;
+}
+
+/**
+ * Coordinated batch result (includes lock and conflict metadata)
+ */
+export interface CoordinatedBatchResult extends BatchGenerationResult {
+  lockId?: string;
+  conflictsDetected?: number;
+  error?: string;
+}
