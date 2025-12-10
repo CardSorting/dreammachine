@@ -130,3 +130,52 @@ export async function incrementStoryViewsAction(storyId: string): Promise<{ erro
   }
 }
 
+export async function duplicateStoryAction(storyId: string): Promise<{ id: string | null; error: string | null }> {
+  try {
+    const userId = await requireServerUserId();
+    
+    // Get the original story
+    const originalStory = await storyService.getStoryById(storyId);
+    if (!originalStory) {
+      return { id: null, error: 'Story not found' };
+    }
+
+    // Create a new story with "Copy" appended to the title
+    const newTitle = `${originalStory.title} (Copy)`;
+    const newStoryId = await storyService.createStory({
+      title: newTitle,
+      styleId: originalStory.styleId,
+      audioId: originalStory.audioId,
+      pages: originalStory.pages.map((page) => ({
+        slideTitle: page.slideTitle,
+        narration: page.narration,
+        imagePrompt: page.imagePrompt,
+        imageData: page.imageData,
+        startTime: page.startTime,
+      })),
+    });
+
+    // Copy images if present (base64 images that aren't already URLs)
+    for (const page of originalStory.pages) {
+      if (page.imageData && !page.imageData.startsWith('http')) {
+        try {
+          const pageNumber = page.pageNumber || originalStory.pages.indexOf(page) + 1;
+          const pageId = `page-${pageNumber}`;
+          const imageUrl = await uploadImage(page.imageData, newStoryId, pageId, userId);
+          await storyService.updateStoryPageImage(newStoryId, pageNumber, imageUrl);
+        } catch (error) {
+          console.error('Error uploading image:', error);
+          // Continue without image - non-critical
+        }
+      }
+    }
+
+    revalidatePath('/stories');
+    revalidatePath('/dashboard');
+
+    return { id: newStoryId, error: null };
+  } catch (error: unknown) {
+    return { id: null, error: getErrorMessage(error) };
+  }
+}
+
