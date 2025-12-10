@@ -122,7 +122,18 @@ export class ImageBufferService {
     return new Promise((resolve) => {
       const img = new Image();
       img.crossOrigin = "anonymous";
-      img.onload = () => resolve(img);
+      img.onload = () => {
+        // For node-canvas, ensure image is fully loaded before resolving
+        // Check if it's a real image with actual dimensions
+        if (img.width > 0 && img.height > 0) {
+          resolve(img);
+        } else {
+          // Wait a bit more for image to load
+          setTimeout(() => {
+            resolve(img);
+          }, 10);
+        }
+      };
       img.onerror = () => resolve(null);
       img.src = `data:image/png;base64,${imageData}`;
       // In test mode, Image mock triggers onload immediately via Promise.resolve().then()

@@ -71,13 +71,26 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
     ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     
     const drawImg = (img: HTMLImageElement | null, opacity: number) => {
-      if (!img || !img.width) return;
+      if (!img || !img.width) {
+        // Debug: Log why image isn't being drawn
+        if (typeof process !== 'undefined' && (process.env.NODE_ENV !== 'test' && process.env.VITEST !== 'true')) {
+          console.warn(`⚠️  Cannot draw image: ${img ? `width=${img.width}, height=${img.height}` : 'image is null'}`);
+        }
+        return;
+      }
       ctx.globalAlpha = opacity;
       const scale = Math.max(CANVAS_WIDTH / img.width, CANVAS_HEIGHT / img.height);
       const scaledWidth = img.width * scale;
       const scaledHeight = img.height * scale;
       const x = (CANVAS_WIDTH / 2) - (scaledWidth / 2);
       const y = (CANVAS_HEIGHT / 2) - (scaledHeight / 2);
+      
+      // Debug: Log drawing attempt for first frame
+      if (timeInSeconds < 0.1 && typeof process !== 'undefined' && (process.env.NODE_ENV !== 'test' && process.env.VITEST !== 'true')) {
+        console.log(`🎨 Drawing image: ${img.width}x${img.height} at (${x}, ${y}) scaled to ${scaledWidth}x${scaledHeight}, opacity=${opacity}`);
+        console.log(`   ctx.drawImage type: ${typeof ctx.drawImage}, is function: ${typeof ctx.drawImage === 'function'}`);
+      }
+      
       ctx.drawImage(img, x, y, scaledWidth, scaledHeight);
     };
     

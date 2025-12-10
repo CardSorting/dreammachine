@@ -14,6 +14,7 @@
     "test:ci": "vitest run --reporter=verbose --coverage",
     "test:generate-video": "vitest run tests/generateMockVideo.test.ts",
     "test:generate-real-video": "vitest run tests/generateRealVideo.test.ts",
+    "generate:mock-video": "NEXT_PUBLIC_SUPABASE_URL=https://test.supabase.co NEXT_PUBLIC_SUPABASE_ANON_KEY=test-anon-key NEXT_PUBLIC_SITE_URL=http://localhost:3000 tsx scripts/generateMockVideo.ts",
     "worker": "tsx scripts/worker.ts",
     "generate:types": "npx supabase gen types typescript --project-id $NEXT_PUBLIC_SUPABASE_URL --schema public > lib/supabase/types.ts || node -r tsx/register scripts/generate-types.ts"
   },
@@ -38,6 +39,7 @@
     "@types/react-dom": "^19.0.0",
     "@vitest/ui": "^2.1.8",
     "autoprefixer": "^10.4.0",
+    "canvas": "^3.2.0",
     "happy-dom": "^15.11.7",
     "node-webcodecs": "^0.4.2",
     "postcss": "^8.4.0",
