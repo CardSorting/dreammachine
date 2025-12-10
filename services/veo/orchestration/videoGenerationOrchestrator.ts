@@ -1,0 +1,503 @@
+/**
+ * Video Generation Orchestrator
+ * Centralized service for managing all video generation requests with deduplication,
+ * collision prevention, caching, and batch processing
+ */
+
+import { getVeoClient } from '../core/veoClient';
+import { pollOperation, downloadVideoFromOperation } from '../core/veoOperationManager';
+import { getVideoCache } from '../utils/videoCache';
+import { getRequestDeduplicator } from './requestDeduplicator';
+import { generateCacheKey, generateOperationKey } from '@/lib/veo/utils/generationKeyUtils';
+import { uploadVideoIfNeeded } from '@/lib/veo/actions/uploadHelpers';
+import { uploadExtendedVideoIfNeeded } from '@/lib/veo/actions/uploadHelpers';
+import {
+  validatePrompt,
+  validateImageData,
+  validateVideoUri,
+  validateReferenceImages,
+} from '@/lib/veo/actions/validation';
+import {
+  DEFAULT_TEXT_TO_VIDEO_CONFIG,
+  DEFAULT_IMAGE_TO_VIDEO_CONFIG,
+  DEFAULT_VIDEO_EXTENSION_CONFIG,
+  mergeVeoConfig,
+  validateVeoConfig,
+} from '../core/veoConfig';
+import type {
+  GenerationRequest,
+  GenerationResult,
+  BatchGenerationResult,
+  BatchGenerationOptions,
+  OperationTracking,
+} from './types';
+import type { VeoVideoConfig, VeoReferenceImage } from '../types';
+import { TextToVideoGenerator } from '../generators/textToVideoGenerator';
+import { ImageToVideoGenerator } from '../generators/imageToVideoGenerator';
+import { ReferenceImageGenerator } from '../generators/referenceImageGenerator';
+import { VideoExtensionGenerator } from '../generators/videoExtensionGenerator';
+import { shouldUseInterpolation } from '@/lib/veo/utils/transitionGenerationUtils';
+import { deduplicateRequests, mapResultsToRequests } from '@/lib/veo/utils/batchGenerationUtils';
+
+/**
+ * Video Generation Orchestrator
+ * Singleton service managing all video generation
+ */
+export class VideoGenerationOrchestrator {
+  private client = getVeoClient();
+  private cache = getVideoCache();
+  private deduplicator = getRequestDeduplicator();
+  private operations = new Map<string, OperationTracking>();
+
+  /**
+   * Generate a single video
+   */
+  async generateVideo(
+    request: GenerationRequest,
+    userId: string
+  ): Promise<GenerationResult> {
+    // Validate request
+    this.validateRequest(request);
+
+    // Check cache first
+    const cacheKey = generateCacheKey(request);
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.videoUrl) {
+      return {
+        success: true,
+        videoUrl: cached.videoUrl,
+        videoUri: cached.videoUri,
+        cacheHit: true,
+      };
+    }
+
+    // Check for in-flight request
+    const inFlight = this.deduplicator.getInFlightRequest(request);
+    if (inFlight) {
+      return inFlight;
+    }
+
+    // Create new generation promise with deduplication
+    const promise = this.deduplicator.getOrCreateRequest(
+      request,
+      () => this.executeGeneration(request, userId, cacheKey)
+    );
+
+    return promise;
+  }
+
+  /**
+   * Generate videos in batch
+   */
+  async generateBatch(
+    requests: GenerationRequest[],
+    userId: string,
+    options: BatchGenerationOptions = {}
+  ): Promise<BatchGenerationResult> {
+    const {
+      concurrency = 5,
+      continueOnError = true,
+      onProgress,
+      onItemProgress,
+    } = options;
+
+    // Deduplicate requests
+    const { uniqueRequests, mapping } = deduplicateRequests(requests);
+
+    // Process unique requests with concurrency limit
+    const uniqueResults = await this.processWithConcurrency(
+      uniqueRequests,
+      userId,
+      concurrency,
+      continueOnError,
+      onItemProgress
+    );
+
+    // Map results back to original request indices
+    const results = mapResultsToRequests(uniqueResults, mapping);
+
+    // Report progress
+    if (onProgress) {
+      onProgress(results.length, requests.length);
+    }
+
+    // Calculate statistics
+    const successful = results.filter(r => r.success && r.videoUrl).length;
+    const failed = results.filter(r => !r.success).length;
+    const cached = results.filter(r => r.cacheHit).length;
+
+    return {
+      results,
+      total: results.length,
+      successful,
+      failed,
+      cached,
+    };
+  }
+
+  /**
+   * Get in-flight request if exists
+   */
+  getInFlightRequest(request: GenerationRequest): Promise<GenerationResult> | null {
+    return this.deduplicator.getInFlightRequest(request);
+  }
+
+  /**
+   * Get operation tracking
+   */
+  getOperationTracking(storyId?: string, pageNumber?: number): OperationTracking | null {
+    const key = generateOperationKey(storyId, pageNumber);
+    return this.operations.get(key) || null;
+  }
+
+  /**
+   * Execute generation (internal)
+   */
+  private async executeGeneration(
+    request: GenerationRequest,
+    userId: string,
+    cacheKey: string
+  ): Promise<GenerationResult> {
+    const operationKey = generateOperationKey(request.storyId, request.pageNumber);
+    const tracking: OperationTracking = {
+      operationName: '',
+      status: 'in-progress',
+      request,
+      startedAt: Date.now(),
+    };
+    this.operations.set(operationKey, tracking);
+
+    try {
+      // Execute based on type
+      let result: { videoBlob: Blob; operationName?: string; videoUri?: string };
+
+      switch (request.type) {
+        case 'text-to-video':
+          result = await this.generateTextToVideo(request);
+          break;
+
+        case 'image-to-video':
+          result = await this.generateImageToVideo(request);
+          break;
+
+        case 'reference-images':
+          result = await this.generateWithReferences(request);
+          break;
+
+        case 'transition':
+          result = await this.generateTransition(request);
+          break;
+
+        case 'extension':
+          result = await this.generateExtension(request);
+          break;
+
+        case 'key-moment':
+          result = await this.generateKeyMoment(request);
+          break;
+
+        default:
+          throw new Error(`Unknown generation type: ${(request as any).type}`);
+      }
+
+      // Upload video if needed (handle extensions differently)
+      let videoUrl: string | undefined;
+      if (request.type === 'extension') {
+        videoUrl = await uploadExtendedVideoIfNeeded(
+          request.storyId,
+          userId,
+          request.pageNumber,
+          result.videoBlob
+        );
+      } else {
+        videoUrl = await uploadVideoIfNeeded(
+          request.storyId,
+          userId,
+          request.pageNumber,
+          result.videoBlob,
+          request.returnOperationOnly
+        );
+      }
+
+      // Cache result
+      if (videoUrl && result.videoUri) {
+        this.cache.set(cacheKey, {
+          videoUrl,
+          videoUri: result.videoUri,
+        });
+      }
+
+      // Update tracking
+      tracking.status = 'completed';
+      tracking.completedAt = Date.now();
+      tracking.result = {
+        success: true,
+        videoUrl,
+        videoUri: result.videoUri,
+        operationName: result.operationName,
+      };
+
+      return {
+        success: true,
+        videoUrl,
+        videoUri: result.videoUri,
+        operationName: result.operationName,
+      };
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      
+      // Update tracking
+      tracking.status = 'failed';
+      tracking.completedAt = Date.now();
+      tracking.error = errorMessage;
+
+      return {
+        success: false,
+        error: errorMessage,
+      };
+    }
+  }
+
+  /**
+   * Generate text-to-video
+   */
+  private async generateTextToVideo(
+    request: GenerationRequest & { type: 'text-to-video' }
+  ): Promise<{ videoBlob: Blob; operationName?: string; videoUri?: string }> {
+    const config = mergeVeoConfig(DEFAULT_TEXT_TO_VIDEO_CONFIG, request.config);
+    validateVeoConfig(config);
+
+    const generator = new TextToVideoGenerator();
+    return generator.generateWithPrompt(request.prompt, config, {
+      returnOperationOnly: request.returnOperationOnly,
+    });
+  }
+
+  /**
+   * Generate image-to-video
+   */
+  private async generateImageToVideo(
+    request: GenerationRequest & { type: 'image-to-video' }
+  ): Promise<{ videoBlob: Blob; operationName?: string; videoUri?: string }> {
+    const config = mergeVeoConfig(DEFAULT_IMAGE_TO_VIDEO_CONFIG, request.config);
+    validateVeoConfig(config);
+
+    const generator = new ImageToVideoGenerator();
+    return generator.generateFromImage(
+      request.prompt,
+      request.imageData,
+      config,
+      {
+        returnOperationOnly: request.returnOperationOnly,
+      }
+    );
+  }
+
+  /**
+   * Generate with reference images
+   */
+  private async generateWithReferences(
+    request: GenerationRequest & { type: 'reference-images' }
+  ): Promise<{ videoBlob: Blob; operationName?: string; videoUri?: string }> {
+    const config = mergeVeoConfig(DEFAULT_TEXT_TO_VIDEO_CONFIG, {
+      ...request.config,
+      durationSeconds: '8',
+      aspectRatio: '16:9',
+      personGeneration: 'allow_adult',
+    });
+    validateVeoConfig(config);
+
+    const generator = new ReferenceImageGenerator();
+    return generator.generateWithReferences(
+      request.prompt,
+      request.referenceImages,
+      config,
+      {
+        returnOperationOnly: request.returnOperationOnly,
+      }
+    );
+  }
+
+  /**
+   * Generate transition
+   */
+  private async generateTransition(
+    request: GenerationRequest & { type: 'transition' }
+  ): Promise<{ videoBlob: Blob; operationName?: string; videoUri?: string }> {
+    const config = mergeVeoConfig(DEFAULT_IMAGE_TO_VIDEO_CONFIG, request.config);
+    validateVeoConfig(config);
+
+    const generator = new ImageToVideoGenerator();
+    
+    // Use interpolation if end image is provided
+    if (shouldUseInterpolation(request.startImageData, request.endImageData)) {
+      // For now, use simple image-to-video (full interpolation API not available)
+      // In the future, this could use a dedicated interpolation generator
+      return generator.generateFromImage(
+        request.prompt,
+        request.startImageData,
+        config
+      );
+    } else {
+      // Simple image-to-video transition
+      return generator.generateFromImage(
+        request.prompt,
+        request.startImageData,
+        config
+      );
+    }
+  }
+
+  /**
+   * Generate extension
+   */
+  private async generateExtension(
+    request: GenerationRequest & { type: 'extension' }
+  ): Promise<{ videoBlob: Blob; operationName?: string; videoUri?: string }> {
+    const config = mergeVeoConfig(DEFAULT_VIDEO_EXTENSION_CONFIG, {
+      ...request.baseConfig,
+      durationSeconds: '8',
+      resolution: '720p',
+    });
+    validateVeoConfig(config);
+
+    const generator = new VideoExtensionGenerator();
+    return generator.extendVideo(
+      request.videoUri,
+      request.prompt,
+      request.extensionConfig,
+      config
+    );
+  }
+
+  /**
+   * Generate key moment
+   */
+  private async generateKeyMoment(
+    request: GenerationRequest & { type: 'key-moment' }
+  ): Promise<{ videoBlob: Blob; operationName?: string; videoUri?: string }> {
+    const config = mergeVeoConfig(DEFAULT_TEXT_TO_VIDEO_CONFIG, {
+      ...request.config,
+      durationSeconds: '4', // Shorter for key moments
+    });
+    validateVeoConfig(config);
+
+    if (request.imageData) {
+      const generator = new ImageToVideoGenerator();
+      return generator.generateFromImage(request.prompt, request.imageData, config);
+    } else {
+      const generator = new TextToVideoGenerator();
+      return generator.generateWithPrompt(request.prompt, config);
+    }
+  }
+
+  /**
+   * Process requests with concurrency limit
+   */
+  private async processWithConcurrency(
+    requests: GenerationRequest[],
+    userId: string,
+    concurrency: number,
+    continueOnError: boolean,
+    onItemProgress?: (index: number, result: GenerationResult) => void
+  ): Promise<GenerationResult[]> {
+    const results: GenerationResult[] = [];
+    const executing: Promise<void>[] = [];
+
+    for (let i = 0; i < requests.length; i++) {
+      const request = requests[i];
+      const promise = this.generateVideo(request, userId)
+        .then(result => {
+          results[i] = result;
+          if (onItemProgress) {
+            onItemProgress(i, result);
+          }
+        })
+        .catch(error => {
+          const errorResult: GenerationResult = {
+            success: false,
+            error: error instanceof Error ? error.message : 'Unknown error',
+          };
+          results[i] = errorResult;
+          if (onItemProgress) {
+            onItemProgress(i, errorResult);
+          }
+          if (!continueOnError) {
+            throw error;
+          }
+        });
+
+      executing.push(promise);
+
+      // Wait for slot if at concurrency limit
+      if (executing.length >= concurrency) {
+        await Promise.race(executing);
+        executing.splice(
+          executing.findIndex(p => p === promise),
+          1
+        );
+      }
+    }
+
+    // Wait for remaining
+    await Promise.all(executing);
+
+    return results;
+  }
+
+  /**
+   * Validate request
+   */
+  private validateRequest(request: GenerationRequest): void {
+    validatePrompt(request.prompt);
+
+    switch (request.type) {
+      case 'image-to-video':
+        validateImageData(request.imageData);
+        break;
+
+      case 'reference-images':
+        validateReferenceImages(request.referenceImages);
+        if (request.referenceImages.length === 0 || request.referenceImages.length > 3) {
+          throw new Error('Reference images must be between 1 and 3');
+        }
+        break;
+
+      case 'transition':
+        validateImageData(request.startImageData);
+        if (request.endImageData) {
+          validateImageData(request.endImageData);
+        }
+        break;
+
+      case 'extension':
+        validateVideoUri(request.videoUri);
+        if (!request.extensionConfig) {
+          throw new Error('Extension config is required');
+        }
+        break;
+    }
+  }
+}
+
+/**
+ * Singleton instance
+ */
+let orchestratorInstance: VideoGenerationOrchestrator | null = null;
+
+/**
+ * Get or create the orchestrator instance
+ */
+export function getVideoGenerationOrchestrator(): VideoGenerationOrchestrator {
+  if (!orchestratorInstance) {
+    orchestratorInstance = new VideoGenerationOrchestrator();
+  }
+  return orchestratorInstance;
+}
+
+/**
+ * Reset orchestrator instance (useful for testing)
+ */
+export function resetVideoGenerationOrchestrator(): void {
+  orchestratorInstance = null;
+}

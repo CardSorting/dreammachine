@@ -14,11 +14,12 @@ export interface CachedVideoResult {
 }
 
 export interface CacheKey {
-  type: 'processed-video' | 'audio-blob' | 'video-download';
+  type: 'processed-video' | 'audio-blob' | 'video-download' | 'generation-request';
   videoUri?: string;
   audioId?: string;
   extensionConfig?: VeoVideoExtensionConfig;
-  hash: string;
+  hash?: string;
+  generationKey?: string; // For generation request caching
 }
 
 /**
@@ -45,9 +46,16 @@ export class VideoCache {
       videoUri?: string;
       audioId?: string;
       extensionConfig?: VeoVideoExtensionConfig;
+      generationKey?: string; // For generation request caching
     }
   ): string {
     const parts: string[] = [type];
+    
+    if (params.generationKey) {
+      // Use pre-computed generation key
+      parts.push(`gen:${params.generationKey}`);
+      return parts.join('|');
+    }
     
     if (params.videoUri) {
       parts.push(`video:${params.videoUri}`);

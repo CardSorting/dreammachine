@@ -1,6 +1,6 @@
 /**
  * Veo video generation service - Public API
- * Exports all Veo-related functionality following clean architecture
+ * Modern API using orchestration layer
  */
 
 // Core exports
@@ -15,11 +15,26 @@ export {
   getVeoModelName
 } from './core/veoConfig';
 
-// Generator exports
-export { TextToVideoGenerator, generateVideoFromPrompt } from './generators/textToVideoGenerator';
-export { ImageToVideoGenerator, generateVideoFromImage } from './generators/imageToVideoGenerator';
-export { VideoExtensionGenerator, extendVeoVideo } from './generators/videoExtensionGenerator';
-export { ReferenceImageGenerator, generateVideoWithReferences } from './generators/referenceImageGenerator';
+// Orchestration layer (modern API)
+export {
+  getVideoGenerationOrchestrator,
+  getRequestDeduplicator,
+  getStaticVideoOrchestrator,
+} from './orchestration';
+export type {
+  GenerationRequest,
+  GenerationResult,
+  BatchGenerationResult,
+  BatchGenerationOptions,
+  StaticOrchestrationOptions,
+} from './orchestration/types';
+
+// Generator classes (internal use by orchestrator, not recommended for direct use)
+// These are kept for backward compatibility but should use orchestrator instead
+export { TextToVideoGenerator } from './generators/textToVideoGenerator';
+export { ImageToVideoGenerator } from './generators/imageToVideoGenerator';
+export { VideoExtensionGenerator } from './generators/videoExtensionGenerator';
+export { ReferenceImageGenerator } from './generators/referenceImageGenerator';
 export { BaseVeoGenerator } from './generators/baseGenerator';
 
 // Server-side services (use server)

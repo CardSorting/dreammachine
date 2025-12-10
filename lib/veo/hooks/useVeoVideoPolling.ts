@@ -1,10 +1,10 @@
 /**
  * React hook for polling Veo operation status
- * Handles async video generation with polling
+ * Modern implementation using server actions with React 18+ patterns
  */
 
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { getVeoVideoClient } from '../client/veoVideoClient';
+import { useState, useEffect, useCallback, useRef, useMemo, useTransition } from 'react';
+import { pollVeoOperationAction } from '@/app/actions/veo';
 
 export interface UseVeoVideoPollingOptions {
   pollInterval?: number; // Polling interval in milliseconds (default: 10000)
@@ -14,14 +14,16 @@ export interface UseVeoVideoPollingOptions {
   autoStart?: boolean; // Automatically start polling when operationName is set
 }
 
-export interface VeoVideoPollingState {
-  isPolling: boolean;
-  done: boolean;
-  videoUrl: string | null;
-  error: string | null;
-  attempts: number;
-}
+export type VeoVideoPollingState =
+  | { status: 'idle' }
+  | { status: 'polling'; attempts: number }
+  | { status: 'success'; videoUrl: string }
+  | { status: 'error'; error: string; attempts: number };
 
+/**
+ * Modern hook for polling Veo operation status
+ * Uses discriminated unions for type-safe state management
+ */
 export function useVeoVideoPolling(
   operationName: string | null,
   options: UseVeoVideoPollingOptions = {}
@@ -34,37 +36,60 @@ export function useVeoVideoPolling(
     autoStart = true,
   } = options;
 
-  const [state, setState] = useState<VeoVideoPollingState>({
-    isPolling: false,
-    done: false,
-    videoUrl: null,
-    error: null,
-    attempts: 0,
-  });
-
-  const client = getVeoVideoClient();
+  const [state, setState] = useState<VeoVideoPollingState>({ status: 'idle' });
+  const [isPending, startTransition] = useTransition();
+  
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const isMountedRef = useRef(true);
+  const attemptsRef = useRef(0);
+  const stateRef = useRef<VeoVideoPollingState>({ status: 'idle' });
 
+  // Memoize options to prevent unnecessary re-renders
+  const memoizedOptions = useMemo(() => options, [
+    pollInterval,
+    maxAttempts,
+    onComplete,
+    onError,
+    autoStart,
+  ]);
+
+  // Sync state ref with state
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  // Cleanup on unmount
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
+        intervalRef.current = null;
       }
     };
   }, []);
 
+  /**
+   * Poll operation status
+   */
   const poll = useCallback(async () => {
     if (!operationName) {
       return;
     }
 
-    setState(prev => ({ ...prev, isPolling: true, error: null }));
+    if (!isMountedRef.current) {
+      return;
+    }
+
+    startTransition(() => {
+      const newState: VeoVideoPollingState = { status: 'polling', attempts: attemptsRef.current };
+      setState(newState);
+      stateRef.current = newState;
+    });
 
     try {
-      const result = await client.pollOperation(operationName);
+      const result = await pollVeoOperationAction(operationName);
 
       if (!isMountedRef.current) {
         return;
@@ -72,58 +97,67 @@ export function useVeoVideoPolling(
 
       if (result.success) {
         if (result.done && result.videoUrl) {
-          setState(prev => ({
-            ...prev,
-            isPolling: false,
-            done: true,
-            videoUrl: result.videoUrl || null,
-          }));
+          // Operation complete
+          startTransition(() => {
+            const newState: VeoVideoPollingState = { status: 'success', videoUrl: result.videoUrl! };
+            setState(newState);
+            stateRef.current = newState;
+          });
 
-          if (result.videoUrl && onComplete) {
-            onComplete(result.videoUrl);
+          if (result.videoUrl && memoizedOptions.onComplete) {
+            memoizedOptions.onComplete(result.videoUrl);
           }
 
+          // Stop polling
           if (intervalRef.current) {
             clearInterval(intervalRef.current);
             intervalRef.current = null;
           }
         } else {
-          setState(prev => ({
-            ...prev,
-            attempts: prev.attempts + 1,
-          }));
+          // Still in progress, increment attempts
+          attemptsRef.current += 1;
 
           // Check if we've exceeded max attempts
-          if (state.attempts >= maxAttempts) {
+          if (attemptsRef.current >= maxAttempts) {
             const error = 'Polling exceeded maximum attempts';
-            setState(prev => ({
-              ...prev,
-              isPolling: false,
-              error,
-            }));
+            startTransition(() => {
+              const newState: VeoVideoPollingState = { status: 'error', error, attempts: attemptsRef.current };
+              setState(newState);
+              stateRef.current = newState;
+            });
 
-            if (onError) {
-              onError(error);
+            if (memoizedOptions.onError) {
+              memoizedOptions.onError(error);
             }
 
+            // Stop polling
             if (intervalRef.current) {
               clearInterval(intervalRef.current);
               intervalRef.current = null;
             }
+          } else {
+            // Update state with new attempt count
+            startTransition(() => {
+              const newState: VeoVideoPollingState = { status: 'polling', attempts: attemptsRef.current };
+              setState(newState);
+              stateRef.current = newState;
+            });
           }
         }
       } else {
+        // Error from API
         const error = result.error || 'Unknown error occurred';
-        setState(prev => ({
-          ...prev,
-          isPolling: false,
-          error,
-        }));
+        startTransition(() => {
+          const newState: VeoVideoPollingState = { status: 'error', error, attempts: attemptsRef.current };
+          setState(newState);
+          stateRef.current = newState;
+        });
 
-        if (onError) {
-          onError(error);
+        if (memoizedOptions.onError) {
+          memoizedOptions.onError(error);
         }
 
+        // Stop polling
         if (intervalRef.current) {
           clearInterval(intervalRef.current);
           intervalRef.current = null;
@@ -135,24 +169,36 @@ export function useVeoVideoPolling(
       }
 
       const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-      setState(prev => ({
-        ...prev,
-        isPolling: false,
-        error: errorMessage,
-      }));
+      startTransition(() => {
+        const newState: VeoVideoPollingState = { status: 'error', error: errorMessage, attempts: attemptsRef.current };
+        setState(newState);
+        stateRef.current = newState;
+      });
 
-      if (onError) {
-        onError(errorMessage);
+      if (memoizedOptions.onError) {
+        memoizedOptions.onError(errorMessage);
       }
 
+      // Stop polling
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
         intervalRef.current = null;
       }
     }
-  }, [operationName, client, maxAttempts, onComplete, onError, state.attempts]);
+  }, [operationName, maxAttempts, memoizedOptions, startTransition]);
 
+  /**
+   * Start polling
+   */
   const startPolling = useCallback(() => {
+    if (!operationName) {
+      return;
+    }
+
+    // Reset attempts
+    attemptsRef.current = 0;
+
+    // Clear any existing interval
     if (intervalRef.current) {
       clearInterval(intervalRef.current);
     }
@@ -162,39 +208,65 @@ export function useVeoVideoPolling(
 
     // Then poll at intervals
     intervalRef.current = setInterval(() => {
-      if (!state.done && state.attempts < maxAttempts) {
-        poll();
-      } else {
+      if (!isMountedRef.current) {
         if (intervalRef.current) {
           clearInterval(intervalRef.current);
           intervalRef.current = null;
         }
+        return;
       }
-    }, pollInterval);
-  }, [poll, pollInterval, maxAttempts, state.done, state.attempts]);
 
+      // Check if we should continue polling
+      // Use refs to avoid stale closure issues
+      if (attemptsRef.current >= maxAttempts) {
+        if (intervalRef.current) {
+          clearInterval(intervalRef.current);
+          intervalRef.current = null;
+        }
+        return;
+      }
+
+      poll();
+    }, pollInterval);
+  }, [operationName, poll, pollInterval, maxAttempts]);
+
+  /**
+   * Stop polling
+   */
   const stopPolling = useCallback(() => {
     if (intervalRef.current) {
       clearInterval(intervalRef.current);
       intervalRef.current = null;
     }
-    setState(prev => ({ ...prev, isPolling: false }));
-  }, []);
+    startTransition(() => {
+      const newState: VeoVideoPollingState = { status: 'idle' };
+      setState(newState);
+      stateRef.current = newState;
+    });
+  }, [startTransition]);
 
+  /**
+   * Reset polling state
+   */
   const reset = useCallback(() => {
     stopPolling();
-    setState({
-      isPolling: false,
-      done: false,
-      videoUrl: null,
-      error: null,
-      attempts: 0,
+    attemptsRef.current = 0;
+    startTransition(() => {
+      const newState: VeoVideoPollingState = { status: 'idle' };
+      setState(newState);
+      stateRef.current = newState;
     });
-  }, [stopPolling]);
+  }, [stopPolling, startTransition]);
 
   // Auto-start polling when operationName is set
   useEffect(() => {
-    if (autoStart && operationName && !state.done && !state.isPolling) {
+    if (
+      autoStart &&
+      operationName &&
+      state.status !== 'success' &&
+      state.status !== 'error' &&
+      state.status !== 'polling'
+    ) {
       startPolling();
     }
 
@@ -204,10 +276,27 @@ export function useVeoVideoPolling(
         intervalRef.current = null;
       }
     };
-  }, [autoStart, operationName, state.done, state.isPolling, startPolling]);
+  }, [autoStart, operationName, state.status, startPolling]);
+
+  // Computed values for backward compatibility
+  const isPolling = state.status === 'polling' || isPending;
+  const done = state.status === 'success';
+  const videoUrl = state.status === 'success' ? state.videoUrl : null;
+  const error = state.status === 'error' ? state.error : null;
+  const attempts = state.status === 'polling' || state.status === 'error' 
+    ? state.attempts 
+    : 0;
 
   return {
-    ...state,
+    // Modern discriminated union state
+    state,
+    // Backward compatible properties
+    isPolling,
+    done,
+    videoUrl,
+    error,
+    attempts,
+    // Methods
     startPolling,
     stopPolling,
     reset,
