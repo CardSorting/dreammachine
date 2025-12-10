@@ -12,6 +12,7 @@
     "test:coverage": "vitest run --coverage",
     "test:ui": "vitest --ui",
     "test:ci": "vitest run --reporter=verbose --coverage",
+    "test:generate-video": "vitest run tests/generateMockVideo.test.ts",
     "worker": "tsx scripts/worker.ts",
     "generate:types": "npx supabase gen types typescript --project-id $NEXT_PUBLIC_SUPABASE_URL --schema public > lib/supabase/types.ts || node -r tsx/register scripts/generate-types.ts"
   },

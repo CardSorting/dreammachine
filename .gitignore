@@ -17,6 +17,9 @@ dist-ssr
 out/
 build
 
+# Generated output files
+output/
+
 # Environment variables
 .env
 .env*.local
