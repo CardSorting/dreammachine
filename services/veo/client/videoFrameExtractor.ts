@@ -241,7 +241,7 @@ export class VideoFrameExtractor {
     }
 
     try {
-      const sampleIterator = mp4File.getSampleIterator(track.id, null, null);
+      const sampleIterator = mp4File.getSampleIterator(track.id, undefined, undefined);
       let samplesProcessed = 0;
 
       // Process samples using async iterator

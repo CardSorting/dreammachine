@@ -303,6 +303,8 @@ export class VeoTransitionRenderer implements IRenderer {
 /**
  * Renderer factory
  * Creates appropriate renderer based on page configuration
+ * Note: Veo video renderers require extractors which should be provided via VideoResourceCoordinator.
+ * This factory falls back to static image renderers when Veo videos are present.
  */
 export class RendererFactory {
   static createRenderer(
@@ -310,10 +312,11 @@ export class RendererFactory {
     timeInSeconds: number,
     currentImage: HTMLImageElement | null,
     nextImage: HTMLImageElement | null,
-    nextPage?: StoryPage
+    nextPage?: StoryPage,
+    extractor?: VeoVideoFrameExtractor
   ): IRenderer {
     // Check if page has Veo video
-    if (page.videoUrl && page.videoGenerationStatus === 'complete') {
+    if (page.videoUrl && page.videoGenerationStatus === 'complete' && extractor) {
       // Check if it's used as a transition
       if (page.useAsTransition && nextPage && nextImage) {
         const pageStartTime = page.startTime || 0;
@@ -323,16 +326,17 @@ export class RendererFactory {
           pageStartTime,
           transitionDuration,
           currentImage,
-          nextImage
+          nextImage,
+          extractor
         );
       } else {
         // Regular Veo video renderer
         const pageStartTime = page.startTime || 0;
-        return new VeoVideoRenderer(page.videoUrl, pageStartTime);
+        return new VeoVideoRenderer(page.videoUrl, pageStartTime, extractor);
       }
     }
 
-    // Default to static image renderer
+    // Default to static image renderer (fallback when Veo video present but no extractor)
     return new StaticImageRenderer(currentImage, nextImage);
   }
 }

@@ -122,9 +122,6 @@ export const defaultVideoProcessingJobOptions: JobsOptions = {
   removeOnFail: {
     age: 7 * 24 * 60 * 60, // 7 days in seconds
   },
-  
-  // Video processing can take a long time (up to 10+ minutes for multiple extensions)
-  timeout: 15 * 60 * 1000, // 15 minutes
 };
 
 /**
@@ -140,6 +137,7 @@ export const defaultVideoProcessingWorkerConfig: Partial<WorkerOptions> = {
   
   // Lock duration (how long a job is locked while processing)
   // Video processing can take 10+ minutes
+  // Note: Job timeout should be handled in the processor itself using AbortController
   lockDuration: 20 * 60 * 1000, // 20 minutes
   
   // Native BullMQ cleanup options
@@ -201,7 +199,8 @@ export function getWorkerConfig(queueName: string): WorkerConfig {
     concurrency: redisConfig.workerConcurrency,
     maxStalledCount: 2,
     stalledInterval: 30 * 1000,
-    jobTimeout: 30 * 60 * 1000, // 30 minutes default
+    // Note: Job timeout should be handled in the processor itself using AbortController
+    lockDuration: 30 * 60 * 1000, // 30 minutes default
     removeOnComplete: CleanupPolicies.default(),
     removeOnFail: CleanupPolicies.conservative(),
   };

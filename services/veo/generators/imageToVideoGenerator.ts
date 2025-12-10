@@ -53,20 +53,18 @@ export class ImageToVideoGenerator extends BaseVeoGenerator {
 
     if (onProgress) onProgress(1);
 
-    // Convert base64 to image bytes
-    const imageBytes = Uint8Array.from(atob(this.currentImageData), c => c.charCodeAt(0));
-
     // Start video generation
+    // Note: imageBytes should be a base64 string, not Uint8Array
     const operation = await this.client.generateVideos({
       prompt: this.currentPrompt,
       image: {
-        imageBytes: imageBytes,
+        imageBytes: this.currentImageData,
         mimeType: "image/png"
       },
       config: {
         aspectRatio: config.aspectRatio,
         resolution: config.resolution,
-        durationSeconds: config.durationSeconds,
+        durationSeconds: config.durationSeconds ? parseInt(config.durationSeconds, 10) : undefined,
         negativePrompt: config.negativePrompt,
         personGeneration: config.personGeneration,
       },

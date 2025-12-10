@@ -26,7 +26,7 @@ export function validatePrompt(prompt: unknown): asserts prompt is string {
   } catch (error) {
     if (error instanceof z.ZodError) {
       throw new VeoValidationError(
-        error.errors[0]?.message || 'Invalid prompt',
+        error.issues[0]?.message || 'Invalid prompt',
         'prompt',
         prompt,
         error
@@ -45,7 +45,7 @@ export function validateImageData(imageData: unknown): asserts imageData is stri
   } catch (error) {
     if (error instanceof z.ZodError) {
       throw new VeoValidationError(
-        error.errors[0]?.message || 'Invalid image data',
+        error.issues[0]?.message || 'Invalid image data',
         'imageData',
         imageData,
         error
@@ -64,7 +64,7 @@ export function validateVideoUri(videoUri: unknown): asserts videoUri is string 
   } catch (error) {
     if (error instanceof z.ZodError) {
       throw new VeoValidationError(
-        error.errors[0]?.message || 'Invalid video URI',
+        error.issues[0]?.message || 'Invalid video URI',
         'videoUri',
         videoUri,
         error
@@ -83,7 +83,7 @@ export function validateAudioId(audioId: unknown): asserts audioId is string {
   } catch (error) {
     if (error instanceof z.ZodError) {
       throw new VeoValidationError(
-        error.errors[0]?.message || 'Invalid audio ID',
+        error.issues[0]?.message || 'Invalid audio ID',
         'audioId',
         audioId,
         error
@@ -102,7 +102,7 @@ export function validateStoryId(storyId: unknown): asserts storyId is string {
   } catch (error) {
     if (error instanceof z.ZodError) {
       throw new VeoValidationError(
-        error.errors[0]?.message || 'Invalid story ID',
+        error.issues[0]?.message || 'Invalid story ID',
         'storyId',
         storyId,
         error
@@ -123,7 +123,7 @@ export function validateReferenceImages(
   } catch (error) {
     if (error instanceof z.ZodError) {
       throw new VeoValidationError(
-        error.errors[0]?.message || 'Invalid reference images',
+        error.issues[0]?.message || 'Invalid reference images',
         'referenceImages',
         referenceImages,
         error
@@ -142,7 +142,7 @@ export function validateVeoVideoConfig(config: unknown): asserts config is impor
   } catch (error) {
     if (error instanceof z.ZodError) {
       throw new VeoValidationError(
-        error.errors[0]?.message || 'Invalid video config',
+        error.issues[0]?.message || 'Invalid video config',
         'config',
         config,
         error
@@ -163,7 +163,7 @@ export function validateVeoVideoExtensionConfig(
   } catch (error) {
     if (error instanceof z.ZodError) {
       throw new VeoValidationError(
-        error.errors[0]?.message || 'Invalid extension config',
+        error.issues[0]?.message || 'Invalid extension config',
         'extensionConfig',
         config,
         error
@@ -182,7 +182,7 @@ export function validateOperationName(operationName: unknown): asserts operation
   } catch (error) {
     if (error instanceof z.ZodError) {
       throw new VeoValidationError(
-        error.errors[0]?.message || 'Invalid operation name',
+        error.issues[0]?.message || 'Invalid operation name',
         'operationName',
         operationName,
         error

@@ -141,14 +141,6 @@ export class VideoGenerationOrchestrator {
   }
 
   /**
-   * Get operation tracking
-   */
-  getOperationTracking(storyId?: string, pageNumber?: number): OperationTracking | null {
-    const key = generateOperationKey(storyId, pageNumber);
-    return this.operations.get(key) || null;
-  }
-
-  /**
    * Execute generation (internal)
    */
   private async executeGeneration(

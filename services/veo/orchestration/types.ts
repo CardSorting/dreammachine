@@ -162,6 +162,7 @@ export interface StaticOrchestrationOptions extends BatchGenerationOptions {
   useInterpolation?: boolean; // Use interpolation for transitions (default: false)
   generateAllTransitions?: boolean; // Generate transitions for all pages (default: true)
   skipExisting?: boolean; // Skip pages that already have videos (default: true)
+  config?: VeoVideoConfig; // Video generation configuration
 }
 
 /**

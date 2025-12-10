@@ -30,17 +30,17 @@ export interface VeoOperationResponse {
 
 export interface VeoGenerateVideosParams {
   prompt: string;
-  image?: { imageBytes: Uint8Array; mimeType: string };
-  video?: { uri: string; videoBytes?: Uint8Array };
-  lastFrame?: { imageBytes: Uint8Array; mimeType: string };
+  image?: { imageBytes: string; mimeType: string };
+  video?: { uri: string; videoBytes?: string };
+  lastFrame?: { imageBytes: string; mimeType: string };
   referenceImages?: Array<{
-    image: { imageBytes: Uint8Array; mimeType: string };
+    image: { imageBytes: string; mimeType: string };
     referenceType: string;
   }>;
   config: {
     aspectRatio?: string;
     resolution?: string;
-    durationSeconds?: string;
+    durationSeconds?: number;
     negativePrompt?: string;
     personGeneration?: string;
     numberOfVideos?: number;

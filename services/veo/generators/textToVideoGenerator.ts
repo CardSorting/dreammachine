@@ -43,7 +43,7 @@ export class TextToVideoGenerator extends BaseVeoGenerator {
       config: {
         aspectRatio: config.aspectRatio,
         resolution: config.resolution,
-        durationSeconds: config.durationSeconds,
+        durationSeconds: config.durationSeconds ? parseInt(config.durationSeconds, 10) : undefined,
         negativePrompt: config.negativePrompt,
         personGeneration: config.personGeneration,
       },

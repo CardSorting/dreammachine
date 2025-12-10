@@ -54,10 +54,14 @@ export class VeoClient {
 
   /**
    * Get operation status
+   * The SDK expects a GenerateVideosOperation with internal properties,
+   * but we accept a plain object and cast it to satisfy the type system
    */
   async getOperation(operation: { name: string; done?: boolean }): Promise<VeoOperationResponse> {
+    // Cast to any to bypass the internal _fromAPIResponse requirement
+    // The SDK will work with just the name property at runtime
     return this.ai.operations.getVideosOperation({
-      operation
+      operation: operation as any
     }) as Promise<VeoOperationResponse>;
   }
 

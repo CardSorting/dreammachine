@@ -128,7 +128,7 @@ export class VideoExtensionGenerator extends BaseVeoGenerator {
       config: {
         aspectRatio: config.aspectRatio,
         resolution: config.resolution,
-        durationSeconds: config.durationSeconds,
+        durationSeconds: config.durationSeconds ? parseInt(config.durationSeconds, 10) : undefined,
         numberOfVideos: config.numberOfVideos || 1,
         negativePrompt: config.negativePrompt,
         personGeneration: config.personGeneration,

@@ -117,11 +117,11 @@ export class ReferenceImageGenerator extends BaseVeoGenerator {
     if (onProgress) onProgress(1);
 
     // Convert reference images to API format
+    // Note: imageBytes should be a base64 string, not Uint8Array
     const apiReferenceImages = this.currentReferenceImages.map(ref => {
-      const imageBytes = Uint8Array.from(atob(ref.imageData), c => c.charCodeAt(0));
       return {
         image: {
-          imageBytes: imageBytes,
+          imageBytes: ref.imageData,
           mimeType: "image/png"
         },
         referenceType: ref.referenceType
@@ -134,7 +134,7 @@ export class ReferenceImageGenerator extends BaseVeoGenerator {
       config: {
         aspectRatio: config.aspectRatio,
         resolution: config.resolution,
-        durationSeconds: config.durationSeconds,
+        durationSeconds: config.durationSeconds ? parseInt(config.durationSeconds, 10) : undefined,
         negativePrompt: config.negativePrompt,
         personGeneration: config.personGeneration,
       },
@@ -142,10 +142,10 @@ export class ReferenceImageGenerator extends BaseVeoGenerator {
     };
 
     // Add source image if provided (for image-to-video with references)
+    // Note: imageBytes should be a base64 string, not Uint8Array
     if (this.currentImageData) {
-      const imageBytes = Uint8Array.from(atob(this.currentImageData), c => c.charCodeAt(0));
       requestParams.image = {
-        imageBytes: imageBytes,
+        imageBytes: this.currentImageData,
         mimeType: "image/png"
       };
     }

@@ -36,6 +36,7 @@ export interface CoordinatedGenerationResult extends GenerationResult {
 export interface CoordinatedBatchResult extends BatchGenerationResult {
   lockId?: string;
   conflictsDetected?: number;
+  error?: string;
 }
 
 /**
@@ -214,6 +215,18 @@ export class GenerationCoordinator {
     userId: string,
     options: StaticOrchestrationOptions = {}
   ): Promise<CoordinatedBatchResult> {
+    // Validate story has an ID
+    if (!story.id) {
+      return {
+        results: [],
+        total: 0,
+        successful: 0,
+        failed: 0,
+        cached: 0,
+        error: 'Story ID is required',
+      };
+    }
+
     // Acquire story-level lock
     const lockResult = await this.lockManager.acquireStoryLock(
       story.id,
