@@ -3,31 +3,10 @@
  * Uses WebCodecs and mp4-muxer to replace audio tracks in videos
  */
 
-// @ts-ignore
 import * as Mp4Muxer from 'mp4-muxer';
 import { decodeAudioBlob, processAudioTrack } from '@/utils/audioProcessing';
 import type { AudioReplacementProgressCallback } from '../shared/types';
-
-// WebCodecs Type Declarations
-declare class VideoDecoder {
-  constructor(init: { output: (frame: VideoFrame) => void; error: (e: Error) => void });
-  state: 'configured' | 'closed' | 'unconfigured';
-  configure(config: { codec: string; hardwareAcceleration?: string; optimizeForLatency?: boolean }): void;
-  decode(chunk: EncodedVideoChunk): void;
-  flush(): Promise<void>;
-  close(): void;
-  reset(): void;
-}
-
-declare class AudioEncoder {
-  constructor(init: { output: (chunk: any, meta: any) => void; error: (e: any) => void });
-  state: 'configured' | 'closed' | 'unconfigured';
-  encodeQueueSize: number;
-  configure(config: { codec: string; numberOfChannels: number; sampleRate: number; bitrate: number }): void;
-  encode(data: AudioData): void;
-  flush(): Promise<void>;
-  close(): void;
-}
+import { VideoFrameExtractor } from './videoFrameExtractor';
 
 declare class AudioData {
   constructor(init: {
@@ -42,6 +21,29 @@ declare class AudioData {
 }
 
 const AUDIO_BITRATE = 128_000;
+const VIDEO_BITRATE = 6_000_000; // 6 Mbps
+const DEFAULT_FPS = 30;
+
+/**
+ * Video encoder configuration
+ */
+interface VideoEncoderConfig {
+  codec: string;
+  width: number;
+  height: number;
+  bitrate: number;
+  framerate: number;
+}
+
+/**
+ * Audio encoder configuration
+ */
+interface AudioEncoderConfig {
+  codec: string;
+  numberOfChannels: number;
+  sampleRate: number;
+  bitrate: number;
+}
 
 /**
  * Check if WebCodecs API is available
@@ -85,8 +87,35 @@ async function getVideoCodec(videoBlob: Blob): Promise<string> {
 
 /**
  * Decode video track and collect frames
+ * Uses MP4Box for proper frame extraction, with fallback to video element method
  */
 async function decodeVideoTrack(
+  videoBlob: Blob,
+  codec: string,
+  onProgress?: AudioReplacementProgressCallback
+): Promise<{ frames: VideoFrame[]; width: number; height: number; duration: number }> {
+  // Try using MP4Box for efficient frame extraction
+  try {
+    const extractor = new VideoFrameExtractor();
+    const result = await extractor.extractFrames(videoBlob, (progress) => {
+      if (onProgress) {
+        // Map 0-80% to 10-60% (accounting for progress already reported)
+        onProgress(10 + (progress * 0.625)); // 0.625 = 50/80
+      }
+    });
+    extractor.cleanup();
+    return result;
+  } catch (error) {
+    console.warn('MP4Box extraction failed, falling back to video element method:', error);
+    // Fallback to video element method if MP4Box fails
+    return decodeVideoTrackFallback(videoBlob, codec, onProgress);
+  }
+}
+
+/**
+ * Fallback method using video element seeking (less efficient but more compatible)
+ */
+async function decodeVideoTrackFallback(
   videoBlob: Blob,
   codec: string,
   onProgress?: AudioReplacementProgressCallback
@@ -118,62 +147,29 @@ async function decodeVideoTrack(
     video.load();
   });
   
-  // Read video as a stream and decode
-  const arrayBuffer = await videoBlob.arrayBuffer();
-  const stream = new ReadableStream({
-    start(controller) {
-      controller.enqueue(new Uint8Array(arrayBuffer));
-      controller.close();
-    }
-  });
+  // Use video element seeking method
+  const videoEl = document.createElement('video');
+  videoEl.src = URL.createObjectURL(videoBlob);
+  videoEl.muted = true;
+  videoEl.playsInline = true;
   
   return new Promise((resolve, reject) => {
-    const decoder = new VideoDecoder({
-      output: (frame: VideoFrame) => {
-        frames.push(frame);
-        if (onProgress && frames.length % 30 === 0) {
-          // Estimate progress based on frame count
-          const estimatedProgress = Math.min(50, (frames.length / (videoDuration * 30)) * 50);
-          onProgress(estimatedProgress);
-        }
-      },
-      error: (e: Error) => {
-        reject(new Error(`VideoDecoder error: ${e.message}`));
+    videoEl.onloadedmetadata = async () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = videoEl.videoWidth;
+      canvas.height = videoEl.videoHeight;
+      const ctx = canvas.getContext('2d');
+      
+      if (!ctx) {
+        URL.revokeObjectURL(videoEl.src);
+        reject(new Error('Failed to get canvas context'));
+        return;
       }
-    });
-    
-    try {
-      decoder.configure({
-        codec,
-        hardwareAcceleration: 'prefer-hardware',
-        optimizeForLatency: false
-      });
       
-      // For MP4, we need to use MediaSource or parse the MP4 container
-      // This is a simplified approach - in production, you'd want to use
-      // a library like mp4box.js to properly parse and extract chunks
+      const fps = 30;
+      const frameCount = Math.ceil(videoEl.duration * fps);
       
-      // For now, we'll use a workaround: create video frames from the video element
-      // This is less efficient but works without MP4 parsing
-      const videoEl = document.createElement('video');
-      videoEl.src = URL.createObjectURL(videoBlob);
-      videoEl.muted = true;
-      videoEl.playsInline = true;
-      
-      videoEl.onloadedmetadata = async () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = videoEl.videoWidth;
-        canvas.height = videoEl.videoHeight;
-        const ctx = canvas.getContext('2d');
-        
-        if (!ctx) {
-          reject(new Error('Failed to get canvas context'));
-          return;
-        }
-        
-        const fps = 30;
-        const frameCount = Math.ceil(videoEl.duration * fps);
-        
+      try {
         for (let i = 0; i < frameCount; i++) {
           const time = i / fps;
           videoEl.currentTime = time;
@@ -186,7 +182,7 @@ async function decodeVideoTrack(
               
               if (onProgress) {
                 const progress = 50 * (i / frameCount);
-                onProgress(progress);
+                onProgress(10 + progress); // Map to 10-60%
               }
               
               resolveSeek();
@@ -195,7 +191,6 @@ async function decodeVideoTrack(
         }
         
         URL.revokeObjectURL(videoEl.src);
-        decoder.close();
         
         resolve({
           frames,
@@ -203,19 +198,162 @@ async function decodeVideoTrack(
           height: videoHeight,
           duration: videoDuration
         });
-      };
-      
-      videoEl.onerror = () => {
+      } catch (error) {
         URL.revokeObjectURL(videoEl.src);
-        reject(new Error('Failed to load video'));
-      };
-      
-      videoEl.load();
-    } catch (error) {
-      decoder.close();
-      reject(error);
-    }
+        reject(error);
+      }
+    };
+    
+    videoEl.onerror = () => {
+      URL.revokeObjectURL(videoEl.src);
+      reject(new Error('Failed to load video'));
+    };
+    
+    videoEl.load();
   });
+}
+
+/**
+ * Setup MP4 muxer with video and audio tracks
+ */
+function createMuxer(
+  videoConfig: { width: number; height: number },
+  audioConfig: { numberOfChannels: number; sampleRate: number }
+): Mp4Muxer.Muxer<Mp4Muxer.ArrayBufferTarget> {
+  return new Mp4Muxer.Muxer({
+    target: new Mp4Muxer.ArrayBufferTarget(),
+    video: {
+      codec: 'avc',
+      width: videoConfig.width,
+      height: videoConfig.height,
+    },
+    audio: {
+      codec: 'aac',
+      numberOfChannels: audioConfig.numberOfChannels,
+      sampleRate: audioConfig.sampleRate,
+    },
+    fastStart: 'in-memory',
+  });
+}
+
+/**
+ * Setup video encoder
+ */
+function createVideoEncoder(
+  config: VideoEncoderConfig,
+  muxer: Mp4Muxer.Muxer<Mp4Muxer.ArrayBufferTarget>
+): VideoEncoder {
+  const encoder = new VideoEncoder({
+    output: (chunk: EncodedVideoChunk) => {
+      muxer.addVideoChunk(chunk, {
+        decoderConfig: {
+          codec: config.codec,
+          codedWidth: config.width,
+          codedHeight: config.height,
+        },
+      });
+    },
+    error: (e: Error) => {
+      console.error('VideoEncoder error:', e);
+      throw new Error(`VideoEncoder error: ${e.message || 'Unknown error'}`);
+    },
+  });
+
+  encoder.configure({
+    codec: config.codec,
+    width: config.width,
+    height: config.height,
+    bitrate: config.bitrate,
+    framerate: config.framerate,
+  });
+
+  return encoder;
+}
+
+/**
+ * Setup audio encoder
+ */
+function createAudioEncoder(
+  config: AudioEncoderConfig,
+  muxer: Mp4Muxer.Muxer<Mp4Muxer.ArrayBufferTarget>
+): AudioEncoder {
+  const encoder = new AudioEncoder({
+    output: (chunk: EncodedAudioChunk) => {
+      muxer.addAudioChunk(chunk, {
+        decoderConfig: {
+          codec: config.codec,
+          sampleRate: config.sampleRate,
+          numberOfChannels: config.numberOfChannels,
+        },
+      });
+    },
+    error: (e: Error) => {
+      console.error('AudioEncoder error:', e);
+      throw new Error(`AudioEncoder error: ${e.message || 'Unknown error'}`);
+    },
+  });
+
+  encoder.configure({
+    codec: config.codec,
+    numberOfChannels: config.numberOfChannels,
+    sampleRate: config.sampleRate,
+    bitrate: config.bitrate,
+  });
+
+  return encoder;
+}
+
+/**
+ * Encode video frames
+ */
+async function encodeVideoFrames(
+  frames: VideoFrame[],
+  encoder: VideoEncoder,
+  onProgress?: (progress: number) => void
+): Promise<void> {
+  const fps = DEFAULT_FPS;
+  
+  for (let i = 0; i < frames.length; i++) {
+    const frame = frames[i];
+    const timestamp = (i / fps) * 1_000_000;
+    
+    // Create a new VideoFrame with correct timestamp
+    const canvas = document.createElement('canvas');
+    canvas.width = frame.displayWidth;
+    canvas.height = frame.displayHeight;
+    const ctx = canvas.getContext('2d');
+    
+    if (ctx) {
+      ctx.drawImage(frame, 0, 0);
+      const newFrame = new VideoFrame(canvas, { timestamp });
+      encoder.encode(newFrame, { keyFrame: i % (fps * 2) === 0 });
+      newFrame.close();
+    }
+    
+    frame.close();
+    
+    // Handle backpressure
+    if (encoder.encodeQueueSize > 5) {
+      await new Promise(r => setTimeout(r, 10));
+    }
+    
+    if (onProgress && i % 30 === 0) {
+      // Map 70-95% for video encoding
+      const progress = 70 + (i / frames.length) * 25;
+      onProgress(progress);
+    }
+  }
+}
+
+/**
+ * Cleanup encoders
+ */
+function cleanupEncoders(...encoders: Array<{ state: string; close(): void }>): void {
+  for (const encoder of encoders) {
+    if (encoder.state !== 'closed') {
+      encoder.close();
+    }
+  }
 }
 
 /**
@@ -236,15 +374,19 @@ export async function replaceAudioTrack(
   
   if (onProgress) onProgress(0);
   
+  let videoEncoder: VideoEncoder | null = null;
+  let audioEncoder: AudioEncoder | null = null;
+  let frames: VideoFrame[] = [];
+  
   try {
     // 1. Decode audio
     if (onProgress) onProgress(5);
     const audioBuffer = await decodeAudioBlob(audioBlob);
     
-    // 2. Get video codec and decode video track
+    // 2. Extract video frames
     if (onProgress) onProgress(10);
     const codec = await getVideoCodec(videoBlob);
-    const { frames, width, height, duration } = await decodeVideoTrack(
+    const extractionResult = await decodeVideoTrack(
       videoBlob,
       codec,
       (progress) => {
@@ -255,123 +397,84 @@ export async function replaceAudioTrack(
       }
     );
     
+    frames = extractionResult.frames;
+    const { width, height } = extractionResult;
+    
     if (frames.length === 0) {
       throw new Error('No video frames extracted');
     }
     
-    // 3. Setup muxer
+    // 3. Setup muxer and encoders
     if (onProgress) onProgress(60);
-    const muxer = new Mp4Muxer.Muxer({
-      target: new Mp4Muxer.ArrayBufferTarget(),
-      video: {
-        codec: 'avc',
-        width,
-        height
-      },
-      audio: {
-        codec: 'aac',
+    const muxer = createMuxer(
+      { width, height },
+      {
         numberOfChannels: audioBuffer.numberOfChannels,
-        sampleRate: audioBuffer.sampleRate
+        sampleRate: audioBuffer.sampleRate,
+      }
+    );
+    
+    videoEncoder = createVideoEncoder(
+      {
+        codec: 'avc1.4d002a', // Main Profile Level 4.2
+        width,
+        height,
+        bitrate: VIDEO_BITRATE,
+        framerate: DEFAULT_FPS,
       },
-      fastStart: 'in-memory'
-    });
+      muxer
+    );
     
-    // 4. Setup encoders
-    const videoEncoder = new VideoEncoder({
-      output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
-      error: (e) => {
-        console.error('VideoEncoder error:', e);
-        throw new Error(`VideoEncoder error: ${e.message || 'Unknown error'}`);
-      }
-    });
-    
-    const audioEncoder = new AudioEncoder({
-      output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
-      error: (e) => {
-        console.error('AudioEncoder error:', e);
-        throw new Error(`AudioEncoder error: ${e.message || 'Unknown error'}`);
-      }
-    });
-    
-    // Configure encoders
-    videoEncoder.configure({
-      codec: 'avc1.4d002a', // Main Profile Level 4.2
-      width,
-      height,
-      bitrate: 6_000_000, // 6 Mbps
-      framerate: 30
-    });
-    
-    audioEncoder.configure({
-      codec: 'mp4a.40.2',
-      numberOfChannels: audioBuffer.numberOfChannels,
-      sampleRate: audioBuffer.sampleRate,
-      bitrate: AUDIO_BITRATE
-    });
+    audioEncoder = createAudioEncoder(
+      {
+        codec: 'mp4a.40.2',
+        numberOfChannels: audioBuffer.numberOfChannels,
+        sampleRate: audioBuffer.sampleRate,
+        bitrate: AUDIO_BITRATE,
+      },
+      muxer
+    );
     
     if (onProgress) onProgress(65);
     
-    // 5. Encode audio track
+    // 4. Encode audio track
     const signal = new AbortController().signal;
     processAudioTrack(audioEncoder, audioBuffer, signal);
     
     if (onProgress) onProgress(70);
     
-    // 6. Re-encode video frames
-    const fps = 30;
-    for (let i = 0; i < frames.length; i++) {
-      const frame = frames[i];
-      const timestamp = (i / fps) * 1_000_000;
-      
-      // Create a new VideoFrame with correct timestamp
-      const canvas = document.createElement('canvas');
-      canvas.width = frame.displayWidth;
-      canvas.height = frame.displayHeight;
-      const ctx = canvas.getContext('2d');
-      
-      if (ctx) {
-        ctx.drawImage(frame, 0, 0);
-        const newFrame = new VideoFrame(canvas, { timestamp });
-        videoEncoder.encode(newFrame, { keyFrame: i % (fps * 2) === 0 });
-        newFrame.close();
-      }
-      
-      frame.close();
-      
-      // Handle backpressure
-      if (videoEncoder.encodeQueueSize > 5) {
-        await new Promise(r => setTimeout(r, 10));
-      }
-      
-      if (onProgress && i % 30 === 0) {
-        // Map 70-95% for video encoding
-        const progress = 70 + (i / frames.length) * 25;
-        onProgress(progress);
-      }
-    }
+    // 5. Encode video frames
+    await encodeVideoFrames(frames, videoEncoder, onProgress);
     
     if (onProgress) onProgress(95);
     
-    // 7. Flush encoders and finalize
+    // 6. Flush encoders and finalize
     await audioEncoder.flush();
     await videoEncoder.flush();
     muxer.finalize();
     
     if (onProgress) onProgress(100);
     
-    // 8. Return final blob
+    // 7. Return final blob
     const buffer = muxer.target.buffer;
-    const result = new Blob([buffer], { type: 'video/mp4' });
-    
-    // Cleanup
-    if (videoEncoder.state !== 'closed') videoEncoder.close();
-    if (audioEncoder.state !== 'closed') audioEncoder.close();
-    
-    return result;
+    return new Blob([buffer], { type: 'video/mp4' });
   } catch (error) {
+    // Cleanup on error
+    if (videoEncoder) videoEncoder.close();
+    if (audioEncoder) audioEncoder.close();
+    frames.forEach(frame => frame.close());
+    
     if (error instanceof Error) {
       throw error;
     }
     throw new Error(`Audio replacement failed: ${String(error)}`);
+  } finally {
+    // Final cleanup
+    if (videoEncoder && videoEncoder.state !== 'closed') {
+      videoEncoder.close();
+    }
+    if (audioEncoder && audioEncoder.state !== 'closed') {
+      audioEncoder.close();
+    }
   }
 }

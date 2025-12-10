@@ -5,6 +5,7 @@
 
 import { GoogleGenAI } from "@google/genai";
 import { getVeoModelName } from './veoConfig';
+import type { VeoGenerateVideosParams, VeoOperationResponse } from '../types/api';
 
 /**
  * Veo API client wrapper
@@ -44,34 +45,20 @@ export class VeoClient {
   /**
    * Generate videos using Veo API
    */
-  async generateVideos(params: {
-    prompt: string;
-    image?: { imageBytes: Uint8Array; mimeType: string };
-    video?: { uri: string; videoBytes?: Uint8Array };
-    lastFrame?: { imageBytes: Uint8Array; mimeType: string };
-    referenceImages?: Array<{ image: { imageBytes: Uint8Array; mimeType: string }; referenceType: string }>;
-    config: {
-      aspectRatio?: string;
-      resolution?: string;
-      durationSeconds?: string;
-      negativePrompt?: string;
-      personGeneration?: string;
-      numberOfVideos?: number;
-    };
-  }): Promise<any> {
+  async generateVideos(params: VeoGenerateVideosParams): Promise<VeoOperationResponse> {
     return this.ai.models.generateVideos({
       model: getVeoModelName(),
       ...params
-    });
+    }) as Promise<VeoOperationResponse>;
   }
 
   /**
    * Get operation status
    */
-  async getOperation(operation: { name: string; done?: boolean }): Promise<any> {
+  async getOperation(operation: { name: string; done?: boolean }): Promise<VeoOperationResponse> {
     return this.ai.operations.getVideosOperation({
       operation
-    });
+    }) as Promise<VeoOperationResponse>;
   }
 
   /**
@@ -87,7 +74,11 @@ export class VeoClient {
     });
 
     if (!response.ok) {
-      throw new Error(`Failed to download video: ${response.statusText}`);
+      const { VeoApiError } = await import('@/lib/veo/errors');
+      throw new VeoApiError(
+        `Failed to download video: ${response.statusText}`,
+        response.status
+      );
     }
 
     return response.blob();

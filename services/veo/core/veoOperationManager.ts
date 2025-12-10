@@ -5,6 +5,9 @@
 
 import { getVeoClient } from './veoClient';
 import type { VeoOperation } from '../types';
+import { retryWithBackoff } from '@/lib/veo/utils/retry';
+import { getCircuitBreaker } from '@/lib/veo/utils/circuitBreaker';
+import { VeoApiError, VeoTimeoutError } from '@/lib/veo/errors';
 
 const POLL_INTERVAL_MS = 10000; // 10 seconds
 const MAX_POLL_ATTEMPTS = 60; // 10 minutes max (60 * 10s)
@@ -29,6 +32,7 @@ export async function pollOperation(
   } = options;
 
   const client = getVeoClient();
+  const circuitBreaker = getCircuitBreaker('veo-api');
   let attempts = 0;
   let currentOperation = operation;
 
@@ -46,11 +50,43 @@ export async function pollOperation(
     attempts++;
     await new Promise((resolve) => setTimeout(resolve, pollInterval));
 
-    // Refresh operation status
-    currentOperation = await client.getOperation(currentOperation);
+    // Refresh operation status with retry and circuit breaker
+    try {
+      currentOperation = await retryWithBackoff(
+        () => circuitBreaker.execute(() => client.getOperation(currentOperation)),
+        {
+          maxAttempts: 3,
+          initialDelay: 2000,
+          retryable: (e) => {
+            // Retry on network errors or 5xx errors
+            if (e instanceof VeoApiError) {
+              return e.retryable;
+            }
+            // Retry on timeout errors
+            if (e instanceof VeoTimeoutError) {
+              return true;
+            }
+            // Don't retry on validation errors or other non-retryable errors
+            return false;
+          },
+        }
+      );
+    } catch (error) {
+      // Convert to appropriate error type
+      if (error instanceof Error) {
+        if (error.message.includes('timed out')) {
+          throw new VeoTimeoutError('Operation polling timed out', error);
+        }
+        if (error.message.includes('Circuit breaker')) {
+          throw new VeoApiError('Service temporarily unavailable. Please try again later.', 503, error);
+        }
+        throw new VeoApiError(error.message, undefined, error);
+      }
+      throw error;
+    }
   }
 
-  throw new Error(`Video generation timed out after ${maxAttempts} attempts`);
+  throw new VeoTimeoutError(`Video generation timed out after ${maxAttempts} attempts`);
 }
 
 /**
@@ -109,7 +145,20 @@ export async function downloadVideoFromOperation(
   if (onProgress) onProgress(95);
   
   const client = getVeoClient();
-  const videoBlob = await client.downloadVideo(videoUri);
+  const circuitBreaker = getCircuitBreaker('veo-api');
+  
+  // Download with retry for transient failures
+  const videoBlob = await retryWithBackoff(
+    () => circuitBreaker.execute(() => client.downloadVideo(videoUri)),
+    {
+      maxAttempts: 3,
+      initialDelay: 1000,
+      retryable: (e) => {
+        // Retry on network errors or 5xx errors
+        return e instanceof VeoApiError && e.retryable;
+      },
+    }
+  );
   
   if (onProgress) onProgress(100);
   

@@ -1,27 +1,4 @@
-// @ts-ignore
 import * as Mp4Muxer from 'mp4-muxer';
-
-// WebCodecs Type Declarations
-declare class AudioEncoder {
-  constructor(init: { output: (chunk: any, meta: any) => void; error: (e: any) => void });
-  state: "configured" | "closed" | "unconfigured";
-  configure(config: any): void;
-  encode(data: any): void;
-  flush(): Promise<void>;
-  close(): void;
-}
-
-declare class AudioData {
-  constructor(init: {
-    format: string;
-    sampleRate: number;
-    numberOfFrames: number;
-    numberOfChannels: number;
-    timestamp: number;
-    data: Float32Array;
-  });
-  close(): void;
-}
 
 /**
  * Decodes a Blob into an AudioBuffer.

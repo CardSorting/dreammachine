@@ -12,6 +12,7 @@ import { getAudioBlobFromStorage } from '@/services/veo/server/audioStorageServi
 import { getVeoVideoRepository } from '@/services/storage/repositories/veoVideoRepository';
 import type { VeoVideoExtensionConfig } from '@/services/veo/types';
 import { updateJobProgress } from './shared/progressHelpers';
+import { getVideoCache } from '@/services/veo/utils/videoCache';
 
 /**
  * Process extend Veo video job
@@ -44,14 +45,16 @@ async function processExtendVeoVideoJob(
       prompts,
       extensionConfigTyped,
       undefined, // baseConfig
-      (progress) => {
-        updateJobProgress(
-          job,
-          'extending',
-          20 + (progress * 0.6), // 20-80%
-          `Extending video... ${Math.round(progress)}%`,
-          undefined
-        );
+      {
+        onProgress: (progress: number) => {
+          updateJobProgress(
+            job,
+            'extending',
+            20 + (progress * 0.6), // 20-80%
+            `Extending video... ${Math.round(progress)}%`,
+            undefined
+          );
+        }
       }
     );
 
@@ -148,14 +151,16 @@ async function processExtendAndReplaceAudioJob(
       prompts,
       extensionConfigTyped,
       undefined,
-      (progress) => {
-        updateJobProgress(
-          job,
-          'extending',
-          10 + (progress * 0.4), // 10-50%
-          `Extending video... ${Math.round(progress)}%`,
-          undefined
-        );
+      {
+        onProgress: (progress: number) => {
+          updateJobProgress(
+            job,
+            'extending',
+            10 + (progress * 0.4), // 10-50%
+            `Extending video... ${Math.round(progress)}%`,
+            undefined
+          );
+        }
       }
     );
 
@@ -169,6 +174,18 @@ async function processExtendAndReplaceAudioJob(
       userId,
       pageNumber
     );
+
+    // Cache the result
+    const cache = getVideoCache();
+    const cacheKey = cache.generateKey('processed-video', {
+      videoUri: input.videoUri,
+      audioId: input.audioId,
+      extensionConfig: extensionConfigTyped,
+    });
+    cache.set(cacheKey, {
+      videoUrl,
+      videoUri: extensionResult.finalVideoUri || videoUrl,
+    });
 
     updateJobProgress(job, 'complete', 100, 'Video extension complete. Audio replacement must be done client-side.');
 

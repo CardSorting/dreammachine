@@ -1,23 +1,11 @@
 import { Story, WordTiming } from '../types';
 import { getAudio } from './storageService';
-// @ts-ignore
 import * as Mp4Muxer from 'mp4-muxer';
 import { decodeAudioBlob, processAudioTrack } from '../utils/audioProcessing';
 import { drawFrame, CANVAS_WIDTH, CANVAS_HEIGHT } from '../utils/canvasRenderer';
 import { ImageBufferService } from './imageBufferService';
 import { getWordTimingsForPage } from './wordTiming/client/wordTimingClient';
 import { extractAndSplitTranscriptAction } from '@/app/actions/wordTiming';
-
-// WebCodecs Type Declarations
-declare class AudioEncoder {
-  constructor(init: { output: (chunk: any, meta: any) => void; error: (e: any) => void });
-  state: "configured" | "closed" | "unconfigured";
-  encodeQueueSize: number;
-  configure(config: { codec: string; numberOfChannels: number; sampleRate: number; bitrate: number }): void;
-  encode(data: any): void;
-  flush(): Promise<void>;
-  close(): void;
-}
 
 const FPS = 30;
 const VIDEO_BITRATE = 6_000_000; // 6 Mbps

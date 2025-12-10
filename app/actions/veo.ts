@@ -32,6 +32,7 @@ import {
 } from '@/lib/veo/actions/uploadHelpers';
 import { downloadVideoFromUri } from '@/services/veo/server/videoDownloadService';
 import { getAudioBlobFromStorage } from '@/services/veo/server/audioStorageService';
+import { getVideoCache } from '@/services/veo/utils/videoCache';
 
 /**
  * Generate a Veo video from a text prompt
@@ -362,6 +363,23 @@ export async function extendVeoVideoWithAudioAction(
     validateVideoUri(videoUri);
     validateAudioId(audioId);
     validateStoryId(storyId);
+
+    // Check cache first
+    const cache = getVideoCache();
+    const cacheKey = cache.generateKey('processed-video', {
+      videoUri,
+      audioId,
+      extensionConfig,
+    });
+    
+    const cached = cache.get(cacheKey);
+    if (cached && cached.videoUrl) {
+      return {
+        success: true,
+        // Return a special job ID indicating cache hit
+        jobId: `cached-${cacheKey}`,
+      };
+    }
 
     // Import queue service dynamically to avoid circular dependencies
     const { enqueueVideoProcessing } = await import('@/lib/queues/queueService');
