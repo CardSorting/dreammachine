@@ -12,6 +12,7 @@ import {
 } from '../setup/mocks/serverActions';
 import { validateNoRealApiCalls } from '../utils/apiCallValidator';
 import { getMockGeneratePageImagePortrait } from '../setup/mocks/geminiImage';
+import { mockStorageService } from '../setup/mocks/storage';
 
 describe('Video Export Flow Integration', () => {
   beforeEach(() => {
@@ -156,8 +157,7 @@ describe('Video Export Flow Integration', () => {
 
     it('should handle missing audio gracefully', async () => {
       const story = createMockStory();
-      const { getAudio } = require('@/services/storageService');
-      getAudio.mockResolvedValue(undefined);
+      mockStorageService.getAudio.mockResolvedValue(undefined);
 
       const pipeline = new VideoExportPipeline();
 

@@ -94,6 +94,37 @@ export function setupWebCodecsMocks() {
       timestamp: init?.timestamp || 0,
     };
   }) as any;
+
+  // Mock AudioContext
+  global.AudioContext = vi.fn().mockImplementation(() => ({
+    decodeAudioData: vi.fn().mockResolvedValue({
+      sampleRate: 44100,
+      length: 44100,
+      duration: 1.0,
+      numberOfChannels: 2,
+      getChannelData: vi.fn().mockReturnValue(new Float32Array(44100)),
+    }),
+    sampleRate: 44100,
+    destination: {},
+    createBuffer: vi.fn().mockReturnValue({
+      sampleRate: 44100,
+      length: 44100,
+      duration: 1.0,
+      numberOfChannels: 2,
+      getChannelData: vi.fn().mockReturnValue(new Float32Array(44100)),
+    }),
+  })) as any;
+
+  // Mock AudioBuffer (static)
+  global.AudioBuffer = class MockAudioBuffer {
+    sampleRate = 44100;
+    length = 44100;
+    duration = 1.0;
+    numberOfChannels = 2;
+    getChannelData = vi.fn().mockReturnValue(new Float32Array(44100));
+    copyFromChannel = vi.fn();
+    copyToChannel = vi.fn();
+  } as any;
 }
 
 export function resetWebCodecsMocks() {

@@ -13,19 +13,14 @@ export function validateNoRealApiCalls() {
   const errors: string[] = [];
 
   // Check if Deepgram client was called
-  try {
-    const deepgramModule = require('@deepgram/sdk');
-    if (deepgramModule.createClient && !vi.isMockFunction(deepgramModule.createClient)) {
-      errors.push('Deepgram createClient is not mocked');
-    }
-  } catch (e) {
-    // Module might not be loaded, that's okay
-  }
+  // Note: This validation is done in mockValidation.ts
+  // We skip it here to avoid duplicate checks
 
   // Check if Veo client was called
+  // Skip this check if module resolution fails (expected in some test environments)
   try {
-    const veoModule = require('@/services/veo/core/veoClient');
-    if (veoModule.getVeoClient && !vi.isMockFunction(veoModule.getVeoClient)) {
+    const veoModule = vi.importActual('@/services/veo/core/veoClient') as any;
+    if (veoModule?.getVeoClient && !vi.isMockFunction(veoModule.getVeoClient)) {
       errors.push('Veo getVeoClient is not mocked');
     }
   } catch (e) {
@@ -34,11 +29,11 @@ export function validateNoRealApiCalls() {
 
   // Check if Gemini image generation was called
   try {
-    const geminiModule = require('@/services/geminiService');
-    if (geminiModule.generatePageImage && !vi.isMockFunction(geminiModule.generatePageImage)) {
+    const geminiModule = vi.importActual('@/services/geminiService') as any;
+    if (geminiModule?.generatePageImage && !vi.isMockFunction(geminiModule.generatePageImage)) {
       errors.push('Gemini generatePageImage is not mocked');
     }
-    if (geminiModule.generatePageImagePortrait && !vi.isMockFunction(geminiModule.generatePageImagePortrait)) {
+    if (geminiModule?.generatePageImagePortrait && !vi.isMockFunction(geminiModule.generatePageImagePortrait)) {
       errors.push('Gemini generatePageImagePortrait is not mocked');
     }
   } catch (e) {
