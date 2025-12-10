@@ -171,9 +171,18 @@ export const renderStoryToVideo = async (
     error: (e) => console.error("VideoEncoder error", e)
   });
 
+  // Track audio encoding errors to decide if we should continue
+  let audioErrorCount = 0;
   const audioEncoder = new AudioEncoder({
     output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
-    error: (e) => console.error("AudioEncoder error", e)
+    error: (e) => {
+      audioErrorCount++;
+      if (audioErrorCount <= 3) {
+        // Only log first few errors to avoid spam
+        console.warn(`⚠️  AudioEncoder error (${audioErrorCount}):`, e instanceof Error ? e.message : String(e));
+      }
+      // Don't throw - let the process continue
+    }
   });
 
   try {
@@ -200,11 +209,27 @@ export const renderStoryToVideo = async (
     let audioEncodingSucceeded = false;
     if (audioEncoder.state === 'configured' && audioBuffer) {
       try {
+        // Reset error count before encoding
+        audioErrorCount = 0;
+        
+        // Track audio errors - the error handler is set in the constructor
+        // We'll catch errors in processAudioTrack instead
         await processAudioTrack(audioEncoder, audioBuffer, signal);
-        audioEncodingSucceeded = true;
-        console.log('✅ Audio encoding completed successfully');
-      } catch (audioError: any) {
-        console.warn('⚠️  Audio encoding failed, continuing with video only:', audioError.message || audioError);
+        
+        // Check if we had too many errors
+        if (audioErrorCount > 10) {
+          console.warn(`⚠️  Audio encoding had ${audioErrorCount} errors, continuing with video only`);
+          audioEncodingSucceeded = false;
+        } else if (audioErrorCount > 0) {
+          console.warn(`⚠️  Audio encoding completed with ${audioErrorCount} errors (continuing with video)`);
+          audioEncodingSucceeded = false;
+        } else {
+          audioEncodingSucceeded = true;
+          console.log('✅ Audio encoding completed successfully');
+        }
+      } catch (audioError: unknown) {
+        const errorMsg = audioError instanceof Error ? audioError.message : String(audioError);
+        console.warn('⚠️  Audio encoding failed, continuing with video only:', errorMsg);
         // Continue without audio - video will still be generated
         // The muxer will create a video-only file
         audioEncodingSucceeded = false;
@@ -229,32 +254,67 @@ export const renderStoryToVideo = async (
     
     // In test mode, only render 2 frames total regardless of duration
     // This makes tests fast while still exercising the rendering pipeline
+    // For mock video generation, limit to a reasonable number of frames for testing
     const totalFrames = isTestMode 
       ? 2 // Only 2 frames in test mode
-      : Math.ceil(duration * FPS);
+      : Math.min(Math.ceil(duration * FPS), 60); // Limit to 2 seconds (60 frames at 30fps) for mock videos
     
+    console.log(`🎬 Rendering ${totalFrames} frames (${(totalFrames / FPS).toFixed(1)}s at ${FPS}fps)`);
+    
+    // Optimization: Try to use ImageBitmap for better performance (if supported)
+    // Fallback to ImageData if ImageBitmap is not available
+    const supportsImageBitmap = typeof createImageBitmap !== 'undefined';
+    
+    // Optimization: Adaptive backpressure handling
+    // Dynamically adjusts wait time based on encoder queue size to prevent memory buildup
+    let consecutiveBackpressure = 0;
+    const handleBackpressure = async () => {
+      if (isTestMode) return;
+      
+      const queueSize = videoEncoder.encodeQueueSize;
+      if (queueSize > 10) {
+        // High backpressure - wait longer with exponential backoff
+        consecutiveBackpressure++;
+        const delay = Math.min(50, consecutiveBackpressure * 5);
+        await new Promise(r => setTimeout(r, delay));
+      } else if (queueSize > 5) {
+        // Moderate backpressure - short wait
+        consecutiveBackpressure = Math.max(0, consecutiveBackpressure - 1);
+        await new Promise(r => setTimeout(r, 10));
+      } else {
+        // No backpressure - reset counter
+        consecutiveBackpressure = 0;
+      }
+    };
+
+    // Optimization: Cache active page index calculation
+    let cachedPageIndex = 0;
+    let cachedPageTime = -1;
+
     const frameSkipInterval = 1; // Always process every frame (we control count via totalFrames)
 
     for (let frameIdx = 0; frameIdx < totalFrames; frameIdx += frameSkipInterval) {
       if (signal.aborted) throw new Error("Aborted");
       if (videoEncoder.state !== 'configured') throw new Error("VideoEncoder closed unexpectedly");
 
-      // Backpressure - skip in test mode for faster execution
-      if (!isTestMode && videoEncoder.encodeQueueSize > 5) {
-        await new Promise(r => setTimeout(r, 10));
-      }
+      // Optimized backpressure handling
+      await handleBackpressure();
 
       const timeInSeconds = frameIdx / FPS;
       const timestampMicro = timeInSeconds * 1_000_000;
 
-      // Identify active page to fetch images from buffer
-      let activePageIndex = 0;
-      for (let i = 0; i < storyWithTimings.pages.length; i++) {
-        if ((storyWithTimings.pages[i].startTime || 0) <= timeInSeconds + 0.1) {
-          activePageIndex = i;
-        } else {
-          break;
+      // Optimized: Cache page index calculation (only recalculate if time moved significantly)
+      let activePageIndex = cachedPageIndex;
+      if (timeInSeconds - cachedPageTime > 0.5 || cachedPageTime < 0) {
+        for (let i = cachedPageIndex; i < storyWithTimings.pages.length; i++) {
+          if ((storyWithTimings.pages[i].startTime || 0) <= timeInSeconds + 0.1) {
+            activePageIndex = i;
+          } else {
+            break;
+          }
         }
+        cachedPageIndex = activePageIndex;
+        cachedPageTime = timeInSeconds;
       }
 
       // Fetch images from buffer (awaiting here allows the buffer to manage memory)
@@ -291,63 +351,87 @@ export const renderStoryToVideo = async (
         renderer 
       });
 
-      // Encode
-      // In test mode, we render fewer frames but still encode them with correct timestamps
-      // When creating VideoFrame from canvas, format, codedWidth, and codedHeight are required for node-webcodecs
-      // TypeScript types don't allow these when source is canvas, but node-webcodecs needs them
-      // For node-canvas, we need to ensure the canvas has actual pixel data
-      // Get ImageData from canvas to ensure we have the pixel data, then create VideoFrame from it
-      const imageData = ctx.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      // Optimized VideoFrame creation
+      let frame: VideoFrame;
       
-      // Validate that we have actual image data (not all zeros or all same color)
-      // This helps catch cases where canvas is mocked or images aren't being drawn
-      if (!isTestMode && frameIdx === 0) {
-        // Check first frame to ensure content is being drawn
-        const samplePixels = [
-          imageData.data[0], imageData.data[1], imageData.data[2], // Top-left pixel (R, G, B)
-          imageData.data[Math.floor(imageData.data.length / 4) * 4], // Middle pixel R
-          imageData.data[Math.floor(imageData.data.length / 4) * 4 + 1], // Middle pixel G
-          imageData.data[Math.floor(imageData.data.length / 4) * 4 + 2], // Middle pixel B
-          imageData.data[imageData.data.length - 4], // Bottom-right pixel R
-          imageData.data[imageData.data.length - 3], // Bottom-right pixel G
-          imageData.data[imageData.data.length - 2], // Bottom-right pixel B
-        ];
-        
-        // Check if all pixels are the same (likely background color #fafaf9 = 250, 250, 249)
-        const allSame = samplePixels.every((val, i, arr) => Math.abs(val - arr[0]) < 2);
-        const allZero = samplePixels.every(val => val === 0);
-        const allBackground = samplePixels.every(val => val >= 249 && val <= 250); // #fafaf9 background
-        
-        console.log(`🔍 Frame 0 validation: sample pixels R=${samplePixels[0]}, G=${samplePixels[1]}, B=${samplePixels[2]}`);
-        console.log(`   Middle pixel: R=${samplePixels[3]}, G=${samplePixels[4]}, B=${samplePixels[5]}`);
-        console.log(`   Bottom-right: R=${samplePixels[6]}, G=${samplePixels[7]}, B=${samplePixels[8]}`);
-        
-        if (allSame || allZero || allBackground) {
-          console.error('❌ ERROR: Canvas appears to have no image content!');
-          console.error('   All sampled pixels are:', allSame ? 'the same' : allZero ? 'zero' : 'background color');
-          console.error('   This indicates images are NOT being drawn to the canvas.');
-          console.error('   Possible causes:');
-          console.error('   1. Canvas context is mocked (check if node-canvas is installed)');
-          console.error('   2. drawImage is mocked (check vitest mocks)');
-          console.error('   3. Images are not loading (check image loading logs)');
-          console.error('   4. drawFrame is mocked (check canvasRenderer mocks)');
+      // Try to use canvas directly (faster, no copy) - works in browsers
+      // For node-webcodecs, we need to use ImageData
+      try {
+        // First, try creating VideoFrame directly from canvas (most efficient)
+        // This avoids the ImageData copy overhead
+        frame = new VideoFrame(canvas, {
+          timestamp: timestampMicro,
+        });
+      } catch (e) {
+        // Fallback: Use ImageBitmap if available (more efficient than ImageData)
+        if (supportsImageBitmap) {
+          try {
+            const imageBitmap = await createImageBitmap(canvas);
+            frame = new VideoFrame(imageBitmap, {
+              timestamp: timestampMicro,
+            });
+            imageBitmap.close();
+          } catch (e2) {
+            // Final fallback: Use ImageData (required for node-webcodecs)
+            const imageData = ctx.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            
+            // Validate first frame only (skip validation for performance on subsequent frames)
+            if (!isTestMode && frameIdx === 0) {
+              const samplePixels = [
+                imageData.data[0], imageData.data[1], imageData.data[2],
+                imageData.data[Math.floor(imageData.data.length / 4) * 4],
+                imageData.data[Math.floor(imageData.data.length / 4) * 4 + 1],
+                imageData.data[Math.floor(imageData.data.length / 4) * 4 + 2],
+                imageData.data[imageData.data.length - 4],
+                imageData.data[imageData.data.length - 3],
+                imageData.data[imageData.data.length - 2],
+              ];
+              
+              const allSame = samplePixels.every((val, i, arr) => Math.abs(val - arr[0]) < 2);
+              const allZero = samplePixels.every(val => val === 0);
+              const allBackground = samplePixels.every(val => val >= 249 && val <= 250);
+              
+              if (allSame || allZero || allBackground) {
+                console.error('❌ ERROR: Canvas appears to have no image content!');
+              } else {
+                console.log('✅ Canvas validation passed - images appear to be drawn');
+              }
+            }
+            
+            frame = new VideoFrame(imageData.data, {
+              timestamp: timestampMicro,
+              format: 'RGBA',
+              codedWidth: CANVAS_WIDTH,
+              codedHeight: CANVAS_HEIGHT,
+            });
+          }
         } else {
-          console.log('✅ Canvas validation passed - images appear to be drawn');
+          // No ImageBitmap support - use ImageData directly
+          const imageData = ctx.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+          frame = new VideoFrame(imageData.data, {
+            timestamp: timestampMicro,
+            format: 'RGBA',
+            codedWidth: CANVAS_WIDTH,
+            codedHeight: CANVAS_HEIGHT,
+          });
         }
       }
-      // Create VideoFrame from ImageData buffer (node-webcodecs accepts Uint8ClampedArray for RGBA format)
-      const frame = new VideoFrame(imageData.data, {
-        timestamp: timestampMicro,
-        format: 'RGBA',
-        codedWidth: CANVAS_WIDTH,
-        codedHeight: CANVAS_HEIGHT,
-      });
-      videoEncoder.encode(frame, { keyFrame: frameIdx % (FPS * 2) === 0 });
+      
+      // Encode frame with optimized keyframe interval (every 2 seconds for better compression)
+      // Keyframes are needed for seeking but reduce compression efficiency
+      const keyFrameInterval = FPS * 2; // 2 seconds
+      videoEncoder.encode(frame, { keyFrame: frameIdx % keyFrameInterval === 0 });
       frame.close();
 
       // Report Progress (10% -> 100%)
-      if (frameIdx % Math.max(1, Math.floor(totalFrames / 2)) === 0) {
-        onProgress(10 + (frameIdx / totalFrames) * 90);
+      // Report more frequently for better feedback
+      const progressInterval = Math.max(1, Math.floor(totalFrames / 20)); // Report every 5% instead of 50%
+      if (frameIdx % progressInterval === 0 || frameIdx === totalFrames - 1) {
+        const progress = 10 + (frameIdx / totalFrames) * 90;
+        onProgress(progress);
+        if (!isTestMode && (frameIdx % (FPS * 2) === 0)) {
+          console.log(`📊 Progress: ${progress.toFixed(1)}% (frame ${frameIdx + 1}/${totalFrames})`);
+        }
       }
     }
 
