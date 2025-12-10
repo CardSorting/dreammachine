@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getJobStatus } from '@/lib/queues/queueService';
+import { getServerUser } from '@/lib/supabase/auth/server';
 
 /**
  * GET /api/queue/status/[jobId]
  * 
  * Get the status of a story generation job
+ * Requires authentication to ensure users can only access their own jobs
  * 
  * @param request - Next.js request object
  * @param params - Route parameters containing jobId
@@ -15,6 +17,16 @@ export async function GET(
   { params }: { params: Promise<{ jobId: string }> }
 ) {
   try {
+    // Require authentication
+    const { user, error: authError } = await getServerUser();
+    
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: 'Authentication required' },
+        { status: 401 }
+      );
+    }
+
     const { jobId } = await params;
 
     if (!jobId) {

@@ -12,7 +12,6 @@ const PUBLIC_ROUTES = [
   '/landing',
   '/auth',
   '/api/auth',
-  '/api',
   '/_next',
 ] as const;
 

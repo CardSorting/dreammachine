@@ -11,6 +11,7 @@ import { setupServerActionMocks, resetServerActionMocks } from './serverActions'
 import { setupCanvasRendererMocks, resetCanvasRendererMocks } from './canvasRenderer';
 import { setupGeminiImageMocks, resetGeminiImageMocks } from './geminiImage';
 import { setupResourceCacheMocks, resetResourceCacheMocks } from './resourceCache';
+import { setupQueueApiMocks, resetQueueApiMocks } from './queueApi';
 
 /**
  * Setup all mocks before tests
@@ -24,6 +25,7 @@ export function setupAllMocks() {
   setupCanvasRendererMocks();
   setupGeminiImageMocks();
   setupResourceCacheMocks();
+  setupQueueApiMocks();
 }
 
 /**
@@ -38,6 +40,7 @@ export function resetAllMocks() {
   resetCanvasRendererMocks();
   resetGeminiImageMocks();
   resetResourceCacheMocks();
+  resetQueueApiMocks();
 }
 
 /**
