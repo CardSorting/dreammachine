@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { UserMenu } from './auth/UserMenu';
 import { AuthModal } from './auth/AuthModal';
 import { useAuth } from '../hooks/useAuth';
@@ -20,6 +21,9 @@ export const Header: React.FC = () => {
             <span className="font-serif font-bold text-xl tracking-tight text-stone-800">DreamBees Art</span>
           </div>
           <div className="flex items-center gap-4">
+            <Link href="/gallery" className="text-sm font-medium text-stone-700 hover:text-indigo-600 transition-colors">
+              Gallery
+            </Link>
             {user ? (
               <>
                 <div className="text-xs font-medium bg-indigo-50 text-indigo-700 px-2 py-1 rounded border border-indigo-100">

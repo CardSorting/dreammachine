@@ -18,7 +18,7 @@ import type {
   StoryRow,
   StoryQueryOptions,
   StoryWithPagesResult,
-} from '../shared/types';
+} from '../../shared/types';
 
 /**
  * Get all stories for the authenticated user (read-only)

@@ -9,7 +9,8 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { User, Session, AuthError } from '@supabase/supabase-js';
-import { createClient, ensureAuthState } from '../client';
+import { createClient } from '../../client';
+import { ensureAuthState } from '../client';
 import { getCurrentProfile } from '../services/profileService';
 import type { Profile } from '../types';
 import { hasValidSession } from '../utils/sessionUtils';

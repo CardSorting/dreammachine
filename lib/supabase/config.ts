@@ -20,8 +20,13 @@ export const supabaseConfig = {
    * Service role key (server-side only)
    * Use this for admin operations that bypass RLS
    * NEVER expose this to the client
+   * 
+   * This is a getter function to avoid accessing the service role key
+   * in client-side code during module evaluation.
    */
-  serviceRoleKey: getSupabaseServiceRoleKey(),
+  get serviceRoleKey() {
+    return getSupabaseServiceRoleKey();
+  },
 
   /**
    * Site URL for OAuth redirects

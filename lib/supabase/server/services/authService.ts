@@ -9,7 +9,7 @@
 import { createClient } from '../../server';
 import { getErrorMessage, handleAuthError, PermissionError } from '../../errors';
 import { supabaseConfig } from '../../config';
-import type { AuthResult, OAuthProvider } from '../types';
+import type { AuthResult, OAuthProvider } from '../../auth/types';
 import type { User, Session, AuthError } from '@supabase/supabase-js';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';

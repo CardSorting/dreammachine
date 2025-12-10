@@ -7,9 +7,9 @@
  */
 
 import * as storyQueries from '../queries/stories';
-import { convertStoryRowToStory, convertStoryPageToInsert, convertStoryToInsert } from '../shared/converters';
+import { convertStoryRowToStory, convertStoryPageToInsert, convertStoryToInsert } from '../../shared/converters';
 import type { Story, StoryPage } from '@/types';
-import type { StoryQueryOptions } from '../shared/types';
+import type { StoryQueryOptions } from '../../shared/types';
 
 /**
  * Get all stories for the authenticated user
@@ -38,10 +38,11 @@ export async function getUserStories(options: StoryQueryOptions = {}): Promise<S
  * Get a single story by ID
  * 
  * @param storyId - Story ID
+ * @param allowPublic - If true, allows fetching public stories without auth
  * @returns Story or null if not found
  */
-export async function getStoryById(storyId: string): Promise<Story | null> {
-  const storyData = await storyQueries.getStoryById(storyId);
+export async function getStoryById(storyId: string, allowPublic: boolean = false): Promise<Story | null> {
+  const storyData = await storyQueries.getStoryById(storyId, allowPublic);
   if (!storyData) {
     return null;
   }
@@ -133,5 +134,51 @@ export async function updateStoryPageImage(
   imageUrl: string
 ): Promise<void> {
   await storyQueries.updateStoryPageImage(storyId, pageNumber, imageUrl);
+}
+
+/**
+ * Get public stories for gallery
+ * 
+ * @param options - Query options
+ * @returns Array of public stories
+ */
+export async function getPublicStories(options: StoryQueryOptions = {}): Promise<Story[]> {
+  const publicStories = await storyQueries.getPublicStories(options);
+  
+  // Fetch pages for each story
+  const storiesWithPages = await Promise.all(
+    publicStories.map(async (story) => {
+      const storyData = await storyQueries.getStoryById(story.id, true);
+      if (!storyData) {
+        return null;
+      }
+      // Include creator info from the join
+      return convertStoryRowToStory(
+        { ...storyData.story, creator_name: story.creator_name, creator_avatar: story.creator_avatar },
+        storyData.pages
+      );
+    })
+  );
+
+  return storiesWithPages.filter((story): story is Story => story !== null);
+}
+
+/**
+ * Increment view count for a public story
+ * 
+ * @param storyId - Story ID
+ */
+export async function incrementStoryViews(storyId: string): Promise<void> {
+  await storyQueries.incrementStoryViews(storyId);
+}
+
+/**
+ * Toggle story visibility (public/private)
+ * 
+ * @param storyId - Story ID
+ * @param isPublic - Whether to make story public
+ */
+export async function toggleStoryVisibility(storyId: string, isPublic: boolean): Promise<void> {
+  await storyQueries.toggleStoryVisibility(storyId, isPublic);
 }
 

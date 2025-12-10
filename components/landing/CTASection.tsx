@@ -15,10 +15,15 @@ export const CTASection: React.FC = () => {
         <h2 className="text-3xl md:text-5xl font-serif font-bold text-white mb-6">
           {ctaContent.primary.title}
         </h2>
-        <p className="text-xl text-indigo-100 mb-10 max-w-2xl mx-auto">
+        <p className="text-xl text-indigo-100 mb-4 max-w-2xl mx-auto">
           {ctaContent.primary.description}
         </p>
-        <div className="flex flex-col sm:flex-row gap-4 justify-center">
+        {ctaContent.primary.urgency && (
+          <p className="text-lg text-white font-semibold mb-6">
+            {ctaContent.primary.urgency}
+          </p>
+        )}
+        <div className="flex flex-col sm:flex-row gap-4 justify-center mb-6">
           <Button
             onClick={handleGetStarted}
             variant="primary"
@@ -34,6 +39,11 @@ export const CTASection: React.FC = () => {
             {ctaContent.primary.ctaSecondary}
           </Button>
         </div>
+        {ctaContent.primary.riskReversal && (
+          <p className="text-sm text-indigo-200">
+            {ctaContent.primary.riskReversal}
+          </p>
+        )}
       </div>
     </SectionWrapper>
   );

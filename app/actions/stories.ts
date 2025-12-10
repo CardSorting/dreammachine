@@ -82,9 +82,9 @@ export async function deleteStoryAction(storyId: string): Promise<{ error: strin
   }
 }
 
-export async function getStoryAction(storyId: string): Promise<{ story: Story | null; error: string | null }> {
+export async function getStoryAction(storyId: string, allowPublic: boolean = false): Promise<{ story: Story | null; error: string | null }> {
   try {
-    const story = await storyService.getStoryById(storyId);
+    const story = await storyService.getStoryById(storyId, allowPublic);
     return { story, error: null };
   } catch (error: unknown) {
     return { story: null, error: getErrorMessage(error) };
@@ -97,6 +97,36 @@ export async function getUserStoriesAction(): Promise<{ stories: Story[]; error:
     return { stories, error: null };
   } catch (error: unknown) {
     return { stories: [], error: getErrorMessage(error) };
+  }
+}
+
+export async function getPublicStoriesAction(limit: number = 20, offset: number = 0): Promise<{ stories: Story[]; error: string | null }> {
+  try {
+    const stories = await storyService.getPublicStories({ limit, offset });
+    return { stories, error: null };
+  } catch (error: unknown) {
+    return { stories: [], error: getErrorMessage(error) };
+  }
+}
+
+export async function toggleStoryVisibilityAction(storyId: string, isPublic: boolean): Promise<{ error: string | null }> {
+  try {
+    await storyService.toggleStoryVisibility(storyId, isPublic);
+    revalidatePath('/stories');
+    revalidatePath('/gallery');
+    revalidatePath(`/stories/${storyId}`);
+    return { error: null };
+  } catch (error: unknown) {
+    return { error: getErrorMessage(error) };
+  }
+}
+
+export async function incrementStoryViewsAction(storyId: string): Promise<{ error: string | null }> {
+  try {
+    await storyService.incrementStoryViews(storyId);
+    return { error: null };
+  } catch (error: unknown) {
+    return { error: getErrorMessage(error) };
   }
 }
 

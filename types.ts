@@ -15,6 +15,26 @@ export interface Story {
   pages: StoryPage[];
   audioId?: string; // Reference to IndexedDB key
   styleId?: string; // Track which style was used
+  isPublic?: boolean; // Whether the story is publicly shareable
+  viewCount?: number; // Number of views (for public stories)
+  creatorName?: string; // Creator's name (for public story display)
+  creatorAvatar?: string; // Creator's avatar URL (for public story display)
+  userId?: string; // Story owner's user ID (for ownership checks)
+  // Social engagement fields
+  likeCount?: number; // Number of likes
+  commentCount?: number; // Number of comments
+  bookmarkCount?: number; // Number of bookmarks
+  isLiked?: boolean; // Whether current user has liked this story
+  isBookmarked?: boolean; // Whether current user has bookmarked this story
+  creator?: {
+    id: string;
+    username?: string;
+    fullName?: string;
+    avatarUrl?: string;
+    followerCount?: number;
+    isFollowing?: boolean;
+  };
+  trendingScore?: number; // Calculated trending score
 }
 
 export enum AppState {
@@ -24,4 +44,61 @@ export enum AppState {
   PROCESSING_IMAGES = 'PROCESSING_IMAGES',
   VIEWING = 'VIEWING',
   ERROR = 'ERROR'
+}
+
+// ============================================================================
+// Social Interaction Types
+// ============================================================================
+
+export interface StoryLike {
+  id: string;
+  storyId: string;
+  userId: string;
+  createdAt: string;
+}
+
+export interface StoryComment {
+  id: string;
+  storyId: string;
+  userId: string;
+  content: string;
+  parentId?: string;
+  createdAt: string;
+  updatedAt: string;
+  user?: {
+    id: string;
+    fullName: string;
+    avatarUrl?: string;
+    username?: string;
+  };
+  replies?: StoryComment[];
+}
+
+export interface UserFollow {
+  id: string;
+  followerId: string;
+  followingId: string;
+  createdAt: string;
+}
+
+export interface StoryBookmark {
+  id: string;
+  storyId: string;
+  userId: string;
+  createdAt: string;
+}
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  fullName?: string;
+  username?: string;
+  avatarUrl?: string;
+  bio?: string;
+  followerCount?: number;
+  followingCount?: number;
+  storyCount?: number;
+  createdAt: string;
+  updatedAt: string;
+  isFollowing?: boolean; // Whether current user is following this profile
 }

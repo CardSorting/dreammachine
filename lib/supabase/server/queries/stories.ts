@@ -65,6 +65,7 @@ export async function getStories(options: StoryQueryOptions = {}): Promise<Story
  * Get a single story by ID
  * 
  * @param storyId - Story ID
+ * @param allowPublic - If true, allows fetching public stories without auth
  * @returns Story with all pages, or null if not found
  * @throws {DatabaseError} If query fails
  * 
@@ -73,17 +74,27 @@ export async function getStories(options: StoryQueryOptions = {}): Promise<Story
  * const story = await getStoryById(storyId);
  * ```
  */
-export async function getStoryById(storyId: string): Promise<StoryWithPagesResult | null> {
+export async function getStoryById(storyId: string, allowPublic: boolean = false): Promise<StoryWithPagesResult | null> {
   const supabase = await createClient();
-  const userId = await requireServerUserId();
-
-  // Get story
-  const { data: story, error: storyError } = await supabase
+  
+  // Build query - RLS policies will handle access control
+  let query = supabase
     .from('stories')
     .select('*')
-    .eq('id', storyId)
-    .eq('user_id', userId)
-    .single();
+    .eq('id', storyId);
+
+  if (allowPublic) {
+    // For public access, RLS will allow if story is public OR user owns it
+    // No need to filter here - RLS handles it
+    // If user is not authenticated, RLS will only show public stories
+    // If user is authenticated, RLS will show public stories OR their own stories
+  } else {
+    // Require auth and ownership - RLS will enforce this
+    const userId = await requireServerUserId();
+    query = query.eq('user_id', userId);
+  }
+
+  const { data: story, error: storyError } = await query.single();
 
   if (storyError) {
     if (storyError.code === 'PGRST116') {
@@ -96,7 +107,7 @@ export async function getStoryById(storyId: string): Promise<StoryWithPagesResul
     return null;
   }
 
-  // Get pages
+  // Get pages - pages are accessible if story is accessible
   const { data: pages, error: pagesError } = await supabase
     .from('story_pages')
     .select('*')
@@ -367,5 +378,118 @@ export async function updateStoryPageImage(
   if (error) {
     throw handleDatabaseError(error);
   }
+}
+
+/**
+ * Get public stories for gallery/discovery
+ * 
+ * @param options - Query options
+ * @returns Array of public stories with creator info
+ * @throws {DatabaseError} If query fails
+ * 
+ * @example
+ * ```ts
+ * const stories = await getPublicStories({ limit: 20, offset: 0 });
+ * ```
+ */
+export async function getPublicStories(options: StoryQueryOptions = {}): Promise<Array<StoryRow & { creator_name: string | null; creator_avatar: string | null }>> {
+  const supabase = await createClient();
+
+  const {
+    limit = 20,
+    offset = 0,
+    orderBy = 'created_at',
+    orderDirection = 'desc',
+  } = options;
+
+  const query = supabase
+    .from('stories')
+    .select(`
+      *,
+      profiles!stories_user_id_fkey (
+        full_name,
+        avatar_url
+      )
+    `)
+    .eq('is_public', true)
+    .order(orderBy, { ascending: orderDirection === 'asc' })
+    .range(offset, offset + limit - 1);
+
+  const { data, error } = await query;
+
+  if (error) {
+    throw handleDatabaseError(error);
+  }
+
+  // Transform the data to flatten creator info
+  return (data || []).map((story: any) => ({
+    ...story,
+    creator_name: story.profiles?.full_name || null,
+    creator_avatar: story.profiles?.avatar_url || null,
+  }));
+}
+
+/**
+ * Increment view count for a public story
+ * 
+ * @param storyId - Story ID
+ * @throws {DatabaseError} If update fails
+ * 
+ * @example
+ * ```ts
+ * await incrementStoryViews(storyId);
+ * ```
+ */
+export async function incrementStoryViews(storyId: string): Promise<void> {
+  const supabase = await createClient();
+
+  // Use the database function for atomic increment
+  const { error } = await supabase.rpc('increment_story_views', {
+    story_id_param: storyId,
+  });
+
+  if (error) {
+    throw handleDatabaseError(error);
+  }
+}
+
+/**
+ * Toggle story visibility (public/private)
+ * 
+ * @param storyId - Story ID
+ * @param isPublic - Whether to make story public
+ * @returns Updated story
+ * @throws {DatabaseError} If update fails
+ * @throws {NotFoundError} If story not found
+ * 
+ * @example
+ * ```ts
+ * await toggleStoryVisibility(storyId, true);
+ * ```
+ */
+export async function toggleStoryVisibility(
+  storyId: string,
+  isPublic: boolean
+): Promise<StoryRow> {
+  const supabase = await createClient();
+  const userId = await requireServerUserId();
+
+  const { data, error } = await supabase
+    .from('stories')
+    .update({ is_public: isPublic })
+    .eq('id', storyId)
+    .eq('user_id', userId)
+    .select()
+    .single();
+
+  if (error) {
+    throw handleDatabaseError(error);
+  }
+
+  if (!data) {
+    throw new NotFoundError('Story not found', 'story', storyId);
+  }
+
+  return data;
 }
 

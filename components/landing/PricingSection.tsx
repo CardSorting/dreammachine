@@ -47,7 +47,12 @@ export const PricingSection: React.FC = () => {
                   <span className="text-stone-600">/{tier.period}</span>
                 )}
               </div>
-              <p className="text-stone-600 text-sm">{tier.description}</p>
+              <p className="text-stone-600 text-sm mb-2">{tier.description}</p>
+              {tier.valueComparison && (
+                <p className="text-xs text-indigo-600 font-semibold">
+                  {tier.valueComparison}
+                </p>
+              )}
             </div>
 
             <ul className="space-y-4 mb-8">
@@ -83,11 +88,19 @@ export const PricingSection: React.FC = () => {
       </div>
 
       <div className="mt-12 text-center">
+        <div className="bg-indigo-50 rounded-xl p-6 mb-6 max-w-2xl mx-auto">
+          <p className="text-stone-900 font-semibold mb-2">
+            💰 Save $500+ per video vs. traditional production
+          </p>
+          <p className="text-stone-600 text-sm">
+            Professional music videos typically cost $500-$5,000. With Storybook Weaver, create unlimited videos starting at just $19/month.
+          </p>
+        </div>
         <p className="text-stone-600 mb-4">
           All plans include a 14-day free trial. No credit card required.
         </p>
         <p className="text-sm text-stone-500">
-          Questions? <a href="#contact" className="text-indigo-600 hover:text-indigo-700 underline">Contact us</a>
+          Questions? <a href="#faq" className="text-indigo-600 hover:text-indigo-700 underline">View FAQ</a> or <a href="#contact" className="text-indigo-600 hover:text-indigo-700 underline">Contact us</a>
         </p>
       </div>
     </SectionWrapper>

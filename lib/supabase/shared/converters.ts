@@ -31,11 +31,14 @@ export function convertStoryPageRowToStoryPage(page: StoryPageRow): StoryPage {
 /**
  * Convert database story row and pages to application Story type
  * 
- * @param story - Database story row
+ * @param story - Database story row (may include creator info from join)
  * @param pages - Array of database story page rows
  * @returns Application Story type
  */
-export function convertStoryRowToStory(story: StoryRow, pages: StoryPageRow[]): Story {
+export function convertStoryRowToStory(
+  story: StoryRow & { creator_name?: string | null; creator_avatar?: string | null },
+  pages: StoryPageRow[]
+): Story {
   const storyPages: StoryPage[] = pages.map(convertStoryPageRowToStoryPage);
 
   return {
@@ -44,6 +47,11 @@ export function convertStoryRowToStory(story: StoryRow, pages: StoryPageRow[]): 
     pages: storyPages,
     styleId: story.style_id || undefined,
     audioId: story.audio_id || undefined,
+    isPublic: story.is_public || undefined,
+    viewCount: story.view_count || undefined,
+    creatorName: story.creator_name || undefined,
+    creatorAvatar: story.creator_avatar || undefined,
+    userId: story.user_id || undefined,
   };
 }
 
@@ -83,6 +91,7 @@ export function convertStoryToInsert(
     title: story.title,
     style_id: story.styleId || null,
     audio_id: story.audioId || null,
+    is_public: story.isPublic || false,
   };
 }
 

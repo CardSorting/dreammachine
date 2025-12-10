@@ -4,8 +4,16 @@ import React, { useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { LoadingState } from '@/components/LoadingState';
-import { getStoryAction, deleteStoryAction } from '@/app/actions/stories';
+import { getStoryAction, deleteStoryAction, incrementStoryViewsAction } from '@/app/actions/stories';
+import { hasLikedStoryAction, hasBookmarkedStoryAction } from '@/app/actions/social';
 import { BookViewer } from '@/components/BookViewer';
+import { ShareButtons } from '@/components/ShareButtons';
+import { StoryVisibilityToggle } from '@/components/StoryVisibilityToggle';
+import { LikeButton } from '@/components/social/LikeButton';
+import { BookmarkButton } from '@/components/social/BookmarkButton';
+import { CommentSection } from '@/components/social/CommentSection';
+import { useRealtimeLikes } from '@/hooks/useRealtimeLikes';
+import { useRealtimeComments } from '@/hooks/useRealtimeComments';
 import type { Story } from '@/types';
 import Link from 'next/link';
 import { Button } from '@/components/Button';
@@ -19,29 +27,63 @@ export default function StoryViewPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
+  const [isCommentsOpen, setIsCommentsOpen] = useState(false);
+  const [likeCount, setLikeCount] = useState(0);
+  const [isLiked, setIsLiked] = useState(false);
+  const [isBookmarked, setIsBookmarked] = useState(false);
 
   useEffect(() => {
-    if (!loading && !user) {
-      router.push('/');
-      return;
-    }
-
-    if (user && storyId) {
+    if (storyId) {
       loadStory();
     }
-  }, [user, loading, storyId]);
+  }, [storyId, user, loading]);
 
   const loadStory = async () => {
     try {
       setIsLoading(true);
       setError(null);
-      const { story: loadedStory, error: storyError } = await getStoryAction(storyId);
-      if (storyError) {
-        setError(storyError);
-      } else if (!loadedStory) {
-        setError('Story not found');
+      
+      // Try to load story (public or owned)
+      const { story: loadedStory, error: storyError } = await getStoryAction(storyId, true);
+      
+      if (storyError || !loadedStory) {
+        // If public access fails, try authenticated access if user is logged in
+        if (user && !loading) {
+          const { story: authStory, error: authError } = await getStoryAction(storyId, false);
+          if (authError || !authStory) {
+            setError(authError || 'Story not found');
+          } else {
+            setStory(authStory);
+            setIsOwner(true);
+          }
+        } else {
+          setError(storyError || 'Story not found or is private');
+        }
       } else {
         setStory(loadedStory);
+        setLikeCount(loadedStory.likeCount || 0);
+        
+        // Check ownership by comparing story's userId with current user's ID
+        if (user && loadedStory.userId && user.id === loadedStory.userId) {
+          setIsOwner(true);
+        }
+        
+        // Load user interaction data
+        if (user && loadedStory.id) {
+          Promise.all([
+            hasLikedStoryAction(loadedStory.id),
+            hasBookmarkedStoryAction(loadedStory.id),
+          ]).then(([likeResult, bookmarkResult]) => {
+            setIsLiked(likeResult.isLiked);
+            setIsBookmarked(bookmarkResult.isBookmarked);
+          });
+        }
+        
+        // Increment view count if story is public and user is viewing it
+        if (loadedStory.isPublic) {
+          incrementStoryViewsAction(storyId).catch(console.error);
+        }
       }
     } catch (err: any) {
       setError(err.message || 'Failed to load story');
@@ -74,16 +116,46 @@ export default function StoryViewPage() {
     router.push('/create');
   };
 
+  const handleVisibilityChange = (newValue: boolean) => {
+    if (story) {
+      setStory({ ...story, isPublic: newValue });
+    }
+  };
+
+  // Real-time updates
+  useRealtimeLikes({
+    storyId,
+    enabled: !!story?.isPublic,
+    onLikeChange: (newCount) => {
+      setLikeCount(newCount);
+      if (story) {
+        setStory({ ...story, likeCount: newCount });
+      }
+    },
+  });
+
+  useRealtimeComments({
+    storyId,
+    enabled: isCommentsOpen && !!story?.isPublic,
+    onCommentAdded: () => {
+      // Refresh comments will be handled by CommentSection
+      if (story) {
+        setStory({ ...story, commentCount: (story.commentCount || 0) + 1 });
+      }
+    },
+    onCommentDeleted: () => {
+      if (story) {
+        setStory({ ...story, commentCount: Math.max(0, (story.commentCount || 0) - 1) });
+      }
+    },
+  });
+
   if (loading || isLoading) {
     return (
       <div className="min-h-screen bg-stone-50 flex items-center justify-center">
         <LoadingState status="Loading story..." />
       </div>
     );
-  }
-
-  if (!user) {
-    return null;
   }
 
   if (error || !story) {
@@ -97,32 +169,159 @@ export default function StoryViewPage() {
           </div>
           <h3 className="text-xl font-bold text-stone-800 mb-2">Story Not Found</h3>
           <p className="text-stone-600 mb-6">{error || 'The story you are looking for does not exist.'}</p>
-          <Link href="/stories">
-            <Button>Back to Stories</Button>
-          </Link>
+          {user ? (
+            <Link href="/stories">
+              <Button>Back to Stories</Button>
+            </Link>
+          ) : (
+            <Link href="/gallery">
+              <Button>Back to Gallery</Button>
+            </Link>
+          )}
         </div>
       </div>
     );
   }
 
+  const isPublic = story.isPublic || false;
+
   return (
     <div className="min-h-screen bg-stone-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-6 flex items-center justify-between">
-          <Link href="/stories" className="text-indigo-600 hover:text-indigo-700 font-semibold">
-            ← Back to Stories
-          </Link>
-          <Button
-            variant="outline"
-            onClick={handleDelete}
-            isLoading={isDeleting}
-            className="text-red-600 hover:text-red-700 border-red-300 hover:border-red-400"
-          >
-            Delete Story
-          </Button>
+        {/* Header Actions */}
+        <div className="mb-6 flex items-center justify-between flex-wrap gap-4">
+          <div className="flex items-center gap-4">
+            {isOwner ? (
+              <Link href="/stories" className="text-indigo-600 hover:text-indigo-700 font-semibold">
+                ← Back to Stories
+              </Link>
+            ) : (
+              <Link href="/gallery" className="text-indigo-600 hover:text-indigo-700 font-semibold">
+                ← Back to Gallery
+              </Link>
+            )}
+            {isPublic && (
+              <span className="px-3 py-1 bg-green-100 text-green-700 text-sm font-medium rounded-full">
+                Public
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-4">
+            {/* Share buttons for public stories */}
+            {isPublic && (
+              <ShareButtons storyId={storyId} storyTitle={story.title} />
+            )}
+
+            {/* Owner controls */}
+            {isOwner && (
+              <>
+                <StoryVisibilityToggle
+                  storyId={storyId}
+                  isPublic={isPublic}
+                  onToggle={handleVisibilityChange}
+                />
+                <Button
+                  variant="outline"
+                  onClick={handleDelete}
+                  isLoading={isDeleting}
+                  className="text-red-600 hover:text-red-700 border-red-300 hover:border-red-400"
+                >
+                  Delete Story
+                </Button>
+              </>
+            )}
+          </div>
         </div>
+
+        {/* Story Info */}
+        {isPublic && (
+          <div className="mb-6 p-4 bg-white rounded-lg border border-stone-200">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-2xl font-bold text-stone-800 mb-1">{story.title}</h2>
+                {story.creatorName && (
+                  <Link 
+                    href={story.userId ? `/profile/${story.userId}` : '#'}
+                    className="text-stone-600 hover:text-indigo-600 transition-colors"
+                  >
+                    Created by {story.creatorName}
+                  </Link>
+                )}
+              </div>
+              <div className="flex items-center gap-6">
+                {story.viewCount !== undefined && (
+                  <div className="text-center">
+                    <div className="text-xl font-bold text-indigo-600">{story.viewCount}</div>
+                    <div className="text-xs text-stone-600">views</div>
+                  </div>
+                )}
+                {likeCount > 0 && (
+                  <div className="text-center">
+                    <div className="text-xl font-bold text-red-500">{likeCount}</div>
+                    <div className="text-xs text-stone-600">likes</div>
+                  </div>
+                )}
+                {story.commentCount !== undefined && story.commentCount > 0 && (
+                  <div className="text-center">
+                    <div className="text-xl font-bold text-indigo-600">{story.commentCount}</div>
+                    <div className="text-xs text-stone-600">comments</div>
+                  </div>
+                )}
+              </div>
+            </div>
+            
+            {/* Social Actions */}
+            <div className="flex items-center gap-4 pt-4 border-t border-stone-200">
+              <LikeButton
+                storyId={storyId}
+                initialLikeCount={likeCount}
+                initialIsLiked={isLiked}
+                onLikeChange={(newIsLiked, newCount) => {
+                  setIsLiked(newIsLiked);
+                  setLikeCount(newCount);
+                }}
+              />
+              <button
+                onClick={() => setIsCommentsOpen(true)}
+                className="flex items-center gap-2 px-4 py-2 rounded-lg hover:bg-stone-100 transition-colors"
+              >
+                <svg className="w-5 h-5 text-stone-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                </svg>
+                <span className="text-stone-700 font-medium">
+                  {story.commentCount || 0} Comments
+                </span>
+              </button>
+              {user && (
+                <BookmarkButton
+                  storyId={storyId}
+                  initialIsBookmarked={isBookmarked}
+                  onBookmarkChange={setIsBookmarked}
+                />
+              )}
+              <ShareButtons storyId={storyId} storyTitle={story.title} />
+            </div>
+          </div>
+        )}
+
         <BookViewer story={story} onReset={handleReset} />
       </div>
+
+      {/* Comments Section */}
+      {isPublic && (
+        <CommentSection
+          storyId={storyId}
+          initialCommentCount={story.commentCount || 0}
+          isOpen={isCommentsOpen}
+          onClose={() => setIsCommentsOpen(false)}
+          onCommentCountChange={(newCount) => {
+            if (story) {
+              setStory({ ...story, commentCount: newCount });
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
