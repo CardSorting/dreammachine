@@ -1,5 +1,7 @@
 
 import { Story, StoryPage } from '../types';
+import { createCanvasKaraokeRenderer } from '../lib/karaoke/renderer';
+import { CANVAS_KARAOKE_CONFIG } from '../lib/karaoke/config';
 
 export const CANVAS_SIZE = 1080;
 const FONT_FACE = '"Crimson Pro", serif';
@@ -90,10 +92,32 @@ export const drawFrame = ({ ctx, story, timeInSeconds, currentImage, nextImage }
         ctx.fillText(textPage.slideTitle, CANVAS_SIZE / 2, CANVAS_SIZE - 250);
       }
 
-      // Narration
-      ctx.font = `50px ${FONT_FACE}`;
-      ctx.fillStyle = 'white';
-      drawWrappedText(ctx, textPage.narration, CANVAS_SIZE / 2, CANVAS_SIZE - 220, CANVAS_SIZE - 100, 60);
+      // Text rendering - use karaoke style if transcript and word timings are available
+      ctx.font = `${CANVAS_KARAOKE_CONFIG.typography.fontSize}px ${CANVAS_KARAOKE_CONFIG.typography.fontFamily}`;
+      
+      // For karaoke, use actual audio transcript if available, otherwise fall back to narration
+      const wordTimings = textPage.wordTimings;
+      const transcript = textPage.transcript;
+      const hasKaraokeData = wordTimings && wordTimings.length > 0 && transcript;
+      
+      if (hasKaraokeData) {
+        const pageStartTime = textPage.startTime || 0;
+        const relativeTime = timeInSeconds - pageStartTime;
+        
+        // Use karaoke renderer abstraction
+        const karaokeRenderer = createCanvasKaraokeRenderer(ctx, CANVAS_KARAOKE_CONFIG);
+        karaokeRenderer.render(wordTimings, {
+          currentTime: relativeTime,
+          x: CANVAS_SIZE / 2,
+          y: CANVAS_SIZE - 220,
+          maxWidth: CANVAS_KARAOKE_CONFIG.layout.maxWidth,
+          lineHeight: CANVAS_KARAOKE_CONFIG.typography.lineHeight
+        });
+      } else {
+        // Fallback to regular text rendering with narration
+        ctx.fillStyle = 'white';
+        drawWrappedText(ctx, textPage.narration, CANVAS_SIZE / 2, CANVAS_SIZE - 220, CANVAS_KARAOKE_CONFIG.layout.maxWidth, CANVAS_KARAOKE_CONFIG.typography.lineHeight);
+      }
   }
 };
 

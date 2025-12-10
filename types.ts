@@ -1,4 +1,11 @@
 
+export interface WordTiming {
+  word: string;
+  startTime: number; // relative to page startTime
+  endTime: number;
+  confidence?: number;
+}
+
 export interface StoryPage {
   pageNumber: number;
   slideTitle?: string;
@@ -7,6 +14,8 @@ export interface StoryPage {
   imageData?: string; // base64
   isLoadingImage?: boolean;
   startTime?: number; // timestamp in seconds for audio sync
+  wordTimings?: WordTiming[]; // word-level timing data for karaoke-style rendering
+  transcript?: string; // actual audio transcript for this page (for karaoke-style rendering)
 }
 
 export interface Story {

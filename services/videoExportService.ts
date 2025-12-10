@@ -1,10 +1,12 @@
-import { Story } from '../types';
+import { Story, WordTiming } from '../types';
 import { getAudio } from './storageService';
 // @ts-ignore
 import * as Mp4Muxer from 'mp4-muxer';
 import { decodeAudioBlob, processAudioTrack } from '../utils/audioProcessing';
 import { drawFrame, CANVAS_SIZE } from '../utils/canvasRenderer';
 import { ImageBufferService } from './imageBufferService';
+import { getWordTimingsForPage } from './wordTiming/client/wordTimingClient';
+import { extractAndSplitTranscriptAction } from '@/app/actions/wordTiming';
 
 // WebCodecs Type Declarations
 declare class AudioEncoder {
@@ -48,11 +50,72 @@ export const renderStoryToVideo = async (
 
   // 2. Decode Audio
   const audioBuffer = await decodeAudioBlob(audioBlob);
+  const audioDuration = audioBuffer.duration;
   
-  // 3. Initialize Image Buffer
-  const imageBuffer = new ImageBufferService(story);
+  // 3. Extract actual audio transcript and word timings for karaoke-style rendering
+  // Use server action to extract word timings (client-safe boundary)
+  let pageSegments: Array<{ transcript: string; wordTimings: WordTiming[] }> | null = null;
+  try {
+    const result = await extractAndSplitTranscriptAction(audioBlob, story, audioDuration);
+    if (result.success && result.pages) {
+      // Convert server response to page segments format
+      pageSegments = result.pages.map(segment => ({
+        transcript: segment.transcript,
+        wordTimings: segment.wordTimings.map(wt => ({
+          word: wt.word,
+          startTime: wt.startTime,
+          endTime: wt.endTime,
+          confidence: wt.confidence
+        }))
+      }));
+    }
+  } catch (error) {
+    console.warn('Could not extract audio transcript, will use estimated timings:', error);
+  }
 
-  // 4. Setup Encoders & Muxer
+  // 4. Prepare word timings and transcripts for each page
+  // Use strategy pattern if we have full transcription, otherwise use client-side estimation
+  const storyWithTimings = { ...story };
+  
+  if (pageSegments) {
+    // Use extracted word timings from audio
+    storyWithTimings.pages = story.pages.map((page, index) => {
+      const segment = pageSegments![index];
+      // If page already has word timings, prefer those (may be more accurate)
+      const wordTimings = page.wordTimings && page.wordTimings.length > 0 
+        ? page.wordTimings 
+        : segment.wordTimings;
+      
+      return {
+        ...page,
+        transcript: segment.transcript || page.transcript,
+        wordTimings: wordTimings
+      };
+    });
+  } else {
+    // Fallback: Estimate word timings using client-side utilities
+    storyWithTimings.pages = story.pages.map((page, index) => {
+      // If word timings don't exist, estimate them from narration
+      if (!page.wordTimings || page.wordTimings.length === 0) {
+        const pageStartTime = page.startTime || 0;
+        const nextPageStartTime = index + 1 < story.pages.length 
+          ? (story.pages[index + 1].startTime ?? audioDuration)
+          : audioDuration;
+        
+        const estimatedTimings = getWordTimingsForPage(page, nextPageStartTime);
+        return {
+          ...page,
+          wordTimings: estimatedTimings
+        };
+      }
+      return page;
+    });
+  }
+  
+  // 5. Initialize Image Buffer
+  const imageBuffer = new ImageBufferService(storyWithTimings);
+
+  // 6. Setup Encoders & Muxer
   const muxer = new Mp4Muxer.Muxer({
     target: new Mp4Muxer.ArrayBufferTarget(),
     video: { codec: 'avc', width: CANVAS_SIZE, height: CANVAS_SIZE },
@@ -116,8 +179,8 @@ export const renderStoryToVideo = async (
 
       // Identify active page to fetch images from buffer
       let activePageIndex = 0;
-      for (let i = 0; i < story.pages.length; i++) {
-        if ((story.pages[i].startTime || 0) <= timeInSeconds + 0.1) {
+      for (let i = 0; i < storyWithTimings.pages.length; i++) {
+        if ((storyWithTimings.pages[i].startTime || 0) <= timeInSeconds + 0.1) {
           activePageIndex = i;
         } else {
           break;
@@ -129,16 +192,16 @@ export const renderStoryToVideo = async (
       
       // Look ahead for crossfade
       let nextImage = null;
-      if (activePageIndex + 1 < story.pages.length) {
+      if (activePageIndex + 1 < storyWithTimings.pages.length) {
          // Only fetch next image if we are close to transition (optimization)
-         const nextStartTime = story.pages[activePageIndex + 1].startTime;
+         const nextStartTime = storyWithTimings.pages[activePageIndex + 1].startTime;
          if (nextStartTime && nextStartTime - timeInSeconds < 2.0) {
              nextImage = await imageBuffer.getImage(activePageIndex + 1);
          }
       }
 
-      // Draw
-      drawFrame({ ctx, story, timeInSeconds, currentImage, nextImage });
+      // Draw with karaoke-style word timings
+      drawFrame({ ctx, story: storyWithTimings, timeInSeconds, currentImage, nextImage });
 
       // Encode
       const frame = new VideoFrame(canvas, { timestamp: timestampMicro });
