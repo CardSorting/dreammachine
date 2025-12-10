@@ -16,6 +16,8 @@ export type ProgressCallback = (percent: number) => void;
 /**
  * Main entry point to render a story into an MP4 Blob.
  * Optimized for long stories using buffered image loading.
+ * 
+ * Used by VideoExportPipeline for the video export flow.
  */
 export const renderStoryToVideo = async (
   story: Story, 

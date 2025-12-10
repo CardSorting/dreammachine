@@ -8,13 +8,11 @@ import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 
 /**
- * Upload video and update story record
+ * Upload video and update story record.
+ * Metadata (thumbnail, duration) is prepared client-side and included in FormData.
  * 
  * @param storyId - Story ID
- * @param videoBlob - Video blob (as FormData)
- * @param thumbnailBlob - Thumbnail blob (as FormData, optional)
- * @param videoDescription - Video description/caption
- * @param videoDuration - Video duration in seconds
+ * @param formData - FormData containing video, thumbnail (optional), description (optional), and duration
  * @returns Success status and error if any
  */
 export async function uploadStoryVideoAction(

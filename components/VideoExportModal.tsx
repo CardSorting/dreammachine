@@ -14,7 +14,6 @@ interface VideoExportModalProps {
 export const VideoExportModal: React.FC<VideoExportModalProps> = ({ story, onClose }) => {
   const { user } = useAuth();
   const [description, setDescription] = useState('');
-  const [showDescription, setShowDescription] = useState(false);
   
   const {
     exportState,
@@ -29,7 +28,7 @@ export const VideoExportModal: React.FC<VideoExportModalProps> = ({ story, onClo
   } = useVideoExport(story);
 
   const handleClose = () => {
-    if (exportState === 'preparing' || exportState === 'encoding' || exportState === 'uploading') {
+    if (exportState === 'preparing' || exportState === 'rendering' || exportState === 'uploading') {
         cancelExport();
     }
     onClose();
@@ -56,7 +55,7 @@ export const VideoExportModal: React.FC<VideoExportModalProps> = ({ story, onClo
 
         <div className="text-center">
           <div className="w-20 h-20 bg-indigo-100 rounded-full flex items-center justify-center mx-auto mb-6">
-            {exportState === 'done' ? (
+            {(exportState === 'ready' || exportState === 'completed') ? (
               <svg className="w-10 h-10 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
               </svg>
@@ -74,23 +73,23 @@ export const VideoExportModal: React.FC<VideoExportModalProps> = ({ story, onClo
           <h3 className="text-2xl font-serif font-bold text-stone-800 mb-2">
             {exportState === 'idle' && "Export to Video"}
             {exportState === 'preparing' && "Preparing Assets..."}
-            {exportState === 'encoding' && "Rendering Video..."}
+            {exportState === 'rendering' && "Rendering Video..."}
+            {exportState === 'ready' && "Ready to Download!"}
             {exportState === 'uploading' && "Uploading to Feed..."}
-            {exportState === 'done' && (uploadSuccess ? "Uploaded Successfully!" : "Ready to Download!")}
+            {exportState === 'completed' && "Uploaded Successfully!"}
             {exportState === 'error' && "Export Failed"}
           </h3>
 
           <p className="text-stone-500 mb-8">
             {exportState === 'idle' && "Create a high-quality 1080p MP4 video of your story for Instagram, TikTok, or YouTube."}
-            {(exportState === 'preparing' || exportState === 'encoding') && "Please keep this tab open. We are rendering your video offline for maximum quality."}
+            {(exportState === 'preparing' || exportState === 'rendering') && "Please keep this tab open. We are rendering your video offline for maximum quality."}
+            {exportState === 'ready' && "Your video has been rendered successfully. Upload it to share with others!"}
             {exportState === 'uploading' && "Uploading your video to the feed..."}
-            {exportState === 'done' && (uploadSuccess 
-              ? "Your video has been uploaded and is now available in the feed!" 
-              : "Your video has been rendered successfully. Upload it to share with others!")}
+            {exportState === 'completed' && "Your video has been uploaded and is now available in the feed!"}
             {exportState === 'error' && (errorMsg || "Something went wrong.")}
           </p>
 
-          {(exportState === 'preparing' || exportState === 'encoding' || exportState === 'uploading') && (
+          {(exportState === 'preparing' || exportState === 'rendering' || exportState === 'uploading') && (
             <div className="w-full bg-stone-100 rounded-full h-3 mb-2 overflow-hidden">
               <div 
                 className="bg-indigo-600 h-3 rounded-full transition-all duration-300"
@@ -99,34 +98,24 @@ export const VideoExportModal: React.FC<VideoExportModalProps> = ({ story, onClo
             </div>
           )}
 
-          {/* Description Input */}
-          {exportState === 'done' && !uploadSuccess && user && (
+          {/* Description Input - Show upfront for better UX */}
+          {(exportState === 'idle' || exportState === 'ready') && user && (
             <div className="mb-6">
-              {!showDescription ? (
-                <button
-                  onClick={() => setShowDescription(true)}
-                  className="text-sm text-indigo-600 hover:text-indigo-700 mb-2"
-                >
-                  + Add description (optional)
-                </button>
-              ) : (
-                <div className="space-y-2">
-                  <label className="block text-sm font-medium text-stone-700">
-                    Video Description
-                  </label>
-                  <textarea
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Add a caption, hashtags, or description for your video..."
-                    className="w-full px-4 py-2 border border-stone-300 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    rows={3}
-                    maxLength={500}
-                  />
-                  <div className="text-xs text-stone-500 text-right">
-                    {description.length}/500
-                  </div>
-                </div>
-              )}
+              <label className="block text-sm font-medium text-stone-700 mb-2">
+                Video Description (optional)
+              </label>
+              <textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Add a caption, hashtags, or description for your video..."
+                className="w-full px-4 py-2 border border-stone-300 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                rows={3}
+                maxLength={500}
+                disabled={exportState === 'ready' && !uploadSuccess}
+              />
+              <div className="text-xs text-stone-500 text-right mt-1">
+                {description.length}/500
+              </div>
             </div>
           )}
 
@@ -138,7 +127,7 @@ export const VideoExportModal: React.FC<VideoExportModalProps> = ({ story, onClo
               </>
             )}
 
-            {exportState === 'done' && !uploadSuccess && (
+            {exportState === 'ready' && (
               <>
                 {user ? (
                   <>
@@ -160,7 +149,7 @@ export const VideoExportModal: React.FC<VideoExportModalProps> = ({ story, onClo
               </>
             )}
 
-            {exportState === 'done' && uploadSuccess && (
+            {exportState === 'completed' && (
               <>
                 <Button variant="secondary" onClick={handleClose}>Close</Button>
                 <Button onClick={() => window.location.href = '/feed'}>
@@ -170,7 +159,10 @@ export const VideoExportModal: React.FC<VideoExportModalProps> = ({ story, onClo
             )}
              
             {exportState === 'error' && (
-              <Button onClick={startExport}>Try Again</Button>
+              <>
+                <Button variant="secondary" onClick={handleClose}>Close</Button>
+                <Button onClick={startExport}>Try Again</Button>
+              </>
             )}
           </div>
         </div>

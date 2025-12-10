@@ -1,13 +1,9 @@
-
 import { useState, useRef, useEffect } from 'react';
 import { Story } from '../types';
-import { renderStoryToVideo } from '../services/videoExportService';
-import { generateVideoThumbnail, getVideoDuration } from '../utils/videoUtils';
-import { uploadStoryVideoAction } from '../app/actions/videos';
-import { addHashtagsToStoryAction } from '../app/actions/hashtags';
+import { VideoExportPipeline, PipelineState } from '../services/videoExportPipeline';
 import { useAuth } from './useAuth';
 
-export type ExportState = 'idle' | 'preparing' | 'encoding' | 'uploading' | 'done' | 'error';
+export type ExportState = PipelineState;
 
 export const useVideoExport = (story: Story) => {
   const { user } = useAuth();
@@ -15,117 +11,88 @@ export const useVideoExport = (story: Story) => {
   const [progress, setProgress] = useState(0);
   const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [videoBlob, setVideoBlob] = useState<Blob | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState(false);
   
-  const abortControllerRef = useRef<AbortController | null>(null);
+  const pipelineRef = useRef<VideoExportPipeline | null>(null);
 
+  // Initialize pipeline
   useEffect(() => {
-    return () => {
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
+    pipelineRef.current = new VideoExportPipeline({
+      onProgress: (percent) => setProgress(percent),
+      onStateChange: (state) => {
+        setExportState(state);
+        // Update recordedUrl when ready
+        if (state === 'ready' && pipelineRef.current?.getResult()) {
+          setRecordedUrl(pipelineRef.current.getResult()!.videoUrl);
+        }
+        // Reset upload success when starting new export
+        if (state === 'preparing' || state === 'rendering') {
+          setUploadSuccess(false);
+        }
+        // Track upload success
+        if (state === 'completed') {
+          setUploadSuccess(true);
+        }
       }
-      if (recordedUrl) URL.revokeObjectURL(recordedUrl);
+    });
+
+    return () => {
+      if (pipelineRef.current) {
+        pipelineRef.current.cleanup();
+      }
     };
-  }, [recordedUrl]);
+  }, []);
 
   const startExport = async () => {
-    if (exportState === 'done' && recordedUrl) {
+    if (exportState === 'ready' && recordedUrl) {
       downloadVideo(recordedUrl);
       return;
     }
 
-    setExportState('preparing');
-    setProgress(0);
+    if (!pipelineRef.current) return;
+
     setErrorMsg(null);
-    setUploadSuccess(false);
-    abortControllerRef.current = new AbortController();
+    setProgress(0);
 
     try {
-      const blob = await renderStoryToVideo(
-        story, 
-        abortControllerRef.current.signal,
-        (percent) => {
-          setProgress(percent);
-          if (percent > 10) setExportState('encoding');
-        }
-      );
-
-      const url = URL.createObjectURL(blob);
-      setRecordedUrl(url);
-      setVideoBlob(blob);
-      setExportState('done');
-      setProgress(100);
-
+      await pipelineRef.current.startExport(story);
     } catch (err: any) {
-      if (abortControllerRef.current?.signal.aborted) {
+      if (err.message === 'Export aborted') {
         console.log("Export aborted");
       } else {
         console.error("Export failed", err);
         setErrorMsg(err.message || "An unknown error occurred.");
-        setExportState('error');
       }
     }
   };
 
   const uploadVideo = async (description?: string) => {
-    if (!videoBlob || !story.id || !user) {
+    if (!pipelineRef.current || !story.id || !user) {
       setErrorMsg('Video or story information missing');
       return;
     }
 
-    setExportState('uploading');
-    setProgress(0);
+    if (exportState !== 'ready') {
+      setErrorMsg('Video must be rendered before upload');
+      return;
+    }
+
     setErrorMsg(null);
 
     try {
-      // Generate thumbnail
-      const thumbnailBlob = await generateVideoThumbnail(videoBlob);
-      
-      // Get video duration
-      const duration = await getVideoDuration(videoBlob);
-
-      // Create FormData
-      const formData = new FormData();
-      formData.append('video', videoBlob, 'video.mp4');
-      formData.append('thumbnail', thumbnailBlob, 'thumbnail.png');
-      if (description) {
-        formData.append('description', description);
-      }
-      if (duration) {
-        formData.append('duration', duration.toString());
-      }
-
-      // Upload to server
-      const result = await uploadStoryVideoAction(story.id, formData);
-
-      if (result.success) {
-        // Add hashtags if description contains them
-        if (description) {
-          await addHashtagsToStoryAction(story.id, description).catch((err) => {
-            console.error('Error adding hashtags:', err);
-            // Don't fail upload if hashtags fail
-          });
-        }
-        
-        setUploadSuccess(true);
-        setExportState('done');
-      } else {
-        setErrorMsg(result.error || 'Upload failed');
-        setExportState('error');
-      }
+      await pipelineRef.current.uploadVideo(story.id, description);
     } catch (err: any) {
       console.error("Upload failed", err);
       setErrorMsg(err.message || "Upload failed");
-      setExportState('error');
     }
   };
 
   const cancelExport = () => {
-      if (abortControllerRef.current) {
-          abortControllerRef.current.abort();
-      }
-      setExportState('idle');
+    if (pipelineRef.current) {
+      pipelineRef.current.cancel();
+    }
+    setErrorMsg(null);
+    setProgress(0);
   };
 
   const downloadVideo = (url: string) => {

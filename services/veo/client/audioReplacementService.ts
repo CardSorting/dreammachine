@@ -438,8 +438,10 @@ export async function replaceAudioTrack(
     if (onProgress) onProgress(65);
     
     // 4. Encode audio track
+    // Phase 3.2 (Audio Encoding Optimization) — Implemented
+    // Uses Web Worker for non-blocking audio processing
     const signal = new AbortController().signal;
-    processAudioTrack(audioEncoder, audioBuffer, signal);
+    await processAudioTrack(audioEncoder, audioBuffer, signal);
     
     if (onProgress) onProgress(70);
     
