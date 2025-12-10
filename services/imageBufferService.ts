@@ -115,12 +115,18 @@ export class ImageBufferService {
 
     if (!imageData) return null;
 
+    // In test mode, return image instantly (Image mock already handles this, but we can optimize)
+    const isTestMode = typeof process !== 'undefined' && 
+      (process.env.NODE_ENV === 'test' || process.env.VITEST === 'true');
+    
     return new Promise((resolve) => {
       const img = new Image();
       img.crossOrigin = "anonymous";
       img.onload = () => resolve(img);
       img.onerror = () => resolve(null);
       img.src = `data:image/png;base64,${imageData}`;
+      // In test mode, Image mock triggers onload immediately via Promise.resolve().then()
+      // This is already optimized, but we rely on the mock to handle it
     });
   }
 

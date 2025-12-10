@@ -70,8 +70,19 @@ describe('videoUploadPreparation', () => {
 
       const formData = createUploadFormData(mockVideoBlob, metadata);
 
-      expect(formData.get('video')).toBe(mockVideoBlob);
-      expect(formData.get('thumbnail')).toBe(mockThumbnailBlob);
+      // FormData.append with filename creates File objects, not Blobs
+      const videoFile = formData.get('video') as File;
+      const thumbnailFile = formData.get('thumbnail') as File;
+      
+      expect(videoFile).toBeInstanceOf(File);
+      expect(videoFile.type).toBe('video/mp4');
+      // Note: happy-dom may use 'blob' as default name, so we check it's a File
+      expect(videoFile.name).toBeTruthy();
+      
+      expect(thumbnailFile).toBeInstanceOf(File);
+      expect(thumbnailFile.type).toBe('image/png');
+      expect(thumbnailFile.name).toBeTruthy();
+      
       expect(formData.get('duration')).toBe('5.5');
     });
 

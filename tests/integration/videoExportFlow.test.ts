@@ -13,10 +13,25 @@ import {
 import { validateNoRealApiCalls } from '../utils/apiCallValidator';
 import { getMockGeneratePageImagePortrait } from '../setup/mocks/geminiImage';
 import { mockStorageService } from '../setup/mocks/storage';
+import { processAudioTrack } from '@/utils/audioProcessing';
+
+// Mock audioProcessing to make tests faster
+vi.mock('@/utils/audioProcessing', () => ({
+  decodeAudioBlob: vi.fn().mockResolvedValue({
+    duration: 1.0, // Use 1 second audio for faster tests
+    sampleRate: 44100,
+    numberOfChannels: 2,
+    length: 44100,
+    getChannelData: vi.fn().mockReturnValue(new Float32Array(44100)),
+  }),
+  processAudioTrack: vi.fn().mockResolvedValue(undefined),
+}));
 
 describe('Video Export Flow Integration', () => {
   beforeEach(() => {
     setupAllMocks();
+    // Ensure processAudioTrack is mocked and resolves quickly
+    vi.mocked(processAudioTrack).mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -63,7 +78,7 @@ describe('Video Export Flow Integration', () => {
         expect.any(FormData)
       );
       expect(pipeline.getState()).toBe('completed');
-    });
+    }, 30000);
 
     it('should handle stories with Veo videos', async () => {
       const story = createStoryWithVeoVideos();
@@ -74,7 +89,7 @@ describe('Video Export Flow Integration', () => {
       expect(result).toBeDefined();
       expect(result.videoBlob).toBeInstanceOf(Blob);
       expect(pipeline.getState()).toBe('ready');
-    });
+    }, 30000);
 
     it('should generate missing images during export', async () => {
       const story = createMockStory({
@@ -93,7 +108,7 @@ describe('Video Export Flow Integration', () => {
       // Verify image generation was called (mocked)
       const generatePortrait = getMockGeneratePageImagePortrait();
       expect(generatePortrait).toHaveBeenCalled();
-    });
+    }, 30000);
 
     it('should handle long stories with multiple pages', async () => {
       const story = createLongStory(10);
@@ -104,7 +119,7 @@ describe('Video Export Flow Integration', () => {
       expect(result).toBeDefined();
       expect(result.videoBlob).toBeInstanceOf(Blob);
       expect(pipeline.getState()).toBe('ready');
-    });
+    }, 30000);
 
     it('should handle export cancellation', async () => {
       const story = createMockStory();
@@ -117,7 +132,7 @@ describe('Video Export Flow Integration', () => {
 
       await expect(exportPromise).rejects.toThrow();
       expect(pipeline.getState()).toBe('idle');
-    });
+    }, 30000);
   });
 
   describe('Error Scenarios', () => {
@@ -135,7 +150,7 @@ describe('Video Export Flow Integration', () => {
       // Should still complete with fallback timings
       expect(result).toBeDefined();
       expect(result.videoBlob).toBeInstanceOf(Blob);
-    });
+    }, 30000);
 
     it('should handle upload failure', async () => {
       const story = createMockStory();
@@ -153,7 +168,7 @@ describe('Video Export Flow Integration', () => {
       ).rejects.toThrow('Upload failed');
 
       expect(pipeline.getState()).toBe('error');
-    });
+    }, 30000);
 
     it('should handle missing audio gracefully', async () => {
       const story = createMockStory();
@@ -165,7 +180,7 @@ describe('Video Export Flow Integration', () => {
         'Audio file not found'
       );
       expect(pipeline.getState()).toBe('error');
-    });
+    }, 30000);
   });
 
   describe('Multiple Exports', () => {
@@ -181,7 +196,7 @@ describe('Video Export Flow Integration', () => {
       const result2 = await pipeline.startExport(story2);
       expect(result2).toBeDefined();
       expect(pipeline.getState()).toBe('ready');
-    });
+    }, 30000);
 
     it('should prevent concurrent exports', async () => {
       const story = createMockStory();
@@ -193,7 +208,7 @@ describe('Video Export Flow Integration', () => {
       await expect(export2).rejects.toThrow('Cannot start export from state');
 
       await export1;
-    });
+    }, 30000);
   });
 
   describe('Resource Cleanup', () => {
@@ -211,6 +226,6 @@ describe('Video Export Flow Integration', () => {
       expect(revokeSpy).toHaveBeenCalledWith(videoUrl);
       expect(pipeline.getResult()).toBeNull();
       expect(pipeline.getState()).toBe('idle');
-    });
+    }, 30000);
   });
 });

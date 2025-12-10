@@ -12,6 +12,7 @@ import { ImageBufferService } from '@/services/imageBufferService';
 import { createMockStory } from '../setup/fixtures/stories';
 import { createMockAbortSignal, createMockAudioBuffer } from '../utils/testHelpers';
 import { setupAllMocks, resetAllMocks } from '../setup/mocks';
+import { mockVideoEncoder } from '../setup/mocks/webcodecs';
 
 // Mock all dependencies
 vi.mock('@/services/storageService');
@@ -91,10 +92,6 @@ describe('renderStoryToVideo', () => {
 
     // Mock processAudioTrack
     vi.mocked(processAudioTrack).mockResolvedValue(undefined);
-
-    // Setup WebCodecs mocks
-    const { setupWebCodecsMocks } = require('../setup/mocks/webcodecs');
-    setupWebCodecsMocks();
   });
 
   afterEach(() => {
@@ -212,8 +209,9 @@ describe('renderStoryToVideo', () => {
       const controller = new AbortController();
       const signal = controller.signal;
 
-      // Abort after a short delay
-      setTimeout(() => controller.abort(), 10);
+      // Abort immediately to ensure it's checked during the rendering loop
+      // The rendering loop checks abort at the start of each frame
+      controller.abort();
 
       await expect(
         renderStoryToVideo(mockStory, signal, onProgress)
@@ -221,9 +219,9 @@ describe('renderStoryToVideo', () => {
     });
 
     it('should cleanup resources on error', async () => {
-      vi.mocked(mockVideoCoordinator.initializeForStory).mockRejectedValue(
-        new Error('Init failed')
-      );
+      // Make the video encoder flush fail to trigger an error after coordinator is created
+      const originalFlush = mockVideoEncoder.flush;
+      mockVideoEncoder.flush.mockRejectedValueOnce(new Error('Flush failed'));
 
       const onProgress = vi.fn();
       const signal = new AbortController().signal;
@@ -234,6 +232,9 @@ describe('renderStoryToVideo', () => {
 
       // Coordinator should still be disposed
       expect(mockVideoCoordinator.dispose).toHaveBeenCalled();
+
+      // Restore original flush
+      mockVideoEncoder.flush = originalFlush;
     });
   });
 

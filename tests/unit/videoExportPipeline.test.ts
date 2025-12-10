@@ -41,6 +41,14 @@ describe('VideoExportPipeline', () => {
       thumbnail: mockThumbnailBlob,
       duration: 5.5,
     });
+    
+    // Mock createUploadFormData to return a FormData object
+    const mockFormData = new FormData();
+    mockFormData.append('video', mockVideoBlob, 'video.mp4');
+    mockFormData.append('thumbnail', mockThumbnailBlob, 'thumbnail.png');
+    mockFormData.append('duration', '5.5');
+    vi.mocked(createUploadFormData).mockReturnValue(mockFormData);
+    
     vi.mocked(uploadStoryVideoAction).mockResolvedValue({
       success: true,
       error: null,
@@ -191,7 +199,7 @@ describe('VideoExportPipeline', () => {
       await pipeline.uploadVideo('test-story-1', 'Test description');
 
       const formDataCall = vi.mocked(createUploadFormData).mock.calls[0];
-      expect(formDataCall[0]).toBe(mockVideoBlob);
+      expect(formDataCall[0]).toStrictEqual(mockVideoBlob);
       expect(formDataCall[1]).toEqual({
         thumbnail: mockThumbnailBlob,
         duration: 5.5,
@@ -201,6 +209,7 @@ describe('VideoExportPipeline', () => {
 
     it('should not upload hashtags if description is empty', async () => {
       const story = createMockStory();
+      vi.mocked(addHashtagsToStoryAction).mockClear();
       await pipeline.startExport(story);
 
       await pipeline.uploadVideo('test-story-1');
@@ -233,8 +242,23 @@ describe('VideoExportPipeline', () => {
   describe('cancel', () => {
     it('should cancel export and reset to idle', async () => {
       const story = createMockStory();
+      // Make renderStoryToVideo check abort signal and throw
+      vi.mocked(renderStoryToVideo).mockImplementation(async (story, signal, onProgress) => {
+        // Check abort signal immediately
+        if (signal.aborted) {
+          throw new Error('Aborted');
+        }
+        // Wait a bit to allow cancel to be called
+        await new Promise(resolve => setTimeout(resolve, 10));
+        if (signal.aborted) {
+          throw new Error('Aborted');
+        }
+        return mockVideoBlob;
+      });
+      
       const exportPromise = pipeline.startExport(story);
-
+      
+      // Cancel immediately
       pipeline.cancel();
 
       await expect(exportPromise).rejects.toThrow();
