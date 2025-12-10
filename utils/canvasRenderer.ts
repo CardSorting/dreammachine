@@ -3,6 +3,10 @@ import { Story, StoryPage } from '../types';
 import { createCanvasKaraokeRenderer } from '../lib/karaoke/renderer';
 import { CANVAS_KARAOKE_CONFIG } from '../lib/karaoke/config';
 import { RendererFactory, IRenderer } from './veoVideoRenderer';
+import {
+  drawImageToCanvas,
+  fillCanvasBackground,
+} from './renderUtils';
 
 // Video export uses 9:16 portrait aspect ratio to match Veo videos
 export const CANVAS_WIDTH = 1080;
@@ -67,38 +71,33 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
   } catch (error) {
     console.warn('Renderer failed, falling back to static image:', error);
     // Fallback to static image rendering
-    ctx.fillStyle = '#fafaf9';
-    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    fillCanvasBackground(ctx);
+    
+    const isTestMode = typeof process !== 'undefined' && 
+      (process.env.NODE_ENV === 'test' || process.env.VITEST === 'true');
     
     const drawImg = (img: HTMLImageElement | null, opacity: number) => {
-      if (!img || !img.width) {
+      if (!drawImageToCanvas(ctx, img, opacity)) {
         // Debug: Log why image isn't being drawn
-        if (typeof process !== 'undefined' && (process.env.NODE_ENV !== 'test' && process.env.VITEST !== 'true')) {
+        if (!isTestMode && timeInSeconds < 0.1) {
           console.warn(`⚠️  Cannot draw image: ${img ? `width=${img.width}, height=${img.height}` : 'image is null'}`);
         }
         return;
       }
-      ctx.globalAlpha = opacity;
-      const scale = Math.max(CANVAS_WIDTH / img.width, CANVAS_HEIGHT / img.height);
-      const scaledWidth = img.width * scale;
-      const scaledHeight = img.height * scale;
-      const x = (CANVAS_WIDTH / 2) - (scaledWidth / 2);
-      const y = (CANVAS_HEIGHT / 2) - (scaledHeight / 2);
       
       // Debug: Log drawing attempt for first frame
-      if (timeInSeconds < 0.1 && typeof process !== 'undefined' && (process.env.NODE_ENV !== 'test' && process.env.VITEST !== 'true')) {
+      if (!isTestMode && timeInSeconds < 0.1 && img) {
+        const { calculateImageScale } = require('./renderUtils');
+        const { x, y, scaledWidth, scaledHeight } = calculateImageScale(img.width, img.height);
         console.log(`🎨 Drawing image: ${img.width}x${img.height} at (${x}, ${y}) scaled to ${scaledWidth}x${scaledHeight}, opacity=${opacity}`);
         console.log(`   ctx.drawImage type: ${typeof ctx.drawImage}, is function: ${typeof ctx.drawImage === 'function'}`);
       }
-      
-      ctx.drawImage(img, x, y, scaledWidth, scaledHeight);
     };
     
     drawImg(currentImage, 1);
     if (showNext && nextImage) {
       drawImg(nextImage, alpha);
     }
-    ctx.globalAlpha = 1;
   }
 
   // Darken bottom for text legibility

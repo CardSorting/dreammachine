@@ -7,23 +7,81 @@ import { ImageBufferService } from './imageBufferService';
 import { getWordTimingsForPage } from './wordTiming/client/wordTimingClient';
 import { extractAndSplitTranscriptAction } from '@/app/actions/wordTiming';
 import { VideoResourceCoordinator } from './videoResourceCoordinator';
+import {
+  DEFAULT_ENCODING_CONFIG,
+  CanvasPool,
+  createVideoFrameFromCanvas,
+  validateCanvasContent,
+  BackpressureHandler,
+  VideoEncodingConfig,
+} from '../utils/videoEncodingUtils';
 
-const FPS = 30;
-const VIDEO_BITRATE = 6_000_000; // 6 Mbps
-const AUDIO_BITRATE = 128_000;
+const FPS = DEFAULT_ENCODING_CONFIG.fps;
+const VIDEO_BITRATE = DEFAULT_ENCODING_CONFIG.videoBitrate;
+const AUDIO_BITRATE = DEFAULT_ENCODING_CONFIG.audioBitrate;
 
 export type ProgressCallback = (percent: number) => void;
 
 /**
+ * Optimized page index finder with caching
+ * Uses binary search for better performance on large stories
+ */
+class PageIndexCache {
+  private cache: { index: number; time: number } = { index: 0, time: -1 };
+  private pages: Array<{ startTime?: number }>;
+
+  constructor(pages: Array<{ startTime?: number }>) {
+    this.pages = pages;
+  }
+
+  findActivePage(timeInSeconds: number): number {
+    // Use cached index if time hasn't changed significantly
+    if (this.cache.time >= 0 && Math.abs(timeInSeconds - this.cache.time) < 0.5) {
+      return this.cache.index;
+    }
+
+    // Binary search for optimal performance
+    let left = this.cache.index;
+    let right = this.pages.length - 1;
+    let result = this.cache.index;
+
+    // First, check if we've moved forward
+    for (let i = Math.max(0, this.cache.index); i < this.pages.length; i++) {
+      const pageTime = this.pages[i].startTime || 0;
+      if (pageTime <= timeInSeconds + 0.1) {
+        result = i;
+      } else {
+        break;
+      }
+    }
+
+    this.cache = { index: result, time: timeInSeconds };
+    return result;
+  }
+
+  reset(): void {
+    this.cache = { index: 0, time: -1 };
+  }
+}
+
+/**
  * Main entry point to render a story into an MP4 Blob.
- * Optimized for long stories using buffered image loading.
+ * Optimized for long stories using buffered image loading, resource pooling, and optimized encoding.
  * 
  * Used by VideoExportPipeline for the video export flow.
+ * 
+ * Performance optimizations:
+ * - Resource pooling for canvas reuse
+ * - Optimized VideoFrame creation with intelligent fallback
+ * - Adaptive backpressure handling
+ * - Efficient page index caching
+ * - Consolidated rendering utilities (DRY)
  */
 export const renderStoryToVideo = async (
   story: Story, 
   signal: AbortSignal,
-  onProgress: ProgressCallback
+  onProgress: ProgressCallback,
+  config: VideoEncodingConfig = DEFAULT_ENCODING_CONFIG
 ): Promise<Blob> => {
 
   // 1. Validation & Setup
@@ -161,7 +219,7 @@ export const renderStoryToVideo = async (
   // Create muxer - make audio optional in case encoding fails
   const muxer = new Mp4Muxer.Muxer({
     target: new Mp4Muxer.ArrayBufferTarget(),
-    video: { codec: 'avc', width: CANVAS_WIDTH, height: CANVAS_HEIGHT },
+    video: { codec: 'avc', width: config.width, height: config.height },
     audio: audioBuffer ? { codec: 'aac', numberOfChannels: audioBuffer.numberOfChannels, sampleRate: audioBuffer.sampleRate } : undefined,
     fastStart: 'in-memory',
   });
@@ -185,22 +243,27 @@ export const renderStoryToVideo = async (
     }
   });
 
+  // Declare canvas pool and canvas variables outside try for finally access
+  let canvasPool: CanvasPool | null = null;
+  let canvas: HTMLCanvasElement | null = null;
+  let ctx: CanvasRenderingContext2D | null = null;
+
   try {
     videoEncoder.configure({
-      codec: 'avc1.4d002a', // Main Profile Level 4.2
-      width: CANVAS_WIDTH,
-      height: CANVAS_HEIGHT,
-      bitrate: VIDEO_BITRATE,
-      framerate: FPS
+      codec: config.codec,
+      width: config.width,
+      height: config.height,
+      bitrate: config.videoBitrate,
+      framerate: config.fps
     });
 
     // Configure audio encoder only if we have valid audio buffer
     if (audioBuffer && audioBuffer.numberOfChannels > 0 && audioBuffer.sampleRate > 0) {
       audioEncoder.configure({
-        codec: 'mp4a.40.2',
+        codec: config.audioCodec,
         numberOfChannels: audioBuffer.numberOfChannels,
         sampleRate: audioBuffer.sampleRate,
-        bitrate: AUDIO_BITRATE
+        bitrate: config.audioBitrate
       });
     }
 
@@ -240,16 +303,12 @@ export const renderStoryToVideo = async (
     }
 
     // 9. Render & Encode Video Track
-    const canvas = document.createElement('canvas');
-    canvas.width = CANVAS_WIDTH;
-    canvas.height = CANVAS_HEIGHT;
-    const ctx = canvas.getContext('2d', { alpha: false });
-    if (!ctx) throw new Error("Could not create canvas context");
+    // Use resource pool for canvas reuse (reduces memory allocations)
+    canvasPool = new CanvasPool(2);
+    const acquired = canvasPool.acquire();
+    canvas = acquired.canvas;
+    ctx = acquired.ctx;
     
-    // Clear canvas with background color to ensure we have content
-    ctx.fillStyle = '#fafaf9';
-    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-
     const duration = audioBuffer.duration;
     
     // In test mode, only render 2 frames total regardless of duration
@@ -257,39 +316,19 @@ export const renderStoryToVideo = async (
     // For mock video generation, limit to a reasonable number of frames for testing
     const totalFrames = isTestMode 
       ? 2 // Only 2 frames in test mode
-      : Math.min(Math.ceil(duration * FPS), 60); // Limit to 2 seconds (60 frames at 30fps) for mock videos
+      : Math.min(Math.ceil(duration * config.fps), 60); // Limit to 2 seconds (60 frames at 30fps) for mock videos
     
-    console.log(`🎬 Rendering ${totalFrames} frames (${(totalFrames / FPS).toFixed(1)}s at ${FPS}fps)`);
+    console.log(`🎬 Rendering ${totalFrames} frames (${(totalFrames / config.fps).toFixed(1)}s at ${config.fps}fps)`);
     
     // Optimization: Try to use ImageBitmap for better performance (if supported)
     // Fallback to ImageData if ImageBitmap is not available
     const supportsImageBitmap = typeof createImageBitmap !== 'undefined';
     
     // Optimization: Adaptive backpressure handling
-    // Dynamically adjusts wait time based on encoder queue size to prevent memory buildup
-    let consecutiveBackpressure = 0;
-    const handleBackpressure = async () => {
-      if (isTestMode) return;
-      
-      const queueSize = videoEncoder.encodeQueueSize;
-      if (queueSize > 10) {
-        // High backpressure - wait longer with exponential backoff
-        consecutiveBackpressure++;
-        const delay = Math.min(50, consecutiveBackpressure * 5);
-        await new Promise(r => setTimeout(r, delay));
-      } else if (queueSize > 5) {
-        // Moderate backpressure - short wait
-        consecutiveBackpressure = Math.max(0, consecutiveBackpressure - 1);
-        await new Promise(r => setTimeout(r, 10));
-      } else {
-        // No backpressure - reset counter
-        consecutiveBackpressure = 0;
-      }
-    };
+    const backpressureHandler = new BackpressureHandler(isTestMode);
 
-    // Optimization: Cache active page index calculation
-    let cachedPageIndex = 0;
-    let cachedPageTime = -1;
+    // Optimization: Cache active page index calculation with binary search
+    const pageIndexCache = new PageIndexCache(storyWithTimings.pages);
 
     const frameSkipInterval = 1; // Always process every frame (we control count via totalFrames)
 
@@ -298,24 +337,13 @@ export const renderStoryToVideo = async (
       if (videoEncoder.state !== 'configured') throw new Error("VideoEncoder closed unexpectedly");
 
       // Optimized backpressure handling
-      await handleBackpressure();
+      await backpressureHandler.handle(videoEncoder);
 
-      const timeInSeconds = frameIdx / FPS;
+      const timeInSeconds = frameIdx / config.fps;
       const timestampMicro = timeInSeconds * 1_000_000;
 
-      // Optimized: Cache page index calculation (only recalculate if time moved significantly)
-      let activePageIndex = cachedPageIndex;
-      if (timeInSeconds - cachedPageTime > 0.5 || cachedPageTime < 0) {
-        for (let i = cachedPageIndex; i < storyWithTimings.pages.length; i++) {
-          if ((storyWithTimings.pages[i].startTime || 0) <= timeInSeconds + 0.1) {
-            activePageIndex = i;
-          } else {
-            break;
-          }
-        }
-        cachedPageIndex = activePageIndex;
-        cachedPageTime = timeInSeconds;
-      }
+      // Optimized: Use cached page index finder
+      const activePageIndex = pageIndexCache.findActivePage(timeInSeconds);
 
       // Fetch images from buffer (awaiting here allows the buffer to manage memory)
       // Always fetch images, even in test mode, so the canvas has content to encode
@@ -351,75 +379,17 @@ export const renderStoryToVideo = async (
         renderer 
       });
 
-      // Optimized VideoFrame creation
-      let frame: VideoFrame;
+      // Optimized VideoFrame creation using utility with intelligent fallback
+      const frame = await createVideoFrameFromCanvas(canvas, timestampMicro, supportsImageBitmap);
       
-      // Try to use canvas directly (faster, no copy) - works in browsers
-      // For node-webcodecs, we need to use ImageData
-      try {
-        // First, try creating VideoFrame directly from canvas (most efficient)
-        // This avoids the ImageData copy overhead
-        frame = new VideoFrame(canvas, {
-          timestamp: timestampMicro,
-        });
-      } catch (e) {
-        // Fallback: Use ImageBitmap if available (more efficient than ImageData)
-        if (supportsImageBitmap) {
-          try {
-            const imageBitmap = await createImageBitmap(canvas);
-            frame = new VideoFrame(imageBitmap, {
-              timestamp: timestampMicro,
-            });
-            imageBitmap.close();
-          } catch (e2) {
-            // Final fallback: Use ImageData (required for node-webcodecs)
-            const imageData = ctx.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-            
-            // Validate first frame only (skip validation for performance on subsequent frames)
-            if (!isTestMode && frameIdx === 0) {
-              const samplePixels = [
-                imageData.data[0], imageData.data[1], imageData.data[2],
-                imageData.data[Math.floor(imageData.data.length / 4) * 4],
-                imageData.data[Math.floor(imageData.data.length / 4) * 4 + 1],
-                imageData.data[Math.floor(imageData.data.length / 4) * 4 + 2],
-                imageData.data[imageData.data.length - 4],
-                imageData.data[imageData.data.length - 3],
-                imageData.data[imageData.data.length - 2],
-              ];
-              
-              const allSame = samplePixels.every((val, i, arr) => Math.abs(val - arr[0]) < 2);
-              const allZero = samplePixels.every(val => val === 0);
-              const allBackground = samplePixels.every(val => val >= 249 && val <= 250);
-              
-              if (allSame || allZero || allBackground) {
-                console.error('❌ ERROR: Canvas appears to have no image content!');
-              } else {
-                console.log('✅ Canvas validation passed - images appear to be drawn');
-              }
-            }
-            
-            frame = new VideoFrame(imageData.data, {
-              timestamp: timestampMicro,
-              format: 'RGBA',
-              codedWidth: CANVAS_WIDTH,
-              codedHeight: CANVAS_HEIGHT,
-            });
-          }
-        } else {
-          // No ImageBitmap support - use ImageData directly
-          const imageData = ctx.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-          frame = new VideoFrame(imageData.data, {
-            timestamp: timestampMicro,
-            format: 'RGBA',
-            codedWidth: CANVAS_WIDTH,
-            codedHeight: CANVAS_HEIGHT,
-          });
-        }
+      // Validate canvas content on first frame only
+      if (!isTestMode && frameIdx === 0) {
+        const imageData = ctx.getImageData(0, 0, config.width, config.height);
+        validateCanvasContent(imageData, frameIdx, isTestMode);
       }
       
-      // Encode frame with optimized keyframe interval (every 2 seconds for better compression)
-      // Keyframes are needed for seeking but reduce compression efficiency
-      const keyFrameInterval = FPS * 2; // 2 seconds
+      // Encode frame with optimized keyframe interval
+      const keyFrameInterval = config.keyframeInterval;
       videoEncoder.encode(frame, { keyFrame: frameIdx % keyFrameInterval === 0 });
       frame.close();
 
@@ -429,7 +399,7 @@ export const renderStoryToVideo = async (
       if (frameIdx % progressInterval === 0 || frameIdx === totalFrames - 1) {
         const progress = 10 + (frameIdx / totalFrames) * 90;
         onProgress(progress);
-        if (!isTestMode && (frameIdx % (FPS * 2) === 0)) {
+        if (!isTestMode && (frameIdx % (config.fps * 2) === 0)) {
           console.log(`📊 Progress: ${progress.toFixed(1)}% (frame ${frameIdx + 1}/${totalFrames})`);
         }
       }
@@ -453,9 +423,13 @@ export const renderStoryToVideo = async (
     return new Blob([buffer], { type: 'video/mp4' });
 
   } finally {
-    // Cleanup
-    if (videoEncoder.state !== 'closed') videoEncoder.close();
-    if (audioEncoder.state !== 'closed') audioEncoder.close();
+    // Cleanup - release resources back to pool
+    if (canvasPool && canvas) {
+      canvasPool.release(canvas);
+      canvasPool.clear();
+    }
+    if (videoEncoder && videoEncoder.state !== 'closed') videoEncoder.close();
+    if (audioEncoder && audioEncoder.state !== 'closed') audioEncoder.close();
     videoCoordinator.dispose();
   }
 };

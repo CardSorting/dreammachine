@@ -14,6 +14,85 @@ export const decodeAudioBlob = async (audioBlob: Blob): Promise<AudioBuffer> => 
 };
 
 /**
+ * Validates and normalizes audio sample value to valid range [-1, 1]
+ * Returns normalized value and indicates if correction was needed
+ */
+export function normalizeAudioSample(value: number): { value: number; wasCorrected: boolean } {
+  let corrected = false;
+  let normalized = value;
+
+  if (!isFinite(value) || isNaN(value)) {
+    normalized = 0;
+    corrected = true;
+  } else if (value < -1 || value > 1) {
+    normalized = Math.max(-1, Math.min(1, value));
+    corrected = true;
+  }
+
+  return { value: normalized, wasCorrected: corrected };
+}
+
+/**
+ * Converts AudioBuffer channel data to planar format with validation
+ * Planar format: [ch0_sample0, ch0_sample1, ..., ch1_sample0, ch1_sample1, ...]
+ */
+export function convertToPlanarFormat(
+  audioBuffer: AudioBuffer,
+  offset: number,
+  length: number
+): { planarData: Float32Array; hasInvalidData: boolean } {
+  const expectedSize = length * audioBuffer.numberOfChannels;
+  const planarData = new Float32Array(expectedSize);
+  let hasInvalidData = false;
+
+  // Single-pass validation and conversion to planar format
+  for (let ch = 0; ch < audioBuffer.numberOfChannels; ch++) {
+    const channelData = audioBuffer.getChannelData(ch);
+    const segment = channelData.subarray(offset, offset + length);
+    const channelOffset = ch * length;
+
+    // Convert to planar format with validation in a single pass
+    for (let i = 0; i < segment.length; i++) {
+      const { value, wasCorrected } = normalizeAudioSample(segment[i]);
+      planarData[channelOffset + i] = value;
+      if (wasCorrected && !hasInvalidData) {
+        hasInvalidData = true;
+      }
+    }
+  }
+
+  return { planarData, hasInvalidData };
+}
+
+/**
+ * Creates AudioData from AudioBuffer segment with proper error handling
+ */
+export function createAudioData(
+  audioBuffer: AudioBuffer,
+  offset: number,
+  length: number
+): { audioData: AudioData; hasInvalidData: boolean } | null {
+  const timestamp = (offset / audioBuffer.sampleRate) * 1_000_000;
+  const { planarData, hasInvalidData } = convertToPlanarFormat(audioBuffer, offset, length);
+
+  try {
+    const audioData = new AudioData({
+      format: 'f32-planar',
+      sampleRate: audioBuffer.sampleRate,
+      numberOfFrames: length,
+      numberOfChannels: audioBuffer.numberOfChannels,
+      timestamp,
+      data: planarData,
+    });
+
+    return { audioData, hasInvalidData };
+  } catch (error) {
+    console.error('Failed to create AudioData:', error);
+    return null;
+  }
+}
+
+/**
  * Processes the audio buffer and encodes it into the muxer.
  * Chunks data into appropriate sizes for the AudioEncoder.
  * 
@@ -87,49 +166,20 @@ export const processAudioTrack = async (
       }
 
       const length = Math.min(samplesPerChunk, totalSamples - offset);
-      const timestamp = (offset / audioBuffer.sampleRate) * 1_000_000;
 
-      // Optimization: Pre-allocate planar data array
-      const expectedSize = length * audioBuffer.numberOfChannels;
-      const planarData = new Float32Array(expectedSize);
-      
-      // Optimized: Single-pass validation and conversion to planar format
-      let hasInvalidData = false;
-      for (let ch = 0; ch < audioBuffer.numberOfChannels; ch++) {
-        const channelData = audioBuffer.getChannelData(ch);
-        const segment = channelData.subarray(offset, offset + length);
-        const channelOffset = ch * length;
-        
-        // Convert to planar format with validation in a single pass
-        for (let i = 0; i < segment.length; i++) {
-          let value = segment[i];
-          
-          // Optimized validation: check and fix in one pass
-          if (!isFinite(value) || isNaN(value)) {
-            value = 0;
-            hasInvalidData = true;
-          } else if (value < -1 || value > 1) {
-            value = Math.max(-1, Math.min(1, value));
-            hasInvalidData = true;
-          }
-          
-          planarData[channelOffset + i] = value;
-        }
+      // Use consolidated utility for audio data creation
+      const result = createAudioData(audioBuffer, offset, length);
+      if (!result) {
+        // Skip this chunk if creation failed
+        continue;
       }
-      
+
+      const { audioData, hasInvalidData } = result;
+
       // Only log warning once per audio track (on first chunk with issues)
       if (hasInvalidData && offset === 0) {
         console.warn('⚠️  Found invalid audio data, corrected to valid range');
       }
-
-      const audioData = new AudioData({
-        format: 'f32-planar',
-        sampleRate: audioBuffer.sampleRate,
-        numberOfFrames: length,
-        numberOfChannels: audioBuffer.numberOfChannels,
-        timestamp: timestamp,
-        data: planarData
-      });
 
       try {
         audioEncoder.encode(audioData);

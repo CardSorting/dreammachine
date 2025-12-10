@@ -7,6 +7,11 @@ import { Story, StoryPage } from '../types';
 import { CANVAS_WIDTH, CANVAS_HEIGHT } from './canvasRenderer';
 import { VeoVideoFrameExtractor } from '../lib/veo/client/veoVideoFrameExtractor';
 import type { ExtractedFrame } from '../lib/veo/client/veoVideoFrameExtractor';
+import {
+  drawImageToCanvas,
+  fillCanvasBackground,
+  drawImageDataToCanvas,
+} from './renderUtils';
 
 /**
  * Base renderer interface
@@ -59,33 +64,27 @@ export class StaticImageRenderer implements IRenderer {
     }
 
     // Draw Background
-    ctx.fillStyle = '#fafaf9';
-    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    fillCanvasBackground(ctx);
 
-    // Helper to draw image cover
+    // Helper to draw image cover (with debug logging for first frame)
     const drawImg = (img: HTMLImageElement | null, opacity: number) => {
-      if (!img || !img.width) {
+      const isTestMode = typeof process !== 'undefined' && 
+        (process.env.NODE_ENV === 'test' || process.env.VITEST === 'true');
+      
+      if (!drawImageToCanvas(ctx, img, opacity)) {
         // Debug: Log why image isn't being drawn
-        const isTestMode = typeof process !== 'undefined' && 
-          (process.env.NODE_ENV === 'test' || process.env.VITEST === 'true');
         if (!isTestMode && timeInSeconds < 0.1) {
           console.warn(`⚠️  StaticImageRenderer: Cannot draw image: ${img ? `width=${img.width}, height=${img.height}` : 'image is null'}`);
         }
         return;
       }
-      ctx.globalAlpha = opacity;
-
-      const scale = Math.max(CANVAS_WIDTH / img.width, CANVAS_HEIGHT / img.height);
-      const scaledWidth = img.width * scale;
-      const scaledHeight = img.height * scale;
-
-      const x = (CANVAS_WIDTH / 2) - (scaledWidth / 2);
-      const y = (CANVAS_HEIGHT / 2) - (scaledHeight / 2);
 
       // Debug: Log drawing attempt for first frame
-      const isTestMode = typeof process !== 'undefined' && 
-        (process.env.NODE_ENV === 'test' || process.env.VITEST === 'true');
-      if (!isTestMode && timeInSeconds < 0.1) {
+      if (!isTestMode && timeInSeconds < 0.1 && img) {
+        const { x, y, scaledWidth, scaledHeight } = require('./renderUtils').calculateImageScale(
+          img.width,
+          img.height
+        );
         console.log(`🎨 StaticImageRenderer: Drawing image: ${img.width}x${img.height} at (${x}, ${y}) scaled to ${scaledWidth}x${scaledHeight}, opacity=${opacity}`);
         console.log(`   ctx.drawImage type: ${typeof ctx.drawImage}, is function: ${typeof ctx.drawImage === 'function'}`);
         // Check if drawImage is mocked
@@ -93,8 +92,6 @@ export class StaticImageRenderer implements IRenderer {
           console.warn('⚠️  WARNING: ctx.drawImage appears to be mocked! Images will not be drawn.');
         }
       }
-
-      ctx.drawImage(img, x, y, scaledWidth, scaledHeight);
     };
 
     // Draw Current Image (Base)
@@ -104,8 +101,6 @@ export class StaticImageRenderer implements IRenderer {
     if (showNext && this.nextImage) {
       drawImg(this.nextImage, alpha);
     }
-
-    ctx.globalAlpha = 1;
   }
 }
 
@@ -166,31 +161,8 @@ export class VeoVideoRenderer implements IRenderer {
     ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
     frame: ExtractedFrame
   ): void {
-    // Create a temporary canvas to draw the frame
-    const tempCanvas = document.createElement('canvas');
-    tempCanvas.width = frame.width;
-    tempCanvas.height = frame.height;
-    const tempCtx = tempCanvas.getContext('2d');
-    
-    if (!tempCtx) {
-      return;
-    }
-
-    // Put image data on temp canvas
-    tempCtx.putImageData(frame.imageData, 0, 0);
-
-    // Draw to main canvas, scaling to fit
-    ctx.fillStyle = '#fafaf9';
-    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-
-    const scale = Math.max(CANVAS_WIDTH / frame.width, CANVAS_HEIGHT / frame.height);
-    const scaledWidth = frame.width * scale;
-    const scaledHeight = frame.height * scale;
-
-    const x = (CANVAS_WIDTH / 2) - (scaledWidth / 2);
-    const y = (CANVAS_HEIGHT / 2) - (scaledHeight / 2);
-
-    ctx.drawImage(tempCanvas, x, y, scaledWidth, scaledHeight);
+    // Use shared utility for drawing ImageData to canvas
+    drawImageDataToCanvas(ctx, frame.imageData);
   }
 
   dispose(): void {
@@ -268,50 +240,16 @@ export class VeoTransitionRenderer implements IRenderer {
     img: HTMLImageElement | null,
     opacity: number = 1
   ): void {
-    if (!img || !img.width) return;
-
-    ctx.fillStyle = '#fafaf9';
-    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-
-    ctx.globalAlpha = opacity;
-
-    const scale = Math.max(CANVAS_WIDTH / img.width, CANVAS_HEIGHT / img.height);
-    const scaledWidth = img.width * scale;
-    const scaledHeight = img.height * scale;
-
-    const x = (CANVAS_WIDTH / 2) - (scaledWidth / 2);
-    const y = (CANVAS_HEIGHT / 2) - (scaledHeight / 2);
-
-    ctx.drawImage(img, x, y, scaledWidth, scaledHeight);
-    ctx.globalAlpha = 1;
+    fillCanvasBackground(ctx);
+    drawImageToCanvas(ctx, img, opacity);
   }
 
   private drawFrame(
     ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
     frame: ExtractedFrame
   ): void {
-    const tempCanvas = document.createElement('canvas');
-    tempCanvas.width = frame.width;
-    tempCanvas.height = frame.height;
-    const tempCtx = tempCanvas.getContext('2d');
-    
-    if (!tempCtx) {
-      return;
-    }
-
-    tempCtx.putImageData(frame.imageData, 0, 0);
-
-    ctx.fillStyle = '#fafaf9';
-    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-
-    const scale = Math.max(CANVAS_WIDTH / frame.width, CANVAS_HEIGHT / frame.height);
-    const scaledWidth = frame.width * scale;
-    const scaledHeight = frame.height * scale;
-
-    const x = (CANVAS_WIDTH / 2) - (scaledWidth / 2);
-    const y = (CANVAS_HEIGHT / 2) - (scaledHeight / 2);
-
-    ctx.drawImage(tempCanvas, x, y, scaledWidth, scaledHeight);
+    // Use shared utility for drawing ImageData to canvas
+    drawImageDataToCanvas(ctx, frame.imageData);
   }
 
   dispose(): void {
