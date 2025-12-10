@@ -1,54 +1,41 @@
 'use server';
 
+import { createClient } from '@deepgram/sdk';
 import { AudioTranscriptionResult } from '../shared/types';
 import { WordTiming } from '@/types';
 
 /**
- * Server-only word timing extraction using Google Cloud Speech-to-Text API
+ * Server-only word timing extraction using Deepgram Speech-to-Text API
  * This file should NEVER be imported in client-side code
+ * 
+ * Deepgram provides cost-effective, modern speech-to-text with word-level timestamps
+ * Pricing: $0.0043/min (Nova-3 model) vs Google Cloud's outdated pricing
  */
 
 /**
- * Determines audio encoding from blob type
+ * Converts audio blob to Buffer for Deepgram API
  */
-function getAudioEncoding(audioBlob: Blob): { encoding: string; sampleRateHertz: number } {
-  if (audioBlob.type.includes('webm') || audioBlob.type.includes('opus')) {
-    return { encoding: 'WEBM_OPUS', sampleRateHertz: 48000 };
-  } else if (audioBlob.type.includes('mp4') || audioBlob.type.includes('m4a')) {
-    return { encoding: 'MP3', sampleRateHertz: 44100 };
+async function blobToBuffer(audioBlob: Blob): Promise<Buffer> {
+  const arrayBuffer = await audioBlob.arrayBuffer();
+  return Buffer.from(arrayBuffer);
+}
+
+/**
+ * Converts Deepgram language code format (en-US) to Deepgram's format
+ * Deepgram uses 'en-US' format directly, but we normalize it
+ */
+function normalizeLanguageCode(languageCode: string): string {
+  // Deepgram supports codes like 'en-US', 'en', etc.
+  // Map common variations if needed
+  const normalized = languageCode.toLowerCase();
+  if (normalized === 'en' || normalized === 'en-us') {
+    return 'en-US';
   }
-  return { encoding: 'LINEAR16', sampleRateHertz: 16000 };
+  return languageCode;
 }
 
 /**
- * Converts audio blob to base64 string (server-side only)
- */
-function blobToBase64(audioBlob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      if (typeof reader.result === 'string') {
-        // Remove data URL prefix if present
-        const base64 = reader.result.split(',')[1] || reader.result;
-        resolve(base64);
-      } else if (reader.result instanceof ArrayBuffer) {
-        // Use Buffer in Node.js environment
-        if (typeof Buffer !== 'undefined') {
-          resolve(Buffer.from(reader.result).toString('base64'));
-        } else {
-          reject(new Error('Buffer not available in this environment'));
-        }
-      } else {
-        reject(new Error('Failed to convert blob to base64'));
-      }
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(audioBlob);
-  });
-}
-
-/**
- * Extracts word-level timings and transcript from audio using Google Cloud Speech-to-Text API.
+ * Extracts word-level timings and transcript from audio using Deepgram Speech-to-Text API.
  * This provides accurate word-level timestamps and the actual spoken words.
  * 
  * SERVER-ONLY: This function requires access to process.env and should never be called from client code.
@@ -61,82 +48,80 @@ export async function extractWordTimingsFromAudio(
   audioBlob: Blob,
   languageCode: string = 'en-US'
 ): Promise<AudioTranscriptionResult | null> {
-  // Check if Google Cloud Speech-to-Text API key is available
-  const apiKey = process.env.GOOGLE_CLOUD_SPEECH_API_KEY;
+  // Check if Deepgram API key is available
+  const apiKey = process.env.DEEPGRAM_API_KEY;
   
   if (!apiKey) {
-    console.warn('Google Cloud Speech-to-Text API key not found. Cannot extract transcript.');
+    console.warn('Deepgram API key not found. Cannot extract transcript.');
     return null;
   }
 
   try {
-    // Convert blob to base64
-    const base64Audio = await blobToBase64(audioBlob);
+    // Initialize Deepgram client
+    const deepgram = createClient(apiKey);
     
-    // Determine audio encoding from blob type
-    const { encoding, sampleRateHertz } = getAudioEncoding(audioBlob);
+    // Convert blob to buffer
+    const audioBuffer = await blobToBuffer(audioBlob);
+    
+    // Normalize language code
+    const normalizedLang = normalizeLanguageCode(languageCode);
 
-    // Call Google Cloud Speech-to-Text API
-    const response = await fetch(
-      `https://speech.googleapis.com/v1/speech:recognize?key=${apiKey}`,
+    // Transcribe with Deepgram
+    // Using Nova-3 model for best cost/performance ratio ($0.0043/min)
+    const { result, error } = await deepgram.listen.prerecorded.transcribeFile(
+      audioBuffer,
       {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          config: {
-            encoding,
-            sampleRateHertz,
-            languageCode,
-            enableWordTimeOffsets: true,
-            enableAutomaticPunctuation: true,
-          },
-          audio: {
-            content: base64Audio,
-          },
-        }),
+        model: 'nova-3', // Latest model with best cost/performance ratio ($0.0043/min)
+        language: normalizedLang,
+        punctuate: true,
+        diarize: false,
+        utterances: false, // We want word-level, not utterance-level
+        smart_format: true,
+        // Enable word timestamps (default behavior in Deepgram)
       }
     );
 
-    if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`Speech-to-Text API error: ${error}`);
+    if (error) {
+      console.error('Deepgram transcription error:', error);
+      throw new Error(`Deepgram API error: ${error.message || JSON.stringify(error)}`);
     }
 
-    const data = await response.json();
-    
-    if (!data.results || data.results.length === 0) {
+    if (!result || !result.results) {
       return null;
     }
 
-    // Extract transcript and word timings from the first alternative
+    // Extract transcript and word timings
     const words: WordTiming[] = [];
     let fullTranscript = '';
 
-    for (const result of data.results) {
-      if (result.alternatives && result.alternatives[0]) {
-        const alternative = result.alternatives[0];
-        
-        // Get full transcript
-        if (alternative.transcript) {
-          fullTranscript += alternative.transcript + ' ';
-        }
+    // Deepgram returns results in channels, then alternatives
+    const channel = result.results.channels?.[0];
+    if (!channel || !channel.alternatives || channel.alternatives.length === 0) {
+      return null;
+    }
 
-        // Extract word timings
-        if (alternative.words) {
-          for (const wordInfo of alternative.words) {
-            words.push({
-              word: wordInfo.word,
-              startTime: parseFloat(wordInfo.startTime.seconds || 0) + 
-                        parseFloat(wordInfo.startTime.nanos || 0) / 1e9,
-              endTime: parseFloat(wordInfo.endTime.seconds || 0) + 
-                      parseFloat(wordInfo.endTime.nanos || 0) / 1e9,
-              confidence: wordInfo.confidence || 1.0,
-            });
-          }
-        }
+    const alternative = channel.alternatives[0];
+    
+    // Get full transcript
+    if (alternative.transcript) {
+      fullTranscript = alternative.transcript;
+    }
+
+    // Extract word timings
+    // Deepgram provides words array with start, end, word, and confidence
+    if (alternative.words && alternative.words.length > 0) {
+      for (const wordInfo of alternative.words) {
+        words.push({
+          word: wordInfo.word || '',
+          startTime: wordInfo.start || 0,
+          endTime: wordInfo.end || 0,
+          confidence: wordInfo.confidence || 1.0,
+        });
       }
+    }
+
+    if (words.length === 0) {
+      return null;
     }
 
     return {

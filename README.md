@@ -15,10 +15,13 @@ View your app in AI Studio: https://ai.studio/apps/drive/1fUVhE0sYVgJFHY94qlRHu0
 
 1. Install dependencies:
    `npm install`
-2. Create a `.env.local` file and set the `NEXT_PUBLIC_GEMINI_API_KEY` to your Gemini API key:
+2. Create a `.env.local` file and set your API keys:
    ```
    NEXT_PUBLIC_GEMINI_API_KEY=your_api_key_here
+   DEEPGRAM_API_KEY=your_deepgram_api_key_here
    ```
+   
+   **Optional:** Get a Deepgram API key at [deepgram.com](https://deepgram.com) for speech-to-text transcription with word-level timestamps. Used for karaoke-style word highlighting in video exports.
 3. Run the development server:
    `npm run dev`
 4. Open [http://localhost:3000](http://localhost:3000) in your browser

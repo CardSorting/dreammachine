@@ -30,7 +30,7 @@ export async function extractWordTimingsAction(
         success: false, 
         transcript: null,
         wordTimings: null, 
-        error: 'No word timings extracted. Audio may be empty or unsupported format. Google Cloud Speech-to-Text API key may be missing.' 
+        error: 'No word timings extracted. Audio may be empty or unsupported format. Deepgram API key may be missing.' 
       };
     }
 
@@ -81,7 +81,7 @@ export async function extractAndSplitTranscriptAction(
       return {
         success: false,
         pages: null,
-        error: 'No transcript extracted. Audio may be empty or unsupported format. Google Cloud Speech-to-Text API key may be missing.'
+        error: 'No transcript extracted. Audio may be empty or unsupported format. Deepgram API key may be missing.'
       };
     }
 
