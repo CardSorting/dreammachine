@@ -61,13 +61,14 @@ export function useStoryGenerationState(
   }, []);
 
   const setSuccess = useCallback((story: Story) => {
-    setState({
+    setState((prev) => ({
+      ...prev,
       appState: AppState.VIEWING,
       story,
       loadingStatus: '',
       loadingProgress: 100,
       error: null,
-    });
+    }));
   }, []);
 
   const setError = useCallback((error: string) => {

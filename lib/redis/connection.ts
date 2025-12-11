@@ -176,6 +176,9 @@ class RedisConnectionManager {
       throw new Error('Connection not initialized');
     }
 
+    // Store connection in local variable for TypeScript narrowing
+    const connection = this.connection;
+
     // If already ready, return immediately
     if (this.isConnected()) {
       return;
@@ -199,8 +202,8 @@ class RedisConnectionManager {
 
       const cleanup = () => {
         clearTimeout(timeout);
-        this.connection?.removeListener('ready', onReady);
-        this.connection?.removeListener('error', onError);
+        connection?.removeListener('ready', onReady);
+        connection?.removeListener('error', onError);
       };
 
       // Check again in case it became ready between checks
@@ -210,8 +213,8 @@ class RedisConnectionManager {
         return;
       }
 
-      this.connection.once('ready', onReady);
-      this.connection.once('error', onError);
+      connection.once('ready', onReady);
+      connection.once('error', onError);
     });
   }
 
