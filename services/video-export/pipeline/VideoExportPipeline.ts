@@ -1,9 +1,9 @@
-import { Story } from '../types';
-import { VideoExportOrchestrator } from './video-export/orchestration/VideoExportOrchestrator';
-import { DEFAULT_ENCODING_CONFIG } from './video-export/core/VideoExportConfig';
-import { prepareUploadMetadata, createUploadFormData, UploadMetadata } from './videoUploadPreparation';
-import { uploadStoryVideoAction } from '../app/actions/videos';
-import { addHashtagsToStoryAction } from '../app/actions/hashtags';
+import { Story } from '../../../types';
+import { VideoExportOrchestrator } from '../orchestration/VideoExportOrchestrator';
+import { DEFAULT_ENCODING_CONFIG } from '../core/VideoExportConfig';
+import { prepareUploadMetadata, createUploadFormData, UploadMetadata } from '../upload/videoUploadPreparation';
+import { uploadStoryVideoAction } from '../../../app/actions/videos';
+import { addHashtagsToStoryAction } from '../../../app/actions/hashtags';
 
 export type ProgressCallback = (percent: number) => void;
 

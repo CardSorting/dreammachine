@@ -3,7 +3,7 @@
  * Shared constants for video export functionality
  */
 
-import { CANVAS_WIDTH, CANVAS_HEIGHT } from '../canvasRenderer';
+import { CANVAS_WIDTH, CANVAS_HEIGHT } from '../../video-coordination/shared/rendering/canvasConstants';
 
 export const DEFAULT_FPS = 30;
 export const DEFAULT_VIDEO_BITRATE = 6_000_000; // 6 Mbps

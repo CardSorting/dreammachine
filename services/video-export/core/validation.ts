@@ -3,7 +3,7 @@
  * Validation functions for video export configuration and data
  */
 
-import { VideoEncodingConfig } from '../../services/video-export/core/VideoExportConfig';
+import { VideoEncodingConfig } from './VideoExportConfig';
 
 /**
  * Validate video encoding configuration

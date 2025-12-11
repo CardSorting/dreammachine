@@ -1,13 +1,27 @@
 /**
  * Video Export Service Layer
- * Barrel export for all video export services
- * Re-exports from video-coordination layer for unified access
+ * Unified barrel export for all video export functionality
+ * Centralized entry point for video processing and export
  */
+
+// Pipeline - Main export pipeline
+export * from './pipeline/VideoExportPipeline';
+export type { PipelineState, PipelineResult, PipelineCallbacks, ProgressCallback } from './pipeline/VideoExportPipeline';
+
+// Orchestration
+export * from './orchestration/VideoExportOrchestrator';
+
+// Upload
+export * from './upload/videoUploadPreparation';
+export type { UploadMetadata } from './upload/videoUploadPreparation';
 
 // Core
 export * from './core/VideoExportConfig';
 export * from './core/VideoExportContext';
 export * from './core/interfaces';
+export * from './core/constants';
+export * from './core/timing';
+export * from './core/validation';
 
 // Audio Services - Re-export from video-coordination
 export { AudioPreparationService } from '../video-coordination/shared/audio/AudioPreparationService';
@@ -28,6 +42,3 @@ export type { IMuxerService } from '../video-coordination/shared/muxing/MuxerSer
 export { ResourceManager } from '../video-coordination/shared/resources/ResourceManager';
 export type { IResourceManager } from '../video-coordination/shared/resources/ResourceManager';
 export * from './resources/ResourcePool';
-
-// Orchestration
-export * from './orchestration/VideoExportOrchestrator';

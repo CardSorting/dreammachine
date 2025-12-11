@@ -1,4 +1,4 @@
-import { generateVideoThumbnail, getVideoDuration } from './video-coordination/shared/video/videoUtils';
+import { generateVideoThumbnail, getVideoDuration } from '../../video-coordination/shared/video/videoUtils';
 
 export interface UploadMetadata {
   thumbnail: Blob;

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Story } from '../types';
-import { VideoExportPipeline, PipelineState } from '../services/videoExportPipeline';
+import { VideoExportPipeline, PipelineState } from '../services/video-export';
 import { useAuth } from './useAuth';
 
 export type ExportState = PipelineState;
