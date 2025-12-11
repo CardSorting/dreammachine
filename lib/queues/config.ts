@@ -109,26 +109,6 @@ export const defaultStoryWorkerConfig: Partial<WorkerOptions> = {
  */
 export const defaultImageGenerationJobOptions: JobsOptions = {
   // Native BullMQ retry configuration
-  attempts: 2, // Fewer attempts since video processing is expensive
-  backoff: {
-    type: 'exponential',
-    delay: 5000, // Longer delay between retries
-  },
-  
-  // Remove completed jobs after 24 hours (native BullMQ cleanup)
-  removeOnComplete: CleanupPolicies.default(),
-  
-  // Remove failed jobs after 7 days (native BullMQ cleanup)
-  removeOnFail: {
-    age: 7 * 24 * 60 * 60, // 7 days in seconds
-};
-
-/**
- * Default job options for image generation queue
- * Image generation is fast (~1s per image) but needs rate limiting
- */
-export const defaultImageGenerationJobOptions: JobsOptions = {
-  // Native BullMQ retry configuration
   attempts: 3,
   backoff: {
     type: 'exponential',
