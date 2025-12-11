@@ -6,6 +6,7 @@ import * as storyService from '@/lib/supabase/server/services/storyService';
 import type { Story } from '@/types';
 import { revalidatePath } from 'next/cache';
 import { uploadImage } from '@/services/storage/storyStorage';
+import { needsImageUpload } from '@/utils/imageUtils';
 
 export async function saveStoryAction(story: Story): Promise<{ id: string | null; error: string | null }> {
   try {
@@ -47,11 +48,12 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
     }
 
     // Upload images if present (base64 images that aren't already URLs)
+    // Use consolidated utility to determine if upload is needed
     for (const page of story.pages) {
-      if (page.imageData && !page.imageData.startsWith('http')) {
+      if (needsImageUpload(page.imageData)) {
         try {
           const pageId = `page-${page.pageNumber || story.pages.indexOf(page) + 1}`;
-          const imageUrl = await uploadImage(page.imageData, storyId, pageId, userId);
+          const imageUrl = await uploadImage(page.imageData!, storyId, pageId, userId);
           // Update page with image URL using service layer
           const pageNumber = page.pageNumber || story.pages.indexOf(page) + 1;
           await storyService.updateStoryPageImage(storyId, pageNumber, imageUrl);
@@ -154,12 +156,13 @@ export async function duplicateStoryAction(storyId: string): Promise<{ id: strin
     });
 
     // Copy images if present (base64 images that aren't already URLs)
+    // Use consolidated utility to determine if upload is needed
     for (const page of originalStory.pages) {
-      if (page.imageData && !page.imageData.startsWith('http')) {
+      if (needsImageUpload(page.imageData)) {
         try {
           const pageNumber = page.pageNumber || originalStory.pages.indexOf(page) + 1;
           const pageId = `page-${pageNumber}`;
-          const imageUrl = await uploadImage(page.imageData, newStoryId, pageId, userId);
+          const imageUrl = await uploadImage(page.imageData!, newStoryId, pageId, userId);
           await storyService.updateStoryPageImage(newStoryId, pageNumber, imageUrl);
         } catch (error) {
           console.error('Error uploading image:', error);

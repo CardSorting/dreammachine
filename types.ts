@@ -11,8 +11,8 @@ export interface StoryPage {
   slideTitle?: string;
   narration: string;
   imagePrompt: string;
-  imageData?: string; // base64 (1:1 square for UI display)
-  imageDataPortrait?: string; // base64 (9:16 portrait for video export)
+  imageData?: string; // URL (from storage) or base64 (1:1 square for UI display)
+  imageDataPortrait?: string; // URL (from storage) or base64 (9:16 portrait for video export)
   isLoadingImage?: boolean;
   startTime?: number; // timestamp in seconds for audio sync
   wordTimings?: WordTiming[]; // word-level timing data for karaoke-style rendering

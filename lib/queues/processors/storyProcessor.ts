@@ -8,6 +8,7 @@ import type {
 import type { Story } from '@/types';
 import { createClient } from '@/lib/supabase/server';
 import { uploadImage } from '@/services/storage/storyStorage';
+import { needsImageUpload } from '@/utils/imageUtils';
 
 // --- CONSTANTS & CONFIGURATION ---
 
@@ -311,11 +312,12 @@ export async function processStoryGenerationJob(
       }
 
       // Upload images if present (base64 images that aren't already URLs)
+      // Use consolidated utility to determine if upload is needed
       for (const page of generatedStory.pages) {
-        if (page.imageData && !page.imageData.startsWith('http')) {
+        if (needsImageUpload(page.imageData)) {
           try {
             const pageId = `page-${page.pageNumber || generatedStory.pages.indexOf(page) + 1}`;
-            const imageUrl = await uploadImage(page.imageData, storyId, pageId, userId);
+            const imageUrl = await uploadImage(page.imageData!, storyId, pageId, userId);
             // Update page with image URL
             await supabase
               .from('story_pages')
