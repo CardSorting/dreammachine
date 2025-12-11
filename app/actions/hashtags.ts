@@ -182,28 +182,12 @@ export async function getStoriesByHashtagAction(
   try {
     const feedStories = await hashtagQueries.getStoriesByHashtag(hashtagName, { limit, offset });
     
-    // Convert to Story format
-    const stories = await Promise.all(
-      feedStories.map(async (feedStory) => {
-        // Get pages for each story
-        const supabase = await createClient();
-        const { data: pages } = await supabase
-          .from('story_pages')
-          .select('*')
-          .eq('story_id', feedStory.id)
-          .order('page_number', { ascending: true });
-
+    // Convert to Story format (videos don't have pages)
+    const stories = feedStories.map((feedStory) => {
         return {
           id: feedStory.id,
           title: feedStory.title,
-          pages: (pages || []).map((page: any) => ({
-            pageNumber: page.page_number,
-            slideTitle: page.slide_title,
-            narration: page.narration,
-            imagePrompt: page.image_prompt,
-            imageData: page.image_data,
-            startTime: page.start_time,
-          })),
+          pages: [], // Videos don't have pages
           styleId: feedStory.style_id,
           audioId: feedStory.audio_id,
           isPublic: feedStory.is_public,
@@ -225,8 +209,7 @@ export async function getStoriesByHashtagAction(
             avatarUrl: feedStory.creator_avatar,
           },
         };
-      })
-    );
+    });
 
     return { stories, error: null };
   } catch (error: unknown) {

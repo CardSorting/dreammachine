@@ -100,12 +100,22 @@ export class StoryRepository implements IStoryRepository {
       start_time: page.startTime ?? null,
     }));
 
-    const { error: pagesError } = await supabase
-      .from('story_pages')
-      .insert(pagesData);
+    // story_pages table was removed - videos don't have pages
+    // Skip page creation for videos
+    if (pagesData.length > 0) {
+      try {
+        const { error: pagesError } = await supabase
+          .from('story_pages')
+          .insert(pagesData);
 
-    if (pagesError) {
-      throw new Error(`Failed to save story pages: ${pagesError.message}`);
+        if (pagesError) {
+          // Ignore error if table doesn't exist (expected for videos)
+          console.warn('Could not save story pages (expected for videos):', pagesError.message);
+        }
+      } catch (error) {
+        // Ignore error if table doesn't exist (expected for videos)
+        console.warn('Could not save story pages (expected for videos):', error);
+      }
     }
   }
 
@@ -117,17 +127,9 @@ export class StoryRepository implements IStoryRepository {
     pageNumber: number,
     imageUrl: string
   ): Promise<void> {
-    const supabase = await createClient();
-
-    const { error } = await supabase
-      .from('story_pages')
-      .update({ image_data: imageUrl })
-      .eq('story_id', storyId)
-      .eq('page_number', pageNumber);
-
-    if (error) {
-      throw new Error(`Failed to update page image: ${error.message}`);
-    }
+    // story_pages table was removed - videos don't have pages
+    // No-op for videos
+    console.warn('updatePageImage called but story_pages table was removed (expected for videos)');
   }
 }
 

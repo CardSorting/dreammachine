@@ -10,7 +10,8 @@ interface ShareButtonsProps {
 
 export const ShareButtons: React.FC<ShareButtonsProps> = ({ storyId, storyTitle, className = '' }) => {
   const [copied, setCopied] = useState(false);
-  const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/stories/${storyId}` : '';
+  // Use feed URL since story routes are removed
+  const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/feed` : '';
 
   const handleCopyLink = async () => {
     try {
@@ -27,7 +28,7 @@ export const ShareButtons: React.FC<ShareButtonsProps> = ({ storyId, storyTitle,
       try {
         await navigator.share({
           title: storyTitle,
-          text: `Check out this story: ${storyTitle}`,
+          text: `Check out this video: ${storyTitle}`,
           url: shareUrl,
         });
       } catch (err) {
@@ -37,7 +38,7 @@ export const ShareButtons: React.FC<ShareButtonsProps> = ({ storyId, storyTitle,
     }
   };
 
-  const shareText = encodeURIComponent(`Check out this story: ${storyTitle}`);
+  const shareText = encodeURIComponent(`Check out this video: ${storyTitle}`);
   const encodedUrl = encodeURIComponent(shareUrl);
 
   const twitterUrl = `https://twitter.com/intent/tweet?text=${shareText}&url=${encodedUrl}`;

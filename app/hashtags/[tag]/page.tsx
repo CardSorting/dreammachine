@@ -73,7 +73,7 @@ export default function HashtagPage() {
               ...story,
               isLiked: likeResult.isLiked,
               isBookmarked: bookmarkResult.isBookmarked,
-              pages: story.pages || [],
+              pages: [], // Videos don't have pages
             };
           })
         );

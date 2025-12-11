@@ -29,7 +29,6 @@ const PROTECTED_PROFILE_ROUTES = [
  * These are checked after exact route matches
  */
 const PUBLIC_ROUTE_PATTERNS = [
-  /^\/stories\/[^/]+$/, // Story view pages (e.g., /stories/123)
   /^\/profile\/[^/]+$/, // Profile pages (e.g., /profile/user123) - excludes /profile/settings
   /^\/hashtags\/[^/]+$/, // Hashtag pages (e.g., /hashtags/art)
 ] as const;
@@ -75,7 +74,7 @@ export function isPublicRoute(pathname: string): boolean {
     return true;
   }
   
-  // Check route patterns (for dynamic routes like /stories/[id])
+  // Check route patterns (for dynamic routes)
   return PUBLIC_ROUTE_PATTERNS.some(pattern => pattern.test(pathname));
 }
 

@@ -9,7 +9,7 @@ import { createClient } from '../../server';
 import { DatabaseError, handleDatabaseError } from '../../errors';
 import type { Database } from '../../types';
 
-type StoryPageRow = Database['public']['Tables']['story_pages']['Row'];
+// StoryPageRow type removed - videos don't have pages
 type StoryRow = Database['public']['Tables']['stories']['Row'];
 type ProfileRow = Database['public']['Tables']['profiles']['Row'];
 
@@ -87,34 +87,24 @@ export async function getDiscoverSlides(
 
   const storyIds = stories.map((s: any) => s.id);
 
-  // Get all pages for these stories
-  const { data: pages, error: pagesError } = await supabase
-    .from('story_pages')
-    .select('*')
-    .in('story_id', storyIds)
-    .not('image_data', 'is', null) // Only slides with images
-    .order('page_number', { ascending: true });
-
-  if (pagesError) {
-    throw handleDatabaseError(pagesError);
-  }
-
-  if (!pages || pages.length === 0) {
+  // Videos don't have pages - use video thumbnails instead
+  // Filter to only stories with videos
+  const videosWithThumbnails = stories.filter((s: any) => s.has_video && s.video_thumbnail_url);
+  
+  if (videosWithThumbnails.length === 0) {
     return [];
   }
 
   // Get engagement stats for stories
+  // Note: story_likes and story_comments tables were removed
+  // Use counts from stories table instead
   const storyEngagementPromises = storyIds.map(async (storyId: string) => {
-    const [likesResult, commentsResult] = await Promise.all([
-      supabase
-        .from('story_likes')
-        .select('id', { count: 'exact', head: true })
-        .eq('story_id', storyId),
-      supabase
-        .from('story_comments')
-        .select('id', { count: 'exact', head: true })
-        .eq('story_id', storyId),
-    ]);
+    // Get story with engagement counts from stories table
+    const { data: storyData } = await supabase
+      .from('stories')
+      .select('like_count, comment_count')
+      .eq('id', storyId)
+      .single();
 
     // Get trending score if available
     let trendingScore = 0;
@@ -131,8 +121,8 @@ export async function getDiscoverSlides(
 
     return {
       storyId,
-      likeCount: likesResult.count || 0,
-      commentCount: commentsResult.count || 0,
+      likeCount: storyData?.like_count || 0,
+      commentCount: storyData?.comment_count || 0,
       trendingScore,
     };
   });
@@ -159,26 +149,26 @@ export async function getDiscoverSlides(
     ])
   );
 
-  // Flatten pages into slides with story metadata
-  const slides = (pages as StoryPageRow[]).map((page): DiscoverSlideRow | null => {
-    const story = storiesMap.get(page.story_id);
-    if (!story) return null;
+  // Create slides from videos (using video thumbnails)
+  const slides = videosWithThumbnails.map((story: any): DiscoverSlideRow | null => {
+    const storyData = storiesMap.get(story.id);
+    if (!storyData) return null;
 
     return {
-      story_id: page.story_id,
-      page_number: page.page_number,
-      image_data: page.image_data,
-      slide_title: page.slide_title,
-      narration: page.narration,
+      story_id: story.id,
+      page_number: 0, // Videos don't have pages, use 0 as placeholder
+      image_data: story.video_thumbnail_url, // Use video thumbnail
+      slide_title: story.video_description || null,
+      narration: story.video_description || story.title, // Use video description or title
       story_title: story.title,
-      creator_name: story.creator_name,
-      creator_avatar: story.creator_avatar,
-      creator_username: story.creator_username,
-      creator_id: story.creator_id,
-      like_count: story.like_count || 0,
-      view_count: story.view_count || 0,
-      comment_count: story.comment_count || 0,
-      trending_score: story.trending_score,
+      creator_name: storyData.creator_name,
+      creator_avatar: storyData.creator_avatar,
+      creator_username: storyData.creator_username,
+      creator_id: storyData.creator_id,
+      like_count: storyData.like_count || 0,
+      view_count: story.video_views || story.view_count || 0,
+      comment_count: storyData.comment_count || 0,
+      trending_score: storyData.trending_score,
     };
   }).filter((slide): slide is DiscoverSlideRow => slide !== null);
 

@@ -51,7 +51,6 @@ export async function uploadStoryVideoAction(
 
     revalidatePath('/dashboard');
     revalidatePath('/feed');
-    revalidatePath(`/stories/${storyId}`);
 
     return { success: true, error: null };
   } catch (error: unknown) {

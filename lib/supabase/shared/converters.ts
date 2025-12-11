@@ -7,9 +7,19 @@
 
 import type { Database } from '../types';
 import type { Story, StoryPage, UserProfile } from '@/types';
+import type { StoryPageInsert } from './types';
 
 type StoryRow = Database['public']['Tables']['stories']['Row'];
-type StoryPageRow = Database['public']['Tables']['story_pages']['Row'];
+// StoryPageRow type removed - story_pages table was dropped (videos don't have pages)
+// Using a minimal type for compatibility
+type StoryPageRow = {
+  page_number: number;
+  slide_title: string | null;
+  narration: string;
+  image_prompt: string;
+  image_data: string | null;
+  start_time: number | null;
+};
 type ProfileRow = Database['public']['Tables']['profiles']['Row'];
 
 /**
@@ -76,7 +86,7 @@ export function convertStoryRowToStory(
 export function convertStoryPageToInsert(
   page: Omit<StoryPage, 'pageNumber'> | StoryPage,
   pageNumber?: number
-): Omit<Database['public']['Tables']['story_pages']['Insert'], 'story_id' | 'created_at'> {
+): Omit<StoryPageInsert, 'story_id' | 'created_at'> {
   const num = 'pageNumber' in page ? page.pageNumber : (pageNumber ?? 1);
   
   return {

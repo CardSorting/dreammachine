@@ -24,32 +24,20 @@ export const StoryCard: React.FC<StoryCardProps> = ({
   isActive = false,
 }) => {
   const { user } = useAuth();
-  const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
-  const [touchStart, setTouchStart] = useState<number | null>(null);
-  const [touchEnd, setTouchEnd] = useState<number | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
-  const currentPage = story.pages[currentPageIndex];
-  const totalPages = story.pages.length;
+  // Videos don't have pages - show video instead
+  const hasVideo = story.hasVideo && story.videoUrl;
+  const videoThumbnail = story.videoThumbnailUrl;
 
-  // Auto-advance pages when active
-  useEffect(() => {
-    if (!isActive || !currentPage) return;
+  // For videos, just show the video - no page navigation needed
+  // If no video, show placeholder
 
-    const timer = setTimeout(() => {
-      if (currentPageIndex < totalPages - 1) {
-        setCurrentPageIndex(currentPageIndex + 1);
-      } else if (onNext) {
-        onNext();
-      }
-    }, 5000); // 5 seconds per page
-
-    return () => clearTimeout(timer);
-  }, [currentPageIndex, isActive, totalPages, onNext, currentPage]);
-
-  // Handle swipe gestures
+  // Handle swipe gestures for navigation between videos
   const minSwipeDistance = 50;
+  const [touchStart, setTouchStart] = useState<number | null>(null);
+  const [touchEnd, setTouchEnd] = useState<number | null>(null);
 
   const onTouchStart = (e: React.TouchEvent) => {
     setTouchEnd(null);
@@ -67,48 +55,31 @@ export const StoryCard: React.FC<StoryCardProps> = ({
     const isUpSwipe = distance > minSwipeDistance;
     const isDownSwipe = distance < -minSwipeDistance;
 
-    if (isUpSwipe) {
-      // Swipe up: next page or next story
-      if (currentPageIndex < totalPages - 1) {
-        setCurrentPageIndex(currentPageIndex + 1);
-      } else if (onNext) {
-        onNext();
-      }
-    } else if (isDownSwipe) {
-      // Swipe down: previous page or previous story
-      if (currentPageIndex > 0) {
-        setCurrentPageIndex(currentPageIndex - 1);
-      } else if (onPrev) {
-        onPrev();
-      }
+    if (isUpSwipe && onNext) {
+      onNext();
+    } else if (isDownSwipe && onPrev) {
+      onPrev();
     }
   };
 
-  const handlePageClick = (e: React.MouseEvent) => {
+  const handleClick = (e: React.MouseEvent) => {
     const rect = cardRef.current?.getBoundingClientRect();
     if (!rect) return;
 
     const clickY = e.clientY - rect.top;
     const middleY = rect.height / 2;
 
-    if (clickY < middleY) {
-      // Clicked top half: previous page
-      if (currentPageIndex > 0) {
-        setCurrentPageIndex(currentPageIndex - 1);
-      } else if (onPrev) {
-        onPrev();
-      }
-    } else {
-      // Clicked bottom half: next page
-      if (currentPageIndex < totalPages - 1) {
-        setCurrentPageIndex(currentPageIndex + 1);
-      } else if (onNext) {
-        onNext();
-      }
+    if (clickY < middleY && onPrev) {
+      onPrev();
+    } else if (clickY >= middleY && onNext) {
+      onNext();
     }
   };
 
-  if (!currentPage) return null;
+  if (!hasVideo && !videoThumbnail) {
+    // No video content to show
+    return null;
+  }
 
   return (
     <>
@@ -118,38 +89,35 @@ export const StoryCard: React.FC<StoryCardProps> = ({
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
-        onClick={handlePageClick}
+        onClick={handleClick}
       >
-        {/* Story Image */}
-        {currentPage.imageData && (
+        {/* Video or Thumbnail */}
+        {hasVideo && story.videoUrl ? (
+          <video
+            src={story.videoUrl}
+            className="w-full h-full object-cover"
+            controls
+            autoPlay={isActive}
+            loop
+            muted
+          />
+        ) : videoThumbnail ? (
           <img
-            src={currentPage.imageData}
-            alt={currentPage.slideTitle || `Page ${currentPageIndex + 1}`}
+            src={videoThumbnail}
+            alt={story.title}
             className="w-full h-full object-cover"
           />
-        )}
+        ) : null}
 
         {/* Gradient Overlay */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
 
         {/* Story Content */}
         <div className="absolute bottom-0 left-0 right-0 p-6 pb-20 text-white z-10">
-          {currentPage.slideTitle && (
-            <h3 className="text-2xl font-bold mb-3">{currentPage.slideTitle}</h3>
+          <h3 className="text-2xl font-bold mb-3">{story.title}</h3>
+          {story.videoDescription && (
+            <p className="text-lg leading-relaxed mb-4">{story.videoDescription}</p>
           )}
-          <p className="text-lg leading-relaxed mb-4">{currentPage.narration}</p>
-          
-          {/* Page Indicator */}
-          <div className="flex gap-1 mb-4">
-            {story.pages.map((_, index) => (
-              <div
-                key={index}
-                className={`h-1 flex-1 rounded-full transition-all ${
-                  index === currentPageIndex ? 'bg-white' : 'bg-white/30'
-                }`}
-              />
-            ))}
-          </div>
         </div>
 
         {/* Creator Info - Top Left */}
@@ -185,9 +153,11 @@ export const StoryCard: React.FC<StoryCardProps> = ({
         {/* Story Title - Top Right */}
         <div className="absolute top-6 right-6 z-20 text-right">
           <h2 className="text-xl font-bold text-white mb-1">{story.title}</h2>
-          <div className="text-sm text-white/80">
-            {currentPageIndex + 1} / {totalPages}
-          </div>
+          {story.videoDuration && (
+            <div className="text-sm text-white/80">
+              {Math.floor(story.videoDuration / 60)}:{(story.videoDuration % 60).toFixed(0).padStart(2, '0')}
+            </div>
+          )}
         </div>
 
         {/* Social Actions - Right Side */}

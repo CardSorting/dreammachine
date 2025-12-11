@@ -38,25 +38,28 @@ export async function getUserStories(): Promise<Story[]> {
     return [];
   }
 
-  // Fetch pages for each story
-  const storiesWithPages = await Promise.all(
-    stories.map(async (story) => {
-      const { data: pages, error: pagesError } = await supabase
-        .from('story_pages')
-        .select('*')
-        .eq('story_id', story.id)
-        .order('page_number', { ascending: true });
-
-      if (pagesError) {
-        console.error('Error fetching pages:', pagesError);
-        return null;
-      }
-
-      return convertStoryRowToStory(story, pages || []);
-    })
-  );
-
-  return storiesWithPages.filter((story): story is Story => story !== null);
+  // Videos don't have pages - return stories with empty pages array
+  return stories.map((story) => {
+    return {
+      id: story.id,
+      title: story.title,
+      pages: [], // Videos don't have pages
+      styleId: story.style_id,
+      audioId: story.audio_id,
+      isPublic: story.is_public,
+      viewCount: story.view_count,
+      likeCount: story.like_count,
+      commentCount: story.comment_count,
+      bookmarkCount: story.bookmark_count,
+      videoUrl: story.video_url,
+      videoThumbnailUrl: story.video_thumbnail_url,
+      videoDescription: story.video_description,
+      hasVideo: story.has_video,
+      videoDuration: story.video_duration,
+      videoViews: story.video_views,
+      userId: story.user_id,
+    } as Story;
+  });
 }
 
 /**
@@ -88,17 +91,26 @@ export async function getStoryById(storyId: string): Promise<Story | null> {
     return null;
   }
 
-  const { data: pages, error: pagesError } = await supabase
-    .from('story_pages')
-    .select('*')
-    .eq('story_id', storyId)
-    .order('page_number', { ascending: true });
-
-  if (pagesError) {
-    throw new Error(`Failed to fetch story pages: ${pagesError.message}`);
-  }
-
-  return convertStoryRowToStory(story, pages || []);
+  // Videos don't have pages - return story with empty pages array
+  return {
+    id: story.id,
+    title: story.title,
+    pages: [], // Videos don't have pages
+    styleId: story.style_id,
+    audioId: story.audio_id,
+    isPublic: story.is_public,
+    viewCount: story.view_count,
+    likeCount: story.like_count,
+    commentCount: story.comment_count,
+    bookmarkCount: story.bookmark_count,
+    videoUrl: story.video_url,
+    videoThumbnailUrl: story.video_thumbnail_url,
+    videoDescription: story.video_description,
+    hasVideo: story.has_video,
+    videoDuration: story.video_duration,
+    videoViews: story.video_views,
+    userId: story.user_id,
+  } as Story;
 }
 
 

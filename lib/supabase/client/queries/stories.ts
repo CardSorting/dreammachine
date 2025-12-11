@@ -106,20 +106,10 @@ export async function getStoryById(storyId: string): Promise<StoryWithPagesResul
     return null;
   }
 
-  // Get pages
-  const { data: pages, error: pagesError } = await supabase
-    .from('story_pages')
-    .select('*')
-    .eq('story_id', storyId)
-    .order('page_number', { ascending: true });
-
-  if (pagesError) {
-    throw handleDatabaseError(pagesError);
-  }
-
+  // Videos don't have pages - story_pages table was removed
   return {
     story,
-    pages: pages || [],
+    pages: [],
   };
 }
 

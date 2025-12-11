@@ -19,7 +19,6 @@ export async function toggleStoryLikeAction(
 ): Promise<{ isLiked: boolean; error: string | null }> {
   try {
     const isLiked = await socialService.toggleStoryLike(storyId);
-    revalidatePath(`/stories/${storyId}`);
     revalidatePath('/feed');
     revalidatePath('/discover');
     return { isLiked, error: null };
@@ -84,7 +83,7 @@ export async function addCommentAction(
         username: rawComment.user.username || undefined,
       } : undefined,
     };
-    revalidatePath(`/stories/${storyId}`);
+    revalidatePath('/feed');
     return { comment, error: null };
   } catch (error: unknown) {
     return { comment: null, error: getErrorMessage(error) };
@@ -224,7 +223,7 @@ export async function toggleBookmarkAction(
 ): Promise<{ isBookmarked: boolean; error: string | null }> {
   try {
     const isBookmarked = await socialService.toggleStoryBookmark(storyId);
-    revalidatePath(`/stories/${storyId}`);
+    revalidatePath('/feed');
     revalidatePath('/bookmarks');
     revalidatePath('/feed');
     return { isBookmarked, error: null };

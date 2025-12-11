@@ -151,7 +151,14 @@ export class StoryGenerationOrchestrator {
         startTime: page.startTime ?? null,
       }));
 
-      await this.dependencies.repository.createStoryPages(pagesData);
+      // story_pages table was removed - videos don't have pages
+      // Skip page creation for videos
+      try {
+        await this.dependencies.repository.createStoryPages(pagesData);
+      } catch (error) {
+        // Ignore error if table doesn't exist (expected for videos)
+        console.warn('Could not create story pages (expected for videos):', error);
+      }
 
       story.id = storyId;
       return storyId;

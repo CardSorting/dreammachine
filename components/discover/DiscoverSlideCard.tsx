@@ -9,11 +9,12 @@ interface DiscoverSlideCardProps {
 }
 
 export const DiscoverSlideCard: React.FC<DiscoverSlideCardProps> = ({ slide }) => {
-  const storyUrl = `/stories/${slide.storyId}?page=${slide.pageIndex}`;
+  // Link to feed since story routes are removed
+  const feedUrl = `/feed`;
 
   return (
     <Link
-      href={storyUrl}
+      href={feedUrl}
       className="group block bg-white rounded-lg overflow-hidden border border-stone-200 hover:shadow-lg transition-all duration-200"
     >
       {/* Slide Image */}

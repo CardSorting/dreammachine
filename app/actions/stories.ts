@@ -21,7 +21,7 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
           title: story.title,
           styleId: story.styleId,
           audioId: story.audioId,
-          pages: story.pages,
+          pages: story.pages || [], // Videos don't have pages
         });
         storyId = story.id;
       } catch (error) {
@@ -34,7 +34,7 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
           title: story.title,
           styleId: story.styleId,
           audioId: story.audioId,
-          pages: story.pages.map((page) => ({
+          pages: (story.pages || []).map((page) => ({
             slideTitle: page.slideTitle,
             narration: page.narration,
             imagePrompt: page.imagePrompt,
@@ -49,17 +49,20 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
 
     // Upload images if present (base64 images that aren't already URLs)
     // Use consolidated utility to determine if upload is needed
-    for (const page of story.pages) {
-      if (needsImageUpload(page.imageData)) {
-        try {
-          const pageId = `page-${page.pageNumber || story.pages.indexOf(page) + 1}`;
-          const imageUrl = await uploadImage(page.imageData!, storyId, pageId, userId);
-          // Update page with image URL using service layer
-          const pageNumber = page.pageNumber || story.pages.indexOf(page) + 1;
-          await storyService.updateStoryPageImage(storyId, pageNumber, imageUrl);
-        } catch (error) {
-          console.error('Error uploading image:', error);
-          // Continue without image - non-critical
+    // Note: Videos don't have pages, so skip image upload for videos
+    if (story.pages && story.pages.length > 0) {
+      for (const page of story.pages) {
+        if (needsImageUpload(page.imageData)) {
+          try {
+            const pageId = `page-${page.pageNumber || story.pages.indexOf(page) + 1}`;
+            const imageUrl = await uploadImage(page.imageData!, storyId, pageId, userId);
+            // Update page with image URL using service layer
+            const pageNumber = page.pageNumber || story.pages.indexOf(page) + 1;
+            await storyService.updateStoryPageImage(storyId, pageNumber, imageUrl);
+          } catch (error) {
+            console.error('Error uploading image:', error);
+            // Continue without image - non-critical
+          }
         }
       }
     }
@@ -114,7 +117,6 @@ export async function toggleStoryVisibilityAction(storyId: string, isPublic: boo
     await storyService.toggleStoryVisibility(storyId, isPublic);
     revalidatePath('/dashboard');
     revalidatePath('/discover');
-    revalidatePath(`/stories/${storyId}`);
     return { error: null };
   } catch (error: unknown) {
     return { error: getErrorMessage(error) };
@@ -141,12 +143,13 @@ export async function duplicateStoryAction(storyId: string): Promise<{ id: strin
     }
 
     // Create a new story with "Copy" appended to the title
+    // Note: Videos don't have pages, so duplicate is simplified
     const newTitle = `${originalStory.title} (Copy)`;
     const newStoryId = await storyService.createStory({
       title: newTitle,
       styleId: originalStory.styleId,
       audioId: originalStory.audioId,
-      pages: originalStory.pages.map((page) => ({
+      pages: (originalStory.pages || []).map((page) => ({
         slideTitle: page.slideTitle,
         narration: page.narration,
         imagePrompt: page.imagePrompt,
@@ -156,17 +159,19 @@ export async function duplicateStoryAction(storyId: string): Promise<{ id: strin
     });
 
     // Copy images if present (base64 images that aren't already URLs)
-    // Use consolidated utility to determine if upload is needed
-    for (const page of originalStory.pages) {
-      if (needsImageUpload(page.imageData)) {
-        try {
-          const pageNumber = page.pageNumber || originalStory.pages.indexOf(page) + 1;
-          const pageId = `page-${pageNumber}`;
-          const imageUrl = await uploadImage(page.imageData!, newStoryId, pageId, userId);
-          await storyService.updateStoryPageImage(newStoryId, pageNumber, imageUrl);
-        } catch (error) {
-          console.error('Error uploading image:', error);
-          // Continue without image - non-critical
+    // Note: Videos don't have pages, so skip image copy for videos
+    if (originalStory.pages && originalStory.pages.length > 0) {
+      for (const page of originalStory.pages) {
+        if (needsImageUpload(page.imageData)) {
+          try {
+            const pageNumber = page.pageNumber || originalStory.pages.indexOf(page) + 1;
+            const pageId = `page-${pageNumber}`;
+            const imageUrl = await uploadImage(page.imageData!, newStoryId, pageId, userId);
+            await storyService.updateStoryPageImage(newStoryId, pageNumber, imageUrl);
+          } catch (error) {
+            console.error('Error uploading image:', error);
+            // Continue without image - non-critical
+          }
         }
       }
     }

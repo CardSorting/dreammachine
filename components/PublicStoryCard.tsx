@@ -10,25 +10,34 @@ interface PublicStoryCardProps {
 }
 
 export const PublicStoryCard: React.FC<PublicStoryCardProps> = ({ story }) => {
-  const firstPageImage = story.pages[0]?.imageData;
-  const pageCount = story.pages.length;
+  const videoThumbnail = story.videoThumbnailUrl;
+  const hasVideo = story.hasVideo || false;
 
-  return (
-    <Link
-      href={`/stories/${story.id}`}
-      className="block bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden hover:shadow-lg transition-all duration-200 group"
-    >
-      {/* Image Preview */}
-      {firstPageImage && (
+  const cardContent = (
+    <>
+      {/* Video Thumbnail or Placeholder */}
+      {videoThumbnail ? (
         <div className="relative w-full h-48 bg-stone-100 overflow-hidden">
           <img
-            src={firstPageImage}
+            src={videoThumbnail}
             alt={story.title}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
           />
-          <div className="absolute top-2 right-2 bg-black/50 text-white text-xs px-2 py-1 rounded">
-            {pageCount} {pageCount === 1 ? 'page' : 'pages'}
-          </div>
+          {hasVideo && (
+            <div className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/30 transition-colors">
+              <div className="w-16 h-16 bg-white/90 rounded-full flex items-center justify-center">
+                <svg className="w-8 h-8 text-stone-800 ml-1" fill="currentColor" viewBox="0 0 20 20">
+                  <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
+                </svg>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="relative w-full h-48 bg-stone-100 overflow-hidden flex items-center justify-center">
+          <svg className="w-16 h-16 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
         </div>
       )}
 
@@ -89,7 +98,29 @@ export const PublicStoryCard: React.FC<PublicStoryCardProps> = ({ story }) => {
           )}
         </div>
       </div>
+    </>
+  );
+
+  // Link to video if available, otherwise to feed
+  if (hasVideo && story.videoUrl) {
+    return (
+      <a
+        href={story.videoUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="block bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden hover:shadow-lg transition-all duration-200 group"
+      >
+        {cardContent}
+      </a>
+    );
+  }
+
+  return (
+    <Link
+      href="/feed"
+      className="block bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden hover:shadow-lg transition-all duration-200 group"
+    >
+      {cardContent}
     </Link>
   );
 };
-

@@ -48,7 +48,7 @@ export default function BookmarksPage() {
             ...story,
             id: story.id,
             title: story.title,
-            pages: story.pages || [],
+            pages: [], // Videos don't have pages
             isPublic: story.is_public,
             viewCount: story.view_count,
             likeCount: story.like_count,

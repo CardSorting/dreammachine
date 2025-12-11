@@ -107,20 +107,11 @@ export async function getStoryById(storyId: string, allowPublic: boolean = false
     return null;
   }
 
-  // Get pages - pages are accessible if story is accessible
-  const { data: pages, error: pagesError } = await supabase
-    .from('story_pages')
-    .select('*')
-    .eq('story_id', storyId)
-    .order('page_number', { ascending: true });
-
-  if (pagesError) {
-    throw handleDatabaseError(pagesError);
-  }
-
+  // Videos don't have pages - story_pages table was removed
+  // Return empty pages array
   return {
     story,
-    pages: pages || [],
+    pages: [],
   };
 }
 
@@ -251,31 +242,10 @@ export async function createStoryPages(
   storyId: string,
   pages: Omit<StoryPageInsert, 'story_id' | 'created_at'>[]
 ): Promise<StoryPageRow[]> {
-  const supabase = await createClient();
-  const userId = await requireServerUserId();
-
-  // Verify user owns the story
-  const { data: story } = await supabase
-    .from('stories')
-    .select('id')
-    .eq('id', storyId)
-    .eq('user_id', userId)
-    .single();
-
-  if (!story) {
-    throw new NotFoundError('Story not found', 'story', storyId);
-  }
-
-  const { data, error } = await supabase
-    .from('story_pages')
-    .insert(pages.map((page) => ({ ...page, story_id: storyId })))
-    .select();
-
-  if (error) {
-    throw handleDatabaseError(error);
-  }
-
-  return data || [];
+  // story_pages table was removed - videos don't have pages
+  // Return empty array
+  console.warn('createStoryPages called but story_pages table was removed (videos don\'t have pages)');
+  return [];
 }
 
 /**
@@ -297,42 +267,10 @@ export async function updateStoryPages(
   storyId: string,
   pages: Omit<StoryPageInsert, 'story_id' | 'created_at'>[]
 ): Promise<StoryPageRow[]> {
-  const supabase = await createClient();
-  const userId = await requireServerUserId();
-
-  // Verify user owns the story
-  const { data: story } = await supabase
-    .from('stories')
-    .select('id')
-    .eq('id', storyId)
-    .eq('user_id', userId)
-    .single();
-
-  if (!story) {
-    throw new NotFoundError('Story not found', 'story', storyId);
-  }
-
-  // Delete existing pages
-  const { error: deleteError } = await supabase
-    .from('story_pages')
-    .delete()
-    .eq('story_id', storyId);
-
-  if (deleteError) {
-    throw handleDatabaseError(deleteError);
-  }
-
-  // Insert new pages
-  const { data, error } = await supabase
-    .from('story_pages')
-    .insert(pages.map((page) => ({ ...page, story_id: storyId })))
-    .select();
-
-  if (error) {
-    throw handleDatabaseError(error);
-  }
-
-  return data || [];
+  // story_pages table was removed - videos don't have pages
+  // Return empty array
+  console.warn('updateStoryPages called but story_pages table was removed (videos don\'t have pages)');
+  return [];
 }
 
 /**
@@ -354,30 +292,9 @@ export async function updateStoryPageImage(
   pageNumber: number,
   imageData: string
 ): Promise<void> {
-  const supabase = await createClient();
-  const userId = await requireServerUserId();
-
-  // Verify user owns the story
-  const { data: story } = await supabase
-    .from('stories')
-    .select('id')
-    .eq('id', storyId)
-    .eq('user_id', userId)
-    .single();
-
-  if (!story) {
-    throw new NotFoundError('Story not found', 'story', storyId);
-  }
-
-  const { error } = await supabase
-    .from('story_pages')
-    .update({ image_data: imageData })
-    .eq('story_id', storyId)
-    .eq('page_number', pageNumber);
-
-  if (error) {
-    throw handleDatabaseError(error);
-  }
+  // story_pages table was removed - videos don't have pages
+  // No-op for videos
+  console.warn('updateStoryPageImage called but story_pages table was removed (videos don\'t have pages)');
 }
 
 /**

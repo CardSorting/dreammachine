@@ -85,7 +85,7 @@ export default function FeedPage() {
               ...story,
               isLiked: likeResult.isLiked,
               isBookmarked: bookmarkResult.isBookmarked,
-              pages: story.pages || [],
+              pages: [], // Videos don't have pages
             };
           })
         );
