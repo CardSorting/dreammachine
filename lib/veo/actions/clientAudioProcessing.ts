@@ -8,7 +8,7 @@
  */
 
 import { createAudioReplacementOrchestrator } from '@/services/veo/client/factories/audioReplacementFactory';
-import { getVeoVideoRepository } from '@/services/storage/repositories/veoVideoRepository';
+import { createVideoCoordinationService } from '@/services/video-coordination';
 
 /**
  * Replace audio in a Veo video (client-side)
@@ -48,7 +48,8 @@ export async function replaceVeoAudioClient(
 
     // Upload processed video
     if (onProgress) onProgress(90);
-    const repository = getVeoVideoRepository();
+    const coordination = createVideoCoordinationService();
+    const repository = coordination.getVeoVideoRepository();
     const videoUrl = await repository.uploadVeoVideo(
       processedVideoBlob,
       storyId,

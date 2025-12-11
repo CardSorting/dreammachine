@@ -6,7 +6,7 @@
 import type { IAudioReplacementOrchestrator } from '../interfaces';
 import type { AudioReplacementDependencies } from '../interfaces';
 import type { AudioReplacementProgressCallback } from '../../shared/types';
-import { EncoderManager } from '@/utils/encoderManager';
+import { EncoderManager } from '@/services/video-coordination/shared/encoding/EncoderManager';
 import {
   WebCodecsNotSupportedError,
   NoFramesExtractedError,

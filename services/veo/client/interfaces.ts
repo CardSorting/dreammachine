@@ -4,8 +4,8 @@
  */
 
 import type { AudioReplacementProgressCallback } from '../shared/types';
-import type { EncoderManager } from '@/utils/encoderManager';
-import type { VideoFrameService } from '../../video-export/video/VideoFrameService';
+import type { EncoderManager } from '@/services/video-coordination/shared/encoding/EncoderManager';
+import type { VideoFrameService } from '@/services/video-coordination/shared/video/VideoFrameService';
 import type { AudioReplacementConfig } from './config/audioReplacementConfig';
 import type { MP4File, MP4Track } from './types/mp4box';
 import type { FrameExtractionConfig } from './config/frameExtractionConfig';
@@ -278,10 +278,10 @@ export interface IVideoFrameExtractor {
  * Dependencies for audio replacement orchestrator
  */
 export interface AudioReplacementDependencies {
-  audioPrepService: import('../../video-export/core/interfaces').IAudioPreparationService;
-  audioEncodingService: import('../../video-export/core/interfaces').IAudioEncodingService;
+  audioPrepService: import('@/services/video-coordination/interfaces/IAudioPreparation').IAudioPreparationService;
+  audioEncodingService: import('@/services/video-coordination/interfaces/IAudioEncoding').IAudioEncodingService;
   videoFrameService: VideoFrameService;
-  muxerService: import('../../video-export/core/interfaces').IMuxerService;
+  muxerService: import('@/services/video-coordination/interfaces/IMuxer').IMuxerService;
   codecDetectionService: IVideoCodecDetectionService;
   videoDecodingOrchestrator: IVideoDecodingOrchestrator;
   videoEncodingService: IVideoEncodingService;

@@ -3,7 +3,7 @@
  * Centralized configuration management with validation and environment-specific overrides
  */
 
-import { CANVAS_WIDTH, CANVAS_HEIGHT } from '../../../utils/canvasRenderer';
+import { CANVAS_WIDTH, CANVAS_HEIGHT } from '../../video-coordination/shared/rendering/canvasConstants';
 
 /**
  * Video encoding configuration

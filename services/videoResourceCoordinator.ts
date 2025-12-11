@@ -5,8 +5,9 @@
  */
 
 import { Story, StoryPage } from '../types';
-import { VeoVideoFrameExtractor, createVeoVideoFrameExtractor } from '../lib/veo/client/veoVideoFrameExtractor';
+import { VeoVideoFrameExtractor } from '../lib/veo/client/veoVideoFrameExtractor';
 import { IRenderer, StaticImageRenderer, VeoVideoRenderer, VeoTransitionRenderer } from '../utils/veoVideoRenderer';
+import { createVideoCoordinationService } from './video-coordination';
 
 /**
  * Coordinator that manages video resources for story rendering
@@ -15,6 +16,7 @@ export class VideoResourceCoordinator {
   private extractors: Map<string, VeoVideoFrameExtractor> = new Map();
   private renderers: Map<number, IRenderer> = new Map();
   private initialized = false;
+  private coordinationService = createVideoCoordinationService();
 
   /**
    * Initialize all video resources for a story
@@ -46,11 +48,12 @@ export class VideoResourceCoordinator {
       }
     }
 
-    // 2. Pre-initialize all extractors in parallel
+    // 2. Pre-initialize all extractors in parallel using coordination service
     const extractorPromises = Array.from(videoUrls).map(async (url) => {
       try {
-        const extractor = await createVeoVideoFrameExtractor(url, false);
-        this.extractors.set(url, extractor);
+        const extractor = await this.coordinationService.getFrameExtractor(url);
+        // Cast to VeoVideoFrameExtractor for compatibility (coordination service returns IFrameExtractor)
+        this.extractors.set(url, extractor as VeoVideoFrameExtractor);
       } catch (error) {
         console.error(`Failed to initialize extractor for ${url}:`, error);
         // Continue with other extractors even if one fails

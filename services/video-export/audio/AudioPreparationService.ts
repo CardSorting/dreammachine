@@ -3,7 +3,7 @@
  * Handles audio decoding and validation with fallback support
  */
 
-import { decodeAudioBlob } from '../../../utils/audioProcessing';
+import { decodeAudioBlob } from '../../video-coordination/shared/audio/audioProcessing';
 import { IAudioPreparationService } from '../core/interfaces';
 
 /**

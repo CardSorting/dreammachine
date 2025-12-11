@@ -4,7 +4,7 @@
  * Reuses expensive objects to reduce memory allocation overhead and GC pressure
  */
 
-import { CANVAS_WIDTH, CANVAS_HEIGHT } from '../../../utils/canvasRenderer';
+import { CANVAS_WIDTH, CANVAS_HEIGHT } from '../../video-coordination/shared/rendering/canvasConstants';
 
 /**
  * Generic resource pool for reusing expensive objects

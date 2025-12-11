@@ -15,7 +15,7 @@ import { VideoExtensionService } from './video/services/videoExtensionService';
 import { VideoUploadService } from './video/services/videoUploadService';
 import { VideoCacheService } from './video/services/videoCacheService';
 import { VideoExtensionGenerator } from '@/services/veo/generators/videoExtensionGenerator';
-import { getVeoVideoRepository } from '@/services/storage/repositories/veoVideoRepository';
+import { createVideoCoordinationService } from '@/services/video-coordination';
 
 /**
  * Process video processing job
@@ -28,12 +28,15 @@ export async function processVideoProcessingJob(
   // Create progress service for this job
   const progressService = new VideoProgressService(job);
 
-  // Create services with explicit dependencies
+  // Create coordination service for dependencies
+  const coordination = createVideoCoordinationService();
+
+  // Create services with explicit dependencies using coordination service
   const extensionService = new VideoExtensionService(
     new VideoExtensionGenerator()
   );
   const uploadService = new VideoUploadService(
-    getVeoVideoRepository()
+    coordination.getVeoVideoRepository()
   );
   const cacheService = new VideoCacheService();
 

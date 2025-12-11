@@ -4,7 +4,7 @@
  */
 
 import { Story } from '../../../types';
-import { EncoderManager } from '../../../utils/encoderManager';
+import type { EncoderManager } from '../../video-coordination/shared/encoding/EncoderManager';
 import type { VideoEncodingConfig } from './VideoExportConfig';
 
 /**

@@ -8,7 +8,7 @@ import { getVideoGenerationOrchestrator } from '../orchestration/videoGeneration
 import { getStaticVideoOrchestrator } from '../orchestration/staticOrchestrator';
 import { getGenerationLockManager } from './generationLockManager';
 import { getGenerationStateManager } from './generationStateManager';
-import { getVideoCache } from '../utils/videoCache';
+import { createVideoCoordinationService } from '../../video-coordination';
 import { validateGenerationRequestOrThrow } from '../utils/validationService';
 import { handleGenerationError, logGenerationError } from '../utils/errorHandler';
 import { generateCacheKey } from '@/lib/veo/utils/generationKeyUtils';
@@ -48,7 +48,8 @@ export class GenerationCoordinator {
   private staticOrchestrator = getStaticVideoOrchestrator();
   private lockManager = getGenerationLockManager();
   private stateManager = getGenerationStateManager();
-  private cache = getVideoCache();
+  private coordination = createVideoCoordinationService();
+  private cache = this.coordination.getVideoCache();
 
   /**
    * Generate a single video with collision prevention

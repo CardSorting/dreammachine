@@ -4,8 +4,8 @@
  */
 
 import type { IVideoEncodingService } from '../interfaces';
-import type { EncoderManager } from '@/utils/encoderManager';
-import type { VideoFrameService } from '../../../video-export/video/VideoFrameService';
+import type { EncoderManager } from '@/services/video-coordination/shared/encoding/EncoderManager';
+import type { VideoFrameService } from '../../../video-coordination/shared/video/VideoFrameService';
 import { VideoEncodingError } from '../errors/audioReplacementErrors';
 
 /**

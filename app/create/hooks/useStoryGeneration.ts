@@ -113,15 +113,13 @@ export const useStoryGeneration = (initialState: AppState = AppState.INPUT) => {
           }
         }
 
-        // Legacy format handling (backward compatibility)
-        if (result.jobId) {
-          setJobId(result.jobId);
-          return;
-        }
-        if (result.story) {
-          setSuccess(result.story);
-        } else if (result.error) {
+        // Modern format only - no legacy support
+        if (result.success === false) {
           setError(result.error);
+        } else if (result.jobId) {
+          setJobId(result.jobId);
+        } else if (result.story) {
+          setSuccess(result.story);
         }
       } catch (e: unknown) {
         // Log and handle error consistently using centralized error handling

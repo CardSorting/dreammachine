@@ -3,8 +3,8 @@
  * Handles audio encoding orchestration with progress tracking
  */
 
-import { processAudioTrack } from '../../../utils/audioProcessing';
-import { EncoderManager } from '../../../utils/encoderManager';
+import { processAudioTrack } from '../../video-coordination/shared/audio/audioProcessing';
+import { EncoderManager } from '../../video-coordination/shared/encoding/EncoderManager';
 import { IAudioEncodingService } from '../core/interfaces';
 
 /**

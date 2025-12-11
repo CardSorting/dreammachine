@@ -3,7 +3,7 @@
  * Abstract base class following Factory pattern
  */
 
-import { getVeoClient } from '../core/veoClient';
+import { createVideoCoordinationService } from '../../video-coordination';
 import { pollOperation, downloadVideoFromOperation } from '../core/veoOperationManager';
 import type { VeoVideoConfig, VeoGenerationResult, VeoGenerationOptions } from '../types';
 
@@ -11,7 +11,8 @@ import type { VeoVideoConfig, VeoGenerationResult, VeoGenerationOptions } from '
  * Abstract base generator
  */
 export abstract class BaseVeoGenerator {
-  protected client = getVeoClient();
+  protected coordination = createVideoCoordinationService();
+  protected client = this.coordination.getVeoClient();
 
   /**
    * Generate video - template method pattern

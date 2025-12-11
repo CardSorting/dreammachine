@@ -148,32 +148,5 @@ export function validateReferenceImagesArray(
   }
 }
 
-/**
- * Validate story ID (re-export for convenience)
- */
-export { validateStoryId } from '@/lib/veo/actions/validation';
-
-/**
- * Validate audio ID (re-export for convenience)
- */
-export { validateAudioId } from '@/lib/veo/actions/validation';
-
-/**
- * Validate video URI (re-export for convenience)
- */
-export { validateVideoUri } from '@/lib/veo/actions/validation';
-
-/**
- * Validate operation name (re-export for convenience)
- */
-export { validateOperationName } from '@/lib/veo/actions/validation';
-
-/**
- * Validate prompt (re-export for convenience)
- */
-export { validatePrompt } from '@/lib/veo/actions/validation';
-
-/**
- * Validate image data (re-export for convenience)
- */
-export { validateImageData } from '@/lib/veo/actions/validation';
+// Validation functions - import directly from '@/lib/veo/actions/validation'
+// Removed convenience re-exports per modern architecture

@@ -159,15 +159,11 @@ export interface AppStateMachineOptions {
 /**
  * Story generation mutation result
  * Discriminated union for mutation results
- * 
- * For backward compatibility, also supports the old format without success flag
  */
 export type StoryGenerationMutationResult =
   | { success: true; story: Story; jobId?: never; error?: never }
   | { success: true; jobId: JobId; story?: never; error?: never }
-  | { success: false; error: string; story?: never; jobId?: never }
-  // Legacy format for backward compatibility
-  | { jobId?: string; story?: Story; error?: string };
+  | { success: false; error: string; story?: never; jobId?: never };
 
 /**
  * Job status response type

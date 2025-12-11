@@ -29,8 +29,7 @@ export type {
   StaticOrchestrationOptions,
 } from './orchestration/types';
 
-// Generator classes (internal use by orchestrator, not recommended for direct use)
-// These are kept for backward compatibility but should use orchestrator instead
+// Generator classes (internal use by orchestrator only)
 export { TextToVideoGenerator } from './generators/textToVideoGenerator';
 export { ImageToVideoGenerator } from './generators/imageToVideoGenerator';
 export { VideoExtensionGenerator } from './generators/videoExtensionGenerator';

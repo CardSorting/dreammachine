@@ -5,7 +5,7 @@
  * Handles downloading videos from Veo URIs
  */
 
-import { getVeoClient } from '../core/veoClient';
+import { createVideoCoordinationService } from '../../video-coordination';
 
 /**
  * Download video blob from Veo URI
@@ -13,6 +13,7 @@ import { getVeoClient } from '../core/veoClient';
  * @returns Video blob
  */
 export async function downloadVideoFromUri(videoUri: string): Promise<Blob> {
-  const client = getVeoClient();
+  const coordination = createVideoCoordinationService();
+  const client = coordination.getVeoClient();
   return client.downloadVideo(videoUri);
 }

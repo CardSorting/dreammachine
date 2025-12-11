@@ -5,7 +5,6 @@
 
 import { BaseVeoGenerator } from './baseGenerator';
 import { DEFAULT_VIDEO_EXTENSION_CONFIG, mergeVeoConfig, validateVeoConfig } from '../core/veoConfig';
-import { getVeoClient } from '../core/veoClient';
 import type { VeoVideoConfig, VeoVideoExtensionConfig, VeoGenerationOptions } from '../types';
 
 export class VideoExtensionGenerator extends BaseVeoGenerator {
@@ -98,7 +97,7 @@ export class VideoExtensionGenerator extends BaseVeoGenerator {
     }
 
     // Download final video
-    const client = getVeoClient();
+    const client = this.coordination.getVeoClient();
     const finalBlob = await client.downloadVideo(currentVideoUri);
 
     return {

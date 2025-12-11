@@ -3,7 +3,7 @@
  * Unified frame creation and validation with optimal fallback chain
  */
 
-import { CANVAS_WIDTH, CANVAS_HEIGHT } from '../../../utils/canvasRenderer';
+import { CANVAS_WIDTH, CANVAS_HEIGHT } from '../../video-coordination/shared/rendering/canvasConstants';
 import { IVideoFrameService } from '../core/interfaces';
 
 /**

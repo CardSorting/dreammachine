@@ -10,18 +10,21 @@ import { extractAndSplitTranscriptAction } from '../../../app/actions/wordTiming
 import { getWordTimingsForPage } from '../../wordTiming/client/wordTimingClient';
 import { ImageBufferService } from '../../imageBufferService';
 import { VideoResourceCoordinator } from '../../videoResourceCoordinator';
-import { EncoderManager } from '../../../utils/encoderManager';
-import { ProgressManager } from '../../../utils/progressManager';
+import { EncoderManager } from '../../video-coordination/shared/encoding/EncoderManager';
+import { UnifiedProgressManager } from '../../video-coordination/progress/UnifiedProgressManager';
 import { CanvasPool } from '../resources/ResourcePool';
 import { VideoEncodingConfig, createConfig, DEFAULT_ENCODING_CONFIG } from '../core/VideoExportConfig';
 import { VideoExportContext, ProgressCallback } from '../core/VideoExportContext';
-import { AudioPreparationService } from '../audio/AudioPreparationService';
-import { AudioEncodingService } from '../audio/AudioEncodingService';
-import { VideoFrameService } from '../video/VideoFrameService';
+import { 
+  AudioPreparationService,
+  AudioEncodingService,
+  VideoFrameService,
+  MuxerService,
+  ResourceManager,
+  createVideoCoordinationService,
+} from '../../video-coordination';
 import { VideoRenderingService } from '../video/VideoRenderingService';
 import { VideoEncodingService } from '../video/VideoEncodingService';
-import { MuxerService } from '../muxing/MuxerService';
-import { ResourceManager } from '../resources/ResourceManager';
 
 /**
  * Video export orchestrator
@@ -35,14 +38,16 @@ export class VideoExportOrchestrator {
   private muxerService: MuxerService;
   private resourceManager: ResourceManager;
 
+  private coordination = createVideoCoordinationService();
+
   constructor() {
-    this.audioPrepService = new AudioPreparationService();
-    this.audioEncodingService = new AudioEncodingService();
-    this.frameService = new VideoFrameService();
+    this.audioPrepService = this.coordination.getAudioPreparationService();
+    this.audioEncodingService = this.coordination.getAudioEncodingService();
+    this.frameService = this.coordination.getVideoFrameService();
     this.renderingService = new VideoRenderingService();
     this.encodingService = new VideoEncodingService(this.frameService);
-    this.muxerService = new MuxerService();
-    this.resourceManager = new ResourceManager();
+    this.muxerService = this.coordination.getMuxerService();
+    this.resourceManager = this.coordination.getResourceManager();
   }
 
   /**
@@ -56,7 +61,7 @@ export class VideoExportOrchestrator {
   ): Promise<Blob> {
     const validatedConfig = createConfig(config);
     const context = new VideoExportContext(onProgress, signal);
-    const progressManager = new ProgressManager({
+    const progressManager = new UnifiedProgressManager({
       onProgress,
       startPercent: 0,
       endPercent: 100,

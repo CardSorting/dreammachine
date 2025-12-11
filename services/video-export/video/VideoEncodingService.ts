@@ -3,7 +3,7 @@
  * Handles video frame encoding loop with backpressure and progress tracking
  */
 
-import { EncoderManager } from '../../../utils/encoderManager';
+import { EncoderManager } from '../../video-coordination/shared/encoding/EncoderManager';
 import type { VideoEncodingConfig } from '../core/VideoExportConfig';
 import { VideoFrameService } from './VideoFrameService';
 import { IVideoEncodingService } from '../core/interfaces';

@@ -4,9 +4,8 @@
  * collision prevention, caching, and batch processing
  */
 
-import { getVeoClient } from '../core/veoClient';
 import { pollOperation, downloadVideoFromOperation } from '../core/veoOperationManager';
-import { getVideoCache } from '../utils/videoCache';
+import { createVideoCoordinationService } from '../../video-coordination';
 import { getRequestDeduplicator } from './requestDeduplicator';
 import { getGenerationStateManager } from '../services/generationStateManager';
 import { validateGenerationRequestOrThrow } from '../utils/validationService';
@@ -38,14 +37,20 @@ import { deduplicateRequests, mapResultsToRequests } from '@/lib/veo/utils/batch
 
 /**
  * Video Generation Orchestrator
- * Singleton service managing all video generation
+ * Service managing all video generation with dependency injection
  */
 export class VideoGenerationOrchestrator {
-  private client = getVeoClient();
-  private cache = getVideoCache();
+  private client: any;
+  private cache: any;
   private deduplicator = getRequestDeduplicator();
   private stateManager = getGenerationStateManager();
   private operations = new Map<string, OperationTracking>();
+
+  constructor(coordinationService?: any) {
+    const coordination = coordinationService || createVideoCoordinationService();
+    this.client = coordination.getVeoClient();
+    this.cache = coordination.getVideoCache();
+  }
 
   /**
    * Generate a single video
@@ -459,23 +464,18 @@ export class VideoGenerationOrchestrator {
 }
 
 /**
- * Singleton instance
- */
-let orchestratorInstance: VideoGenerationOrchestrator | null = null;
-
-/**
- * Get or create the orchestrator instance
+ * Get orchestrator instance using coordination service
+ * Uses coordination service registry instead of singleton pattern
  */
 export function getVideoGenerationOrchestrator(): VideoGenerationOrchestrator {
-  if (!orchestratorInstance) {
-    orchestratorInstance = new VideoGenerationOrchestrator();
-  }
-  return orchestratorInstance;
+  const coordination = createVideoCoordinationService();
+  return new VideoGenerationOrchestrator(coordination);
 }
 
 /**
- * Reset orchestrator instance (useful for testing)
+ * Reset function kept for testing compatibility
+ * Note: No longer needed with DI pattern, but kept for backward compatibility
  */
 export function resetVideoGenerationOrchestrator(): void {
-  orchestratorInstance = null;
+  // No-op: DI pattern doesn't use singletons
 }

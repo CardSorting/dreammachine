@@ -1,36 +1,33 @@
 /**
  * Audio Replacement Factory
- * Creates audio replacement orchestrators with dependency injection
+ * Creates audio replacement orchestrators using coordination service
  */
 
-import { AudioPreparationService } from '../../../video-export/audio/AudioPreparationService';
-import { AudioEncodingService } from '../../../video-export/audio/AudioEncodingService';
-import { VideoFrameService } from '../../../video-export/video/VideoFrameService';
-import { MuxerService } from '../../../video-export/muxing/MuxerService';
+import { createVideoCoordinationService } from '../../../video-coordination';
 import { VideoCodecDetectionService } from '../services/VideoCodecDetectionService';
 import { VideoDecodingOrchestrator } from '../services/VideoDecodingOrchestrator';
 import { VideoEncodingService } from '../services/VideoEncodingService';
 import { AudioReplacementOrchestrator } from '../services/AudioReplacementOrchestrator';
-import { ResourceManager } from '../services/ResourceManager';
 import { getConfig } from '../config/audioReplacementConfig';
 import type { AudioReplacementDependencies } from '../interfaces';
 
 /**
  * Create default dependencies for audio replacement
- * Uses dependency injection pattern for testability
+ * Uses coordination service for shared dependencies
  */
 export function createDefaultDependencies(): AudioReplacementDependencies {
   const config = getConfig();
+  const coordination = createVideoCoordinationService();
 
   return {
-    audioPrepService: new AudioPreparationService(),
-    audioEncodingService: new AudioEncodingService(),
-    videoFrameService: new VideoFrameService(),
-    muxerService: new MuxerService(),
+    audioPrepService: coordination.getAudioPreparationService(),
+    audioEncodingService: coordination.getAudioEncodingService(),
+    videoFrameService: coordination.getVideoFrameService(),
+    muxerService: coordination.getMuxerService(),
     codecDetectionService: new VideoCodecDetectionService(),
     videoDecodingOrchestrator: new VideoDecodingOrchestrator(config),
     videoEncodingService: new VideoEncodingService(),
-    resourceManager: new ResourceManager(),
+    resourceManager: coordination.getResourceManager(),
     config,
   };
 }

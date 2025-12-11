@@ -3,7 +3,7 @@
  * Handles caching of processed videos
  */
 
-import { getVideoCache } from '@/services/veo/utils/videoCache';
+import { createVideoCoordinationService } from '@/services/video-coordination';
 import type { VeoVideoExtensionConfig } from '@/services/veo/types';
 
 /**
@@ -25,14 +25,16 @@ export interface CacheKeyParams {
 
 /**
  * Video Cache Service
- * Encapsulates video caching logic
+ * Encapsulates video caching logic using coordination service
  */
 export class VideoCacheService {
+  private coordination = createVideoCoordinationService();
+
   /**
    * Generate cache key for processed video
    */
   generateCacheKey(params: CacheKeyParams): string {
-    const cache = getVideoCache();
+    const cache = this.coordination.getVideoCache();
     return cache.generateKey('processed-video', {
       videoUri: params.videoUri,
       audioId: params.audioId,
@@ -44,7 +46,7 @@ export class VideoCacheService {
    * Get cached video result
    */
   get(key: string): CacheEntry | null {
-    const cache = getVideoCache();
+    const cache = this.coordination.getVideoCache();
     const cached = cache.get(key);
 
     if (!cached) {
@@ -61,7 +63,7 @@ export class VideoCacheService {
    * Set cached video result
    */
   set(key: string, entry: CacheEntry): void {
-    const cache = getVideoCache();
+    const cache = this.coordination.getVideoCache();
     cache.set(key, entry);
   }
 

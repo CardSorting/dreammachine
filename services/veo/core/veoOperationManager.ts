@@ -3,7 +3,7 @@
  * Centralized operation lifecycle management following DRY principles
  */
 
-import { getVeoClient } from './veoClient';
+import { createVideoCoordinationService } from '../../video-coordination';
 import type { VeoOperation } from '../types';
 import { retryWithBackoff } from '@/lib/veo/utils/retry';
 import { getCircuitBreaker } from '@/lib/veo/utils/circuitBreaker';
@@ -31,7 +31,8 @@ export async function pollOperation(
     pollInterval = POLL_INTERVAL_MS
   } = options;
 
-  const client = getVeoClient();
+  const coordination = createVideoCoordinationService();
+  const client = coordination.getVeoClient();
   const circuitBreaker = getCircuitBreaker('veo-api');
   let attempts = 0;
   let currentOperation = operation;
@@ -96,7 +97,8 @@ export async function pollOperationByName(
   operationName: string,
   options: PollOperationOptions = {}
 ): Promise<VeoOperation> {
-  const client = getVeoClient();
+  const coordination = createVideoCoordinationService();
+  const client = coordination.getVeoClient();
   const operation = { name: operationName, done: false };
   return pollOperation(operation, options);
 }
@@ -144,7 +146,8 @@ export async function downloadVideoFromOperation(
 
   if (onProgress) onProgress(95);
   
-  const client = getVeoClient();
+  const coordination = createVideoCoordinationService();
+  const client = coordination.getVeoClient();
   const circuitBreaker = getCircuitBreaker('veo-api');
   
   // Download with retry for transient failures
