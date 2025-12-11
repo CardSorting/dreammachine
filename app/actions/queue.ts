@@ -8,6 +8,6 @@
  * - enqueueStoryGenerationTextAction
  * - enqueueStoryGenerationAudioAction
  * 
- * Video generation happens directly in the create page using VideoGenerationService
+ * Video generation happens directly in the create page using VideoGenerationOrchestrator
  */
 

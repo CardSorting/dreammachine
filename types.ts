@@ -172,5 +172,5 @@ export interface Video {
 }
 
 // Note: Story and StoryPage types are kept for in-memory video generation
-// They are used internally by VideoGenerationService but not persisted
+// They are used internally by VideoGenerationOrchestrator but not persisted
 

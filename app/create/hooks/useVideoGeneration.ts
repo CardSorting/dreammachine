@@ -25,6 +25,8 @@ import { blobToBase64 } from '@/utils/blobUtils';
 import { saveAudio } from '@/services/storageService';
 import { createVideoExportService, VideoExportServiceOptions } from '@/services/video-export';
 import { generateAudioId } from '../utils/storyGenerationUtils';
+import { createVideoGenerationCoordinator } from '@/services/video-generation/VideoGenerationCoordinator';
+import { mapServerErrorToClientMessage } from '@/services/shared/errors/VideoGenerationErrors';
 
 export const useVideoGeneration = (initialState: AppState = AppState.INPUT) => {
   const {
@@ -132,7 +134,15 @@ export const useVideoGeneration = (initialState: AppState = AppState.INPUT) => {
 
         // Check for errors
         if (!actionResult.success || actionResult.error) {
-          setError(actionResult.error || ERROR_MESSAGES.STORY_GENERATION_FAILED);
+          // Use error details if available for better error messages
+          const errorMessage = actionResult.errorDetails
+            ? mapServerErrorToClientMessage({
+                message: actionResult.error || ERROR_MESSAGES.STORY_GENERATION_FAILED,
+                code: actionResult.errorDetails.code,
+                recoverable: actionResult.errorDetails.recoverable,
+              })
+            : actionResult.error || ERROR_MESSAGES.STORY_GENERATION_FAILED;
+          setError(errorMessage);
           return;
         }
 

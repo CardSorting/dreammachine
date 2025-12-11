@@ -10,18 +10,18 @@
  */
 
 import type { Story } from '../../types';
-import type { VideoGenerationInput, StoryGenerationResult } from './VideoGenerationService';
+import type { VideoGenerationInput, StoryGenerationResult } from './types';
 import type { IProgressReporter } from '../shared/progress/UnifiedProgressReporter';
 import { CallbackProgressReporter } from '../shared/progress/CallbackProgressReporter';
 import { NoOpProgressReporter } from '../shared/progress/NoOpProgressReporter';
 import { UnifiedImageGenerationOrchestrator } from '../image-generation/core/UnifiedImageGenerationOrchestrator';
 import { createServerImageService } from '../image-generation/server';
-import { getStylePromptModifier } from '../../data/styles/registry';
 import {
   AudioAnalysisError,
   StoryGenerationError,
   extractVideoGenerationErrorMessage,
 } from '../shared/errors/VideoGenerationErrors';
+import { getVideoGenerationConfig } from './config/VideoGenerationConfig';
 
 /**
  * Video generation orchestrator options
@@ -46,6 +46,12 @@ export interface VideoGenerationOrchestratorOptions {
    * Whether to use queue for image generation (default: true)
    */
   useQueue?: boolean;
+  
+  /**
+   * Image generation orchestrator (optional, will be created if not provided)
+   * Allows dependency injection for testing and customization
+   */
+  imageOrchestrator?: UnifiedImageGenerationOrchestrator;
 }
 
 /**
@@ -55,11 +61,17 @@ export interface VideoGenerationOrchestratorOptions {
 export class VideoGenerationOrchestrator {
   private readonly progressReporter: IProgressReporter;
   private readonly imageOrchestrator: UnifiedImageGenerationOrchestrator;
+  private readonly config = getVideoGenerationConfig();
 
   constructor(
     private readonly styleModifier: string,
     options: VideoGenerationOrchestratorOptions = {}
   ) {
+    // Validate server-side only
+    if (typeof window !== 'undefined') {
+      throw new Error('VideoGenerationOrchestrator can only be used server-side');
+    }
+
     // Create progress reporter
     if (options.progressReporter) {
       this.progressReporter = options.progressReporter;
@@ -69,8 +81,11 @@ export class VideoGenerationOrchestrator {
       this.progressReporter = new NoOpProgressReporter();
     }
 
-    // Create image orchestrator (server-side only)
-    if (typeof window === 'undefined') {
+    // Use provided image orchestrator or create default one
+    if (options.imageOrchestrator) {
+      this.imageOrchestrator = options.imageOrchestrator;
+    } else {
+      // Create default image orchestrator (server-side only)
       const serverService = createServerImageService();
       this.imageOrchestrator = new UnifiedImageGenerationOrchestrator(
         serverService,
@@ -79,8 +94,6 @@ export class VideoGenerationOrchestrator {
         this.progressReporter,
         styleModifier
       );
-    } else {
-      throw new Error('VideoGenerationOrchestrator can only be used server-side');
     }
   }
 
@@ -115,8 +128,8 @@ export class VideoGenerationOrchestrator {
       const imageStats = await this.imageOrchestrator.generateBatch(
         story,
         {
-          format: 'portrait', // Video uses portrait format
-          batchSize: 6,
+          format: this.config.imageFormat, // Video uses portrait format
+          batchSize: this.config.imageBatchSize,
           abortSignal: signal,
           useQueue, // Use queue for better scalability
         }

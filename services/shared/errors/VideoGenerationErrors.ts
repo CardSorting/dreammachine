@@ -151,3 +151,78 @@ export function createVideoGenerationError(
       return new VideoGenerationError(message, 'UNKNOWN_ERROR', false, error);
   }
 }
+
+/**
+ * Error context information
+ */
+export interface ErrorContext {
+  stage?: string;
+  pageIndex?: number;
+  storyId?: string;
+  operation?: string;
+}
+
+/**
+ * Create serializable error for server actions
+ * Server actions can only return serializable data
+ * 
+ * @param error - Error to serialize
+ * @param context - Optional error context
+ * @returns Serializable error object
+ */
+export function createSerializableError(
+  error: unknown,
+  context?: ErrorContext
+): {
+  message: string;
+  code: string;
+  recoverable: boolean;
+  context?: ErrorContext;
+} {
+  const message = extractVideoGenerationErrorMessage(error);
+  let code = 'UNKNOWN_ERROR';
+  let recoverable = false;
+
+  if (error instanceof VideoGenerationError) {
+    code = error.code;
+    recoverable = error.recoverable;
+  }
+
+  return {
+    message,
+    code,
+    recoverable,
+    context,
+  };
+}
+
+/**
+ * Map server error to client-friendly message
+ * Provides user-friendly error messages
+ * 
+ * @param error - Error object from server
+ * @returns User-friendly error message
+ */
+export function mapServerErrorToClientMessage(error: {
+  message: string;
+  code: string;
+  recoverable?: boolean;
+}): string {
+  // Map specific error codes to user-friendly messages
+  switch (error.code) {
+    case 'AUDIO_ANALYSIS_ERROR':
+      return 'Failed to analyze audio. Please check your audio file and try again.';
+    case 'STORY_GENERATION_ERROR':
+      return 'Failed to generate story structure. Please try again.';
+    case 'IMAGE_GENERATION_ERROR':
+      return 'Failed to generate images. Please try again.';
+    case 'BATCH_IMAGE_GENERATION_ERROR':
+      return 'Some images failed to generate. The video may have blank frames.';
+    case 'VIDEO_RENDERING_ERROR':
+      return 'Failed to render video. Please try again.';
+    case 'QUEUE_OPERATION_ERROR':
+      return 'Service temporarily unavailable. Please try again in a moment.';
+    default:
+      return error.message || 'An unexpected error occurred. Please try again.';
+  }
+}
