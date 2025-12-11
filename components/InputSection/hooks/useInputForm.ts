@@ -9,11 +9,10 @@ import { DEFAULT_STYLE_ID } from '@/data/styles/registry';
 import { fileToBase64 } from '@/utils/fileUtils';
 import { 
   validateStoryInput, 
-  isInputReady,
   isAudioFileReady,
 } from '@/app/create/utils/validation';
 import { formatErrorMessage } from '@/app/create/utils/errorUtils';
-import { INPUT_TABS, type InputTab } from '../constants';
+import { INPUT_TABS } from '../constants';
 import { isValidAudioFile } from '../utils';
 
 interface UseInputFormOptions {
@@ -23,8 +22,6 @@ interface UseInputFormOptions {
 
 interface UseInputFormReturn {
   // State
-  activeTab: InputTab;
-  text: string;
   context: string;
   file: File | null;
   selectedStyleId: string;
@@ -32,8 +29,6 @@ interface UseInputFormReturn {
   validationError: string | null;
   
   // Actions
-  setActiveTab: (tab: InputTab) => void;
-  setText: (text: string) => void;
   setContext: (context: string) => void;
   setFile: (file: File | null) => void;
   setSelectedStyleId: (styleId: string) => void;
@@ -52,8 +47,6 @@ export function useInputForm({
   onSubmit,
   isLoading,
 }: UseInputFormOptions): UseInputFormReturn {
-  const [activeTab, setActiveTab] = useState<InputTab>(INPUT_TABS.TEXT);
-  const [text, setText] = useState('');
   const [context, setContext] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [selectedStyleId, setSelectedStyleId] = useState(DEFAULT_STYLE_ID);
@@ -67,12 +60,11 @@ export function useInputForm({
   }, []);
 
   const createInputPayload = useCallback((
-    type: InputTab,
     data: string,
     file: File | null
   ): StoryGenerationInput => {
     return {
-      type,
+      type: INPUT_TABS.AUDIO,
       data,
       mimeType: file?.type,
       file: file || undefined,
@@ -85,61 +77,43 @@ export function useInputForm({
     e.preventDefault();
     setValidationError(null);
 
-    if (activeTab === INPUT_TABS.TEXT) {
-      const input = createInputPayload(INPUT_TABS.TEXT, text, null);
+    if (!isValidAudioFile(file)) {
+      setValidationError('Please select a valid audio file');
+      return;
+    }
+
+    if (!file) {
+      setValidationError('Audio file is required');
+      return;
+    }
+
+    try {
+      const base64Data = await fileToBase64(file);
+      const input = createInputPayload(base64Data, file);
       const validation = validateStoryInput(input);
       
       if (!validation.isValid) {
-        setValidationError(validation.error || 'Invalid input');
+        setValidationError(validation.error || 'Invalid audio file');
         return;
       }
       
       await onSubmit(input);
-    } else {
-      if (!isValidAudioFile(file)) {
-        setValidationError('Please select a valid audio file');
-        return;
-      }
-
-      if (!file) {
-        setValidationError('Audio file is required');
-        return;
-      }
-
-      try {
-        const base64Data = await fileToBase64(file);
-        const input = createInputPayload(INPUT_TABS.AUDIO, base64Data, file);
-        const validation = validateStoryInput(input);
-        
-        if (!validation.isValid) {
-          setValidationError(validation.error || 'Invalid audio file');
-          return;
-        }
-        
-        await onSubmit(input);
-      } catch (error) {
-        // Use centralized error formatting utility
-        const errorMessage = formatErrorMessage(error) || 'Failed to process audio file';
-        setValidationError(errorMessage);
-      }
+    } catch (error) {
+      // Use centralized error formatting utility
+      const errorMessage = formatErrorMessage(error) || 'Failed to process audio file';
+      setValidationError(errorMessage);
     }
-  }, [activeTab, text, file, createInputPayload, onSubmit]);
+  }, [file, createInputPayload, onSubmit]);
 
   const isSubmitDisabled = useMemo(() => {
     if (isLoading) return true;
     
-    if (activeTab === INPUT_TABS.TEXT) {
-      return !isInputReady({ type: INPUT_TABS.TEXT, data: text });
-    }
-    
     // For audio, check that file is valid and ready
     return !isAudioFileReady(file);
-  }, [activeTab, text, file, isLoading]);
+  }, [file, isLoading]);
 
   return {
     // State
-    activeTab,
-    text,
     context,
     file,
     selectedStyleId,
@@ -147,8 +121,6 @@ export function useInputForm({
     validationError,
     
     // Actions
-    setActiveTab,
-    setText,
     setContext,
     setFile,
     setSelectedStyleId,

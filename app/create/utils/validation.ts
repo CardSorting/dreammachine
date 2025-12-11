@@ -4,7 +4,6 @@
  */
 
 import type { StoryGenerationInput } from '../types';
-import { MIN_TEXT_LENGTH } from '../constants';
 
 /**
  * Validates story generation input
@@ -13,14 +12,7 @@ export function validateStoryInput(input: StoryGenerationInput): {
   isValid: boolean;
   error?: string;
 } {
-  if (input.type === 'text') {
-    if (!input.data || input.data.trim().length < MIN_TEXT_LENGTH) {
-      return {
-        isValid: false,
-        error: `Text must be at least ${MIN_TEXT_LENGTH} characters long`,
-      };
-    }
-  } else if (input.type === 'audio') {
+  if (input.type === 'audio') {
     if (!input.file) {
       return {
         isValid: false,
@@ -49,9 +41,7 @@ export function validateStoryInput(input: StoryGenerationInput): {
  * Note: For audio, this checks file and mimeType only (data is generated on submit)
  */
 export function isInputReady(input: Partial<StoryGenerationInput>): boolean {
-  if (input.type === 'text') {
-    return !!(input.data && input.data.trim().length >= MIN_TEXT_LENGTH);
-  } else if (input.type === 'audio') {
+  if (input.type === 'audio') {
     // For audio, we only need file and mimeType at this stage
     // The base64 data will be generated during form submission
     return !!(input.file && input.mimeType);

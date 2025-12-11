@@ -17,8 +17,6 @@ import React from 'react';
 import { Button } from '../Button';
 import { StyleSelector } from '../StyleSelector';
 import { useInputForm } from './hooks/useInputForm';
-import { TabButton } from './components/TabButton';
-import { TextInput } from './components/TextInput';
 import { AudioUpload } from './components/AudioUpload';
 import { ContextSection } from './components/ContextSection';
 import { ValidationError } from './components/ValidationError';
@@ -35,15 +33,11 @@ export const InputSection: React.FC<InputSectionProps> = ({
   isLoading,
 }) => {
   const {
-    activeTab,
-    text,
     context,
     file,
     selectedStyleId,
     showContext,
     validationError,
-    setActiveTab,
-    setText,
     setContext,
     setSelectedStyleId,
     setShowContext,
@@ -52,25 +46,11 @@ export const InputSection: React.FC<InputSectionProps> = ({
     isSubmitDisabled,
   } = useInputForm({ onSubmit, isLoading });
 
-  const config = TAB_CONFIG[activeTab];
+  const config = TAB_CONFIG[INPUT_TABS.AUDIO];
 
   return (
     <div className="max-w-3xl mx-auto w-full p-4 md:p-6">
       <div className="bg-white rounded-3xl shadow-xl p-6 md:p-8 border border-stone-100">
-        {/* Tabs */}
-        <div className="flex space-x-6 mb-6 border-b border-stone-100" role="tablist">
-          <TabButton
-            tab={INPUT_TABS.TEXT}
-            activeTab={activeTab}
-            onClick={setActiveTab}
-          />
-          <TabButton
-            tab={INPUT_TABS.AUDIO}
-            activeTab={activeTab}
-            onClick={setActiveTab}
-          />
-        </div>
-
         {/* Header */}
         <h2 className="text-3xl font-serif text-stone-800 mb-2">{config.title}</h2>
         <p className="text-stone-500 mb-6">{config.description}</p>
@@ -80,16 +60,8 @@ export const InputSection: React.FC<InputSectionProps> = ({
           <ValidationError message={validationError} />
 
           {/* Main Input Area */}
-          <div role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
-            {activeTab === INPUT_TABS.TEXT ? (
-              <TextInput
-                value={text}
-                onChange={setText}
-                disabled={isLoading}
-              />
-            ) : (
-              <AudioUpload file={file} onFileChange={handleFileChange} />
-            )}
+          <div>
+            <AudioUpload file={file} onFileChange={handleFileChange} />
           </div>
 
           {/* Context Section */}

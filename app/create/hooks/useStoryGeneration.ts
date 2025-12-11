@@ -85,9 +85,7 @@ export const useStoryGeneration = (initialState: AppState = AppState.INPUT) => {
   const generateStory = useCallback(
     async (input: StoryGenerationInput) => {
       // Set initial processing state (optimistic update)
-      const loadingMessage =
-        input.type === 'audio' ? LOADING_MESSAGES.AUDIO : LOADING_MESSAGES.TEXT;
-      setProcessing(loadingMessage, INITIAL_PROGRESS);
+      setProcessing(LOADING_MESSAGES.AUDIO, INITIAL_PROGRESS);
 
       try {
         // Execute mutation

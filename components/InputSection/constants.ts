@@ -11,12 +11,6 @@ export const INPUT_TABS = {
 export type InputTab = typeof INPUT_TABS[keyof typeof INPUT_TABS];
 
 export const TAB_CONFIG = {
-  [INPUT_TABS.TEXT]: {
-    label: 'Text Essay',
-    title: 'Write your story',
-    description: "Paste your long-form essay below. We'll weave it into a Phantom Story.",
-    placeholder: 'Once upon a time, in a land of data and algorithms...',
-  },
   [INPUT_TABS.AUDIO]: {
     label: 'Upload Audio',
     title: 'Listen to your story',

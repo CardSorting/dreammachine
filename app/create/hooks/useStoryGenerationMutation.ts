@@ -7,7 +7,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Story, AppState } from '@/types';
 import { generateStoryStructure, generateStoryStructureFromAudio } from '@/services/geminiService';
 import { saveStoryAction } from '@/app/actions/stories';
-import { enqueueStoryGenerationTextAction, enqueueStoryGenerationAudioAction } from '@/app/actions/queue';
+import { enqueueStoryGenerationAudioAction } from '@/app/actions/queue';
 import { useAuth } from '@/hooks/useAuth';
 import { saveAudioIfPresent, attachStoryMetadata } from '../utils/storyGenerationUtils';
 import { LOADING_MESSAGES, ERROR_MESSAGES } from '../constants';
@@ -29,50 +29,32 @@ export function useStoryGenerationMutation() {
 
       // Use queue-based generation if requested and user is authenticated
       if (input.useQueue && user) {
-        let jobId: JobId;
-        if (input.type === 'audio') {
-          if (!input.mimeType) {
-            throw new Error(ERROR_MESSAGES.AUDIO_TYPE_MISSING);
-          }
-          const result = await enqueueStoryGenerationAudioAction({
-            audioBase64: input.data,
-            mimeType: input.mimeType,
-            context: input.context,
-            styleId: input.styleId,
-            audioId,
-          });
-          if (result.error || !result.jobId) {
-            throw new Error(result.error || ERROR_MESSAGES.FAILED_TO_ENQUEUE);
-          }
-          jobId = createJobId(result.jobId);
-        } else {
-          const result = await enqueueStoryGenerationTextAction({
-            text: input.data,
-            context: input.context,
-            styleId: input.styleId,
-          });
-          if (result.error || !result.jobId) {
-            throw new Error(result.error || ERROR_MESSAGES.FAILED_TO_ENQUEUE);
-          }
-          jobId = createJobId(result.jobId);
+        if (!input.mimeType) {
+          throw new Error(ERROR_MESSAGES.AUDIO_TYPE_MISSING);
         }
+        const result = await enqueueStoryGenerationAudioAction({
+          audioBase64: input.data,
+          mimeType: input.mimeType,
+          context: input.context,
+          styleId: input.styleId,
+          audioId,
+        });
+        if (result.error || !result.jobId) {
+          throw new Error(result.error || ERROR_MESSAGES.FAILED_TO_ENQUEUE);
+        }
+        const jobId = createJobId(result.jobId);
         return { success: true as const, jobId };
       }
 
       // Fallback to synchronous generation
-      let generatedStory: Story;
-      if (input.type === 'audio') {
-        if (!input.mimeType) {
-          throw new Error(ERROR_MESSAGES.AUDIO_TYPE_MISSING);
-        }
-        generatedStory = await generateStoryStructureFromAudio(
-          input.data,
-          input.mimeType,
-          input.context
-        );
-      } else {
-        generatedStory = await generateStoryStructure(input.data, input.context);
+      if (!input.mimeType) {
+        throw new Error(ERROR_MESSAGES.AUDIO_TYPE_MISSING);
       }
+      const generatedStory = await generateStoryStructureFromAudio(
+        input.data,
+        input.mimeType,
+        input.context
+      );
 
       // Attach metadata
       attachStoryMetadata(generatedStory, audioId, input.styleId);
