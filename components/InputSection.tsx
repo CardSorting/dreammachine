@@ -5,16 +5,12 @@ import { Button } from './Button';
 import { StyleSelector } from './StyleSelector';
 import { DEFAULT_STYLE_ID } from '../data/styles/registry';
 import { fileToBase64 } from '../utils/fileUtils';
+import type { StoryGenerationInput } from '../app/create/types';
+import { validateStoryInput, isInputReady } from '../app/create/utils/validation';
+import { MIN_TEXT_LENGTH } from '../app/create/constants';
 
 interface InputSectionProps {
-  onSubmit: (input: { 
-    type: 'text' | 'audio'; 
-    data: string; 
-    mimeType?: string; 
-    file?: File; 
-    styleId?: string;
-    context?: string;
-  }) => void;
+  onSubmit: (input: StoryGenerationInput) => void;
   isLoading: boolean;
 }
 
@@ -33,30 +29,49 @@ export const InputSection: React.FC<InputSectionProps> = ({ onSubmit, isLoading 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (activeTab === 'text') {
-      if (text.trim().length > 50) {
-        onSubmit({ 
-          type: 'text', 
-          data: text, 
+    const input: StoryGenerationInput = activeTab === 'text' 
+      ? {
+          type: 'text',
+          data: text,
           styleId: selectedStyleId,
-          context: context.trim() 
-        });
-      }
-    } else {
-      if (file) {
-        try {
-          const base64Data = await fileToBase64(file);
-          onSubmit({ 
-            type: 'audio', 
-            data: base64Data, 
-            mimeType: file.type,
-            file: file,
-            styleId: selectedStyleId,
-            context: context.trim()
-          });
-        } catch (error) {
-          console.error("Error processing file:", error);
+          context: context.trim(),
         }
+      : {
+          type: 'audio',
+          data: '', // Will be set below
+          mimeType: file?.type,
+          file: file || undefined,
+          styleId: selectedStyleId,
+          context: context.trim(),
+        };
+
+    // Validate input
+    if (activeTab === 'text') {
+      const validation = validateStoryInput(input);
+      if (!validation.isValid) {
+        console.error('Validation error:', validation.error);
+        return;
+      }
+      onSubmit(input);
+    } else {
+      if (!file) {
+        console.error('Audio file is required');
+        return;
+      }
+      try {
+        const base64Data = await fileToBase64(file);
+        const audioInput: StoryGenerationInput = {
+          ...input,
+          data: base64Data,
+        };
+        const validation = validateStoryInput(audioInput);
+        if (!validation.isValid) {
+          console.error('Validation error:', validation.error);
+          return;
+        }
+        onSubmit(audioInput);
+      } catch (error) {
+        console.error("Error processing file:", error);
       }
     }
   };
@@ -67,7 +82,11 @@ export const InputSection: React.FC<InputSectionProps> = ({ onSubmit, isLoading 
     }
   };
 
-  const isSubmitDisabled = activeTab === 'text' ? text.trim().length <= 50 : !file;
+  const isSubmitDisabled = !isInputReady(
+    activeTab === 'text'
+      ? { type: 'text', data: text }
+      : { type: 'audio', file: file || undefined, data: '', mimeType: file?.type }
+  );
 
   return (
     <div className="max-w-3xl mx-auto w-full p-4 md:p-6">
