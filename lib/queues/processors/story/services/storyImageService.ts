@@ -11,9 +11,9 @@ import type { Story, StoryPage } from '@/types';
  * Result of image upload operation
  */
 export interface ImageUploadResult {
-  success: boolean;
-  imageUrl?: string;
-  error?: string;
+  readonly success: boolean;
+  readonly imageUrl?: string;
+  readonly error?: string;
 }
 
 /**
@@ -77,9 +77,3 @@ export class StoryImageService {
   }
 }
 
-/**
- * Factory function to create a StoryImageService instance
- */
-export function createStoryImageService(): StoryImageService {
-  return new StoryImageService();
-}

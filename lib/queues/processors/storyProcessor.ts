@@ -12,8 +12,11 @@ import type {
   StoryGenerationJobData,
   StoryGenerationJobResult,
 } from '../types';
-import { createStoryGenerationOrchestrator } from './story/storyGenerationOrchestrator';
-import { createStoryProgressService } from './story/services/progressService';
+import { StoryGenerationOrchestrator } from './story/storyGenerationOrchestrator';
+import { StoryProgressService } from './story/services/progressService';
+import { GeminiStoryService } from './story/services/geminiStoryService';
+import { StoryRepository } from './story/repositories/storyRepository';
+import { StoryImageService } from './story/services/storyImageService';
 
 /**
  * Process story generation job
@@ -31,11 +34,24 @@ export async function processStoryGenerationJob(
   job: Job<StoryGenerationJobData, StoryGenerationJobResult>
 ): Promise<StoryGenerationJobResult> {
   // Create progress service for this job
-  const progressService = createStoryProgressService(job);
+  const progressService = new StoryProgressService(job);
   
-  // Create orchestrator with default dependencies
-  // Dependencies can be injected for testing via the factory function
-  const orchestrator = createStoryGenerationOrchestrator(progressService);
+  // Create orchestrator with explicit dependencies
+  const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error(
+      'Gemini API key not found. Please set NEXT_PUBLIC_GEMINI_API_KEY environment variable.'
+    );
+  }
+
+  const orchestrator = new StoryGenerationOrchestrator(
+    {
+      geminiService: new GeminiStoryService(apiKey),
+      repository: new StoryRepository(),
+      imageService: new StoryImageService(),
+    },
+    progressService
+  );
   
   // Execute the full story generation workflow
   return await orchestrator.execute(job.data);

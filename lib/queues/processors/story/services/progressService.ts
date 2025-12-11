@@ -85,9 +85,3 @@ export class StoryProgressService {
   }
 }
 
-/**
- * Factory function to create a StoryProgressService instance
- */
-export function createStoryProgressService(job: Job): StoryProgressService {
-  return new StoryProgressService(job);
-}

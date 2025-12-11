@@ -37,14 +37,13 @@ export interface AudioStoryGenerationConfig {
 export class GeminiStoryService {
   private readonly ai: GoogleGenAI;
 
-  constructor(apiKey?: string) {
-    const key = apiKey || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
-    if (!key) {
+  constructor(apiKey: string) {
+    if (!apiKey) {
       throw new Error(
-        'Gemini API key not found. Please set NEXT_PUBLIC_GEMINI_API_KEY environment variable.'
+        'Gemini API key is required. Please provide a valid API key.'
       );
     }
-    this.ai = new GoogleGenAI({ apiKey: key });
+    this.ai = new GoogleGenAI({ apiKey });
   }
 
   /**
@@ -155,9 +154,3 @@ IMPORTANT: Generate a high density of slides. Aim for a new slide every ${SLIDE_
   }
 }
 
-/**
- * Factory function to create a GeminiStoryService instance
- */
-export function createGeminiStoryService(apiKey?: string): GeminiStoryService {
-  return new GeminiStoryService(apiKey);
-}

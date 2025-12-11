@@ -7,15 +7,16 @@
 export { processStoryGenerationJob } from '../storyProcessor';
 
 // Orchestrator (for advanced use cases)
-export { createStoryGenerationOrchestrator, StoryGenerationOrchestrator } from './storyGenerationOrchestrator';
+export { StoryGenerationOrchestrator } from './storyGenerationOrchestrator';
+export type { StoryGenerationDependencies } from './storyGenerationOrchestrator';
 
 // Services
-export { GeminiStoryService, createGeminiStoryService } from './services/geminiStoryService';
-export { StoryImageService, createStoryImageService } from './services/storyImageService';
-export { StoryProgressService, createStoryProgressService } from './services/progressService';
+export { GeminiStoryService } from './services/geminiStoryService';
+export { StoryImageService } from './services/storyImageService';
+export { StoryProgressService } from './services/progressService';
 
 // Repositories
-export { StoryRepository, createStoryRepository, type IStoryRepository } from './repositories/storyRepository';
+export { StoryRepository, type IStoryRepository } from './repositories/storyRepository';
 
 // Configuration
 export * from './config';

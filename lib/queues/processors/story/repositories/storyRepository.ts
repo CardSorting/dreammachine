@@ -11,31 +11,31 @@ import type { Story, StoryPage } from '@/types';
  * Story data for database insertion
  */
 export interface StoryInsertData {
-  userId: string;
-  title: string;
-  styleId?: string | null;
-  audioId?: string | null;
+  readonly userId: string;
+  readonly title: string;
+  readonly styleId?: string | null;
+  readonly audioId?: string | null;
 }
 
 /**
  * Story page data for database insertion
  */
 export interface StoryPageInsertData {
-  storyId: string;
-  pageNumber: number;
-  slideTitle?: string | null;
-  narration: string;
-  imagePrompt: string;
-  imageData?: string | null;
-  startTime?: number | null;
+  readonly storyId: string;
+  readonly pageNumber: number;
+  readonly slideTitle?: string | null;
+  readonly narration: string;
+  readonly imagePrompt: string;
+  readonly imageData?: string | null;
+  readonly startTime?: number | null;
 }
 
 /**
  * Result of story creation
  */
 export interface CreateStoryResult {
-  storyId: string;
-  storyRecord: any;
+  readonly storyId: string;
+  readonly storyRecord: any;
 }
 
 /**
@@ -60,8 +60,8 @@ export class StoryRepository implements IStoryRepository {
     const storyData = {
       user_id: data.userId,
       title: data.title,
-      style_id: data.styleId || null,
-      audio_id: data.audioId || null,
+      style_id: data.styleId ?? null,
+      audio_id: data.audioId ?? null,
     };
 
     const { data: storyRecord, error: storyError } = await supabase
@@ -93,11 +93,11 @@ export class StoryRepository implements IStoryRepository {
     const pagesData = pages.map((page) => ({
       story_id: page.storyId,
       page_number: page.pageNumber,
-      slide_title: page.slideTitle || null,
+      slide_title: page.slideTitle ?? null,
       narration: page.narration,
       image_prompt: page.imagePrompt,
-      image_data: page.imageData || null,
-      start_time: page.startTime || null,
+      image_data: page.imageData ?? null,
+      start_time: page.startTime ?? null,
     }));
 
     const { error: pagesError } = await supabase
@@ -131,9 +131,3 @@ export class StoryRepository implements IStoryRepository {
   }
 }
 
-/**
- * Factory function to create a StoryRepository instance
- */
-export function createStoryRepository(): IStoryRepository {
-  return new StoryRepository();
-}

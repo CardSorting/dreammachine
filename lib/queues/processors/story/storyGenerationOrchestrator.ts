@@ -18,12 +18,12 @@ import { StoryProgressService } from './services/progressService';
 
 /**
  * Dependencies for the orchestrator
- * Supports dependency injection for testing
+ * All dependencies are required - no optional parameters for modern code
  */
 export interface StoryGenerationDependencies {
-  geminiService: GeminiStoryService;
-  repository: IStoryRepository;
-  imageService: StoryImageService;
+  readonly geminiService: GeminiStoryService;
+  readonly repository: IStoryRepository;
+  readonly imageService: StoryImageService;
 }
 
 /**
@@ -48,7 +48,7 @@ export class StoryGenerationOrchestrator {
 
       // Stage 2: Generate story structure
       this.progressService.generating();
-      const generatedStory = await this.generateStoryStructure(type, input);
+      const generatedStory = await this.generateStoryStructure(jobData);
 
       // Attach metadata
       this.attachMetadata(generatedStory, type, input);
@@ -71,8 +71,7 @@ export class StoryGenerationOrchestrator {
         storyId,
       };
     } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error occurred';
+      const errorMessage = this.extractErrorMessage(error);
       console.error('Story generation failed:', error);
 
       return {
@@ -84,26 +83,31 @@ export class StoryGenerationOrchestrator {
 
   /**
    * Generate story structure based on input type
+   * Uses discriminated union type narrowing - no type assertions needed
    */
   private async generateStoryStructure(
-    type: StoryGenerationJobData['type'],
-    input: StoryGenerationJobData['input']
+    jobData: StoryGenerationJobData
   ): Promise<Story> {
-    if (type === 'generate-story-text') {
-      const textInput = input as GenerateStoryTextJobData['input'];
-      return await this.dependencies.geminiService.generateFromText({
-        text: textInput.text,
-        context: textInput.context,
-      });
-    } else if (type === 'generate-story-audio') {
-      const audioInput = input as GenerateStoryAudioJobData['input'];
-      return await this.dependencies.geminiService.generateFromAudio({
-        audioBase64: audioInput.audioBase64,
-        mimeType: audioInput.mimeType,
-        context: audioInput.context,
-      });
-    } else {
-      throw new Error(`Unknown job type: ${type}`);
+    switch (jobData.type) {
+      case 'generate-story-text':
+        return await this.dependencies.geminiService.generateFromText({
+          text: jobData.input.text,
+          context: jobData.input.context,
+        });
+
+      case 'generate-story-audio':
+        return await this.dependencies.geminiService.generateFromAudio({
+          audioBase64: jobData.input.audioBase64,
+          mimeType: jobData.input.mimeType,
+          context: jobData.input.context,
+        });
+
+      default: {
+        // Exhaustiveness check - TypeScript will error if new job type is added
+        const _exhaustive: never = jobData;
+        const errorMessage = `Unknown job type: ${(_exhaustive as StoryGenerationJobData).type}`;
+        throw new Error(errorMessage);
+      }
     }
   }
 
@@ -139,12 +143,12 @@ export class StoryGenerationOrchestrator {
       // Insert story pages
       const pagesData = story.pages.map((page, index) => ({
         storyId,
-        pageNumber: page.pageNumber || index + 1,
-        slideTitle: page.slideTitle || null,
+        pageNumber: page.pageNumber ?? index + 1,
+        slideTitle: page.slideTitle ?? null,
         narration: page.narration,
         imagePrompt: page.imagePrompt,
-        imageData: page.imageData || null,
-        startTime: page.startTime || null,
+        imageData: page.imageData ?? null,
+        startTime: page.startTime ?? null,
       }));
 
       await this.dependencies.repository.createStoryPages(pagesData);
@@ -179,21 +183,22 @@ export class StoryGenerationOrchestrator {
       console.error('Error during image upload (non-critical):', error);
     }
   }
+
+  /**
+   * Extract error message from unknown error type
+   * Modern error handling pattern
+   */
+  private extractErrorMessage(error: unknown): string {
+    if (error instanceof Error) {
+      return error.message;
+    }
+    if (typeof error === 'string') {
+      return error;
+    }
+    if (error && typeof error === 'object' && 'message' in error) {
+      return String(error.message);
+    }
+    return 'Unknown error occurred';
+  }
 }
 
-/**
- * Factory function to create a StoryGenerationOrchestrator with default dependencies
- */
-export function createStoryGenerationOrchestrator(
-  progressService: StoryProgressService,
-  dependencies?: Partial<StoryGenerationDependencies>
-): StoryGenerationOrchestrator {
-  const defaultDependencies: StoryGenerationDependencies = {
-    geminiService: new GeminiStoryService(),
-    repository: new StoryRepository(),
-    imageService: new StoryImageService(),
-    ...dependencies,
-  };
-
-  return new StoryGenerationOrchestrator(defaultDependencies, progressService);
-}
