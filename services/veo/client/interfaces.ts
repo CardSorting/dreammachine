@@ -7,6 +7,8 @@ import type { AudioReplacementProgressCallback } from '../shared/types';
 import type { EncoderManager } from '@/utils/encoderManager';
 import type { VideoFrameService } from '../../video-export/video/VideoFrameService';
 import type { AudioReplacementConfig } from './config/audioReplacementConfig';
+import type { MP4File, MP4Track } from './types/mp4box';
+import type { FrameExtractionConfig } from './config/frameExtractionConfig';
 
 /**
  * Video codec detection service interface
@@ -103,6 +105,173 @@ export interface IAudioReplacementOrchestrator {
     audioBlob: Blob,
     onProgress?: AudioReplacementProgressCallback
   ): Promise<Blob>;
+}
+
+/**
+ * MP4 parser service interface
+ */
+export interface IMP4ParserService {
+  /**
+   * Parse MP4 container from blob
+   * @param videoBlob - Video blob to parse
+   * @returns Parsed MP4 file
+   */
+  parseContainer(videoBlob: Blob): Promise<MP4File>;
+}
+
+/**
+ * Video track service interface
+ */
+export interface IVideoTrackService {
+  /**
+   * Get video track from MP4 file
+   * @param mp4File - Parsed MP4 file
+   * @returns Video track or null if not found
+   */
+  getVideoTrack(mp4File: MP4File): MP4Track | null;
+
+  /**
+   * Get video dimensions from track
+   * @param track - Video track
+   * @returns Video dimensions
+   */
+  getVideoDimensions(track: MP4Track): { width: number; height: number };
+
+  /**
+   * Get video metadata from MP4 file
+   * @param mp4File - Parsed MP4 file
+   * @returns Video metadata (duration and timescale)
+   */
+  getVideoMetadata(mp4File: MP4File): { duration: number; timescale: number };
+}
+
+/**
+ * Video codec service interface
+ */
+export interface IVideoCodecService {
+  /**
+   * Normalize codec string from MP4Box format to VideoDecoder format
+   * @param codec - Codec string from MP4Box
+   * @returns Normalized codec string
+   */
+  normalizeCodec(codec: string): string;
+
+  /**
+   * Get codec from track
+   * @param track - Video track
+   * @returns Normalized codec string
+   */
+  getCodecFromTrack(track: MP4Track): string;
+}
+
+/**
+ * Video decoder manager interface
+ */
+export interface IVideoDecoderManager {
+  /**
+   * Create and configure a VideoDecoder
+   * @param codec - Video codec string
+   * @param onFrame - Callback for decoded frames
+   * @returns Configured VideoDecoder
+   */
+  createDecoder(
+    codec: string,
+    onFrame: (frame: VideoFrame) => void
+  ): Promise<VideoDecoder>;
+
+  /**
+   * Decode a video chunk
+   * @param decoder - VideoDecoder instance
+   * @param chunk - Encoded video chunk
+   */
+  decodeChunk(decoder: VideoDecoder, chunk: EncodedVideoChunk): void;
+
+  /**
+   * Check if decoder needs backpressure handling
+   * @param decoder - VideoDecoder instance
+   * @returns True if backpressure is needed
+   */
+  needsBackpressure(decoder: VideoDecoder): boolean;
+
+  /**
+   * Wait for backpressure to subside
+   */
+  waitForBackpressure(): Promise<void>;
+
+  /**
+   * Flush decoder to process remaining frames
+   * @param decoder - VideoDecoder instance
+   */
+  flush(decoder: VideoDecoder): Promise<void>;
+
+  /**
+   * Close decoder and release resources
+   * @param decoder - VideoDecoder instance
+   */
+  close(decoder: VideoDecoder): void;
+}
+
+/**
+ * Progress reporter interface
+ */
+export interface IProgressReporter {
+  /**
+   * Report initialization progress
+   * @param progress - Progress value (0-1)
+   */
+  reportInitialization(progress: number): void;
+
+  /**
+   * Report decoding progress based on frame count
+   * @param frameCount - Current frame count
+   * @param estimatedTotal - Estimated total frames (optional)
+   */
+  reportDecodingByFrames(frameCount: number, estimatedTotal?: number): void;
+
+  /**
+   * Report decoding progress based on sample count
+   * @param sampleCount - Current sample count
+   * @param estimatedTotal - Estimated total samples (optional)
+   */
+  reportDecodingBySamples(sampleCount: number, estimatedTotal?: number): void;
+
+  /**
+   * Reset progress reporting state
+   */
+  reset(): void;
+
+  /**
+   * Set or update the progress callback
+   * @param onProgress - Progress callback (optional)
+   */
+  setProgressCallback?(onProgress?: AudioReplacementProgressCallback): void;
+}
+
+/**
+ * Video frame extractor interface
+ */
+export interface IVideoFrameExtractor {
+  /**
+   * Extract frames from video blob
+   * @param videoBlob - Video blob to extract frames from
+   * @param onProgress - Optional progress callback
+   * @returns Extracted frames and video metadata
+   */
+  extractFrames(
+    videoBlob: Blob,
+    onProgress?: AudioReplacementProgressCallback
+  ): Promise<{
+    frames: VideoFrame[];
+    width: number;
+    height: number;
+    duration: number;
+    codec: string;
+  }>;
+
+  /**
+   * Cleanup resources
+   */
+  cleanup(): void;
 }
 
 /**

@@ -5,7 +5,7 @@
 
 import type { IVideoDecodingOrchestrator } from '../interfaces';
 import type { AudioReplacementProgressCallback } from '../../shared/types';
-import { VideoFrameExtractor } from '../videoFrameExtractor';
+import { createVideoFrameExtractor } from '../factories/videoFrameExtractorFactory';
 import { VideoDecodingError, NoFramesExtractedError } from '../errors/audioReplacementErrors';
 import { ProgressMapper } from '../utils/progressMapper';
 import type { AudioReplacementConfig } from '../config/audioReplacementConfig';
@@ -36,18 +36,17 @@ export class VideoDecodingOrchestrator implements IVideoDecodingOrchestrator {
   }> {
     // Try using MP4Box for efficient frame extraction
     try {
-      const extractor = new VideoFrameExtractor();
-      const result = await extractor.extractFrames(
-        videoBlob,
-        (progress) => {
-          // Map progress from extractor (0-1) to video decode phase
+      const extractor = createVideoFrameExtractor({
+        onProgress: (progress) => {
+          // Map progress from extractor (0-100) to video decode phase
           this.progressMapper.mapPhaseProgress(
             'videoDecode',
-            progress,
+            progress / 100,
             onProgress
           );
-        }
-      );
+        },
+      });
+      const result = await extractor.extractFrames(videoBlob);
       extractor.cleanup();
 
       if (result.frames.length === 0) {
