@@ -2,11 +2,16 @@
  * Gemini Service - Public API
  * Main entry point for Gemini service functionality
  * 
+ * ⚠️ IMPORTANT: 
+ * - For client-safe exports (config, prompts, types), use '@/services/gemini/client'
+ * - For server-only exports (GeminiService with usage tracking), use '@/services/gemini/server'
+ * 
+ * This index only exports client-safe utilities and types.
+ * 
  * @module services/gemini
  */
 
-// Core service
-export { GeminiService, type GeminiServiceOptions } from './core/GeminiService';
+// Client utilities (client-safe)
 export { getGeminiClient, resetGeminiClient } from './core/GeminiClientService';
 
 // Interfaces
@@ -32,21 +37,17 @@ export { MUSIC_VIDEO_STORY_SCHEMA } from './config/StorySchema';
 export { MUSIC_VIDEO_SYSTEM_INSTRUCTION } from './prompts/SystemInstructions';
 export { MusicVideoPromptBuilder } from './prompts/MusicVideoPromptBuilder';
 
-// Auth
+// Auth - Client-safe exports only
+// For client-side authentication, use:
 export {
   verifyClientAuth,
-  verifyServerAuth,
   getClientUserId,
-  getServerUserId,
-} from './auth/GeminiAuthService';
-export {
-  trackUsage,
-  getUsageCount,
-  isRateLimitExceeded,
-  extractMetadata,
-  type CallType,
-  type UsageMetadata,
-} from './auth/UsageTracker';
+} from './auth/client';
+
+// For server-side authentication, import directly from:
+// '@/services/gemini/auth/server' - contains verifyServerAuth, getServerUserId
+// UsageTracker is server-only and should be imported directly from './auth/UsageTracker'
+// Not exported here to prevent client-side bundling issues
 
 // Errors
 export {

@@ -5,7 +5,7 @@
  */
 
 import { Story, StoryPage } from '../types';
-import { getReplicateRateLimiter, getRateLimiterStats } from './imageBufferService/replicateRateLimiter';
+import { getImageGenerationRateLimiter, getRateLimiterStats } from './imageBufferService/core/RateLimiterService';
 
 /**
  * Simple static image renderer
@@ -57,7 +57,7 @@ export class VideoResourceCoordinator {
     const totalPages = story.pages.length;
     
     // Get rate limiter to monitor and adapt
-    const rateLimiter = getReplicateRateLimiter();
+    const rateLimiter = getImageGenerationRateLimiter();
     
     // Adaptive batch sizing based on rate limiter state
     // Start with conservative batch size, adjust based on rate limit hits

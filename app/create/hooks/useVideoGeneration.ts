@@ -4,16 +4,49 @@
  * 
  * This hook coordinates:
  * - Local UI state
- * - Video generation from audio
+ * - Video generation from audio via server action
  * - Error handling
+ * 
+ * ⚠️ NOTE: VideoGenerationService is server-only and accessed via server actions.
+ * Progress updates are simplified since server actions don't support streaming.
  */
 
-import { useCallback, useMemo, useRef, useEffect } from 'react';
+import { useCallback, useMemo } from 'react';
 import { AppState } from '@/types';
 import { useVideoGenerationState } from './useVideoGenerationState';
-import { createVideoGenerationService, VideoGenerationInput, VideoGenerationOptions } from '@/services/video-generation';
+import { generateVideoFromAudioAction } from '@/app/actions/video-generation';
+import type { VideoGenerationResult } from '@/services/video-generation';
 import { LOADING_MESSAGES, ERROR_MESSAGES, INITIAL_PROGRESS } from '../constants';
 import type { StoryGenerationInput } from '../types';
+
+/**
+ * Convert Blob to base64 string (client-side)
+ */
+async function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const base64 = reader.result as string;
+      // Remove data URL prefix if present
+      const base64Data = base64.includes(',') ? base64.split(',')[1] : base64;
+      resolve(base64Data);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+/**
+ * Convert base64 string to Blob (client-side)
+ */
+function base64ToBlob(base64: string, mimeType: string): Blob {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mimeType });
+}
 
 export const useVideoGeneration = (initialState: AppState = AppState.INPUT) => {
   const {
@@ -30,23 +63,9 @@ export const useVideoGeneration = (initialState: AppState = AppState.INPUT) => {
     reset,
   } = useVideoGenerationState(initialState);
 
-  const serviceRef = useRef<ReturnType<typeof createVideoGenerationService> | null>(null);
-
-  // Initialize service with proper lifecycle management
-  useEffect(() => {
-    serviceRef.current = createVideoGenerationService();
-
-    return () => {
-      // Cleanup: clear service reference on unmount
-      // Note: VideoGenerationService doesn't maintain persistent state,
-      // but we clear the ref for consistency with useVideoExport pattern
-      serviceRef.current = null;
-    };
-  }, []);
-
   /**
    * Main generate video function
-   * Handles video generation from audio input
+   * Handles video generation from audio input via server action
    */
   const generateVideo = useCallback(
     async (input: StoryGenerationInput) => {
@@ -70,35 +89,46 @@ export const useVideoGeneration = (initialState: AppState = AppState.INPUT) => {
         const audioBlob = input.file;
         const audioBase64 = input.data;
 
-        // Prepare video generation input
-        const videoInput: VideoGenerationInput = {
-          audioBlob,
+        // Convert audio blob to base64 for server action
+        const audioBlobBase64 = await blobToBase64(audioBlob);
+
+        // Update progress (simplified - server actions don't support streaming)
+        setProgress(20, 'Analyzing audio and generating story structure...');
+
+        // Call server action
+        const actionResult = await generateVideoFromAudioAction({
+          audioBlobBase64,
           audioBase64,
           mimeType: input.mimeType,
           styleId: input.styleId,
           context: input.context,
-        };
+        });
 
-        // Prepare options with progress callbacks
-        const options: VideoGenerationOptions = {
-          onStoryProgress: (message, progress) => {
-            setProgress(progress, message);
-          },
-          onVideoProgress: (percent) => {
-            // Map video progress (0-100) to overall progress (50-100)
-            // Story generation is 0-50%, video generation is 50-100%
-            const overallProgress = 50 + (percent * 0.5);
-            setProgress(overallProgress, 'Generating video...');
-          },
-          onVideoStateChange: (state) => {
-            if (state === 'ready') {
-              setAppState(AppState.VIDEO_READY);
-            }
-          },
-        };
+        // Check for errors
+        if (!actionResult.success || actionResult.error) {
+          setError(actionResult.error || ERROR_MESSAGES.STORY_GENERATION_FAILED);
+          return;
+        }
 
-        // Generate video
-        const result = await serviceRef.current!.generateVideoFromAudio(videoInput, options);
+        // Convert base64 results back to Blobs
+        if (!actionResult.videoBlobBase64 || !actionResult.thumbnailBase64) {
+          setError('Invalid response from server');
+          return;
+        }
+
+        const videoBlob = base64ToBlob(actionResult.videoBlobBase64, 'video/mp4');
+        const thumbnailBlob = base64ToBlob(actionResult.thumbnailBase64, 'image/jpeg');
+
+        // Construct result in the expected format
+        const result: VideoGenerationResult = {
+          videoBlob,
+          videoUrl: actionResult.videoUrl || URL.createObjectURL(videoBlob),
+          metadata: {
+            thumbnail: thumbnailBlob,
+            duration: actionResult.duration || 0,
+          },
+          story: actionResult.story,
+        };
 
         // Set success state
         setVideoReady(result);

@@ -4,7 +4,10 @@
  * Uses fixed window counter algorithm for simplicity and efficiency
  * 
  * @module lib/redis/services/RateLimiterService
+ * @server-only This file should NEVER be imported in client-side code
  */
+
+import 'server-only';
 
 import { getRedisConnection } from '../connection';
 

@@ -1,3 +1,5 @@
+import 'server-only';
+
 import Redis from 'ioredis';
 import type { RedisConnectionState, ConnectionHealth } from './types';
 import { REDIS_CONSTANTS } from './constants';

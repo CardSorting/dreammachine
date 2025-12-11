@@ -1,28 +1,34 @@
 /**
  * Authentication module
  * 
- * Centralized exports for all authentication functionality.
- * This provides a clean API for importing auth features throughout the application.
+ * Client-safe exports for authentication functionality.
+ * 
+ * ⚠️ IMPORTANT: This module only exports client-safe code.
+ * For server-side auth utilities, import directly from:
+ * - `@/lib/supabase/auth/server` - Server-only auth functions
+ * 
+ * This separation prevents server-only code (like `next/headers`) from being
+ * bundled in client code, which causes build errors.
  */
 
-// Types
+// Types (client-safe)
 export * from './types';
 
-// Client-side utilities
+// Client-side utilities (client-safe)
 export * from './client';
 
-// Server-side utilities
-export * from './server';
-
-// Services
+// Services (client-safe - client-side auth service)
 export * from './services';
 
-// Hooks
+// Hooks (client-safe)
 export * from './hooks';
 
-// Utils
+// Utils (client-safe)
 export * from './utils';
 
-// Cookie handlers
+// Cookie handlers (client-safe)
 export * from './cookies';
+
+// NOTE: Server-side utilities are NOT exported here to prevent client bundling.
+// Import server auth functions directly from '@/lib/supabase/auth/server'
 

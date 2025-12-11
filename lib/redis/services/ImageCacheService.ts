@@ -4,7 +4,10 @@
  * Enables cross-session and cross-instance image sharing
  * 
  * @module lib/redis/services/ImageCacheService
+ * @server-only This file should NEVER be imported in client-side code
  */
+
+import 'server-only';
 
 import { getRedisConnection } from '../connection';
 import type { ImageFormat } from '../../../services/imageBufferService/types';

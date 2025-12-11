@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { createClient } from '../server';
 import { PermissionError, handleAuthError, SupabaseError } from '../errors';
 import type { UserResult, SessionResult } from './types';

@@ -2,7 +2,11 @@
  * Usage Tracker
  * Tracks Gemini API usage per authenticated user
  * Uses Redis for rate limiting and database for analytics
+ * 
+ * @server-only This file should NEVER be imported in client-side code
  */
+
+import 'server-only';
 
 import { createClient } from '@/lib/supabase/server';
 import { getRateLimiterService } from '@/lib/redis/services';

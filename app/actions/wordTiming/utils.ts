@@ -4,12 +4,8 @@ import { ERROR_MESSAGES, VALIDATION } from './constants';
 import { AudioTranscriptionResult } from '@/services/wordTiming/shared/types';
 import { transformWordTimingToResponse, transformWordTimingsArray } from '@/services/wordTiming/shared/transformers';
 
-/**
- * Transforms a single WordTiming to WordTimingResponse
- * @deprecated Use transformWordTimingToResponse from '@/services/wordTiming/shared/transformers' instead
- * Re-exported for backward compatibility
- */
-export { transformWordTimingToResponse, transformWordTimingsArray };
+// NOTE: transformWordTimingToResponse and transformWordTimingsArray are no longer re-exported here.
+// Import them directly from '@/services/wordTiming/shared/transformers' if needed.
 
 /**
  * Creates a success response for extractWordTimingsAction

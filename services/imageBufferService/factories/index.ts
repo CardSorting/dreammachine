@@ -11,6 +11,9 @@ export {
   createClientImageService,
 } from './ClientImageServiceFactory';
 
+// Server factory exports (server-only)
 export {
-  getClientImageService as getImageService,
-} from './ImageServiceFactory';
+  ServerImageServiceFactory,
+  getServerImageService,
+  createServerImageService,
+} from './ServerImageServiceFactory';

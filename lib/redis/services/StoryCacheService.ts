@@ -4,7 +4,10 @@
  * Enables cross-session and cross-instance story sharing
  * 
  * @module lib/redis/services/StoryCacheService
+ * @server-only This file should NEVER be imported in client-side code
  */
+
+import 'server-only';
 
 import { getRedisConnection } from '../connection';
 import type { Story } from '@/types';

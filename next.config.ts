@@ -30,13 +30,15 @@ const nextConfig: NextConfig = {
   turbopack: {
     resolveAlias: {
       // Prevent server-only modules from being resolved in client bundles
+      // These modules will be treated as external in client builds
     },
+    resolveExtensions: ['.tsx', '.ts', '.jsx', '.js', '.mjs', '.json'],
   },
   
   // Fallback webpack config for compatibility (if not using Turbopack)
   webpack: (config, { isServer }) => {
     if (!isServer) {
-      // Exclude server-only packages from client bundle
+      // Exclude server-only Node.js built-in modules from client bundle
       config.resolve.fallback = {
         ...config.resolve.fallback,
         fs: false,
@@ -44,14 +46,30 @@ const nextConfig: NextConfig = {
         tls: false,
         dns: false,
         child_process: false,
+        crypto: false,
+        stream: false,
+        url: false,
+        zlib: false,
+        http: false,
+        https: false,
+        os: false,
+        path: false,
+        util: false,
       };
       
-      // Mark server-only packages as external
+      // Mark server-only packages as external to prevent bundling
+      // These packages use Node.js APIs that don't exist in the browser
+      const serverOnlyPackages = [
+        'ioredis',
+        '@supabase/supabase-js', // Only if used server-side
+        'bullmq', // Queue processing
+      ];
+      
       config.externals = config.externals || [];
       if (Array.isArray(config.externals)) {
-        config.externals.push('ioredis');
+        config.externals.push(...serverOnlyPackages);
       } else {
-        config.externals = [config.externals, 'ioredis'];
+        config.externals = [config.externals, ...serverOnlyPackages];
       }
     }
     return config;

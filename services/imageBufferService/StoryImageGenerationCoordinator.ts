@@ -5,7 +5,7 @@
  */
 
 import { Story } from '../../types';
-import { getImageGenerationService } from './factories/ImageGenerationServiceFactory';
+import { getClientImageService } from './factories/ClientImageServiceFactory';
 import { getImageGenerationConfig } from './config/ImageGenerationConfig';
 
 /**
@@ -15,7 +15,7 @@ import { getImageGenerationConfig } from './config/ImageGenerationConfig';
  */
 export class StoryImageGenerationCoordinator {
   private activeJobs = new Map<number, string>(); // Track active job IDs by page index
-  private readonly generationService = getImageGenerationService();
+  private readonly generationService = getClientImageService();
   private readonly config = getImageGenerationConfig();
   private readonly prefetchWindow = 2; // Prefetch 2 pages ahead/behind
 

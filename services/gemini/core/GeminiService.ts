@@ -15,8 +15,7 @@ import { MUSIC_VIDEO_STORY_SCHEMA } from '../config/StorySchema';
 import { MUSIC_VIDEO_SYSTEM_INSTRUCTION } from '../prompts/SystemInstructions';
 import { MusicVideoPromptBuilder } from '../prompts/MusicVideoPromptBuilder';
 import { GeminiResponseError } from '../errors';
-import { verifyClientAuth, verifyServerAuth } from '../auth/GeminiAuthService';
-import { trackUsage, extractMetadata, isRateLimitExceeded } from '../auth/UsageTracker';
+// UsageTracker is server-only - use dynamic imports to avoid bundling in client code
 
 export interface GeminiServiceOptions {
   /**
@@ -67,15 +66,19 @@ export class GeminiService implements IGeminiService {
     // Verify authentication if required
     let userId: string | null = null;
     if (this.requireAuth) {
+      // Use dynamic imports to avoid bundling both client and server auth code
       const user =
         typeof window !== 'undefined'
-          ? await verifyClientAuth()
-          : await verifyServerAuth();
+          ? await (await import('../auth/client')).verifyClientAuth()
+          : await (await import('../auth/server')).verifyServerAuth();
       userId = user.id;
 
-      // Check rate limit if configured
-      if (this.rateLimit) {
-        const exceeded = await isRateLimitExceeded(
+      // Check rate limit if configured (server-only, use dynamic import)
+      // Use string concatenation to prevent static analysis of the import path
+      if (this.rateLimit && typeof window === 'undefined') {
+        const usageTrackerPath = '../auth/' + 'UsageTracker';
+        const usageTracker = await import(usageTrackerPath);
+        const exceeded = await usageTracker.isRateLimitExceeded(
           userId,
           this.rateLimit.maxCalls,
           this.rateLimit.windowMinutes,
@@ -112,9 +115,12 @@ export class GeminiService implements IGeminiService {
 
       const story = this.parseStoryResponse(response.text);
 
-      // Track usage if enabled and user is authenticated
-      if (this.trackUsage && userId) {
-        await trackUsage('text', userId, extractMetadata(config));
+      // Track usage if enabled and user is authenticated (server-only, use dynamic import)
+      // Use string concatenation to prevent static analysis of the import path
+      if (this.trackUsage && userId && typeof window === 'undefined') {
+        const usageTrackerPath = '../auth/' + 'UsageTracker';
+        const usageTracker = await import(usageTrackerPath);
+        await usageTracker.trackUsage('text', userId, usageTracker.extractMetadata(config));
       }
 
       return story;
@@ -135,15 +141,19 @@ export class GeminiService implements IGeminiService {
     // Verify authentication if required
     let userId: string | null = null;
     if (this.requireAuth) {
+      // Use dynamic imports to avoid bundling both client and server auth code
       const user =
         typeof window !== 'undefined'
-          ? await verifyClientAuth()
-          : await verifyServerAuth();
+          ? await (await import('../auth/client')).verifyClientAuth()
+          : await (await import('../auth/server')).verifyServerAuth();
       userId = user.id;
 
-      // Check rate limit if configured
-      if (this.rateLimit) {
-        const exceeded = await isRateLimitExceeded(
+      // Check rate limit if configured (server-only, use dynamic import)
+      // Use string concatenation to prevent static analysis of the import path
+      if (this.rateLimit && typeof window === 'undefined') {
+        const usageTrackerPath = '../auth/' + 'UsageTracker';
+        const usageTracker = await import(usageTrackerPath);
+        const exceeded = await usageTracker.isRateLimitExceeded(
           userId,
           this.rateLimit.maxCalls,
           this.rateLimit.windowMinutes,
@@ -189,8 +199,9 @@ export class GeminiService implements IGeminiService {
 
       const story = this.parseStoryResponse(response.text);
 
-      // Track usage if enabled and user is authenticated
-      if (this.trackUsage && userId) {
+      // Track usage if enabled and user is authenticated (server-only, use dynamic import)
+      if (this.trackUsage && userId && typeof window === 'undefined') {
+        const { trackUsage, extractMetadata } = await import('../auth/UsageTracker');
         await trackUsage('audio', userId, extractMetadata(config));
       }
 

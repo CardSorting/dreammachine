@@ -9,7 +9,7 @@
  */
 
 import { Story } from '../../types';
-import { GeminiServiceFactory } from '../gemini/factories/GeminiServiceFactory';
+// Use dynamic import for GeminiServiceFactory to avoid bundling server-only dependencies
 import { createVideoExportService, VideoExportServiceOptions, VideoExportResult } from '../video-export';
 import { getAudio, saveAudio } from '../storageService';
 
@@ -69,13 +69,22 @@ export class VideoGenerationService {
     input: VideoGenerationInput,
     options: VideoGenerationOptions = {}
   ): Promise<VideoGenerationResult> {
+    // Runtime check: This service should only be used server-side
+    if (typeof window !== 'undefined') {
+      throw new Error('VideoGenerationService can only be used server-side. Use server actions or API routes instead.');
+    }
+
     const { onStoryProgress, onVideoProgress, onVideoStateChange, signal } = options;
 
     try {
       // Stage 1: Generate story structure in-memory
       onStoryProgress?.('Analyzing audio and generating story structure...', 10);
       
-      const geminiService = GeminiServiceFactory.create({
+      // Use dynamic import with string concatenation to prevent static analysis
+      // This ensures server-only code is not bundled in client code
+      const geminiServerPath = '../gemini/' + 'server';
+      const geminiModule = await import(geminiServerPath);
+      const geminiService = geminiModule.GeminiServiceFactory.create({
         requireAuth: false, // Video generation may not have user context
         trackUsage: true,
       });

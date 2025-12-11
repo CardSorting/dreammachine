@@ -7,4 +7,10 @@
 
 export type { IUnifiedImageCache } from './UnifiedImageCache';
 export { ClientCacheFactory, getClientCache, createClientCache } from './ClientCacheFactory';
-export { getClientCache as getCache } from './CacheFactory';
+
+// Server cache factory exports (server-only)
+export {
+  ServerCacheFactory,
+  getServerCache,
+  createServerCache,
+} from './ServerCacheFactory';

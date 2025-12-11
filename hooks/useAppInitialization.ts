@@ -1,7 +1,7 @@
 
 import { useState, useEffect } from 'react';
 import { AppState } from '../types';
-import { checkApiKeyAvailability } from '../services/gemini';
+import { checkApiKeyAvailability } from '../services/gemini/client';
 import { initDB } from '../services/storageService';
 
 export const useAppInitialization = () => {

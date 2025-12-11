@@ -4,10 +4,11 @@
  */
 
 // Re-export from unified Gemini service to avoid duplication
+// Use client-safe exports to prevent server-only code from being bundled
 export {
   MUSIC_VIDEO_STORY_SCHEMA as STORY_SCHEMA,
   MUSIC_VIDEO_SYSTEM_INSTRUCTION,
-} from '@/services/gemini';
+} from '@/services/gemini/client';
 export { GEMINI_CONFIG } from '@/services/gemini/config';
 
 /**
