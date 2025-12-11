@@ -1,14 +1,15 @@
 /**
  * Optimized authentication state hook
  * 
- * Uses Supabase's native auth state management with automatic session refresh.
+ * Uses Supabase's native session management with automatic refresh.
  * Leverages onAuthStateChange for reactive updates and getUser() for initial state.
  * 
  * Best practices:
- * - Uses getUser() which automatically refreshes expired sessions
+ * - Uses getUser() which automatically refreshes expired sessions (native Supabase)
  * - Single subscription to onAuthStateChange for all auth events
- * - Efficient profile loading with proper error handling
- * - Automatic cleanup on unmount
+ * - Efficient profile loading with deduplication
+ * - Proper cleanup and error handling
+ * - Minimal re-renders through optimized state updates
  */
 
 'use client';
@@ -16,7 +17,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { User, Session, AuthError, AuthChangeEvent } from '@supabase/supabase-js';
 import { createClient } from '../../client';
-import { getCurrentProfile } from '../services/profileService';
+import { getCurrentProfile } from '../../client/services/profileService';
 import type { Profile } from '../types';
 import { hasValidSession } from '../utils/sessionUtils';
 
@@ -29,13 +30,14 @@ export interface AuthState {
 }
 
 /**
- * Hook for managing authentication state with optimized session management
+ * Hook for managing authentication state with optimized native session management
  * 
  * Features:
- * - Automatic session refresh via getUser()
+ * - Native Supabase session refresh via getUser() (automatic)
  * - Reactive updates via onAuthStateChange
- * - Efficient profile loading
+ * - Efficient profile loading with deduplication
  * - Proper cleanup and error handling
+ * - Optimized to prevent unnecessary re-renders
  * 
  * @returns Auth state object with user, profile, session, loading, and error
  * 
@@ -77,8 +79,10 @@ export function useAuthState(): AuthState {
         setProfile(profileData);
       }
     } catch (err) {
-      console.error('Error loading profile:', err);
-      // Don't set auth error for profile loading errors - profile is optional
+      // Profile loading errors are non-critical - don't set auth error
+      if (process.env.NODE_ENV === 'development') {
+        console.error('[useAuthState] Profile load error:', err);
+      }
       if (mountedRef.current) {
         setProfile(null);
       }
@@ -91,12 +95,14 @@ export function useAuthState(): AuthState {
   }, []);
 
   /**
-   * Handle auth state changes
+   * Handle auth state changes from Supabase
+   * This is called automatically by onAuthStateChange for all auth events
    */
   const handleAuthChange = useCallback(
     async (event: AuthChangeEvent, session: Session | null) => {
       if (!mountedRef.current) return;
 
+      // Update session and user state immediately
       setSession(session);
       setUser(session?.user ?? null);
       setError(null);
@@ -106,8 +112,11 @@ export function useAuthState(): AuthState {
         case 'SIGNED_IN':
         case 'TOKEN_REFRESHED':
         case 'USER_UPDATED':
+          // Load profile for authenticated users
           if (session?.user) {
             await loadProfile(session.user.id);
+          } else {
+            setLoading(false);
           }
           break;
         
@@ -133,20 +142,29 @@ export function useAuthState(): AuthState {
 
   /**
    * Initialize auth state
+   * Uses native Supabase getUser() which automatically refreshes expired sessions
    */
   useEffect(() => {
     mountedRef.current = true;
-    let authSubscription: { data: { subscription: { unsubscribe: () => void } } } | null = null;
+    let isInitialized = false;
 
     // Get initial user state using getUser() which auto-refreshes sessions
+    // This is the native Supabase way - no manual refresh needed
     const initializeAuth = async () => {
+      if (isInitialized) return;
+      isInitialized = true;
+
       try {
+        // getUser() automatically refreshes expired sessions
         const { data: { user }, error: getUserError } = await supabase.auth.getUser();
         
         if (!mountedRef.current) return;
 
         if (getUserError) {
-          setError(getUserError);
+          // Only set error for non-missing-session errors
+          if (!getUserError.message.includes('session missing')) {
+            setError(getUserError);
+          }
           setLoading(false);
           return;
         }
@@ -166,7 +184,9 @@ export function useAuthState(): AuthState {
         }
       } catch (err) {
         if (mountedRef.current) {
-          console.error('Error initializing auth:', err);
+          if (process.env.NODE_ENV === 'development') {
+            console.error('[useAuthState] Initialization error:', err);
+          }
           setError(err as AuthError);
           setLoading(false);
         }
@@ -174,11 +194,10 @@ export function useAuthState(): AuthState {
     };
 
     // Subscribe to auth state changes
+    // This handles all auth events (sign in, sign out, token refresh, etc.)
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(handleAuthChange);
-    
-    authSubscription = { data: { subscription } };
 
     // Initialize auth state
     initializeAuth();

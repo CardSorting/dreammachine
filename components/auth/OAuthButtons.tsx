@@ -46,8 +46,8 @@ export const OAuthButtons: React.FC<OAuthButtonsProps> = ({ onSuccess }) => {
         setError(error.message);
         setIsLoading(null);
       }
-      // Note: OAuth redirects automatically, so onSuccess won't be called here
-      // The redirect will happen via window.location.href in useAuthActions
+      // Note: OAuth redirects automatically via window.location.href in useAuthActions
+      // The redirect happens in the shared auth operation
     } catch (err) {
       setError(err instanceof Error ? err.message : 'OAuth sign-in failed');
       setIsLoading(null);

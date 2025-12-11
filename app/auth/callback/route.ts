@@ -7,9 +7,10 @@ import { NextResponse } from 'next/server';
  * 
  * Handles OAuth callbacks from providers (Google, GitHub, etc.)
  * with modern PKCE flow support. The @supabase/ssr package automatically
- * handles PKCE code exchange and session management.
+ * handles PKCE code exchange and session management via native Supabase mechanisms.
  * 
  * Best practices:
+ * - Uses native Supabase session exchange (PKCE handled automatically)
  * - Validates OAuth response before processing
  * - Handles errors gracefully with user-friendly redirects
  * - Preserves returnTo parameter for seamless redirects
@@ -22,56 +23,47 @@ export async function GET(request: Request) {
   const error = requestUrl.searchParams.get('error');
   const errorDescription = requestUrl.searchParams.get('error_description');
 
-  // Handle OAuth errors from provider
-  if (error) {
-    console.error('OAuth provider error:', { error, errorDescription });
-    
-    // Redirect to auth page with error state
+  // Helper to create error redirect URL
+  const createErrorRedirect = (errorMessage: string) => {
     const redirectUrl = new URL('/auth', requestUrl.origin);
     redirectUrl.searchParams.set('mode', 'login');
-    redirectUrl.searchParams.set('error', error);
+    redirectUrl.searchParams.set('error', errorMessage);
     if (errorDescription) {
       redirectUrl.searchParams.set('error_description', errorDescription);
     }
-    // Preserve returnTo if it was in the original request
     if (next) {
       redirectUrl.searchParams.set('returnTo', next);
     }
-    
-    return NextResponse.redirect(redirectUrl);
+    return redirectUrl;
+  };
+
+  // Handle OAuth errors from provider
+  if (error) {
+    if (process.env.NODE_ENV === 'development') {
+      console.error('[OAuth Callback] Provider error:', { error, errorDescription });
+    }
+    return NextResponse.redirect(createErrorRedirect(error));
   }
 
   // Exchange authorization code for session
-  // PKCE is handled automatically by @supabase/ssr
+  // PKCE is handled automatically by @supabase/ssr - native Supabase way
   if (code) {
     try {
       const { error: exchangeError } = await exchangeCodeForSession(code);
 
       if (exchangeError) {
-        console.error('Session exchange error:', exchangeError);
-        
-        // Redirect to auth page with error
-        const redirectUrl = new URL('/auth', requestUrl.origin);
-        redirectUrl.searchParams.set('mode', 'login');
-        redirectUrl.searchParams.set('error', getAuthErrorMessage(exchangeError));
-        if (next) {
-          redirectUrl.searchParams.set('returnTo', next);
+        if (process.env.NODE_ENV === 'development') {
+          console.error('[OAuth Callback] Session exchange error:', exchangeError);
         }
-        
-        return NextResponse.redirect(redirectUrl);
+        return NextResponse.redirect(createErrorRedirect(getAuthErrorMessage(exchangeError)));
       }
     } catch (err) {
-      console.error('Unexpected error during OAuth callback:', err);
-      
-      // Redirect to auth page with generic error
-      const redirectUrl = new URL('/auth', requestUrl.origin);
-      redirectUrl.searchParams.set('mode', 'login');
-      redirectUrl.searchParams.set('error', 'Authentication failed. Please try again.');
-      if (next) {
-        redirectUrl.searchParams.set('returnTo', next);
+      if (process.env.NODE_ENV === 'development') {
+        console.error('[OAuth Callback] Unexpected error:', err);
       }
-      
-      return NextResponse.redirect(redirectUrl);
+      return NextResponse.redirect(
+        createErrorRedirect('Authentication failed. Please try again.')
+      );
     }
   }
 

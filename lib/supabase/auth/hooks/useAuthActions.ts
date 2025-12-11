@@ -37,15 +37,12 @@ export interface UseAuthActionsOptions {
 
 /**
  * Consolidated error handler
+ * Uses shared normalization from core operations
  */
+import { normalizeAuthError as coreNormalizeAuthError } from '../core/authOperations';
+
 function normalizeAuthError(error: unknown): AuthError {
-  if (error && typeof error === 'object' && 'message' in error && 'status' in error) {
-    return error as AuthError;
-  }
-  return {
-    message: getAuthErrorMessage(error),
-    status: 500,
-  } as AuthError;
+  return coreNormalizeAuthError(error);
 }
 
 /**

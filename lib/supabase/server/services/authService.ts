@@ -2,284 +2,138 @@
  * Server-side authentication service
  * 
  * This service provides all server-side authentication operations
- * using the server Supabase client. All operations are designed
- * to work in Server Actions, Route Handlers, and Server Components.
+ * using the server Supabase client. All operations use shared core
+ * implementations to eliminate code duplication.
+ * 
+ * Best practices:
+ * - Uses shared core operations (DRY principle)
+ * - Consistent error handling
+ * - Server-specific optimizations (revalidation, redirects)
  */
 
 import { createClient } from '../../server';
-import { getErrorMessage, handleAuthError, PermissionError } from '../../errors';
+import { getErrorMessage } from '../../errors';
 import { supabaseConfig } from '../../config';
 import type { AuthResult, OAuthProvider } from '../../auth/types';
-import type { User, Session, AuthError } from '@supabase/supabase-js';
+import {
+  signUpOperation,
+  signInOperation,
+  signOutOperation,
+  signInWithOAuthOperation,
+  resetPasswordOperation,
+  exchangeCodeForSessionOperation,
+  normalizeAuthError,
+} from '../../auth/core/authOperations';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
 /**
  * Sign up a new user with email and password (server-side)
- * 
- * @param email - User email address
- * @param password - User password
- * @param fullName - Optional full name
- * @returns Auth result with user data or error
- * 
- * @example
- * ```ts
- * const { data, error } = await signUp('user@example.com', 'password123', 'John Doe');
- * ```
  */
 export async function signUp(
   email: string,
   password: string,
   fullName?: string
-): Promise<AuthResult<{ user: User | null; session: Session | null }>> {
-  try {
-    const supabase = await createClient();
-    
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: fullName,
-        },
-      },
-    });
-
-    if (error) {
-      return {
-        data: null,
-        error: getErrorMessage(error),
-      };
-    }
-
-    return {
-      data: {
-        user: data.user,
-        session: data.session,
-      },
-      error: null,
-    };
-  } catch (error) {
-    return {
-      data: null,
-      error: getErrorMessage(error),
-    };
-  }
+): Promise<AuthResult<{ user: import('@supabase/supabase-js').User | null; session: import('@supabase/supabase-js').Session | null }>> {
+  const supabase = await createClient();
+  return signUpOperation(supabase, email, password, fullName);
 }
 
 /**
  * Sign in a user with email and password (server-side)
- * 
- * @param email - User email address
- * @param password - User password
- * @returns Auth result with user data or error
- * 
- * @example
- * ```ts
- * const { data, error } = await signIn('user@example.com', 'password123');
- * ```
  */
 export async function signIn(
   email: string,
   password: string
-): Promise<AuthResult<{ user: User; session: Session }>> {
-  try {
-    const supabase = await createClient();
-    
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-
-    if (error) {
-      return {
-        data: null,
-        error: getErrorMessage(error),
-      };
-    }
-
+): Promise<AuthResult<{ user: import('@supabase/supabase-js').User; session: import('@supabase/supabase-js').Session }>> {
+  const supabase = await createClient();
+  const result = await signInOperation(supabase, email, password);
+  
+  // Revalidate cache on successful sign in
+  if (!result.error) {
     revalidatePath('/', 'layout');
-    
-    return {
-      data: {
-        user: data.user!,
-        session: data.session!,
-      },
-      error: null,
-    };
-  } catch (error) {
-    return {
-      data: null,
-      error: getErrorMessage(error),
-    };
   }
+  
+  return result;
 }
 
 /**
  * Sign out the current user (server-side)
- * 
- * This function will redirect to home page after sign out.
- * 
- * @returns Never returns (redirects)
- * 
- * @example
- * ```ts
- * await signOut(); // Redirects to home
- * ```
+ * Redirects to home page after sign out.
  */
 export async function signOut(): Promise<never> {
-  try {
-    const supabase = await createClient();
-    const { error } = await supabase.auth.signOut();
-
-    if (error) {
-      return {
-        error: getErrorMessage(error),
-      } as never;
+  const supabase = await createClient();
+  const result = await signOutOperation(supabase);
+  
+  // Revalidate cache and redirect
+  revalidatePath('/', 'layout');
+  
+  if (result.error) {
+    // On error, still redirect but log the error
+    if (process.env.NODE_ENV === 'development') {
+      console.error('[Server] Sign out error:', result.error);
     }
-
-    revalidatePath('/', 'layout');
-    redirect('/');
-  } catch (error) {
-    return {
-      error: getErrorMessage(error),
-    } as never;
   }
+  
+  redirect('/');
 }
 
 /**
  * Sign in with OAuth provider (server-side)
- * 
- * @param provider - OAuth provider (google, github)
- * @returns Never returns (redirects to OAuth provider)
- * 
- * @example
- * ```ts
- * await signInWithOAuth('google'); // Redirects to OAuth provider
- * ```
+ * Redirects to OAuth provider.
  */
 export async function signInWithOAuth(
   provider: OAuthProvider
 ): Promise<never> {
-  try {
-    const supabase = await createClient();
-    
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider,
-      options: {
-        redirectTo: `${supabaseConfig.siteUrl}/auth/callback`,
-        queryParams: {
-          access_type: 'offline',
-          prompt: 'consent',
-        },
-      },
-    });
-
-    if (error) {
-      return {
-        error: getErrorMessage(error),
-      } as never;
-    }
-
-    if (data.url) {
-      redirect(data.url);
-    }
-
-    return {
-      error: 'OAuth sign in failed: no redirect URL returned',
-    } as never;
-  } catch (error) {
-    return {
-      error: getErrorMessage(error),
-    } as never;
+  const supabase = await createClient();
+  const redirectTo = `${supabaseConfig.siteUrl}/auth/callback`;
+  const result = await signInWithOAuthOperation(supabase, provider, redirectTo);
+  
+  if (result.error) {
+    // Redirect to auth page with error
+    const url = new URL('/auth', supabaseConfig.siteUrl);
+    url.searchParams.set('mode', 'login');
+    url.searchParams.set('error', getErrorMessage(result.error));
+    redirect(url.toString());
   }
+  
+  if (result.data?.url) {
+    redirect(result.data.url);
+  }
+  
+  // Fallback error redirect
+  const url = new URL('/auth', supabaseConfig.siteUrl);
+  url.searchParams.set('mode', 'login');
+  url.searchParams.set('error', 'OAuth sign in failed: no redirect URL returned');
+  redirect(url.toString());
 }
 
 /**
  * Request password reset email (server-side)
- * 
- * @param email - User email address
- * @returns Auth result indicating success or error
- * 
- * @example
- * ```ts
- * const { error } = await resetPassword('user@example.com');
- * ```
  */
 export async function resetPassword(
   email: string
 ): Promise<AuthResult<void>> {
-  try {
-    const supabase = await createClient();
-    
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${supabaseConfig.siteUrl}/auth/reset-password`,
-    });
-
-    if (error) {
-      return {
-        data: null,
-        error: getErrorMessage(error),
-      };
-    }
-
-    return {
-      data: undefined,
-      error: null,
-    };
-  } catch (error) {
-    return {
-      data: null,
-      error: getErrorMessage(error),
-    };
-  }
+  const supabase = await createClient();
+  const redirectTo = `${supabaseConfig.siteUrl}/auth/reset-password`;
+  return resetPasswordOperation(supabase, email, redirectTo);
 }
 
 /**
  * Exchange OAuth code for session (server-side)
  * 
  * This is typically called in the OAuth callback route handler.
- * 
- * @param code - OAuth authorization code
- * @returns Auth result indicating success or error
- * 
- * @example
- * ```ts
- * const { error } = await exchangeCodeForSession(code);
- * ```
+ * PKCE is handled automatically by @supabase/ssr.
  */
 export async function exchangeCodeForSession(
   code: string
 ): Promise<AuthResult<void>> {
-  try {
-    const supabase = await createClient();
-    
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-
-    if (error) {
-      return {
-        data: null,
-        error: getErrorMessage(error),
-      };
-    }
-
-    return {
-      data: undefined,
-      error: null,
-    };
-  } catch (error) {
-    return {
-      data: null,
-      error: getErrorMessage(error),
-    };
-  }
+  const supabase = await createClient();
+  return exchangeCodeForSessionOperation(supabase, code);
 }
 
 /**
  * Get user-friendly error message from auth error
- * 
- * @param error - Auth error
- * @returns User-friendly error message
  */
 export function getAuthErrorMessage(error: unknown): string {
   return getErrorMessage(error);
