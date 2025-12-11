@@ -1,16 +1,21 @@
 /**
- * Authentication state hook
+ * Optimized authentication state hook
  * 
- * Provides reactive authentication state management using Supabase auth state changes.
- * This hook handles user, session, and profile state synchronization.
+ * Uses Supabase's native auth state management with automatic session refresh.
+ * Leverages onAuthStateChange for reactive updates and getUser() for initial state.
+ * 
+ * Best practices:
+ * - Uses getUser() which automatically refreshes expired sessions
+ * - Single subscription to onAuthStateChange for all auth events
+ * - Efficient profile loading with proper error handling
+ * - Automatic cleanup on unmount
  */
 
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
-import { User, Session, AuthError } from '@supabase/supabase-js';
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { User, Session, AuthError, AuthChangeEvent } from '@supabase/supabase-js';
 import { createClient } from '../../client';
-import { ensureAuthState } from '../client';
 import { getCurrentProfile } from '../services/profileService';
 import type { Profile } from '../types';
 import { hasValidSession } from '../utils/sessionUtils';
@@ -24,7 +29,13 @@ export interface AuthState {
 }
 
 /**
- * Hook for managing authentication state
+ * Hook for managing authentication state with optimized session management
+ * 
+ * Features:
+ * - Automatic session refresh via getUser()
+ * - Reactive updates via onAuthStateChange
+ * - Efficient profile loading
+ * - Proper cleanup and error handling
  * 
  * @returns Auth state object with user, profile, session, loading, and error
  * 
@@ -47,82 +58,137 @@ export function useAuthState(): AuthState {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<AuthError | null>(null);
+  
   const supabase = createClient();
+  const mountedRef = useRef(true);
+  const profileLoadingRef = useRef(false);
 
   /**
-   * Load user profile
+   * Load user profile with deduplication
    */
   const loadProfile = useCallback(async (userId: string) => {
+    // Prevent concurrent profile loads
+    if (profileLoadingRef.current) return;
+    
+    profileLoadingRef.current = true;
     try {
       const profileData = await getCurrentProfile();
-      setProfile(profileData);
+      if (mountedRef.current) {
+        setProfile(profileData);
+      }
     } catch (err) {
       console.error('Error loading profile:', err);
-      // Don't set auth error for profile loading errors
-      setProfile(null);
+      // Don't set auth error for profile loading errors - profile is optional
+      if (mountedRef.current) {
+        setProfile(null);
+      }
     } finally {
-      setLoading(false);
+      profileLoadingRef.current = false;
+      if (mountedRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
+
+  /**
+   * Handle auth state changes
+   */
+  const handleAuthChange = useCallback(
+    async (event: AuthChangeEvent, session: Session | null) => {
+      if (!mountedRef.current) return;
+
+      setSession(session);
+      setUser(session?.user ?? null);
+      setError(null);
+
+      // Handle different auth events
+      switch (event) {
+        case 'SIGNED_IN':
+        case 'TOKEN_REFRESHED':
+        case 'USER_UPDATED':
+          if (session?.user) {
+            await loadProfile(session.user.id);
+          }
+          break;
+        
+        case 'SIGNED_OUT':
+          setProfile(null);
+          setLoading(false);
+          break;
+        
+        case 'PASSWORD_RECOVERY':
+          // User is recovering password, don't load profile yet
+          setLoading(false);
+          break;
+        
+        default:
+          // For other events, ensure loading state is cleared
+          if (!session?.user) {
+            setLoading(false);
+          }
+      }
+    },
+    [loadProfile]
+  );
 
   /**
    * Initialize auth state
    */
   useEffect(() => {
-    let mounted = true;
+    mountedRef.current = true;
+    let authSubscription: { data: { subscription: { unsubscribe: () => void } } } | null = null;
 
-    // Get initial user using modern getUser() API
-    // This automatically refreshes the session if needed
-    supabase.auth.getUser().then(({ data: { user }, error: getUserError }) => {
-      if (!mounted) return;
+    // Get initial user state using getUser() which auto-refreshes sessions
+    const initializeAuth = async () => {
+      try {
+        const { data: { user }, error: getUserError } = await supabase.auth.getUser();
+        
+        if (!mountedRef.current) return;
 
-      if (getUserError) {
-        setError(getUserError);
-        setLoading(false);
-        return;
-      }
+        if (getUserError) {
+          setError(getUserError);
+          setLoading(false);
+          return;
+        }
 
-      // Get session for full session data
-      supabase.auth.getSession().then(({ data: { session } }) => {
-        if (!mounted) return;
+        // Get session for complete session data
+        const { data: { session } } = await supabase.auth.getSession();
+        
+        if (!mountedRef.current) return;
 
         setSession(session);
         setUser(user ?? null);
 
         if (user) {
-          loadProfile(user.id);
+          await loadProfile(user.id);
         } else {
-          setLoading(false);
-        }
-      });
-    });
-
-    // Listen for auth changes
-    const cleanup = ensureAuthState(async (event, session) => {
-      if (!mounted) return;
-
-      try {
-        setSession(session);
-        setUser(session?.user ?? null);
-        setError(null);
-
-        if (session?.user) {
-          await loadProfile(session.user.id);
-        } else {
-          setProfile(null);
           setLoading(false);
         }
       } catch (err) {
-        console.error('Error in auth state change:', err);
-        setLoading(false);
+        if (mountedRef.current) {
+          console.error('Error initializing auth:', err);
+          setError(err as AuthError);
+          setLoading(false);
+        }
       }
-    });
-
-    return () => {
-      mounted = false;
-      cleanup();
     };
-  }, [supabase, loadProfile]);
+
+    // Subscribe to auth state changes
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(handleAuthChange);
+    
+    authSubscription = { data: { subscription } };
+
+    // Initialize auth state
+    initializeAuth();
+
+    // Cleanup
+    return () => {
+      mountedRef.current = false;
+      subscription.unsubscribe();
+    };
+  }, [supabase, handleAuthChange, loadProfile]);
 
   return {
     user,
@@ -218,4 +284,3 @@ export function useSession(): Session | null {
   const { session } = useAuthState();
   return session;
 }
-

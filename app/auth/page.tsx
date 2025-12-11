@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { LoginForm } from '../../components/auth/LoginForm';
@@ -9,6 +9,7 @@ import { OAuthButtons } from '../../components/auth/OAuthButtons';
 import { useAuth } from '../../hooks/useAuth';
 import { Button } from '../../components/Button';
 import { ErrorDisplay } from '../../components/auth/ErrorDisplay';
+import { LoadingState } from '../../components/LoadingState';
 import { getAuthenticatedRedirect } from '../../lib/supabase/auth/utils/routeProtection';
 
 type AuthMode = 'login' | 'signup' | 'reset';
@@ -17,7 +18,7 @@ export default function AuthPage() {
   const [mode, setMode] = useState<AuthMode>('login');
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
 
   // Get mode from URL params, default to 'login'
   useEffect(() => {
@@ -27,33 +28,47 @@ export default function AuthPage() {
     }
   }, [searchParams]);
 
-  // Redirect if already authenticated
+  // Redirect if already authenticated (only when not loading)
   useEffect(() => {
-    if (user) {
+    if (!loading && user) {
       const returnTo = searchParams.get('returnTo');
       const redirectPath = getAuthenticatedRedirect('/dashboard', returnTo);
-      router.push(redirectPath);
+      router.replace(redirectPath);
     }
-  }, [user, router, searchParams]);
+  }, [user, loading, router, searchParams]);
 
-  const handleSuccess = () => {
+  const handleSuccess = useCallback(() => {
     // Check for returnTo parameter and redirect user to their intended destination
     const returnTo = searchParams.get('returnTo');
-    if (returnTo) {
-      const redirectPath = getAuthenticatedRedirect('/dashboard', returnTo);
-      router.push(redirectPath);
-    } else {
-      router.push('/dashboard');
-    }
-  };
+    const redirectPath = getAuthenticatedRedirect('/dashboard', returnTo);
+    router.replace(redirectPath);
+  }, [router, searchParams]);
 
-  const updateMode = (newMode: AuthMode) => {
+  const updateMode = useCallback((newMode: AuthMode) => {
     setMode(newMode);
     // Update URL without navigation
     const params = new URLSearchParams(searchParams.toString());
     params.set('mode', newMode);
     router.replace(`/auth?${params.toString()}`, { scroll: false });
-  };
+  }, [router, searchParams]);
+
+  // Show loading state while checking authentication
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-stone-50 flex items-center justify-center">
+        <LoadingState status="Loading..." />
+      </div>
+    );
+  }
+
+  // Don't render auth form if user is authenticated (redirect will happen)
+  if (user) {
+    return (
+      <div className="min-h-screen bg-stone-50 flex items-center justify-center">
+        <LoadingState status="Redirecting..." />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-stone-50 flex items-center justify-center p-4">

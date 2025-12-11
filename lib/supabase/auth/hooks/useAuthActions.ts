@@ -1,8 +1,14 @@
 /**
- * Authentication actions hook
+ * Optimized authentication actions hook
  * 
- * Provides authentication action functions (signIn, signUp, signOut, etc.)
- * that can be used in React components.
+ * Provides streamlined authentication actions with consolidated error handling.
+ * Uses native Supabase auth methods with proper error transformation.
+ * 
+ * Best practices:
+ * - Single error handling pattern
+ * - Consistent return types
+ * - Proper loading state management
+ * - Callback support for success/error handling
  */
 
 'use client';
@@ -30,7 +36,20 @@ export interface UseAuthActionsOptions {
 }
 
 /**
- * Hook for authentication actions
+ * Consolidated error handler
+ */
+function normalizeAuthError(error: unknown): AuthError {
+  if (error && typeof error === 'object' && 'message' in error && 'status' in error) {
+    return error as AuthError;
+  }
+  return {
+    message: getAuthErrorMessage(error),
+    status: 500,
+  } as AuthError;
+}
+
+/**
+ * Hook for authentication actions with optimized error handling
  * 
  * @param options - Optional callbacks for success/error handling
  * @returns Auth actions object and loading state
@@ -60,26 +79,18 @@ export function useAuthActions(
     async (email: string, password: string) => {
       setIsLoading(true);
       try {
-        const { data, error } = await authService.signIn(email, password);
+        const { error } = await authService.signIn(email, password);
         
         if (error) {
-          const authError = typeof error === 'string' 
-            ? { message: error, status: 500 } as AuthError
-            : error;
+          const authError = normalizeAuthError(error);
           onError?.(authError);
           return { error: authError };
         }
         
-        if (data) {
-          onSignInSuccess?.();
-        }
-        
+        onSignInSuccess?.();
         return { error: null };
       } catch (err) {
-        const error = {
-          message: getAuthErrorMessage(err),
-          status: 500,
-        } as AuthError;
+        const error = normalizeAuthError(err);
         onError?.(error);
         return { error };
       } finally {
@@ -93,26 +104,18 @@ export function useAuthActions(
     async (email: string, password: string, fullName?: string) => {
       setIsLoading(true);
       try {
-        const { data, error } = await authService.signUp(email, password, fullName);
+        const { error } = await authService.signUp(email, password, fullName);
         
         if (error) {
-          const authError = typeof error === 'string' 
-            ? { message: error, status: 500 } as AuthError
-            : error;
+          const authError = normalizeAuthError(error);
           onError?.(authError);
           return { error: authError };
         }
         
-        if (data) {
-          onSignUpSuccess?.();
-        }
-        
+        onSignUpSuccess?.();
         return { error: null };
       } catch (err) {
-        const error = {
-          message: getAuthErrorMessage(err),
-          status: 500,
-        } as AuthError;
+        const error = normalizeAuthError(err);
         onError?.(error);
         return { error };
       } finally {
@@ -128,9 +131,7 @@ export function useAuthActions(
       const { error } = await authService.signOut();
       
       if (error) {
-        const authError = typeof error === 'string' 
-          ? { message: error, status: 500 } as AuthError
-          : error;
+        const authError = normalizeAuthError(error);
         onError?.(authError);
         return { error: authError };
       }
@@ -138,10 +139,7 @@ export function useAuthActions(
       onSignOutSuccess?.();
       return { error: null };
     } catch (err) {
-      const error = {
-        message: getAuthErrorMessage(err),
-        status: 500,
-      } as AuthError;
+      const error = normalizeAuthError(err);
       onError?.(error);
       return { error };
     } finally {
@@ -156,25 +154,21 @@ export function useAuthActions(
         const { data, error } = await authService.signInWithOAuth(provider, redirectTo);
         
         if (error) {
-          const authError = typeof error === 'string' 
-            ? { message: error, status: 500 } as AuthError
-            : error;
+          const authError = normalizeAuthError(error);
           onError?.(authError);
           setIsLoading(false);
           return { error: authError };
         }
         
         // OAuth redirects, so we don't call onSignInSuccess here
+        // The redirect will happen automatically
         if (data?.url) {
           window.location.href = data.url;
         }
         
         return { error: null };
       } catch (err) {
-        const error = {
-          message: getAuthErrorMessage(err),
-          status: 500,
-        } as AuthError;
+        const error = normalizeAuthError(err);
         onError?.(error);
         setIsLoading(false);
         return { error };
@@ -190,19 +184,14 @@ export function useAuthActions(
         const { error } = await authService.resetPassword(email);
         
         if (error) {
-          const authError = typeof error === 'string' 
-            ? { message: error, status: 500 } as AuthError
-            : error;
+          const authError = normalizeAuthError(error);
           onError?.(authError);
           return { error: authError };
         }
         
         return { error: null };
       } catch (err) {
-        const error = {
-          message: getAuthErrorMessage(err),
-          status: 500,
-        } as AuthError;
+        const error = normalizeAuthError(err);
         onError?.(error);
         return { error };
       } finally {
@@ -219,19 +208,14 @@ export function useAuthActions(
         const { error } = await authService.updatePassword(newPassword);
         
         if (error) {
-          const authError = typeof error === 'string' 
-            ? { message: error, status: 500 } as AuthError
-            : error;
+          const authError = normalizeAuthError(error);
           onError?.(authError);
           return { error: authError };
         }
         
         return { error: null };
       } catch (err) {
-        const error = {
-          message: getAuthErrorMessage(err),
-          status: 500,
-        } as AuthError;
+        const error = normalizeAuthError(err);
         onError?.(error);
         return { error };
       } finally {
@@ -251,4 +235,3 @@ export function useAuthActions(
     isLoading,
   };
 }
-

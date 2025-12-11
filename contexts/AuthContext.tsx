@@ -34,10 +34,16 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 /**
- * Authentication provider component
+ * Optimized authentication provider component
  * 
  * Combines auth state and actions into a single context provider.
- * Uses the new hooks-based architecture for better separation of concerns.
+ * Uses optimized hooks with native Supabase session management.
+ * 
+ * Features:
+ * - Automatic session refresh via native Supabase mechanisms
+ * - Consolidated error handling
+ * - Efficient state updates via onAuthStateChange
+ * - Proper memoization to prevent unnecessary re-renders
  * 
  * @example
  * ```tsx
@@ -48,17 +54,21 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
  */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Get auth state (user, profile, session, loading, error)
+  // Uses optimized useAuthState with native Supabase session management
   const authState = useAuthState();
   
-  // Get auth actions with error handling
+  // Get auth actions with consolidated error handling
   const authActions = useAuthActions({
     onError: (error) => {
-      // Error is already handled in useAuthState, but we can add additional handling here
-      console.error('Auth action error:', error);
+      // Log errors for debugging (errors are already handled in hooks)
+      if (process.env.NODE_ENV === 'development') {
+        console.error('Auth action error:', error);
+      }
     },
   });
 
-  // Combine state and actions into context value
+  // Combine state and actions into context value with proper memoization
+  // Memoization prevents unnecessary re-renders of consuming components
   const contextValue = useMemo<AuthContextType>(
     () => ({
       // State
@@ -68,17 +78,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loading: authState.loading,
       error: authState.error,
       
-      // Actions
+      // Actions (already memoized in useAuthActions)
       signIn: authActions.signIn,
       signUp: authActions.signUp,
       signOut: authActions.signOut,
       signInWithOAuth: authActions.signInWithOAuth,
       resetPassword: authActions.resetPassword,
       
-      // Loading state
+      // Loading state for actions
       isLoading: authActions.isLoading,
     }),
-    [authState, authActions]
+    [
+      authState.user,
+      authState.profile,
+      authState.session,
+      authState.loading,
+      authState.error,
+      authActions.signIn,
+      authActions.signUp,
+      authActions.signOut,
+      authActions.signInWithOAuth,
+      authActions.resetPassword,
+      authActions.isLoading,
+    ]
   );
 
   return (

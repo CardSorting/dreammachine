@@ -76,9 +76,10 @@ export async function updateSession(request: NextRequest) {
 
     // Protected routes that require authentication
     if (!user && !publicRoute) {
-      // Redirect unauthenticated users to home page with returnTo parameter
+      // Redirect unauthenticated users to auth page with returnTo parameter
       const url = request.nextUrl.clone();
-      url.pathname = '/';
+      url.pathname = '/auth';
+      url.searchParams.set('mode', 'login');
       // Preserve the intended destination so user can return after login
       url.searchParams.set('returnTo', pathname);
       return NextResponse.redirect(url);

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '../../hooks/useAuth';
 import { Button } from '../Button';
@@ -9,12 +9,19 @@ interface OAuthButtonsProps {
   onSuccess?: () => void;
 }
 
+/**
+ * OAuth authentication buttons component
+ * 
+ * Provides OAuth sign-in buttons for Google and GitHub.
+ * Handles redirect URLs and preserves returnTo parameter.
+ */
 export const OAuthButtons: React.FC<OAuthButtonsProps> = ({ onSuccess }) => {
   const [isLoading, setIsLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { signInWithOAuth, error: authError } = useAuth();
   const searchParams = useSearchParams();
 
+  // Handle auth errors from context
   React.useEffect(() => {
     if (authError) {
       setError(authError.message);
@@ -22,19 +29,30 @@ export const OAuthButtons: React.FC<OAuthButtonsProps> = ({ onSuccess }) => {
     }
   }, [authError]);
 
-  const handleOAuth = async (provider: 'google' | 'github') => {
+  const handleOAuth = useCallback(async (provider: 'google' | 'github') => {
     setError(null);
     setIsLoading(provider);
     
-    // Get returnTo parameter to preserve user's intended destination
-    const returnTo = searchParams.get('returnTo');
-    const callbackUrl = returnTo 
-      ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(returnTo)}`
-      : undefined;
-    
-    await signInWithOAuth(provider, callbackUrl);
-    // Note: OAuth redirects, so onSuccess won't be called here
-  };
+    try {
+      // Get returnTo parameter to preserve user's intended destination
+      const returnTo = searchParams.get('returnTo');
+      const callbackUrl = returnTo 
+        ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(returnTo)}`
+        : `${window.location.origin}/auth/callback`;
+      
+      const { error } = await signInWithOAuth(provider, callbackUrl);
+      
+      if (error) {
+        setError(error.message);
+        setIsLoading(null);
+      }
+      // Note: OAuth redirects automatically, so onSuccess won't be called here
+      // The redirect will happen via window.location.href in useAuthActions
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'OAuth sign-in failed');
+      setIsLoading(null);
+    }
+  }, [signInWithOAuth, searchParams]);
 
   return (
     <div className="space-y-3">
