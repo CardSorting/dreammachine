@@ -7,10 +7,10 @@ const nextConfig: NextConfig = {
   // For self-hosted deployment
   output: 'standalone',
   
-  // Server Actions configuration for video uploads
-  // Videos can be up to 200MB (see services/storage/videoStorage.ts: MAX_VIDEO_SIZE)
-  // Set limit to 250MB to provide buffer for FormData overhead
+  // Enable instrumentation hook for server startup initialization
+  // This allows running code (like starting BullMQ workers) when the server starts
   experimental: {
+    instrumentationHook: true,
     serverActions: {
       bodySizeLimit: '350mb', // Supports video uploads up to 200MB with buffer
     },
