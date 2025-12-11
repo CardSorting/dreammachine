@@ -33,14 +33,10 @@ export class VideoRenderingService implements IVideoRenderingService {
     this.videoCoordinator = videoCoordinator;
     this.pageIndexCache = new PageIndexCache(story.pages);
 
-    // Initialize video coordinator if not in test mode
-    if (!isTestMode) {
-      try {
-        await videoCoordinator.initializeForStory(story, imageBuffer);
-      } catch (error) {
-        console.error('Failed to initialize video resources:', error);
-        // Continue with rendering - will fallback to static images
-      }
+    // Note: Video coordinator is initialized by the orchestrator before this service is initialized
+    // We just need to verify it's ready (or handle gracefully if not)
+    if (!isTestMode && !videoCoordinator.isInitialized()) {
+      console.warn('Video coordinator not initialized - rendering will fallback to static images');
     }
 
     // Prefetch images for first few frames (optimization)

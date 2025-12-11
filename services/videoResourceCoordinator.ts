@@ -21,12 +21,14 @@ export class VideoResourceCoordinator {
   /**
    * Initialize all video resources for a story
    * Scans pages, identifies unique video URLs, and pre-initializes extractors
+   * @param signal - Optional abort signal to cancel initialization
    */
   async initializeForStory(
     story: Story,
     imageBuffer: {
       getImage: (index: number) => Promise<HTMLImageElement | null>;
-    }
+    },
+    signal?: AbortSignal
   ): Promise<void> {
     if (this.initialized) {
       throw new Error('Coordinator already initialized');
@@ -49,18 +51,50 @@ export class VideoResourceCoordinator {
     }
 
     // 2. Pre-initialize all extractors in parallel using coordination service
+    // Add timeout to prevent hanging on Veo collision/timeout issues
+    const EXTRACTOR_TIMEOUT_MS = 15000; // 15 seconds per extractor
     const extractorPromises = Array.from(videoUrls).map(async (url) => {
+      // Check abort signal before starting
+      if (signal?.aborted) {
+        throw new Error('Initialization aborted');
+      }
+
       try {
-        const extractor = await this.coordinationService.getFrameExtractor(url);
+        const extractorPromise = this.coordinationService.getFrameExtractor(url);
+        const timeoutPromise = new Promise<never>((_, reject) => {
+          const timeoutId = setTimeout(() => {
+            reject(new Error(`Extractor initialization timed out for ${url}`));
+          }, EXTRACTOR_TIMEOUT_MS);
+
+          // Clear timeout if aborted
+          if (signal) {
+            signal.addEventListener('abort', () => {
+              clearTimeout(timeoutId);
+              reject(new Error('Initialization aborted'));
+            });
+          }
+        });
+
+        const extractor = await Promise.race([extractorPromise, timeoutPromise]);
+        
+        // Check abort signal after completion
+        if (signal?.aborted) {
+          throw new Error('Initialization aborted');
+        }
+
         // Cast to VeoVideoFrameExtractor for compatibility (coordination service returns IFrameExtractor)
         this.extractors.set(url, extractor as VeoVideoFrameExtractor);
       } catch (error) {
-        console.error(`Failed to initialize extractor for ${url}:`, error);
+        // Don't log abort errors as they're expected
+        if (!signal?.aborted && !(error instanceof Error && error.message.includes('aborted'))) {
+          console.error(`Failed to initialize extractor for ${url}:`, error);
+        }
         // Continue with other extractors even if one fails
       }
     });
 
-    await Promise.all(extractorPromises);
+    // Use Promise.allSettled to ensure all promises complete (even if some fail)
+    await Promise.allSettled(extractorPromises);
 
     // 3. Create renderers for each page
     for (let i = 0; i < story.pages.length; i++) {

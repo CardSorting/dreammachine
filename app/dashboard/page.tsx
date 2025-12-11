@@ -15,14 +15,17 @@ import { EnhancedStoryCard } from '@/components/dashboard/EnhancedStoryCard';
 import { StatsCards } from '@/components/dashboard/StatsCards';
 import { FilterBar, type FilterType, type SortType } from '@/components/dashboard/FilterBar';
 import { Pagination } from '@/components/dashboard/Pagination';
-import { EmptyState } from '@/components/ui';
+import { EmptyState, ToastContainer } from '@/components/ui';
 import { Header } from '@/components/Header';
+import { useToast } from '@/hooks/useToast';
+import { ConfirmDialog } from '@/components/ui';
 
 type TabType = 'all' | 'drafts' | 'published';
 
 export default function DashboardPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const { toasts, removeToast, success, error: showError } = useToast();
   const [stories, setStories] = useState<Story[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -33,6 +36,8 @@ export default function DashboardPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 12;
 
@@ -135,14 +140,16 @@ export default function DashboardPage() {
   const handleDelete = async (storyId: string) => {
     try {
       setDeletingId(storyId);
+      const story = stories.find(s => s.id === storyId);
       const { error } = await deleteStoryAction(storyId);
       if (error) {
-        alert(`Failed to delete story: ${error}`);
+        showError(`Failed to delete story: ${error}`);
       } else {
         setStories(stories.filter((s) => s.id !== storyId));
+        success(`"${story?.title || 'Story'}" has been deleted`);
       }
     } catch (err: any) {
-      alert(`Failed to delete story: ${err.message}`);
+      showError(`Failed to delete story: ${err.message}`);
     } finally {
       setDeletingId(null);
     }
@@ -153,12 +160,13 @@ export default function DashboardPage() {
       setTogglingId(storyId);
       const { error } = await toggleStoryVisibilityAction(storyId, isPublic);
       if (error) {
-        alert(`Failed to update story visibility: ${error}`);
+        showError(`Failed to update story visibility: ${error}`);
       } else {
         setStories(stories.map(s => s.id === storyId ? { ...s, isPublic } : s));
+        success(`Story ${isPublic ? 'published' : 'set to private'}`);
       }
     } catch (err: any) {
-      alert(`Failed to update story visibility: ${err.message}`);
+      showError(`Failed to update story visibility: ${err.message}`);
     } finally {
       setTogglingId(null);
     }
@@ -169,15 +177,45 @@ export default function DashboardPage() {
       setDuplicatingId(storyId);
       const { id: newStoryId, error } = await duplicateStoryAction(storyId);
       if (error) {
-        alert(`Failed to duplicate story: ${error}`);
+        showError(`Failed to duplicate story: ${error}`);
       } else if (newStoryId) {
         // Reload stories to get the new duplicate
         await loadStories();
+        success('Story duplicated successfully');
       }
     } catch (err: any) {
-      alert(`Failed to duplicate story: ${err.message}`);
+      showError(`Failed to duplicate story: ${err.message}`);
     } finally {
       setDuplicatingId(null);
+    }
+  };
+
+  // Bulk delete drafts
+  const draftsToDelete = useMemo(() => {
+    if (activeTab !== 'drafts') return [];
+    return filteredAndSortedStories.filter(s => !s.isPublic);
+  }, [activeTab, filteredAndSortedStories]);
+
+  const handleBulkDeleteConfirm = async () => {
+    if (draftsToDelete.length === 0) return;
+    
+    try {
+      setBulkDeleting(true);
+      const deletePromises = draftsToDelete.map(story => deleteStoryAction(story.id));
+      const results = await Promise.all(deletePromises);
+      
+      const errors = results.filter(r => r.error);
+      if (errors.length > 0) {
+        showError(`Failed to delete ${errors.length} of ${draftsToDelete.length} drafts`);
+      } else {
+        success(`Successfully deleted ${draftsToDelete.length} draft${draftsToDelete.length > 1 ? 's' : ''}`);
+        await loadStories();
+      }
+    } catch (err: any) {
+      showError(`Failed to delete drafts: ${err.message}`);
+    } finally {
+      setBulkDeleting(false);
+      setShowBulkDeleteConfirm(false);
     }
   };
 
@@ -252,15 +290,29 @@ export default function DashboardPage() {
           </nav>
         </div>
 
-        {/* Filter Bar */}
-        <FilterBar
-          filter={filter}
-          sort={sort}
-          searchQuery={searchQuery}
-          onFilterChange={setFilter}
-          onSortChange={setSort}
-          onSearchChange={setSearchQuery}
-        />
+        {/* Filter Bar with Bulk Actions */}
+        <div className="mb-6 flex items-center justify-between gap-4 flex-wrap">
+          <FilterBar
+            filter={filter}
+            sort={sort}
+            searchQuery={searchQuery}
+            onFilterChange={setFilter}
+            onSortChange={setSort}
+            onSearchChange={setSearchQuery}
+          />
+          {activeTab === 'drafts' && draftsToDelete.length > 0 && (
+            <button
+              onClick={() => setShowBulkDeleteConfirm(true)}
+              disabled={bulkDeleting}
+              className="px-4 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+              Delete All Drafts ({draftsToDelete.length})
+            </button>
+          )}
+        </div>
 
         {/* Stories Grid */}
         {filteredAndSortedStories.length === 0 ? (
@@ -329,6 +381,25 @@ export default function DashboardPage() {
           </>
         )}
       </div>
+
+      {/* Toast Container */}
+      <ToastContainer
+        toasts={toasts}
+        onClose={removeToast}
+      />
+
+      {/* Bulk Delete Confirmation Modal */}
+      <ConfirmDialog
+        isOpen={showBulkDeleteConfirm}
+        title="Delete All Drafts"
+        message={`Are you sure you want to delete all ${draftsToDelete.length} draft${draftsToDelete.length > 1 ? 's' : ''}? This action cannot be undone and all associated data will be permanently removed.`}
+        confirmText={`Delete ${draftsToDelete.length}`}
+        cancelText="Cancel"
+        variant="danger"
+        onConfirm={handleBulkDeleteConfirm}
+        onCancel={() => setShowBulkDeleteConfirm(false)}
+        isLoading={bulkDeleting}
+      />
     </div>
   );
 }

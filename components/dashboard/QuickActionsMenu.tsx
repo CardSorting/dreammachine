@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import type { Story } from '@/types';
+import { ConfirmDialog } from '@/components/ui';
 
 interface QuickActionsMenuProps {
   story: Story;
@@ -20,6 +21,7 @@ export const QuickActionsMenu: React.FC<QuickActionsMenuProps> = ({
   isProcessing = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const isPublic = story.isPublic || false;
 
@@ -54,13 +56,20 @@ export const QuickActionsMenu: React.FC<QuickActionsMenuProps> = ({
     }
   };
 
-  const handleDelete = () => {
+  const handleDeleteClick = () => {
+    setShowDeleteConfirm(true);
+    setIsOpen(false);
+  };
+
+  const handleDeleteConfirm = () => {
     if (onDelete && story.id) {
-      if (confirm('Are you sure you want to delete this story? This action cannot be undone.')) {
-        onDelete(story.id);
-        setIsOpen(false);
-      }
+      onDelete(story.id);
+      setShowDeleteConfirm(false);
     }
+  };
+
+  const handleDeleteCancel = () => {
+    setShowDeleteConfirm(false);
   };
 
   const handleShare = () => {
@@ -154,7 +163,7 @@ export const QuickActionsMenu: React.FC<QuickActionsMenuProps> = ({
             <>
               <div className="border-t border-stone-200 my-1" />
               <button
-                onClick={handleDelete}
+                onClick={handleDeleteClick}
                 disabled={isProcessing}
                 className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
               >
@@ -169,6 +178,18 @@ export const QuickActionsMenu: React.FC<QuickActionsMenuProps> = ({
           )}
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={showDeleteConfirm}
+        title="Delete Story"
+        message={`Are you sure you want to delete "${story.title}"? This action cannot be undone and all associated data will be permanently removed.`}
+        confirmText="Delete"
+        cancelText="Cancel"
+        variant="danger"
+        onConfirm={handleDeleteConfirm}
+        onCancel={handleDeleteCancel}
+        isLoading={isProcessing}
+      />
     </div>
   );
 };

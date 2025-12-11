@@ -110,9 +110,28 @@ export class VideoExportOrchestrator {
 
       if (!context.isTestMode) {
         try {
-          await videoCoordinator.initializeForStory(storyWithTimings, imageBuffer);
+          // Add timeout to prevent hanging on Veo collision/timeout issues
+          const INITIALIZATION_TIMEOUT_MS = 30000; // 30 seconds
+          const initPromise = videoCoordinator.initializeForStory(storyWithTimings, imageBuffer, signal);
+          const timeoutPromise = new Promise<never>((_, reject) => {
+            const timeoutId = setTimeout(() => {
+              reject(new Error('Video resource initialization timed out - continuing with static images'));
+            }, INITIALIZATION_TIMEOUT_MS);
+
+            // Clear timeout if aborted
+            signal.addEventListener('abort', () => {
+              clearTimeout(timeoutId);
+              reject(new Error('Export aborted'));
+            });
+          });
+
+          await Promise.race([initPromise, timeoutPromise]);
         } catch (error) {
-          console.error('Failed to initialize video resources:', error);
+          // Don't log abort errors as they're expected
+          if (!signal.aborted && !(error instanceof Error && error.message.includes('aborted'))) {
+            console.error('Failed to initialize video resources:', error);
+          }
+          // Export continues with static image fallback
         }
       }
 
