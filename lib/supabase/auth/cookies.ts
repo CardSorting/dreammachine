@@ -14,33 +14,39 @@ import type { SerializeOptions } from 'cookie';
  * Cookie handler for Next.js middleware
  * Creates a cookie getter/setter that works with NextRequest/NextResponse
  * Matches the interface expected by @supabase/ssr
+ * 
+ * This handler ensures proper session persistence by:
+ * - Synchronizing cookies between request and response
+ * - Preserving cookie options (httpOnly, secure, sameSite, etc.)
+ * - Updating the response object correctly for middleware
  */
 export function createMiddlewareCookieHandler(
   request: NextRequest,
-  response: NextResponse
+  responseRef: { current: NextResponse }
 ) {
   return {
     getAll() {
       return request.cookies.getAll();
     },
     setAll(cookiesToSet: Array<{ name: string; value: string; options?: Partial<SerializeOptions> }>) {
-      // Update request cookies
+      // Update request cookies for subsequent reads
       cookiesToSet.forEach(({ name, value }) => {
         request.cookies.set(name, value);
       });
 
-      // Recreate response to capture cookie changes
+      // Recreate response with updated request to capture cookie changes
+      // This ensures cookies are properly set on the response
       const updatedResponse = NextResponse.next({
         request,
       });
 
-      // Update response cookies with options
+      // Apply cookie options to the response
       cookiesToSet.forEach(({ name, value, options }) => {
         updatedResponse.cookies.set(name, value, options);
       });
 
-      // Copy all cookies to the response object
-      Object.assign(response.cookies, updatedResponse.cookies);
+      // Update the response reference so caller gets the updated response
+      responseRef.current = updatedResponse;
     },
   };
 }

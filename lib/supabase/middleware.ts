@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import type { Database } from './types';
 import { supabaseConfig } from './config';
 import { isPublicRoute } from './auth/utils/routeProtection';
+import { createMiddlewareCookieHandler } from './auth/cookies';
 
 /**
  * Update Supabase session in middleware using native session management
@@ -13,9 +14,11 @@ import { isPublicRoute } from './auth/utils/routeProtection';
  * 
  * Best practices:
  * - Uses native Supabase session refresh (getUser() auto-refreshes)
+ * - Centralized cookie handling via createMiddlewareCookieHandler
  * - Minimal logic between client creation and getUser() call
  * - Graceful error handling that doesn't block requests
  * - Efficient route protection with early returns
+ * - Automatic session persistence via cookies
  * 
  * @param request - Next.js request object
  * @returns NextResponse with updated session cookies
@@ -29,32 +32,20 @@ import { isPublicRoute } from './auth/utils/routeProtection';
  * ```
  */
 export async function updateSession(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request });
+  // Response reference that will be updated by cookie handler
+  const responseRef: { current: NextResponse } = {
+    current: NextResponse.next({ request }),
+  };
 
   try {
-    // Create Supabase client with cookie handler
-    // The cookie handler updates supabaseResponse as cookies are set
+    // Create Supabase client with centralized cookie handler
+    // This ensures consistent cookie management across the application
+    // The cookie handler automatically updates responseRef.current as cookies are set
     const supabase = createServerClient<Database>(
       supabaseConfig.url,
       supabaseConfig.anonKey,
       {
-        cookies: {
-          getAll() {
-            return request.cookies.getAll();
-          },
-          setAll(cookiesToSet) {
-            // Update request cookies
-            cookiesToSet.forEach(({ name, value }) => {
-              request.cookies.set(name, value);
-            });
-            // Recreate response to capture cookie changes
-            supabaseResponse = NextResponse.next({ request });
-            // Set cookies with options on response
-            cookiesToSet.forEach(({ name, value, options }) => {
-              supabaseResponse.cookies.set(name, value, options);
-            });
-          },
-        },
+        cookies: createMiddlewareCookieHandler(request, responseRef),
       }
     );
 
@@ -76,7 +67,8 @@ export async function updateSession(request: NextRequest) {
     // Early return for public routes
     const pathname = request.nextUrl.pathname;
     if (isPublicRoute(pathname)) {
-      return supabaseResponse;
+      // Return the current response with any cookie updates
+      return responseRef.current;
     }
 
     // Protected routes require authentication
@@ -96,7 +88,8 @@ export async function updateSession(request: NextRequest) {
     // Allow public routes to proceed even on error
     const pathname = request.nextUrl.pathname;
     if (isPublicRoute(pathname)) {
-      return supabaseResponse;
+      // Return the current response even on error
+      return responseRef.current;
     }
 
     // For protected routes, redirect to auth on error
@@ -107,7 +100,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Return response with updated session cookies
-  // The supabaseResponse object contains all cookie updates from the session refresh
-  return supabaseResponse;
+  // The responseRef.current contains all cookie updates from the session refresh
+  return responseRef.current;
 }
 

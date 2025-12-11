@@ -17,8 +17,6 @@ import { useState, useCallback } from 'react';
 import { AuthError } from '@supabase/supabase-js';
 import * as authService from '../services/authService';
 import type { OAuthProvider } from '../types';
-import { getAuthErrorMessage } from '../services/authService';
-
 export interface AuthActions {
   signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
   signUp: (email: string, password: string, fullName?: string) => Promise<{ error: AuthError | null }>;
@@ -36,8 +34,9 @@ export interface UseAuthActionsOptions {
 }
 
 /**
- * Consolidated error handler
- * Uses shared normalization from core operations
+ * Consolidated error normalization
+ * Uses shared normalization from core operations (DRY principle)
+ * This ensures consistent error handling across all auth operations
  */
 import { normalizeAuthError as coreNormalizeAuthError } from '../core/authOperations';
 

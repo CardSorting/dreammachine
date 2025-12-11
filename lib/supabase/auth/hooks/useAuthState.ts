@@ -148,18 +148,27 @@ export function useAuthState(): AuthState {
     mountedRef.current = true;
     let isInitialized = false;
 
-    // Get initial user state using getUser() which auto-refreshes sessions
-    // This is the native Supabase way - no manual refresh needed
+    // Initialize auth state using native Supabase session management
+    // getUser() automatically refreshes expired sessions and provides the user
+    // We get session in parallel for efficiency, but getUser() is the source of truth
     const initializeAuth = async () => {
       if (isInitialized) return;
       isInitialized = true;
 
       try {
-        // getUser() automatically refreshes expired sessions
-        const { data: { user }, error: getUserError } = await supabase.auth.getUser();
+        // Parallel execution: getUser() for user (auto-refreshes session) and getSession() for session data
+        // getUser() is the authoritative source - it auto-refreshes expired sessions
+        const [userResult, sessionResult] = await Promise.all([
+          supabase.auth.getUser(),
+          supabase.auth.getSession(),
+        ]);
         
         if (!mountedRef.current) return;
 
+        const { data: { user }, error: getUserError } = userResult;
+        const { data: { session } } = sessionResult;
+
+        // Handle errors gracefully - missing sessions are expected for unauthenticated users
         if (getUserError) {
           // Only set error for non-missing-session errors
           if (!getUserError.message.includes('session missing')) {
@@ -169,14 +178,11 @@ export function useAuthState(): AuthState {
           return;
         }
 
-        // Get session for complete session data
-        const { data: { session } } = await supabase.auth.getSession();
-        
-        if (!mountedRef.current) return;
-
-        setSession(session);
+        // Update state atomically - user and session together
         setUser(user ?? null);
+        setSession(session);
 
+        // Load profile if user is authenticated
         if (user) {
           await loadProfile(user.id);
         } else {

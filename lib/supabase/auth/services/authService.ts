@@ -89,7 +89,7 @@ export async function resetPassword(
 export async function getCurrentUser(): Promise<UserResult> {
   try {
     const supabase = createClient();
-    // getUser() automatically refreshes expired sessions
+    // getUser() automatically refreshes expired sessions (native Supabase)
     const { data: { user }, error } = await supabase.auth.getUser();
 
     if (error) {
@@ -113,6 +113,9 @@ export async function getCurrentUser(): Promise<UserResult> {
 
 /**
  * Get the current session
+ * 
+ * Note: Prefer getCurrentUser() for most use cases, as it uses
+ * the modern API and handles session refresh automatically.
  */
 export async function getCurrentSession(): Promise<SessionResult> {
   try {
@@ -150,6 +153,9 @@ export async function updatePassword(
 
 /**
  * Get user-friendly error message from auth error
+ * 
+ * Re-exports the centralized error message utility for consistency.
+ * Use this instead of duplicating error message logic.
  */
 export function getAuthErrorMessage(error: unknown): string {
   return getErrorMessage(error);

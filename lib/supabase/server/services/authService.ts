@@ -28,6 +28,13 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
 /**
+ * Consolidated authentication service for server-side operations
+ * 
+ * Uses shared core operations to eliminate code duplication (DRY principle).
+ * All operations leverage native Supabase session management.
+ */
+
+/**
  * Sign up a new user with email and password (server-side)
  */
 export async function signUp(
@@ -134,6 +141,10 @@ export async function exchangeCodeForSession(
 
 /**
  * Get user-friendly error message from auth error
+ * 
+ * Re-exports the centralized error message utility for consistency.
+ * This ensures all auth error messages follow the same format across
+ * client and server code.
  */
 export function getAuthErrorMessage(error: unknown): string {
   return getErrorMessage(error);
