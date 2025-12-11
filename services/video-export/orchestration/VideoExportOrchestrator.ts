@@ -1,0 +1,334 @@
+/**
+ * Video Export Orchestrator
+ * High-level orchestration replacing renderStoryToVideo monolithic function
+ * Coordinates all services in correct order with proper error handling
+ */
+
+import { Story, WordTiming } from '../../../types';
+import { getAudio } from '../../storageService';
+import { extractAndSplitTranscriptAction } from '../../../app/actions/wordTiming';
+import { getWordTimingsForPage } from '../../wordTiming/client/wordTimingClient';
+import { ImageBufferService } from '../../imageBufferService';
+import { VideoResourceCoordinator } from '../../videoResourceCoordinator';
+import { EncoderManager } from '../../../utils/encoderManager';
+import { ProgressManager } from '../../../utils/progressManager';
+import { CanvasPool } from '../resources/ResourcePool';
+import { VideoEncodingConfig, createConfig } from '../core/VideoExportConfig';
+import { VideoExportContext, ProgressCallback } from '../core/VideoExportContext';
+import { AudioPreparationService } from '../audio/AudioPreparationService';
+import { AudioEncodingService } from '../audio/AudioEncodingService';
+import { VideoFrameService } from '../video/VideoFrameService';
+import { VideoRenderingService } from '../video/VideoRenderingService';
+import { VideoEncodingService } from '../video/VideoEncodingService';
+import { MuxerService } from '../muxing/MuxerService';
+import { ResourceManager } from '../resources/ResourceManager';
+
+/**
+ * Video export orchestrator
+ */
+export class VideoExportOrchestrator {
+  private audioPrepService: AudioPreparationService;
+  private audioEncodingService: AudioEncodingService;
+  private frameService: VideoFrameService;
+  private renderingService: VideoRenderingService;
+  private encodingService: VideoEncodingService;
+  private muxerService: MuxerService;
+  private resourceManager: ResourceManager;
+
+  constructor() {
+    this.audioPrepService = new AudioPreparationService();
+    this.audioEncodingService = new AudioEncodingService();
+    this.frameService = new VideoFrameService();
+    this.renderingService = new VideoRenderingService();
+    this.encodingService = new VideoEncodingService(this.frameService);
+    this.muxerService = new MuxerService();
+    this.resourceManager = new ResourceManager();
+  }
+
+  /**
+   * Render story to video
+   */
+  async renderStoryToVideo(
+    story: Story,
+    signal: AbortSignal,
+    onProgress: ProgressCallback,
+    config: Partial<VideoEncodingConfig> = {}
+  ): Promise<Blob> {
+    const validatedConfig = createConfig(config);
+    const context = new VideoExportContext(onProgress, signal);
+    const progressManager = new ProgressManager({
+      onProgress,
+      startPercent: 0,
+      endPercent: 100,
+    });
+
+    // Register context for cleanup
+    this.resourceManager.register(context);
+
+    try {
+      // 1. Validation & Setup
+      if (typeof VideoEncoder === 'undefined' || typeof AudioEncoder === 'undefined') {
+        throw new Error('WebCodecs API not supported.');
+      }
+
+      // Wait for fonts to be ready (if available)
+      if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
+
+      if (!story.audioId) throw new Error('Audio ID missing.');
+      const audioBlob = await getAudio(story.audioId);
+      if (!audioBlob) throw new Error('Audio file not found.');
+
+      progressManager.set(5);
+
+      // 2. Prepare Audio
+      const audioBuffer = await this.audioPrepService.prepareAudio(audioBlob);
+      const audioDuration = audioBuffer.duration;
+
+      // 3. Extract word timings and prepare story
+      const storyWithTimings = await this.prepareStoryWithTimings(
+        story,
+        audioBlob,
+        audioDuration,
+        context.isTestMode
+      );
+
+      progressManager.set(8);
+
+      // 4. Initialize Image Buffer and Video Coordinator
+      const imageBuffer = new ImageBufferService(storyWithTimings, true);
+      const videoCoordinator = new VideoResourceCoordinator();
+      this.resourceManager.register(videoCoordinator);
+
+      if (!context.isTestMode) {
+        try {
+          await videoCoordinator.initializeForStory(storyWithTimings, imageBuffer);
+        } catch (error) {
+          console.error('Failed to initialize video resources:', error);
+        }
+      }
+
+      progressManager.set(10);
+
+      // 5. Initialize Rendering Service
+      await this.renderingService.initialize(
+        storyWithTimings,
+        imageBuffer,
+        videoCoordinator,
+        context.isTestMode
+      );
+
+      // 6. Setup Muxer
+      this.muxerService.initialize(
+        { width: validatedConfig.width, height: validatedConfig.height },
+        audioBuffer && audioBuffer.numberOfChannels > 0 && audioBuffer.sampleRate > 0
+          ? {
+              numberOfChannels: audioBuffer.numberOfChannels,
+              sampleRate: audioBuffer.sampleRate,
+            }
+          : undefined
+      );
+      this.resourceManager.register(this.muxerService);
+
+      // 7. Setup Encoders
+      const encoderManager = new EncoderManager({
+        config: {
+          video: {
+            codec: validatedConfig.codec,
+            width: validatedConfig.width,
+            height: validatedConfig.height,
+            bitrate: validatedConfig.videoBitrate,
+            framerate: validatedConfig.fps,
+          },
+          audio:
+            audioBuffer && audioBuffer.numberOfChannels > 0 && audioBuffer.sampleRate > 0
+              ? {
+                  codec: validatedConfig.audioCodec,
+                  numberOfChannels: audioBuffer.numberOfChannels,
+                  sampleRate: audioBuffer.sampleRate,
+                  bitrate: validatedConfig.audioBitrate,
+                }
+              : undefined,
+        },
+        muxer: this.muxerService.getMuxer(),
+        isTestMode: context.isTestMode,
+        onVideoError: (error) => console.error('VideoEncoder error:', error),
+        onAudioError: (error) => {
+          // Errors are tracked internally by encoder manager
+        },
+      });
+      this.resourceManager.register(encoderManager);
+
+      await encoderManager.initialize();
+      progressManager.set(8);
+
+      // 8. Encode Audio Track
+      if (!signal.aborted) {
+        const audioProgressManager = new ProgressManager({
+          onProgress: (progress) => {
+            progressManager.set(8 + progress * 2);
+          },
+          startPercent: 0,
+          endPercent: 1,
+        });
+
+        await this.audioEncodingService.encodeAudio(
+          audioBuffer,
+          encoderManager,
+          signal,
+          (progress) => audioProgressManager.update(progress)
+        );
+      }
+
+      progressManager.set(10);
+
+      // 9. Setup Canvas Pool
+      const canvasPool = new CanvasPool(2);
+      const { canvas, ctx } = canvasPool.acquire();
+      this.resourceManager.register({
+        dispose: () => {
+          canvasPool.release(canvas);
+          canvasPool.clear();
+        },
+      });
+
+      // 10. Calculate total frames
+      const duration = audioBuffer.duration;
+      const totalFrames = context.isTestMode
+        ? 2 // Only 2 frames in test mode
+        : Math.min(Math.ceil(duration * validatedConfig.fps), 60); // Limit for mock videos
+
+      console.log(
+        `🎬 Rendering ${totalFrames} frames (${(totalFrames / validatedConfig.fps).toFixed(1)}s at ${validatedConfig.fps}fps)`
+      );
+
+      // 11. Video frame progress manager
+      const videoProgressManager = new ProgressManager({
+        onProgress: (progress) => {
+          progressManager.set(10 + progress * 90);
+        },
+        startPercent: 0,
+        endPercent: 1,
+      });
+
+      // 12. Encode Video Frames
+      await this.encodingService.encodeFrames(
+        totalFrames,
+        validatedConfig,
+        encoderManager,
+        signal,
+        async (frameIdx: number, timeInSeconds: number) => {
+          // Get images for this frame
+          const { currentImage, nextImage } = await this.renderingService.getFrameImages(
+            timeInSeconds
+          );
+
+          // Render frame
+          await this.renderingService.renderFrame(
+            ctx,
+            storyWithTimings,
+            timeInSeconds,
+            currentImage,
+            nextImage
+          );
+
+          return { canvas, ctx };
+        },
+        (progress) => videoProgressManager.update(progress)
+      );
+
+      // 13. Flush & Finalize
+      const flushResults = await encoderManager.flush();
+
+      if (!flushResults.video) {
+        throw new Error('Video encoder flush failed');
+      }
+
+      const videoBlob = this.muxerService.finalize();
+      progressManager.complete();
+
+      return videoBlob;
+    } finally {
+      // Cleanup all resources
+      this.resourceManager.dispose();
+      this.renderingService.dispose();
+    }
+  }
+
+  /**
+   * Prepare story with word timings
+   */
+  private async prepareStoryWithTimings(
+    story: Story,
+    audioBlob: Blob,
+    audioDuration: number,
+    isTestMode: boolean
+  ): Promise<Story> {
+    let pageSegments: Array<{ transcript: string; wordTimings: WordTiming[] }> | null = null;
+
+    if (!isTestMode) {
+      try {
+        const result = await extractAndSplitTranscriptAction(audioBlob, story, audioDuration);
+        if (result.success && result.pages) {
+          pageSegments = result.pages.map((segment) => ({
+            transcript: segment.transcript,
+            wordTimings: segment.wordTimings.map((wt) => ({
+              word: wt.word,
+              startTime: wt.startTime,
+              endTime: wt.endTime,
+              confidence: wt.confidence,
+            })),
+          }));
+        }
+      } catch (error) {
+        console.warn('Could not extract audio transcript, will use estimated timings:', error);
+      }
+    }
+
+    const storyWithTimings = { ...story };
+
+    if (pageSegments) {
+      // Use extracted word timings from audio
+      storyWithTimings.pages = story.pages.map((page, index) => {
+        const segment = pageSegments![index];
+        if (!segment) {
+          return {
+            ...page,
+            wordTimings: page.wordTimings || [],
+          };
+        }
+        const wordTimings =
+          page.wordTimings && page.wordTimings.length > 0
+            ? page.wordTimings
+            : segment.wordTimings;
+
+        return {
+          ...page,
+          transcript: segment.transcript || page.transcript,
+          wordTimings: wordTimings,
+        };
+      });
+    } else {
+      // Fallback: Estimate word timings using client-side utilities
+      storyWithTimings.pages = story.pages.map((page, index) => {
+        if (!page.wordTimings || page.wordTimings.length === 0) {
+          const pageStartTime = page.startTime || 0;
+          const nextPageStartTime =
+            index + 1 < story.pages.length
+              ? story.pages[index + 1].startTime ?? audioDuration
+              : audioDuration;
+
+          const estimatedTimings = getWordTimingsForPage(page, nextPageStartTime);
+          return {
+            ...page,
+            wordTimings: estimatedTimings,
+          };
+        }
+        return page;
+      });
+    }
+
+    return storyWithTimings;
+  }
+}

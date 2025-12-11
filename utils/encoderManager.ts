@@ -262,4 +262,75 @@ export class EncoderManager {
 
     this.backpressureHandler.reset();
   }
+
+  /**
+   * Factory method: Create encoder manager with default video configuration
+   */
+  static createForVideo(
+    muxer: {
+      addVideoChunk: (chunk: EncodedVideoChunk, meta: EncodedVideoChunkMetadata) => void;
+      addAudioChunk: (chunk: EncodedAudioChunk, meta: EncodedAudioChunkMetadata) => void;
+    },
+    videoConfig: {
+      codec: string;
+      width: number;
+      height: number;
+      bitrate: number;
+      framerate: number;
+    },
+    options?: {
+      isTestMode?: boolean;
+      onVideoError?: (error: Error) => void;
+      onAudioError?: (error: Error) => void;
+    }
+  ): EncoderManager {
+    return new EncoderManager({
+      config: {
+        video: videoConfig,
+      },
+      muxer,
+      isTestMode: options?.isTestMode,
+      onVideoError: options?.onVideoError,
+      onAudioError: options?.onAudioError,
+    });
+  }
+
+  /**
+   * Factory method: Create encoder manager with video and audio configuration
+   */
+  static createForVideoAndAudio(
+    muxer: {
+      addVideoChunk: (chunk: EncodedVideoChunk, meta: EncodedVideoChunkMetadata) => void;
+      addAudioChunk: (chunk: EncodedAudioChunk, meta: EncodedAudioChunkMetadata) => void;
+    },
+    videoConfig: {
+      codec: string;
+      width: number;
+      height: number;
+      bitrate: number;
+      framerate: number;
+    },
+    audioConfig: {
+      codec: string;
+      numberOfChannels: number;
+      sampleRate: number;
+      bitrate: number;
+    },
+    options?: {
+      isTestMode?: boolean;
+      onVideoError?: (error: Error) => void;
+      onAudioError?: (error: Error) => void;
+    }
+  ): EncoderManager {
+    return new EncoderManager({
+      config: {
+        video: videoConfig,
+        audio: audioConfig,
+      },
+      muxer,
+      isTestMode: options?.isTestMode,
+      onVideoError: options?.onVideoError,
+      onAudioError: options?.onAudioError,
+    });
+  }
 }

@@ -3,11 +3,14 @@
  * Uses WebCodecs and mp4-muxer to replace audio tracks in videos
  */
 
-import * as Mp4Muxer from 'mp4-muxer';
 import { decodeAudioBlob, processAudioTrack } from '@/utils/audioProcessing';
 import type { AudioReplacementProgressCallback } from '../shared/types';
 import { VideoFrameExtractor } from './videoFrameExtractor';
 import { EncoderManager } from '@/utils/encoderManager';
+import { MuxerService } from '../../video-export/muxing/MuxerService';
+import { VideoFrameService } from '../../video-export/video/VideoFrameService';
+import { AudioPreparationService } from '../../video-export/audio/AudioPreparationService';
+import { AudioEncodingService } from '../../video-export/audio/AudioEncodingService';
 
 declare class AudioData {
   constructor(init: {
@@ -214,102 +217,17 @@ async function decodeVideoTrackFallback(
   });
 }
 
-/**
- * Setup MP4 muxer with video and audio tracks
- */
-function createMuxer(
-  videoConfig: { width: number; height: number },
-  audioConfig: { numberOfChannels: number; sampleRate: number }
-): Mp4Muxer.Muxer<Mp4Muxer.ArrayBufferTarget> {
-  return new Mp4Muxer.Muxer({
-    target: new Mp4Muxer.ArrayBufferTarget(),
-    video: {
-      codec: 'avc',
-      width: videoConfig.width,
-      height: videoConfig.height,
-    },
-    audio: {
-      codec: 'aac',
-      numberOfChannels: audioConfig.numberOfChannels,
-      sampleRate: audioConfig.sampleRate,
-    },
-    fastStart: 'in-memory',
-  });
-}
+// Muxer creation now uses MuxerService - removed duplicate code
+
+// Encoder creation now uses EncoderManager factory methods - removed duplicate code
 
 /**
- * Setup video encoder
- */
-function createVideoEncoder(
-  config: VideoEncoderConfig,
-  muxer: Mp4Muxer.Muxer<Mp4Muxer.ArrayBufferTarget>
-): VideoEncoder {
-  const encoder = new VideoEncoder({
-    output: (chunk: EncodedVideoChunk) => {
-      muxer.addVideoChunk(chunk, {
-        decoderConfig: {
-          codec: config.codec,
-          codedWidth: config.width,
-          codedHeight: config.height,
-        },
-      });
-    },
-    error: (e: Error) => {
-      console.error('VideoEncoder error:', e);
-      throw new Error(`VideoEncoder error: ${e.message || 'Unknown error'}`);
-    },
-  });
-
-  encoder.configure({
-    codec: config.codec,
-    width: config.width,
-    height: config.height,
-    bitrate: config.bitrate,
-    framerate: config.framerate,
-  });
-
-  return encoder;
-}
-
-/**
- * Setup audio encoder
- */
-function createAudioEncoder(
-  config: AudioEncoderConfig,
-  muxer: Mp4Muxer.Muxer<Mp4Muxer.ArrayBufferTarget>
-): AudioEncoder {
-  const encoder = new AudioEncoder({
-    output: (chunk: EncodedAudioChunk) => {
-      muxer.addAudioChunk(chunk, {
-        decoderConfig: {
-          codec: config.codec,
-          sampleRate: config.sampleRate,
-          numberOfChannels: config.numberOfChannels,
-        },
-      });
-    },
-    error: (e: Error) => {
-      console.error('AudioEncoder error:', e);
-      throw new Error(`AudioEncoder error: ${e.message || 'Unknown error'}`);
-    },
-  });
-
-  encoder.configure({
-    codec: config.codec,
-    numberOfChannels: config.numberOfChannels,
-    sampleRate: config.sampleRate,
-    bitrate: config.bitrate,
-  });
-
-  return encoder;
-}
-
-/**
- * Encode video frames
+ * Encode video frames using shared VideoFrameService
  */
 async function encodeVideoFrames(
   frames: VideoFrame[],
-  encoder: VideoEncoder,
+  encoderManager: EncoderManager,
+  frameService: VideoFrameService,
   onProgress?: (progress: number) => void
 ): Promise<void> {
   const fps = DEFAULT_FPS;
@@ -318,7 +236,7 @@ async function encodeVideoFrames(
     const frame = frames[i];
     const timestamp = (i / fps) * 1_000_000;
     
-    // Create a new VideoFrame with correct timestamp
+    // Create a new VideoFrame with correct timestamp using shared service
     const canvas = document.createElement('canvas');
     canvas.width = frame.displayWidth;
     canvas.height = frame.displayHeight;
@@ -326,17 +244,16 @@ async function encodeVideoFrames(
     
     if (ctx) {
       ctx.drawImage(frame, 0, 0);
-      const newFrame = new VideoFrame(canvas, { timestamp });
-      encoder.encode(newFrame, { keyFrame: i % (fps * 2) === 0 });
+      const newFrame = await frameService.createFrameFromCanvas(canvas, timestamp);
+      
+      // Use encoder manager for consistent encoding
+      await encoderManager.encodeVideoFrame(newFrame, { 
+        keyFrame: i % (fps * 2) === 0 
+      });
       newFrame.close();
     }
     
     frame.close();
-    
-    // Handle backpressure
-    if (encoder.encodeQueueSize > 5) {
-      await new Promise(r => setTimeout(r, 10));
-    }
     
     if (onProgress && i % 30 === 0) {
       // Map 70-95% for video encoding
@@ -346,16 +263,7 @@ async function encodeVideoFrames(
   }
 }
 
-/**
- * Cleanup encoders
- */
-function cleanupEncoders(...encoders: Array<{ state: string; close(): void }>): void {
-  for (const encoder of encoders) {
-    if (encoder.state !== 'closed') {
-      encoder.close();
-    }
-  }
-}
+// Cleanup now handled by EncoderManager.dispose() - removed duplicate code
 
 /**
  * Replace audio track in video blob with new audio
@@ -375,14 +283,19 @@ export async function replaceAudioTrack(
   
   if (onProgress) onProgress(0);
   
-  let videoEncoder: VideoEncoder | null = null;
+  // Initialize shared services
+  const audioPrepService = new AudioPreparationService();
+  const audioEncodingService = new AudioEncodingService();
+  const frameService = new VideoFrameService();
+  const muxerService = new MuxerService();
+  
   let encoderManager: EncoderManager | null = null;
   let frames: VideoFrame[] = [];
   
   try {
-    // 1. Decode audio
+    // 1. Prepare audio using shared service
     if (onProgress) onProgress(5);
-    const audioBuffer = await decodeAudioBlob(audioBlob);
+    const audioBuffer = await audioPrepService.prepareAudio(audioBlob);
     
     // 2. Extract video frames
     if (onProgress) onProgress(10);
@@ -405,9 +318,9 @@ export async function replaceAudioTrack(
       throw new Error('No video frames extracted');
     }
     
-    // 3. Setup muxer and encoders
+    // 3. Setup muxer using shared service
     if (onProgress) onProgress(60);
-    const muxer = createMuxer(
+    muxerService.initialize(
       { width, height },
       {
         numberOfChannels: audioBuffer.numberOfChannels,
@@ -415,75 +328,77 @@ export async function replaceAudioTrack(
       }
     );
     
-    // Create video encoder (still using direct encoder for video frames)
-    videoEncoder = createVideoEncoder(
+    // 4. Create EncoderManager using factory method
+    encoderManager = EncoderManager.createForVideoAndAudio(
+      muxerService.getMuxer(),
       {
-        codec: 'avc1.4d002a', // Main Profile Level 4.2
+        codec: 'avc1.4d002a',
         width,
         height,
         bitrate: VIDEO_BITRATE,
         framerate: DEFAULT_FPS,
       },
-      muxer
-    );
-    
-    // Create EncoderManager for audio encoding (to use processAudioTrack)
-    encoderManager = new EncoderManager({
-      config: {
-        video: {
-          codec: 'avc1.4d002a',
-          width,
-          height,
-          bitrate: VIDEO_BITRATE,
-          framerate: DEFAULT_FPS,
-        },
-        audio: {
-          codec: 'mp4a.40.2',
-          numberOfChannels: audioBuffer.numberOfChannels,
-          sampleRate: audioBuffer.sampleRate,
-          bitrate: AUDIO_BITRATE,
-        },
+      {
+        codec: 'mp4a.40.2',
+        numberOfChannels: audioBuffer.numberOfChannels,
+        sampleRate: audioBuffer.sampleRate,
+        bitrate: AUDIO_BITRATE,
       },
-      muxer,
-      onVideoError: (error) => console.error('VideoEncoder error:', error),
-      onAudioError: (error) => console.error('AudioEncoder error:', error),
-    });
+      {
+        onVideoError: (error) => console.error('VideoEncoder error:', error),
+        onAudioError: (error) => console.error('AudioEncoder error:', error),
+      }
+    );
     
     await encoderManager.initialize();
     
     if (onProgress) onProgress(65);
     
-    // 4. Encode audio track using EncoderManager
-    // Phase 3.2 (Audio Encoding Optimization) — Implemented
-    // Uses Web Worker for non-blocking audio processing
+    // 5. Encode audio track using shared service
     const signal = new AbortController().signal;
-    await processAudioTrack(encoderManager, audioBuffer, signal);
+    await audioEncodingService.encodeAudio(
+      audioBuffer,
+      encoderManager,
+      signal,
+      (progress) => {
+        if (onProgress) {
+          // Map 0-1 to 65-70%
+          onProgress(65 + progress * 5);
+        }
+      }
+    );
     
     if (onProgress) onProgress(70);
     
-    // 5. Encode video frames
-    await encodeVideoFrames(frames, videoEncoder, onProgress);
+    // 6. Encode video frames using shared services
+    await encodeVideoFrames(frames, encoderManager, frameService, (progress) => {
+      if (onProgress) {
+        // Map 0-1 to 70-95%
+        onProgress(70 + progress * 25);
+      }
+    });
     
     if (onProgress) onProgress(95);
     
-    // 6. Flush encoders and finalize
+    // 7. Flush encoders and finalize
     const flushResults = await encoderManager.flush();
     if (!flushResults.audio) {
       console.warn('Audio encoder flush failed, continuing with video only');
     }
-    await videoEncoder.flush();
-    muxer.finalize();
+    if (!flushResults.video) {
+      throw new Error('Video encoder flush failed');
+    }
+    
+    const finalVideoBlob = muxerService.finalize();
     
     if (onProgress) onProgress(100);
     
-    // 7. Return final blob
-    const buffer = muxer.target.buffer;
-    return new Blob([buffer], { type: 'video/mp4' });
+    return finalVideoBlob;
   } catch (error) {
     // Cleanup on error
-    if (videoEncoder) videoEncoder.close();
     if (encoderManager) encoderManager.dispose();
     frames.forEach(frame => frame.close());
+    muxerService.dispose();
     
     if (error instanceof Error) {
       throw error;
@@ -491,11 +406,9 @@ export async function replaceAudioTrack(
     throw new Error(`Audio replacement failed: ${String(error)}`);
   } finally {
     // Final cleanup
-    if (videoEncoder && videoEncoder.state !== 'closed') {
-      videoEncoder.close();
-    }
     if (encoderManager) {
       encoderManager.dispose();
     }
+    muxerService.dispose();
   }
 }
