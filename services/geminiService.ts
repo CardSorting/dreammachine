@@ -1,9 +1,9 @@
 
 import { GoogleGenAI, Type, Schema } from "@google/genai";
-import Replicate from "replicate";
 import { Story } from "../types";
 import { getReplicateRateLimiter } from "./imageBufferService/replicateRateLimiter";
 import { createRateLimitedReplicateCall, isRateLimitError } from "./imageBufferService/ReplicateRateLimitHandler";
+import { getReplicateClient } from "./imageBufferService/ReplicateClient";
 
 // --- CONSTANTS & CONFIGURATION ---
 
@@ -232,21 +232,17 @@ async function urlToBase64(imageUrl: string): Promise<string> {
  * @param imagePrompt - Visual description for the image
  * @param styleModifier - Optional style modifier to apply
  * @param aspectRatio - Optional aspect ratio ("1:1" for square, "9:16" for portrait)
+ * @param convertToBase64 - If true, converts URL to base64. If false, returns URL directly (default: false for performance)
+ * @returns Image URL or base64 string depending on convertToBase64 parameter
  */
 export const generatePageImage = async (
   imagePrompt: string, 
   styleModifier: string = '',
-  aspectRatio: "1:1" | "9:16" = "1:1"
+  aspectRatio: "1:1" | "9:16" = "1:1",
+  convertToBase64: boolean = false
 ): Promise<string> => {
-  // Check for Replicate API token
-  // Note: Using NEXT_PUBLIC_ prefix for client-side access
-  // For better security, consider moving this to a server action
-  const apiToken = process.env.NEXT_PUBLIC_REPLICATE_API_TOKEN || process.env.REPLICATE_API_TOKEN;
-  if (!apiToken) {
-    throw new Error("Replicate API token not found. Please set NEXT_PUBLIC_REPLICATE_API_TOKEN (or REPLICATE_API_TOKEN) environment variable.");
-  }
-
-  const replicate = new Replicate({ auth: apiToken });
+  // Use shared Replicate client for connection reuse and better performance
+  const replicate = getReplicateClient();
   
   // Enforce a specific artistic style in the prompt
   // If no styleModifier is passed, it defaults to a generic dream-like style
@@ -316,9 +312,15 @@ export const generatePageImage = async (
       throw new Error("Failed to extract image URL from Replicate output");
     }
 
-    // Convert URL to base64 to maintain compatibility with existing system
-    const base64Data = await urlToBase64(imageUrl);
-    return base64Data;
+    // Lazy base64 conversion: only convert when explicitly requested
+    // URLs work directly for HTMLImageElement, reducing latency and memory usage
+    if (convertToBase64) {
+      const base64Data = await urlToBase64(imageUrl);
+      return base64Data;
+    }
+    
+    // Return URL directly for better performance
+    return imageUrl;
   } catch (error) {
     // Recover from rate limit if needed
     rateLimiter.recoverFromRateLimit();
@@ -340,10 +342,12 @@ export const generatePageImage = async (
  * 
  * @param imagePrompt - Visual description for the image
  * @param styleModifier - Optional style modifier to apply
+ * @param convertToBase64 - If true, converts URL to base64. If false, returns URL directly (default: false for performance)
  */
 export const generatePageImagePortrait = async (
   imagePrompt: string,
-  styleModifier: string = ''
+  styleModifier: string = '',
+  convertToBase64: boolean = false
 ): Promise<string> => {
-  return generatePageImage(imagePrompt, styleModifier, "9:16");
+  return generatePageImage(imagePrompt, styleModifier, "9:16", convertToBase64);
 };

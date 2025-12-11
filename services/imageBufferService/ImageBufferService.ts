@@ -17,6 +17,7 @@ import { ImageCacheManager } from './ImageCacheManager';
 import { ImageSourceResolver } from './ImageSourceResolver';
 import { ImageLoader } from './ImageLoader';
 import { ImagePrefetcher } from './ImagePrefetcher';
+import { getStylePromptModifier } from '../../data/styles/registry';
 
 /**
  * Manages lazy loading and caching of images for the video renderer.
@@ -61,11 +62,15 @@ export class ImageBufferService {
     this.sourceResolver = new ImageSourceResolver(this.story, this.config);
     this.imageLoader = new ImageLoader(this.config);
     
-    // Prefetcher needs a reference to loadImage method
+    // Prefetcher needs a reference to loadImage method and story context for coordinator
+    const styleModifier = getStylePromptModifier(story.styleId);
+    
     this.prefetcher = new ImagePrefetcher(
       this.cacheManager,
       this.config,
-      (index) => this.loadImage(index)
+      (index) => this.loadImage(index),
+      story,
+      styleModifier
     );
   }
 

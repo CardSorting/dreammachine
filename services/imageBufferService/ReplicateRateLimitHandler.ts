@@ -83,11 +83,11 @@ export async function withRateLimit<T>(
       try {
         const result = await fn();
         const responseTime = Date.now() - startTime;
-        rateLimiter.releaseToken(responseTime);
+        rateLimiter.releaseToken(responseTime, true);
         return result;
       } catch (error: any) {
         const responseTime = Date.now() - startTime;
-        rateLimiter.releaseToken(responseTime);
+        rateLimiter.releaseToken(responseTime, false);
         
         // Check if it's a rate limit error
         if (isRateLimitError(error)) {

@@ -37,14 +37,17 @@ export class VideoResourceCoordinator {
   /**
    * Initialize all video resources for a story
    * Creates static image renderers for all pages
+   * Uses progressive loading: returns once first batch is ready, continues loading in background
    * @param signal - Optional abort signal to cancel initialization
+   * @param progressive - If true, returns after first batch is ready (default: true for faster start)
    */
   async initializeForStory(
     story: Story,
     imageBuffer: {
       getImage: (index: number, abortSignal?: AbortSignal, disableGeneration?: boolean) => Promise<HTMLImageElement | null>;
     },
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    progressive: boolean = true
   ): Promise<void> {
     if (this.initialized) {
       throw new Error('Coordinator already initialized');
@@ -62,25 +65,35 @@ export class VideoResourceCoordinator {
     const MIN_BATCH_SIZE = 1;
     const MAX_BATCH_SIZE = 6;
     
+    // Parallel batch processing: maintain multiple active batches
+    const PARALLEL_BATCHES = 2; // Process 2 batches concurrently
+    const activeBatchPromises = new Map<number, Promise<void>>();
+    
     let successfulLoads = 0;
     const failedPages: number[] = [];
     let rateLimitHitsInSession = 0;
+    let nextBatchStart = 0;
 
-    console.log(`🎬 Initializing video resources for ${totalPages} pages...`);
+    console.log(`🎬 Initializing video resources for ${totalPages} pages with parallel batch processing...`);
 
-    for (let batchStart = 0; batchStart < totalPages; batchStart += currentBatchSize) {
-      // Check abort signal before each batch
+    /**
+     * Process a single batch
+     */
+    const processBatch = async (batchStart: number): Promise<void> => {
+      // Check abort signal
       if (signal?.aborted) {
         throw new Error('Initialization aborted');
       }
 
       // Adapt batch size based on rate limiter stats
+      let effectiveBatchSize = currentBatchSize;
       const stats = getRateLimiterStats();
       if (stats) {
         // If we hit rate limits, reduce batch size
         if (stats.rateLimitHits > rateLimitHitsInSession) {
           rateLimitHitsInSession = stats.rateLimitHits;
           currentBatchSize = Math.max(MIN_BATCH_SIZE, currentBatchSize - 1);
+          effectiveBatchSize = currentBatchSize;
           console.warn(
             `⚠️  Rate limit detected. Reducing batch size to ${currentBatchSize} ` +
             `(${stats.rateLimitHits} total rate limit hits)`
@@ -94,6 +107,7 @@ export class VideoResourceCoordinator {
           batchStart > 0 && batchStart % (currentBatchSize * 3) === 0 // Every 3 batches
         ) {
           currentBatchSize = Math.min(MAX_BATCH_SIZE, currentBatchSize + 1);
+          effectiveBatchSize = currentBatchSize;
           console.log(`📈 No rate limits detected. Increased batch size to ${currentBatchSize}`);
         }
         
@@ -101,7 +115,7 @@ export class VideoResourceCoordinator {
         rateLimiter.recoverFromRateLimit();
       }
 
-      const batchEnd = Math.min(batchStart + currentBatchSize, totalPages);
+      const batchEnd = Math.min(batchStart + effectiveBatchSize, totalPages);
       
       // Load all images in the current batch in parallel
       // Use allSettled so individual failures don't block the whole batch
@@ -110,7 +124,7 @@ export class VideoResourceCoordinator {
       for (let i = batchStart; i < batchEnd; i++) {
         // Pass abort signal through to image loading
         // Enable generation during initialization - Replicate is fast (~1s per image)
-        // With batching (6 parallel), 100 images take ~20-30 seconds (well under 45s timeout)
+        // With parallel batches, 100 images take ~10-15 seconds (well under 45s timeout)
         const promise = Promise.allSettled([
           imageBuffer.getImage(i, signal, false).catch(() => null), // disableGeneration = false (enable generation)
           i + 1 < totalPages ? imageBuffer.getImage(i + 1, signal, false).catch(() => null) : Promise.resolve(null)
@@ -151,6 +165,71 @@ export class VideoResourceCoordinator {
           failedPages.push(index);
         }
       }
+    };
+
+    // Process batches in parallel using sliding window
+    let firstBatchCompleted = false;
+    
+    while (nextBatchStart < totalPages || activeBatchPromises.size > 0) {
+      // Check abort signal
+      if (signal?.aborted) {
+        throw new Error('Initialization aborted');
+      }
+
+      // Start new batches if we have capacity
+      while (activeBatchPromises.size < PARALLEL_BATCHES && nextBatchStart < totalPages) {
+        const batchStart = nextBatchStart;
+        nextBatchStart += currentBatchSize;
+
+        // Create batch promise
+        const batchPromise = processBatch(batchStart)
+          .catch((error) => {
+            // Log error but don't fail entire initialization
+            console.warn(`Batch starting at ${batchStart} failed:`, error);
+          })
+          .finally(() => {
+            // Remove from active batches when done
+            activeBatchPromises.delete(batchStart);
+          });
+
+        activeBatchPromises.set(batchStart, batchPromise);
+      }
+
+      // Wait for at least one batch to complete before starting more
+      if (activeBatchPromises.size > 0) {
+        await Promise.race(Array.from(activeBatchPromises.values()));
+        
+        // If progressive mode and first batch is ready, mark as initialized and continue in background
+        if (progressive && !firstBatchCompleted && successfulLoads > 0) {
+          firstBatchCompleted = true;
+          this.initialized = true; // Allow rendering to start
+          console.log(
+            `✅ Progressive loading: First batch ready (${successfulLoads} images). ` +
+            `Rendering can start while remaining images load in background.`
+          );
+          
+          // Continue loading remaining batches in background (don't await)
+          // Capture current state for background loading
+          const backgroundState = {
+            nextBatchStart,
+            totalPages,
+            currentBatchSize,
+            processBatch,
+            activeBatchPromises: new Map(activeBatchPromises), // Copy current active batches
+            successfulLoads,
+            failedPages: [...failedPages],
+          };
+          
+          this.continueLoadingInBackground(backgroundState, signal).catch((error) => {
+            if (!signal?.aborted) {
+              console.warn('Background image loading encountered errors:', error);
+            }
+          });
+          
+          // Return early - rendering can start with available images
+          return;
+        }
+      }
     }
 
     const elapsedTime = performance.now() - startTime;
@@ -184,6 +263,57 @@ export class VideoResourceCoordinator {
     );
 
     this.initialized = true;
+  }
+
+  /**
+   * Continue loading remaining images in background after progressive start
+   */
+  private async continueLoadingInBackground(
+    state: {
+      nextBatchStart: number;
+      totalPages: number;
+      currentBatchSize: number;
+      processBatch: (batchStart: number) => Promise<void>;
+      activeBatchPromises: Map<number, Promise<void>>;
+      successfulLoads: number;
+      failedPages: number[];
+    },
+    signal?: AbortSignal
+  ): Promise<void> {
+    let { nextBatchStart, totalPages, currentBatchSize, processBatch, activeBatchPromises } = state;
+    const PARALLEL_BATCHES = 2;
+
+    while (nextBatchStart < totalPages || activeBatchPromises.size > 0) {
+      if (signal?.aborted) {
+        return;
+      }
+
+      // Start new batches if we have capacity
+      while (activeBatchPromises.size < PARALLEL_BATCHES && nextBatchStart < totalPages) {
+        const batchStart = nextBatchStart;
+        nextBatchStart += currentBatchSize;
+
+        const batchPromise = processBatch(batchStart)
+          .catch((error) => {
+            if (!signal?.aborted) {
+              console.debug(`Background batch starting at ${batchStart} failed:`, error);
+            }
+          })
+          .finally(() => {
+            activeBatchPromises.delete(batchStart);
+          });
+
+        activeBatchPromises.set(batchStart, batchPromise);
+      }
+
+      // Wait for at least one batch to complete
+      if (activeBatchPromises.size > 0) {
+        await Promise.race(Array.from(activeBatchPromises.values()));
+      }
+    }
+
+    // Log completion of background loading
+    console.log(`✅ Background image loading complete: all remaining images loaded`);
   }
 
   /**

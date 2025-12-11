@@ -27,11 +27,14 @@ export interface RateLimitStats {
   rateLimitHits: number;
   lastRateLimitTime: number | null;
   averageResponseTime: number;
+  p50ResponseTime: number;
+  p95ResponseTime: number;
+  successRate: number;
 }
 
 const DEFAULT_CONFIG: RateLimitConfig = {
-  requestsPerMinute: 50, // Conservative: 600/min = 10/sec, we use 50/min = ~0.83/sec for safety
-  maxConcurrent: 3, // Start conservative, will adapt
+  requestsPerMinute: 200, // Increased from 50: 600/min limit, we use 200/min = ~3.3/sec for better performance
+  maxConcurrent: 6, // Increased from 3: allows more parallel requests for better throughput
   initialRetryDelay: 1000, // 1 second
   maxRetryDelay: 30000, // 30 seconds
   backoffMultiplier: 2,
@@ -55,6 +58,9 @@ export class RateLimiter {
   private lastRateLimitTime: number | null = null;
   private responseTimes: number[] = [];
   private requestTimestamps: number[] = [];
+  private successCount = 0;
+  private failureCount = 0;
+  private readonly ADAPTIVE_WINDOW_SIZE = 50; // Number of recent requests to consider for adaptation
 
   constructor(config: Partial<RateLimitConfig> = {}) {
     this.config = { ...DEFAULT_CONFIG, ...config };
@@ -147,16 +153,36 @@ export class RateLimiter {
   /**
    * Release a token after request completes
    */
-  releaseToken(responseTime?: number): void {
+  releaseToken(responseTime?: number, success: boolean = true): void {
     this.concurrentRequests = Math.max(0, this.concurrentRequests - 1);
     
     if (responseTime !== undefined) {
       this.responseTimes.push(responseTime);
-      // Keep only last 100 response times
-      if (this.responseTimes.length > 100) {
+      // Keep only recent response times for adaptive adjustment
+      if (this.responseTimes.length > this.ADAPTIVE_WINDOW_SIZE) {
         this.responseTimes.shift();
       }
     }
+
+    // Track success/failure for adaptive rate limiting
+    if (success) {
+      this.successCount++;
+    } else {
+      this.failureCount++;
+    }
+    
+    // Keep success/failure counts within window
+    const totalRequests = this.successCount + this.failureCount;
+    if (totalRequests > this.ADAPTIVE_WINDOW_SIZE) {
+      // Remove oldest entries proportionally
+      const excess = totalRequests - this.ADAPTIVE_WINDOW_SIZE;
+      const successRatio = this.successCount / totalRequests;
+      this.successCount = Math.max(0, this.successCount - Math.floor(excess * successRatio));
+      this.failureCount = Math.max(0, this.failureCount - Math.floor(excess * (1 - successRatio)));
+    }
+    
+    // Adaptive rate adjustment based on performance
+    this.adaptRateLimits();
     
     // Continue processing queue
     if (this.requestQueue.length > 0 && !this.processingQueue) {
@@ -170,18 +196,73 @@ export class RateLimiter {
   handleRateLimitError(): void {
     this.rateLimitHits++;
     this.lastRateLimitTime = Date.now();
+    this.failureCount++;
     
-    // Reduce max concurrent requests temporarily
-    this.config.maxConcurrent = Math.max(1, this.config.maxConcurrent - 1);
+    // Reduce max concurrent requests temporarily (more aggressive reduction)
+    this.config.maxConcurrent = Math.max(1, this.config.maxConcurrent - 2);
+    
+    // Reduce rate limit temporarily (more conservative)
+    const originalRate = DEFAULT_CONFIG.requestsPerMinute;
+    this.config.requestsPerMinute = Math.max(
+      originalRate * 0.5, // Reduce to 50% of original
+      this.config.requestsPerMinute * 0.7 // Or 70% of current, whichever is higher
+    );
     
     // Reduce tokens temporarily (more conservative)
-    this.tokens = Math.max(0, this.tokens - 5);
+    this.tokens = Math.max(0, this.tokens - 10);
     
     console.warn(
       `⚠️  Rate limit hit (${this.rateLimitHits} total). ` +
-      `Reduced concurrency to ${this.config.maxConcurrent}. ` +
+      `Reduced concurrency to ${this.config.maxConcurrent}, ` +
+      `rate to ${this.config.requestsPerMinute.toFixed(0)}/min. ` +
       `Will recover gradually.`
     );
+  }
+
+  /**
+   * Adapt rate limits based on performance metrics
+   */
+  private adaptRateLimits(): void {
+    if (this.responseTimes.length < 10) {
+      return; // Need enough data points
+    }
+
+    const sortedTimes = [...this.responseTimes].sort((a, b) => a - b);
+    const p50 = sortedTimes[Math.floor(sortedTimes.length * 0.5)];
+    const p95 = sortedTimes[Math.floor(sortedTimes.length * 0.95)];
+    const avg = this.responseTimes.reduce((a, b) => a + b, 0) / this.responseTimes.length;
+    
+    const totalRequests = this.successCount + this.failureCount;
+    const successRate = totalRequests > 0 ? this.successCount / totalRequests : 1.0;
+
+    // If performance is good (fast response times, high success rate), increase limits
+    if (p95 < 2000 && successRate > 0.95 && this.config.maxConcurrent < DEFAULT_CONFIG.maxConcurrent) {
+      // Gradually increase concurrency
+      this.config.maxConcurrent = Math.min(
+        DEFAULT_CONFIG.maxConcurrent,
+        this.config.maxConcurrent + 1
+      );
+    }
+    
+    // If performance is poor (slow response times, low success rate), decrease limits
+    if ((p95 > 5000 || successRate < 0.8) && this.config.maxConcurrent > 1) {
+      this.config.maxConcurrent = Math.max(1, this.config.maxConcurrent - 1);
+    }
+
+    // Adjust rate limit based on response times
+    if (avg < 1500 && this.config.requestsPerMinute < DEFAULT_CONFIG.requestsPerMinute) {
+      // Fast responses - can increase rate
+      this.config.requestsPerMinute = Math.min(
+        DEFAULT_CONFIG.requestsPerMinute,
+        this.config.requestsPerMinute + 10
+      );
+    } else if (avg > 3000 && this.config.requestsPerMinute > DEFAULT_CONFIG.requestsPerMinute * 0.5) {
+      // Slow responses - decrease rate
+      this.config.requestsPerMinute = Math.max(
+        DEFAULT_CONFIG.requestsPerMinute * 0.5,
+        this.config.requestsPerMinute - 10
+      );
+    }
   }
 
   /**
@@ -191,20 +272,29 @@ export class RateLimiter {
     if (this.lastRateLimitTime === null) return;
     
     const timeSinceLastRateLimit = Date.now() - this.lastRateLimitTime;
-    const recoveryTime = 60000; // 1 minute recovery period
+    const recoveryTime = 30000; // 30 second recovery period (faster than before)
     
     if (timeSinceLastRateLimit > recoveryTime) {
-      // Gradually increase concurrency back up
+      // Gradually increase concurrency back up (faster recovery)
       if (this.config.maxConcurrent < DEFAULT_CONFIG.maxConcurrent) {
         this.config.maxConcurrent = Math.min(
           DEFAULT_CONFIG.maxConcurrent,
-          this.config.maxConcurrent + 1
+          this.config.maxConcurrent + 2 // Increase by 2 for faster recovery
         );
         console.log(`📈 Rate limit recovery: increased concurrency to ${this.config.maxConcurrent}`);
       }
       
+      // Gradually increase rate limit back up
+      if (this.config.requestsPerMinute < DEFAULT_CONFIG.requestsPerMinute) {
+        this.config.requestsPerMinute = Math.min(
+          DEFAULT_CONFIG.requestsPerMinute,
+          this.config.requestsPerMinute + 20 // Increase by 20/min for faster recovery
+        );
+      }
+      
       // Reset rate limit tracking if fully recovered
-      if (this.config.maxConcurrent >= DEFAULT_CONFIG.maxConcurrent) {
+      if (this.config.maxConcurrent >= DEFAULT_CONFIG.maxConcurrent && 
+          this.config.requestsPerMinute >= DEFAULT_CONFIG.requestsPerMinute) {
         this.lastRateLimitTime = null;
       }
     }
@@ -234,6 +324,19 @@ export class RateLimiter {
     const averageResponseTime = this.responseTimes.length > 0
       ? this.responseTimes.reduce((a, b) => a + b, 0) / this.responseTimes.length
       : 0;
+
+    // Calculate percentiles
+    let p50ResponseTime = 0;
+    let p95ResponseTime = 0;
+    if (this.responseTimes.length > 0) {
+      const sortedTimes = [...this.responseTimes].sort((a, b) => a - b);
+      p50ResponseTime = sortedTimes[Math.floor(sortedTimes.length * 0.5)] || 0;
+      p95ResponseTime = sortedTimes[Math.floor(sortedTimes.length * 0.95)] || 0;
+    }
+
+    // Calculate success rate
+    const totalRequests = this.successCount + this.failureCount;
+    const successRate = totalRequests > 0 ? this.successCount / totalRequests : 1.0;
     
     return {
       requestsInLastMinute,
@@ -241,6 +344,9 @@ export class RateLimiter {
       rateLimitHits: this.rateLimitHits,
       lastRateLimitTime: this.lastRateLimitTime,
       averageResponseTime,
+      p50ResponseTime,
+      p95ResponseTime,
+      successRate,
     };
   }
 

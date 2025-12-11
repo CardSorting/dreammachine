@@ -11,6 +11,7 @@ import { CacheKeyGenerator } from './CacheKeyGenerator';
 import { getCachedResource, writeResource } from '../../utils/resourceCache';
 import { generatePageImage, generatePageImagePortrait } from '../geminiService';
 import { getStylePromptModifier } from '../../data/styles/registry';
+import { getGenerationRequestRegistry, GenerationRequestKey } from './GenerationRequestRegistry';
 
 /**
  * Resolves image data from various sources
@@ -117,29 +118,39 @@ export class ImageSourceResolver {
         return null;
       }
 
-      const generatedData = await this.generateImageWithTimeout(
+      // Generate image and return URL (lazy base64 conversion)
+      const generatedUrl = await this.generateImageWithTimeout(
         page,
         preferredFormat,
         abortSignal,
-        5000 // 5 second timeout for Replicate (much faster than previous 20s Gemini)
+        5000, // 5 second timeout for Replicate (much faster than previous 20s Gemini)
+        false // Don't convert to base64 yet - keep URL for performance
       );
       
-      if (!generatedData) {
+      if (!generatedUrl) {
         return null;
       }
 
-      // Write to cache
-      writeResource(cacheKey, generatedData);
+      // Write URL to cache (URLs are smaller and faster than base64)
+      writeResource(cacheKey, generatedUrl);
       
-      // Update story reference
+      // For story persistence, we need base64. Convert lazily only when updating story object.
+      // This is done on-demand when the story is saved, not during generation.
+      // For now, store URL in story object - conversion happens during save if needed.
       if (preferredFormat === 'portrait') {
-        page.imageDataPortrait = generatedData;
+        page.imageDataPortrait = generatedUrl;
       } else {
-        page.imageData = generatedData;
+        page.imageData = generatedUrl;
       }
 
+      // Intelligently generate the other format in parallel (low priority, fire-and-forget)
+      // This improves cache hit rate for future requests
+      this.prefetchAlternateFormat(page, preferredFormat, abortSignal).catch(() => {
+        // Silently fail - this is just a prefetch optimization
+      });
+
       return {
-        imageData: generatedData,
+        imageData: generatedUrl,
         format: preferredFormat,
         wasGenerated: true,
         cacheKey,
@@ -186,12 +197,14 @@ export class ImageSourceResolver {
 
   /**
    * Generates an image on-demand with timeout and abort signal support
+   * @param convertToBase64 - If true, converts URL to base64. If false, returns URL (default: false for performance)
    */
   private async generateImageWithTimeout(
     page: Story['pages'][0],
     format: ImageFormat,
     abortSignal?: AbortSignal,
-    timeoutMs: number = 20000
+    timeoutMs: number = 20000,
+    convertToBase64: boolean = false
   ): Promise<string | null> {
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
     let abortHandler: (() => void) | null = null;
@@ -212,13 +225,21 @@ export class ImageSourceResolver {
       }
     });
 
-    // Create the generation promise
-    const generationPromise = (async () => {
+    // Use registry for request deduplication
+    const registry = getGenerationRequestRegistry();
+    const requestKey: GenerationRequestKey = {
+      imagePrompt: page.imagePrompt,
+      format: format,
+      styleModifier: this.styleModifier,
+    };
+
+    // Create the generation promise with deduplication
+    const generationPromise = registry.getOrCreate(requestKey, async () => {
       try {
         if (format === 'portrait') {
-          return await generatePageImagePortrait(page.imagePrompt, this.styleModifier);
+          return await generatePageImagePortrait(page.imagePrompt, this.styleModifier, convertToBase64);
         } else {
-          return await generatePageImage(page.imagePrompt, this.styleModifier);
+          return await generatePageImage(page.imagePrompt, this.styleModifier, '1:1', convertToBase64);
         }
       } catch (error) {
         if (abortSignal?.aborted) {
@@ -226,7 +247,7 @@ export class ImageSourceResolver {
         }
         throw error;
       }
-    })();
+    });
 
     // Race between generation and timeout
     try {
@@ -255,6 +276,103 @@ export class ImageSourceResolver {
     page: Story['pages'][0],
     format: ImageFormat
   ): Promise<string | null> {
-    return this.generateImageWithTimeout(page, format, undefined, 5000);
+    return this.generateImageWithTimeout(page, format, undefined, 5000, false);
+  }
+  
+  /**
+   * Prefetches the alternate format (square/portrait) when one format is generated
+   * This improves cache hit rate for future requests
+   */
+  private async prefetchAlternateFormat(
+    page: Story['pages'][0],
+    generatedFormat: ImageFormat,
+    abortSignal?: AbortSignal
+  ): Promise<void> {
+    // Only prefetch if the other format doesn't exist
+    const alternateFormat: ImageFormat = generatedFormat === 'portrait' ? 'square' : 'portrait';
+    
+    // Check if alternate format already exists
+    if (alternateFormat === 'portrait' && page.imageDataPortrait) {
+      return; // Already exists
+    }
+    if (alternateFormat === 'square' && page.imageData) {
+      return; // Already exists
+    }
+
+    // Check cache for alternate format
+    const alternateCacheKey = CacheKeyGenerator.generate({
+      index: this.story.pages.indexOf(page),
+      imagePrompt: page.imagePrompt,
+      format: alternateFormat,
+    });
+    
+    if (getCachedResource(alternateCacheKey)) {
+      return; // Already in cache
+    }
+
+    // Generate alternate format in background (low priority)
+    // Use a shorter timeout since this is just a prefetch
+    try {
+      const alternateUrl = await this.generateImageWithTimeout(
+        page,
+        alternateFormat,
+        abortSignal,
+        3000, // Shorter timeout for prefetch
+        false // Keep URL
+      );
+
+      if (alternateUrl) {
+        // Cache the alternate format
+        writeResource(alternateCacheKey, alternateUrl);
+        
+        // Update story object
+        if (alternateFormat === 'portrait') {
+          page.imageDataPortrait = alternateUrl;
+        } else {
+          page.imageData = alternateUrl;
+        }
+      }
+    } catch (error) {
+      // Silently fail - prefetch is optional
+      if (this.config.isTestMode) {
+        console.debug(`Prefetch of ${alternateFormat} format failed for page ${page.pageNumber}`);
+      }
+    }
+  }
+
+  /**
+   * Converts a cached URL to base64 if needed for story persistence
+   * This is called when saving the story to ensure base64 format for storage
+   */
+  async convertUrlToBase64IfNeeded(imageData: string): Promise<string> {
+    // If already base64, return as-is
+    if (!imageData.startsWith('http://') && !imageData.startsWith('https://')) {
+      return imageData;
+    }
+    
+    // Convert URL to base64
+    const { urlToBase64 } = await import('../geminiService');
+    // We need to access the private urlToBase64 function, so we'll import it differently
+    // Actually, let's create a utility function for this
+    const response = await fetch(imageData);
+    if (!response.ok) {
+      throw new Error(`Failed to fetch image: ${response.statusText}`);
+    }
+    const arrayBuffer = await response.arrayBuffer();
+    
+    // Handle both browser and Node.js environments
+    if (typeof Buffer !== 'undefined') {
+      // Node.js environment
+      const buffer = Buffer.from(arrayBuffer);
+      return buffer.toString('base64');
+    } else {
+      // Browser environment - convert ArrayBuffer to base64
+      const bytes = new Uint8Array(arrayBuffer);
+      let binary = '';
+      for (let i = 0; i < bytes.byteLength; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binary);
+    }
   }
 }

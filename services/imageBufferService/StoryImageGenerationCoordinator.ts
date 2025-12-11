@@ -6,6 +6,7 @@
 
 import { Story } from '../../types';
 import { getReplicateRateLimiter, getRateLimiterStats } from './replicateRateLimiter';
+import { getGenerationRequestRegistry, GenerationRequestKey } from './GenerationRequestRegistry';
 
 export interface GenerationRequest {
   pageIndex: number;
@@ -128,43 +129,57 @@ export class StoryImageGenerationCoordinator {
     rateLimiter: ReturnType<typeof getReplicateRateLimiter>
   ): Promise<void> {
     try {
-      // Acquire rate limiter token
-      await rateLimiter.acquireToken();
-      
-      const startTime = Date.now();
-      
-      try {
-        // Import here to avoid circular dependency
-        const { generatePageImage } = await import('../geminiService');
-        const imageData = await generatePageImage(
-          request.imagePrompt,
-          request.styleModifier,
-          '1:1' // Square format for UI
-        );
+      const registry = getGenerationRequestRegistry();
+      const requestKey: GenerationRequestKey = {
+        imagePrompt: request.imagePrompt,
+        format: 'square', // UI always uses square format
+        styleModifier: request.styleModifier,
+      };
+
+      // Use registry to deduplicate requests
+      const imageData = await registry.getOrCreate(requestKey, async () => {
+        // Acquire rate limiter token
+        await rateLimiter.acquireToken();
         
-        const responseTime = Date.now() - startTime;
-        rateLimiter.releaseToken(responseTime);
+        const startTime = Date.now();
         
-        request.resolve(imageData);
-      } catch (error: any) {
-        const responseTime = Date.now() - startTime;
-        rateLimiter.releaseToken(responseTime);
-        
-        // Check if rate limit error
-        const { isRateLimitError } = await import('./ReplicateRateLimitHandler');
-        if (isRateLimitError(error)) {
-          rateLimiter.handleRateLimitError();
+        try {
+          // Import here to avoid circular dependency
+          const { generatePageImage } = await import('../geminiService');
+          // Use URL by default for better performance (lazy base64 conversion)
+          const result = await generatePageImage(
+            request.imagePrompt,
+            request.styleModifier,
+            '1:1', // Square format for UI
+            false // Don't convert to base64 - keep URL for performance
+          );
           
-          // Re-queue with lower priority
-          if (request.priority !== 'low') {
-            request.priority = request.priority === 'high' ? 'medium' : 'low';
-            this.insertRequestByPriority(request);
-            return;
+          const responseTime = Date.now() - startTime;
+          rateLimiter.releaseToken(responseTime, true);
+          
+          return result;
+        } catch (error: any) {
+          const responseTime = Date.now() - startTime;
+          rateLimiter.releaseToken(responseTime, false);
+          
+          // Check if rate limit error
+          const { isRateLimitError } = await import('./ReplicateRateLimitHandler');
+          if (isRateLimitError(error)) {
+            rateLimiter.handleRateLimitError();
+            
+            // Re-queue with lower priority
+            if (request.priority !== 'low') {
+              request.priority = request.priority === 'high' ? 'medium' : 'low';
+              this.insertRequestByPriority(request);
+              throw error; // Let registry handle cleanup
+            }
           }
+          
+          throw error;
         }
-        
-        throw error;
-      }
+      });
+
+      request.resolve(imageData);
     } catch (error: any) {
       // Check for timeout (5 minute max wait)
       if (Date.now() - request.timestamp > 300000) {
