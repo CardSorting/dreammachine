@@ -110,7 +110,7 @@ export class VideoExportOrchestrator {
 
       if (!context.isTestMode) {
         try {
-          // Add timeout to prevent hanging on Veo collision/timeout issues
+          // Add timeout to prevent hanging on video initialization issues
           const INITIALIZATION_TIMEOUT_MS = 30000; // 30 seconds
           const initPromise = videoCoordinator.initializeForStory(storyWithTimings, imageBuffer, signal);
           const timeoutPromise = new Promise<never>((_, reject) => {

@@ -3,8 +3,6 @@
  * @deprecated Video processing has been removed
  */
 
-import { createVideoCoordinationService } from '@/services/video-coordination';
-
 // Placeholder type since VeoVideoExtensionConfig no longer exists
 interface VeoVideoExtensionConfig {
   extensionSeconds: number;
@@ -31,56 +29,41 @@ export interface CacheKeyParams {
 
 /**
  * Video Cache Service
- * Encapsulates video caching logic using coordination service
+ * @deprecated Video processing has been removed - all methods are no-ops
  */
 export class VideoCacheService {
-  private coordination = createVideoCoordinationService();
-
   /**
    * Generate cache key for processed video
+   * @deprecated
    */
   generateCacheKey(params: CacheKeyParams): string {
-    const cache = this.coordination.getVideoCache();
-    return cache.generateKey('processed-video', {
-      videoUri: params.videoUri,
-      audioId: params.audioId,
-      extensionConfig: params.extensionConfig,
-    });
+    return '';
   }
 
   /**
    * Get cached video result
+   * @deprecated
    */
   get(key: string): CacheEntry | null {
-    const cache = this.coordination.getVideoCache();
-    const cached = cache.get(key);
-
-    if (!cached) {
-      return null;
-    }
-
-    return {
-      videoUrl: cached.videoUrl,
-      videoUri: cached.videoUri,
-    };
+    return null;
   }
 
   /**
    * Set cached video result
+   * @deprecated
    */
   set(key: string, entry: CacheEntry): void {
-    const cache = this.coordination.getVideoCache();
-    cache.set(key, entry);
+    // No-op
   }
 
   /**
    * Cache processed video result
+   * @deprecated
    */
   cacheProcessedVideo(
     params: CacheKeyParams,
     result: CacheEntry
   ): void {
-    const key = this.generateCacheKey(params);
-    this.set(key, result);
+    // No-op
   }
 }

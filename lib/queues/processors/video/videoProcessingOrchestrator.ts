@@ -7,9 +7,6 @@
 import type {
   VideoProcessingJobData,
   VideoProcessingJobResult,
-  ExtendVeoVideoJobData,
-  ReplaceVeoAudioJobData,
-  ExtendAndReplaceAudioJobData,
 } from '../../types';
 import { VideoExtensionService } from './services/videoExtensionService';
 import { VideoUploadService } from './services/videoUploadService';
@@ -39,37 +36,21 @@ export class VideoProcessingOrchestrator {
 
   /**
    * Execute the video processing workflow based on job type
-   * Uses discriminated union type narrowing - no type assertions needed
+   * @deprecated Video processing has been removed
    */
   async execute(jobData: VideoProcessingJobData): Promise<VideoProcessingJobResult> {
-    switch (jobData.type) {
-      case 'extend-veo-video':
-        return this.processExtendVideo(jobData);
-
-      case 'replace-veo-audio':
-        return this.processReplaceAudio(jobData);
-
-      case 'extend-and-replace-audio':
-        return this.processExtendAndReplaceAudio(jobData);
-
-      default: {
-        // Exhaustiveness check - TypeScript will error if new job type is added
-        const _exhaustive: never = jobData;
-        const errorMessage = `Unknown job type: ${(_exhaustive as VideoProcessingJobData).type}`;
-        console.error(errorMessage);
-        return {
-          success: false,
-          error: errorMessage,
-        };
-      }
-    }
+    return {
+      success: false,
+      error: 'Video processing has been removed from this application',
+    };
   }
 
   /**
    * Process extend video job
+   * @deprecated
    */
   private async processExtendVideo(
-    jobData: ExtendVeoVideoJobData
+    jobData: any
   ): Promise<VideoProcessingJobResult> {
     const { userId, input } = jobData;
     const { videoUri, extensionConfig, storyId, pageNumber } = input;
@@ -129,10 +110,10 @@ export class VideoProcessingOrchestrator {
 
   /**
    * Process replace audio job
-   * Note: Audio replacement requires WebCodecs which is only available client-side
+   * @deprecated
    */
   private async processReplaceAudio(
-    jobData: ReplaceVeoAudioJobData
+    jobData: any
   ): Promise<VideoProcessingJobResult> {
     const { input } = jobData;
     const { storyId, pageNumber } = input;
@@ -153,10 +134,10 @@ export class VideoProcessingOrchestrator {
 
   /**
    * Process extend and replace audio job
-   * Extends video server-side, returns URL for client-side audio replacement
+   * @deprecated
    */
   private async processExtendAndReplaceAudio(
-    jobData: ExtendAndReplaceAudioJobData
+    jobData: any
   ): Promise<VideoProcessingJobResult> {
     const { userId, input } = jobData;
     const { videoUri, extensionConfig, storyId, pageNumber, audioId } = input;
