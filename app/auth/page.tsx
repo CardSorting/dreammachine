@@ -11,6 +11,7 @@ import { Button } from '../../components/Button';
 import { ErrorDisplay } from '../../components/auth/ErrorDisplay';
 import { LoadingState } from '../../components/LoadingState';
 import { getAuthenticatedRedirect } from '../../lib/supabase/auth/utils/routeProtection';
+import { Header } from '../../components/Header';
 
 type AuthMode = 'login' | 'signup' | 'reset';
 
@@ -75,8 +76,10 @@ function AuthContent() {
   }
 
   return (
-    <div className="min-h-screen bg-stone-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl relative">
+    <div className="min-h-screen bg-stone-50">
+      <Header />
+      <div className="flex items-center justify-center p-4 min-h-[calc(100vh-4rem)]">
+        <div className="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl relative">
         <Link
           href="/"
           className="absolute top-4 right-4 text-stone-400 hover:text-stone-600 transition-colors"
@@ -145,6 +148,7 @@ function AuthContent() {
             onSwitchToLogin={() => updateMode('login')}
           />
         )}
+        </div>
       </div>
     </div>
   );

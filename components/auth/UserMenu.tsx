@@ -79,15 +79,28 @@ export const UserMenu: React.FC = () => {
           >
             Dashboard
           </button>
-          <button
-            onClick={() => {
-              router.push('/stories');
-              setIsOpen(false);
-            }}
-            className="w-full text-left px-4 py-2 text-sm text-stone-700 hover:bg-stone-50 transition-colors"
-          >
-            My Stories
-          </button>
+          {user && (
+            <button
+              onClick={() => {
+                router.push(`/profile/${user.id}`);
+                setIsOpen(false);
+              }}
+              className="w-full text-left px-4 py-2 text-sm text-stone-700 hover:bg-stone-50 transition-colors"
+            >
+              My Profile
+            </button>
+          )}
+          {user && (
+            <button
+              onClick={() => {
+                router.push('/profile/settings');
+                setIsOpen(false);
+              }}
+              className="w-full text-left px-4 py-2 text-stone-700 hover:bg-stone-50 transition-colors"
+            >
+              Settings
+            </button>
+          )}
           <div className="border-t border-stone-100 my-1"></div>
           <button
             onClick={handleSignOut}

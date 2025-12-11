@@ -62,7 +62,6 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
       }
     }
 
-    revalidatePath('/stories');
     revalidatePath('/dashboard');
 
     return { id: storyId, error: null };
@@ -74,7 +73,6 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
 export async function deleteStoryAction(storyId: string): Promise<{ error: string | null }> {
   try {
     await storyService.deleteStory(storyId);
-    revalidatePath('/stories');
     revalidatePath('/dashboard');
     return { error: null };
   } catch (error: unknown) {
@@ -112,7 +110,7 @@ export async function getPublicStoriesAction(limit: number = 20, offset: number 
 export async function toggleStoryVisibilityAction(storyId: string, isPublic: boolean): Promise<{ error: string | null }> {
   try {
     await storyService.toggleStoryVisibility(storyId, isPublic);
-    revalidatePath('/stories');
+    revalidatePath('/dashboard');
     revalidatePath('/discover');
     revalidatePath(`/stories/${storyId}`);
     return { error: null };
@@ -170,7 +168,6 @@ export async function duplicateStoryAction(storyId: string): Promise<{ id: strin
       }
     }
 
-    revalidatePath('/stories');
     revalidatePath('/dashboard');
 
     return { id: newStoryId, error: null };

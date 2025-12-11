@@ -6,10 +6,11 @@
  */
 
 import type { Database } from '../types';
-import type { Story, StoryPage } from '@/types';
+import type { Story, StoryPage, UserProfile } from '@/types';
 
 type StoryRow = Database['public']['Tables']['stories']['Row'];
 type StoryPageRow = Database['public']['Tables']['story_pages']['Row'];
+type ProfileRow = Database['public']['Tables']['profiles']['Row'];
 
 /**
  * Convert a database story page row to application StoryPage type
@@ -102,6 +103,28 @@ export function convertStoryToInsert(
     style_id: story.styleId || null,
     audio_id: story.audioId || null,
     is_public: story.isPublic || false,
+  };
+}
+
+/**
+ * Convert database profile row to application UserProfile type
+ * 
+ * @param profile - Database profile row
+ * @returns Application UserProfile type
+ */
+export function convertProfileRowToUserProfile(profile: ProfileRow): UserProfile {
+  return {
+    id: profile.id,
+    email: profile.email,
+    fullName: profile.full_name || undefined,
+    username: profile.username || undefined,
+    avatarUrl: profile.avatar_url || undefined,
+    bio: profile.bio || undefined,
+    followerCount: profile.follower_count || undefined,
+    followingCount: profile.following_count || undefined,
+    storyCount: profile.story_count || undefined,
+    createdAt: profile.created_at,
+    updatedAt: profile.updated_at,
   };
 }
 

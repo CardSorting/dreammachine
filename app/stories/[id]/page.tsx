@@ -109,7 +109,7 @@ function StoryViewContent() {
         alert(`Failed to delete story: ${error}`);
         setIsDeleting(false);
       } else {
-        router.push('/stories');
+        router.push('/dashboard');
       }
     } catch (err: any) {
       alert(`Failed to delete story: ${err.message}`);
@@ -175,8 +175,8 @@ function StoryViewContent() {
           <h3 className="text-xl font-bold text-stone-800 mb-2">Story Not Found</h3>
           <p className="text-stone-600 mb-6">{error || 'The story you are looking for does not exist.'}</p>
           {user ? (
-            <Link href="/stories">
-              <Button>Back to Stories</Button>
+            <Link href="/dashboard">
+              <Button>Back to Dashboard</Button>
             </Link>
           ) : (
             <Link href="/discover">
@@ -197,8 +197,8 @@ function StoryViewContent() {
         <div className="mb-6 flex items-center justify-between flex-wrap gap-4">
           <div className="flex items-center gap-4">
             {isOwner ? (
-              <Link href="/stories" className="text-indigo-600 hover:text-indigo-700 font-semibold">
-                ← Back to Stories
+              <Link href="/dashboard" className="text-indigo-600 hover:text-indigo-700 font-semibold">
+                ← Back to Dashboard
               </Link>
             ) : (
               <Link href="/discover" className="text-indigo-600 hover:text-indigo-700 font-semibold">

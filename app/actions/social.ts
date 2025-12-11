@@ -4,7 +4,8 @@ import { getErrorMessage } from '@/lib/supabase/errors';
 import * as socialService from '@/lib/supabase/server/services/socialService';
 import { revalidatePath } from 'next/cache';
 import type { Database } from '@/lib/supabase/types';
-import type { StoryComment } from '@/types';
+import type { StoryComment, UserProfile } from '@/types';
+import { convertProfileRowToUserProfile } from '@/lib/supabase/shared/converters';
 
 type ProfileRow = Database['public']['Tables']['profiles']['Row'];
 type StoryCommentRow = Database['public']['Tables']['story_comments']['Row'];
@@ -301,9 +302,13 @@ export async function getFollowingFeedAction(
 
 export async function getPublicProfileAction(
   userId: string
-): Promise<{ profile: ProfileRow | null; error: string | null }> {
+): Promise<{ profile: UserProfile | null; error: string | null }> {
   try {
-    const profile = await socialService.getPublicProfile(userId);
+    const profileRow = await socialService.getPublicProfile(userId);
+    if (!profileRow) {
+      return { profile: null, error: null };
+    }
+    const profile = convertProfileRowToUserProfile(profileRow);
     return { profile, error: null };
   } catch (error: unknown) {
     return { profile: null, error: getErrorMessage(error) };

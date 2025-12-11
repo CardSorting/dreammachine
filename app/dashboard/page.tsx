@@ -16,6 +16,7 @@ import { StatsCards } from '@/components/dashboard/StatsCards';
 import { FilterBar, type FilterType, type SortType } from '@/components/dashboard/FilterBar';
 import { Pagination } from '@/components/dashboard/Pagination';
 import { EmptyState } from '@/components/ui';
+import { Header } from '@/components/Header';
 
 type TabType = 'all' | 'drafts' | 'published';
 
@@ -194,6 +195,7 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-stone-50">
+      <Header />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         {/* Header */}
         <div className="mb-8">

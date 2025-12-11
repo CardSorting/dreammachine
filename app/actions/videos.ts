@@ -49,7 +49,7 @@ export async function uploadStoryVideoAction(
       videoDuration,
     });
 
-    revalidatePath('/stories');
+    revalidatePath('/dashboard');
     revalidatePath('/feed');
     revalidatePath(`/stories/${storyId}`);
 

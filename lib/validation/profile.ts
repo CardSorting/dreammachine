@@ -1,0 +1,229 @@
+/**
+ * Profile validation utilities
+ * 
+ * Provides validation functions for profile-related fields following
+ * industry best practices with comprehensive error messages.
+ * 
+ * Note: Validation should be performed AFTER sanitization.
+ * Use sanitization utilities from @/lib/sanitization/form before validation.
+ */
+
+export interface ValidationResult {
+  isValid: boolean;
+  error?: string;
+}
+
+/**
+ * Username validation rules:
+ * - 3-30 characters
+ * - Only alphanumeric, underscores, and hyphens
+ * - Must start with a letter or number
+ * - No consecutive special characters
+ */
+const USERNAME_MIN_LENGTH = 3;
+const USERNAME_MAX_LENGTH = 30;
+const USERNAME_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]*[a-zA-Z0-9]$|^[a-zA-Z0-9]$/;
+
+/**
+ * Full name validation rules:
+ * - 1-100 characters
+ * - Allows letters, spaces, hyphens, apostrophes
+ */
+const FULL_NAME_MIN_LENGTH = 1;
+const FULL_NAME_MAX_LENGTH = 100;
+const FULL_NAME_PATTERN = /^[a-zA-Z\s'-]+$/;
+
+/**
+ * Bio validation rules:
+ * - 0-500 characters (optional)
+ * - No special restrictions
+ */
+const BIO_MAX_LENGTH = 500;
+
+/**
+ * Avatar URL validation rules:
+ * - Valid URL format
+ * - Must be http or https
+ */
+const URL_PATTERN = /^https?:\/\/.+/;
+
+/**
+ * Validate username
+ */
+export function validateUsername(username: string): ValidationResult {
+  if (!username || username.trim().length === 0) {
+    return { isValid: true }; // Username is optional
+  }
+
+  const trimmed = username.trim();
+
+  if (trimmed.length < USERNAME_MIN_LENGTH) {
+    return {
+      isValid: false,
+      error: `Username must be at least ${USERNAME_MIN_LENGTH} characters`,
+    };
+  }
+
+  if (trimmed.length > USERNAME_MAX_LENGTH) {
+    return {
+      isValid: false,
+      error: `Username must be at most ${USERNAME_MAX_LENGTH} characters`,
+    };
+  }
+
+  if (!USERNAME_PATTERN.test(trimmed)) {
+    return {
+      isValid: false,
+      error: 'Username can only contain letters, numbers, underscores, and hyphens. Must start and end with a letter or number.',
+    };
+  }
+
+  // Check for consecutive special characters
+  if (/[_-]{2,}/.test(trimmed)) {
+    return {
+      isValid: false,
+      error: 'Username cannot contain consecutive underscores or hyphens',
+    };
+  }
+
+  return { isValid: true };
+}
+
+/**
+ * Validate full name
+ */
+export function validateFullName(fullName: string): ValidationResult {
+  if (!fullName || fullName.trim().length === 0) {
+    return { isValid: true }; // Full name is optional
+  }
+
+  const trimmed = fullName.trim();
+
+  if (trimmed.length < FULL_NAME_MIN_LENGTH) {
+    return {
+      isValid: false,
+      error: `Full name must be at least ${FULL_NAME_MIN_LENGTH} character`,
+    };
+  }
+
+  if (trimmed.length > FULL_NAME_MAX_LENGTH) {
+    return {
+      isValid: false,
+      error: `Full name must be at most ${FULL_NAME_MAX_LENGTH} characters`,
+    };
+  }
+
+  if (!FULL_NAME_PATTERN.test(trimmed)) {
+    return {
+      isValid: false,
+      error: 'Full name can only contain letters, spaces, hyphens, and apostrophes',
+    };
+  }
+
+  return { isValid: true };
+}
+
+/**
+ * Validate bio
+ */
+export function validateBio(bio: string): ValidationResult {
+  if (!bio || bio.trim().length === 0) {
+    return { isValid: true }; // Bio is optional
+  }
+
+  if (bio.length > BIO_MAX_LENGTH) {
+    return {
+      isValid: false,
+      error: `Bio must be at most ${BIO_MAX_LENGTH} characters`,
+    };
+  }
+
+  return { isValid: true };
+}
+
+/**
+ * Validate avatar URL
+ */
+export function validateAvatarUrl(url: string): ValidationResult {
+  if (!url || url.trim().length === 0) {
+    return { isValid: true }; // Avatar URL is optional
+  }
+
+  const trimmed = url.trim();
+
+  if (!URL_PATTERN.test(trimmed)) {
+    return {
+      isValid: false,
+      error: 'Avatar URL must be a valid HTTP or HTTPS URL',
+    };
+  }
+
+  // Additional URL validation
+  try {
+    new URL(trimmed);
+  } catch {
+    return {
+      isValid: false,
+      error: 'Avatar URL must be a valid URL',
+    };
+  }
+
+  return { isValid: true };
+}
+
+/**
+ * Validate all profile fields at once
+ */
+export interface ProfileFormData {
+  fullName?: string;
+  username?: string;
+  bio?: string;
+  avatarUrl?: string;
+}
+
+export interface ProfileValidationErrors {
+  fullName?: string;
+  username?: string;
+  bio?: string;
+  avatarUrl?: string;
+}
+
+export function validateProfileForm(data: ProfileFormData): {
+  isValid: boolean;
+  errors: ProfileValidationErrors;
+} {
+  const errors: ProfileValidationErrors = {};
+
+  if (data.fullName !== undefined) {
+    const result = validateFullName(data.fullName);
+    if (!result.isValid) {
+      errors.fullName = result.error;
+    }
+  }
+
+  if (data.username !== undefined) {
+    const result = validateUsername(data.username);
+    if (!result.isValid) {
+      errors.username = result.error;
+    }
+  }
+
+  if (data.bio !== undefined) {
+    const result = validateBio(data.bio);
+    if (!result.isValid) {
+      errors.bio = result.error;
+    }
+  }
+
+  if (data.avatarUrl !== undefined) {
+    const result = validateAvatarUrl(data.avatarUrl);
+    if (!result.isValid) {
+      errors.avatarUrl = result.error;
+    }
+  }
+
+  return {
+    isValid: Object.keys(errors).length === 0,
+    errors,
+  };
+}

@@ -11,6 +11,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useProfile } from '@/hooks/useProfile';
 import { useProfileStats } from '@/hooks/useProfileStats';
 import { Avatar, StatsDisplay, EmptyState, ErrorState } from '@/components/ui';
+import { Header } from '@/components/Header';
 
 type ProfileTab = 'videos' | 'stories';
 
@@ -72,6 +73,7 @@ export default function ProfilePage() {
 
   return (
     <div className="min-h-screen bg-stone-50">
+      <Header />
       {/* TikTok-Style Profile Header */}
       <div className="bg-white border-b border-stone-200">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
@@ -101,7 +103,7 @@ export default function ProfilePage() {
                 </div>
 
                 {/* Action Button */}
-                <div className="flex justify-center md:justify-end">
+                <div className="flex justify-center md:justify-end gap-3">
                   {!isOwnProfile ? (
                     <FollowButton
                       userId={userId}
@@ -109,9 +111,14 @@ export default function ProfilePage() {
                       onFollowChange={handleFollowChange}
                     />
                   ) : (
-                    <Link href="/stories">
-                      <Button>Manage Stories</Button>
-                    </Link>
+                    <>
+                      <Link href="/profile/settings">
+                        <Button variant="outline">Edit Profile</Button>
+                      </Link>
+                      <Link href="/dashboard">
+                        <Button>Manage Stories</Button>
+                      </Link>
+                    </>
                   )}
                 </div>
               </div>
