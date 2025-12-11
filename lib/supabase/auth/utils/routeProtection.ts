@@ -17,12 +17,20 @@ const PUBLIC_ROUTES = [
 ] as const;
 
 /**
+ * Protected profile routes that require authentication
+ * These routes should not match the public profile pattern
+ */
+const PROTECTED_PROFILE_ROUTES = [
+  '/profile/settings',
+] as const;
+
+/**
  * Public route patterns that don't require authentication
  * These are checked after exact route matches
  */
 const PUBLIC_ROUTE_PATTERNS = [
   /^\/stories\/[^/]+$/, // Story view pages (e.g., /stories/123)
-  /^\/profile\/[^/]+$/, // Profile pages (e.g., /profile/user123)
+  /^\/profile\/[^/]+$/, // Profile pages (e.g., /profile/user123) - excludes /profile/settings
   /^\/hashtags\/[^/]+$/, // Hashtag pages (e.g., /hashtags/art)
 ] as const;
 
@@ -46,6 +54,15 @@ export function isPublicRoute(pathname: string): boolean {
   // Check exact matches
   if (normalized === '/') {
     return true;
+  }
+  
+  // Check if it's a protected profile route (like /profile/settings)
+  const isProtectedProfileRoute = PROTECTED_PROFILE_ROUTES.some(route => {
+    return normalized === route.toLowerCase() || normalized.startsWith(route.toLowerCase() + '/');
+  });
+  
+  if (isProtectedProfileRoute) {
+    return false; // Protected routes are not public
   }
   
   // Check route prefixes

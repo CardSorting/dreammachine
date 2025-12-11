@@ -70,15 +70,34 @@ export function useAuthState(): AuthState {
    */
   const loadProfile = useCallback(async (userId: string) => {
     // Prevent concurrent profile loads
-    if (profileLoadingRef.current) return;
+    if (profileLoadingRef.current) {
+      // If already loading, return early - the existing call will set loading to false
+      return;
+    }
     
     profileLoadingRef.current = true;
+    
+    // Add timeout to prevent infinite loading
+    const timeoutId = setTimeout(() => {
+      if (mountedRef.current && profileLoadingRef.current) {
+        profileLoadingRef.current = false;
+        setLoading(false);
+        if (process.env.NODE_ENV === 'development') {
+          console.warn('[useAuthState] Profile load timeout after 5 seconds');
+        }
+      }
+    }, 5000); // 5 second timeout
+    
     try {
       const profileData = await getCurrentProfile();
+      clearTimeout(timeoutId);
+      
       if (mountedRef.current) {
         setProfile(profileData);
       }
     } catch (err) {
+      clearTimeout(timeoutId);
+      
       // Profile loading errors are non-critical - don't set auth error
       if (process.env.NODE_ENV === 'development') {
         console.error('[useAuthState] Profile load error:', err);
@@ -87,6 +106,7 @@ export function useAuthState(): AuthState {
         setProfile(null);
       }
     } finally {
+      clearTimeout(timeoutId);
       profileLoadingRef.current = false;
       if (mountedRef.current) {
         setLoading(false);

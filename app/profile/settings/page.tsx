@@ -65,13 +65,16 @@ export default function ProfileSettingsPage() {
     },
   });
 
-  // Redirect if not authenticated
+  // Redirect if not authenticated (only after loading completes)
   useEffect(() => {
-    if (!authLoading && !user) {
-      router.push('/');
+    if (!authLoading) {
+      if (!user) {
+        router.replace('/auth?mode=login&returnTo=/profile/settings');
+      }
     }
   }, [user, authLoading, router]);
 
+  // Show loading state while auth is initializing
   if (authLoading) {
     return (
       <div className="min-h-screen bg-stone-50 flex items-center justify-center">
@@ -80,6 +83,7 @@ export default function ProfileSettingsPage() {
     );
   }
 
+  // Show nothing while redirecting (prevents flash of content)
   if (!user) {
     return null;
   }
