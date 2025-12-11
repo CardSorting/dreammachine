@@ -2,28 +2,33 @@
 
 ## Execution Flow
 
-The video processing and export system follows a clear layered architecture with all functionality centralized under `services/video-export/`:
+The video processing and export system follows a clear, centralized layered architecture with all functionality unified under `services/video-export/`:
 
 ```
 useVideoExport (React Hook)
   ↓
-VideoExportPipeline (High-level Pipeline)
+VideoExportService (Unified Entry Point) ⭐ PRIMARY ENTRY POINT
   ↓
-VideoExportOrchestrator (Orchestration Layer)
+VideoExportPipeline (State Management & Workflow)
   ↓
-VideoCoordinationService (Coordination Layer)
+VideoExportOrchestrator (Rendering Orchestration)
+  ↓
+VideoCoordinationService (Service Coordination)
   ↓
 Individual Services (Audio, Video, Encoding, Muxing)
 ```
 
+**Key Principle**: All video export operations should go through `VideoExportService` for a unified, consistent execution flow.
+
 ## Centralized Structure
 
-All video export functionality is now centralized under `services/video-export/`:
+All video export functionality is centralized under `services/video-export/`:
 
 ```
 services/video-export/
+├── VideoExportService.ts               # ⭐ UNIFIED ENTRY POINT - Use this for all operations
 ├── pipeline/
-│   └── VideoExportPipeline.ts          # Main export pipeline
+│   └── VideoExportPipeline.ts          # State management & workflow orchestration
 ├── orchestration/
 │   └── VideoExportOrchestrator.ts      # Video rendering orchestration
 ├── upload/
@@ -52,10 +57,20 @@ services/video-export/
 - **Purpose**: React integration layer
 - **Responsibilities**:
   - Manages UI state (progress, errors, export state)
-  - Initializes and manages VideoExportPipeline lifecycle
+  - Initializes and manages VideoExportService lifecycle
   - Provides user-facing API (startExport, uploadVideo, cancelExport)
 
-### 2. VideoExportPipeline
+### 2. VideoExportService ⭐ PRIMARY ENTRY POINT
+- **Location**: `services/video-export/VideoExportService.ts`
+- **Purpose**: Unified entry point for all video export operations
+- **Responsibilities**:
+  - Provides single, consistent API for all video export operations
+  - Wraps VideoExportPipeline with additional convenience methods
+  - Manages service lifecycle and resource cleanup
+  - Provides both high-level (exportStory) and low-level (exportStoryDirect) APIs
+  - Handles error formatting and propagation
+
+### 3. VideoExportPipeline
 - **Location**: `services/video-export/pipeline/VideoExportPipeline.ts`
 - **Purpose**: High-level pipeline management
 - **Responsibilities**:
@@ -64,7 +79,7 @@ services/video-export/
   - Handles upload workflow
   - Manages abort signals and cleanup
 
-### 3. VideoExportOrchestrator
+### 4. VideoExportOrchestrator
 - **Location**: `services/video-export/orchestration/VideoExportOrchestrator.ts`
 - **Purpose**: Orchestrates the video rendering process
 - **Responsibilities**:
@@ -74,7 +89,7 @@ services/video-export/
   - Manages progress reporting
   - Uses VideoCoordinationService for all service access
 
-### 4. VideoCoordinationService
+### 5. VideoCoordinationService
 - **Location**: `services/video-coordination/VideoCoordinationService.ts`
 - **Purpose**: Central coordination layer for all video operations
 - **Responsibilities**:
@@ -83,7 +98,7 @@ services/video-export/
   - Ensures single source of truth for all services
   - Provides factory methods for service creation
 
-### 5. Individual Services
+### 6. Individual Services
 All services are located in `services/video-coordination/shared/`:
 
 - **AudioPreparationService**: Decodes audio blobs to AudioBuffer
@@ -111,7 +126,14 @@ const encoderManager = coordination.getEncoderManager({...});
 All video export functionality is available through a single import:
 
 ```typescript
+// ⭐ RECOMMENDED: Use VideoExportService for all operations
 import {
+  VideoExportService,
+  createVideoExportService,
+  exportStoryToVideo, // Convenience function
+  VideoExportServiceOptions,
+  VideoExportResult,
+  // Lower-level APIs (if needed)
   VideoExportPipeline,
   VideoExportOrchestrator,
   prepareUploadMetadata,
@@ -122,6 +144,36 @@ import {
   validateVideoConfig,
   // ... other exports
 } from '@/services/video-export';
+```
+
+### Usage Examples
+
+#### Using VideoExportService (Recommended)
+```typescript
+// Create service instance
+const service = createVideoExportService({
+  onProgress: (percent) => console.log(`Progress: ${percent}%`),
+  onStateChange: (state) => console.log(`State: ${state}`),
+});
+
+// Export story
+const result = await service.exportStory(story);
+// result.videoBlob, result.videoUrl, result.metadata
+
+// Upload video
+await service.uploadVideo(storyId, description);
+
+// Cleanup
+service.cleanup();
+```
+
+#### Using Convenience Function
+```typescript
+// One-shot export
+const result = await exportStoryToVideo(story, {
+  onProgress: (percent) => console.log(`Progress: ${percent}%`),
+});
+// Service is automatically cleaned up
 ```
 
 ### Video Coordination Services
@@ -141,12 +193,14 @@ import {
 
 ## Key Principles
 
-1. **Single Source of Truth**: All video export functionality is centralized in `services/video-export/`
-2. **Interface-Based**: Services use interfaces (IEncoderManager, IAudioEncodingService, etc.)
-3. **Dependency Injection**: Services are provided through VideoCoordinationService
-4. **No Direct Instantiation**: Services should not be directly instantiated outside coordination layer
-5. **Centralized Access**: All export functionality accessible through unified `video-export` module
-6. **Clear Execution Flow**: Pipeline → Orchestrator → Coordination → Services
+1. **Single Entry Point**: All video export operations go through `VideoExportService` ⭐
+2. **Single Source of Truth**: All video export functionality is centralized in `services/video-export/`
+3. **Interface-Based**: Services use interfaces (IEncoderManager, IAudioEncodingService, etc.)
+4. **Dependency Injection**: Services are provided through VideoCoordinationService
+5. **No Direct Instantiation**: Services should not be directly instantiated outside coordination layer
+6. **Centralized Access**: All export functionality accessible through unified `video-export` module
+7. **Clear Execution Flow**: Service → Pipeline → Orchestrator → Coordination → Services
+8. **Layered Abstraction**: Each layer provides appropriate abstraction level for its use case
 
 ## Removed Duplicates
 

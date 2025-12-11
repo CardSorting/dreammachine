@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Story } from '../types';
-import { VideoExportPipeline, PipelineState } from '../services/video-export';
+import { VideoExportService, PipelineState, VideoExportServiceOptions } from '../services/video-export';
 import { useAuth } from './useAuth';
 
 export type ExportState = PipelineState;
@@ -13,17 +13,17 @@ export const useVideoExport = (story: Story) => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState(false);
   
-  const pipelineRef = useRef<VideoExportPipeline | null>(null);
+  const serviceRef = useRef<VideoExportService | null>(null);
 
-  // Initialize pipeline
+  // Initialize unified video export service
   useEffect(() => {
-    pipelineRef.current = new VideoExportPipeline({
+    const options: VideoExportServiceOptions = {
       onProgress: (percent) => setProgress(percent),
       onStateChange: (state) => {
         setExportState(state);
         // Update recordedUrl when ready
-        if (state === 'ready' && pipelineRef.current?.getResult()) {
-          setRecordedUrl(pipelineRef.current.getResult()!.videoUrl);
+        if (state === 'ready' && serviceRef.current?.getResult()) {
+          setRecordedUrl(serviceRef.current.getResult()!.videoUrl);
         }
         // Reset upload success when starting new export
         if (state === 'preparing' || state === 'rendering') {
@@ -34,11 +34,13 @@ export const useVideoExport = (story: Story) => {
           setUploadSuccess(true);
         }
       }
-    });
+    };
+
+    serviceRef.current = new VideoExportService(options);
 
     return () => {
-      if (pipelineRef.current) {
-        pipelineRef.current.cleanup();
+      if (serviceRef.current) {
+        serviceRef.current.cleanup();
       }
     };
   }, []);
@@ -49,15 +51,15 @@ export const useVideoExport = (story: Story) => {
       return;
     }
 
-    if (!pipelineRef.current) return;
+    if (!serviceRef.current) return;
 
     setErrorMsg(null);
     setProgress(0);
 
     try {
-      await pipelineRef.current.startExport(story);
+      await serviceRef.current.exportStory(story);
     } catch (err: any) {
-      if (err.message === 'Export aborted') {
+      if (err.message === 'Export aborted' || err.message?.includes('aborted')) {
         console.log("Export aborted");
       } else {
         console.error("Export failed", err);
@@ -67,7 +69,7 @@ export const useVideoExport = (story: Story) => {
   };
 
   const uploadVideo = async (description?: string) => {
-    if (!pipelineRef.current || !story.id || !user) {
+    if (!serviceRef.current || !story.id || !user) {
       setErrorMsg('Video or story information missing');
       return;
     }
@@ -80,7 +82,7 @@ export const useVideoExport = (story: Story) => {
     setErrorMsg(null);
 
     try {
-      await pipelineRef.current.uploadVideo(story.id, description);
+      await serviceRef.current.uploadVideo(story.id, description);
     } catch (err: any) {
       console.error("Upload failed", err);
       setErrorMsg(err.message || "Upload failed");
@@ -88,8 +90,8 @@ export const useVideoExport = (story: Story) => {
   };
 
   const cancelExport = () => {
-    if (pipelineRef.current) {
-      pipelineRef.current.cancel();
+    if (serviceRef.current) {
+      serviceRef.current.cancel();
     }
     setErrorMsg(null);
     setProgress(0);
