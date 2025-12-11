@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, Suspense } from 'react';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { LoadingState } from '@/components/LoadingState';
@@ -18,7 +18,11 @@ import type { Story } from '@/types';
 import Link from 'next/link';
 import { Button } from '@/components/Button';
 
-export default function StoryViewPage() {
+/**
+ * Story view content component that uses useSearchParams
+ * Must be wrapped in Suspense boundary per Next.js 16 requirements
+ */
+function StoryViewContent() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const params = useParams();
@@ -338,6 +342,25 @@ export default function StoryViewPage() {
         />
       )}
     </div>
+  );
+}
+
+/**
+ * Story view page component
+ * Wraps StoryViewContent in Suspense boundary to satisfy Next.js 16 requirements
+ * for useSearchParams()
+ */
+export default function StoryViewPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-stone-50 flex items-center justify-center">
+          <LoadingState status="Loading story..." />
+        </div>
+      }
+    >
+      <StoryViewContent />
+    </Suspense>
   );
 }
 

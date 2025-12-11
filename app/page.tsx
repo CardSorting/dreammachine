@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '../hooks/useAuth';
 import { LoadingState } from '../components/LoadingState';
@@ -9,11 +9,10 @@ import { LandingPage } from '../components/landing/LandingPage';
 import { getAuthenticatedRedirect } from '../lib/supabase/auth/utils/routeProtection';
 
 /**
- * Root page / Home entry point
- * - Authenticated users → redirect to /dashboard or returnTo path
- * - Unauthenticated users → show landing page
+ * Home content component that uses useSearchParams
+ * Must be wrapped in Suspense boundary per Next.js 16 requirements
  */
-export default function Home() {
+function HomeContent() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -51,5 +50,27 @@ export default function Home() {
     <div className="h-screen flex items-center justify-center bg-stone-50">
       <LoadingState status="Redirecting..." />
     </div>
+  );
+}
+
+/**
+ * Root page / Home entry point
+ * - Authenticated users → redirect to /dashboard or returnTo path
+ * - Unauthenticated users → show landing page
+ * 
+ * Wraps HomeContent in Suspense boundary to satisfy Next.js 16 requirements
+ * for useSearchParams()
+ */
+export default function Home() {
+  return (
+    <Suspense
+      fallback={
+        <div className="h-screen flex items-center justify-center bg-stone-50">
+          <LoadingState status="Loading..." />
+        </div>
+      }
+    >
+      <HomeContent />
+    </Suspense>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { LoginForm } from '../../components/auth/LoginForm';
@@ -14,7 +14,11 @@ import { getAuthenticatedRedirect } from '../../lib/supabase/auth/utils/routePro
 
 type AuthMode = 'login' | 'signup' | 'reset';
 
-export default function AuthPage() {
+/**
+ * Auth content component that uses useSearchParams
+ * Must be wrapped in Suspense boundary per Next.js 16 requirements
+ */
+function AuthContent() {
   const [mode, setMode] = useState<AuthMode>('login');
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -230,3 +234,22 @@ const ResetPasswordForm: React.FC<{
     </form>
   );
 };
+
+/**
+ * Main auth page component
+ * Wraps AuthContent in Suspense boundary to satisfy Next.js 16 requirements
+ * for useSearchParams()
+ */
+export default function AuthPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-stone-50 flex items-center justify-center">
+          <LoadingState status="Loading..." />
+        </div>
+      }
+    >
+      <AuthContent />
+    </Suspense>
+  );
+}
