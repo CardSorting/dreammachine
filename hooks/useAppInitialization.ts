@@ -12,6 +12,8 @@ export const useAppInitialization = () => {
     const init = async () => {
       try {
         await initDB(); // Initialize IndexedDB
+        // Check if project's API key (NEXT_PUBLIC_GEMINI_API_KEY) is configured
+        // If set, skip API key selection modal and go directly to input
         const hasKey = await checkApiKeySelection();
         if (!hasKey) {
           setInitialAppState(AppState.API_KEY_SELECT);

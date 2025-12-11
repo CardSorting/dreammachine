@@ -99,10 +99,11 @@ async function generateStoryStructureFromText(
   essay: string,
   context?: string
 ): Promise<Story> {
-  const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
+  // Use project's API key
+  const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error(
-      'Gemini API key not found. Please set NEXT_PUBLIC_GEMINI_API_KEY or GEMINI_API_KEY environment variable.'
+      'Gemini API key not found. Please set NEXT_PUBLIC_GEMINI_API_KEY environment variable.'
     );
   }
   const ai = new GoogleGenAI({ apiKey });
@@ -139,10 +140,11 @@ async function generateStoryStructureFromAudio(
   mimeType: string,
   context?: string
 ): Promise<Story> {
-  const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
+  // Use project's API key
+  const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error(
-      'Gemini API key not found. Please set NEXT_PUBLIC_GEMINI_API_KEY or GEMINI_API_KEY environment variable.'
+      'Gemini API key not found. Please set NEXT_PUBLIC_GEMINI_API_KEY environment variable.'
     );
   }
   const ai = new GoogleGenAI({ apiKey });

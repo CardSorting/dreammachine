@@ -37,9 +37,14 @@ export default function CreatePage() {
   }, [user, authLoading, router]);
 
   // Sync initial state when init completes
+  // Only sync if we're in INPUT state (not processing/viewing) to avoid interrupting user flow
   useEffect(() => {
-    if (isInitialized && appState === AppState.INPUT) {
-       setAppState(initialAppState);
+    if (isInitialized) {
+      // If project has API key configured, ensure we go to INPUT state
+      // Otherwise, show API key selection modal
+      if (appState === AppState.INPUT || appState === AppState.API_KEY_SELECT) {
+        setAppState(initialAppState);
+      }
     }
   }, [isInitialized, initialAppState, setAppState, appState]);
 

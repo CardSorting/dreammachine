@@ -43,7 +43,7 @@ When given an essay or long text (or audio transcript):
 • Break it into a DENSE sequence of narrative beats.
 • For each beat, generate: 
 • A short slide title
-• A 1–2 sentence narration (keep it punchy)
+• A 1 to 2 sentences narration (keep it punchy)
 • A visual description prompt for an image that symbolically matches the beat.
 • If analyzing AUDIO: Provide an approximate 'startTime' (in seconds) for when this beat begins in the audio file.
 • Do NOT attempt world-state preservation between slides.
@@ -60,9 +60,19 @@ Image generation guidelines:
 // --- API HELPERS ---
 
 /**
- * Checks if the user has selected an API key via AI Studio.
+ * Checks if an API key is available either from environment variable or AI Studio.
+ * Prioritizes project's environment variable (NEXT_PUBLIC_GEMINI_API_KEY) if set.
+ * This ensures the project's key is used and users are not prompted for a key.
  */
 export const checkApiKeySelection = async (): Promise<boolean> => {
+  // First check if project's environment variable is set (available on client for NEXT_PUBLIC_* vars)
+  // This is the project's configured API key and should be used if available
+  const projectApiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY;
+  if (projectApiKey && projectApiKey.trim().length > 0) {
+    return true;
+  }
+  
+  // Fall back to checking AI Studio key selection only if project key is not set
   const aistudio = (window as any).aistudio;
   if (aistudio && aistudio.hasSelectedApiKey) {
     return await aistudio.hasSelectedApiKey();
@@ -87,9 +97,10 @@ export const openApiKeySelection = async (): Promise<void> => {
  * Uses 'gemini-3-pro-preview' for complex text reasoning.
  */
 export const generateStoryStructure = async (essay: string, context?: string): Promise<Story> => {
-  const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
+  // Prioritize project's API key
+  const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY;
   if (!apiKey) {
-    throw new Error("Gemini API key not found. Please set NEXT_PUBLIC_GEMINI_API_KEY or GEMINI_API_KEY environment variable.");
+    throw new Error("Gemini API key not found. Please set NEXT_PUBLIC_GEMINI_API_KEY environment variable.");
   }
   const ai = new GoogleGenAI({ apiKey });
 
@@ -122,9 +133,10 @@ Please generate a comprehensive storyboard with many slides (aim for at least 1 
  * Uses 'gemini-3-pro-preview' for multimodal reasoning.
  */
 export const generateStoryStructureFromAudio = async (base64Audio: string, mimeType: string, context?: string): Promise<Story> => {
-  const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
+  // Prioritize project's API key
+  const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY;
   if (!apiKey) {
-    throw new Error("Gemini API key not found. Please set NEXT_PUBLIC_GEMINI_API_KEY or GEMINI_API_KEY environment variable.");
+    throw new Error("Gemini API key not found. Please set NEXT_PUBLIC_GEMINI_API_KEY environment variable.");
   }
   const ai = new GoogleGenAI({ apiKey });
 
@@ -194,9 +206,10 @@ export const generatePageImage = async (
   styleModifier: string = '',
   aspectRatio: "1:1" | "9:16" = "1:1"
 ): Promise<string> => {
-  const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
+  // Prioritize project's API key
+  const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY;
   if (!apiKey) {
-    throw new Error("Gemini API key not found. Please set NEXT_PUBLIC_GEMINI_API_KEY or GEMINI_API_KEY environment variable.");
+    throw new Error("Gemini API key not found. Please set NEXT_PUBLIC_GEMINI_API_KEY environment variable.");
   }
   const ai = new GoogleGenAI({ apiKey });
   

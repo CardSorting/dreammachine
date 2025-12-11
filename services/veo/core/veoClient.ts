@@ -15,10 +15,11 @@ export class VeoClient {
   private ai: GoogleGenAI;
 
   constructor() {
-    const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
+    // Use project's API key
+    const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY;
     if (!apiKey) {
       throw new Error(
-        "Gemini API key not found. Please set NEXT_PUBLIC_GEMINI_API_KEY or GEMINI_API_KEY environment variable."
+        "Gemini API key not found. Please set NEXT_PUBLIC_GEMINI_API_KEY environment variable."
       );
     }
     this.ai = new GoogleGenAI({ apiKey });
@@ -35,9 +36,10 @@ export class VeoClient {
    * Get the API key (for downloads)
    */
   getApiKey(): string {
-    const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
+    // Use project's API key
+    const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY;
     if (!apiKey) {
-      throw new Error("API key not found");
+      throw new Error("API key not found. Please set NEXT_PUBLIC_GEMINI_API_KEY environment variable.");
     }
     return apiKey;
   }
