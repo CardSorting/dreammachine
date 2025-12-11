@@ -5,16 +5,16 @@
 
 import { EncoderManager } from '../../video-coordination/shared/encoding/EncoderManager';
 import type { VideoEncodingConfig } from '../core/VideoExportConfig';
-import { VideoFrameService } from './VideoFrameService';
+import type { IVideoFrameService } from '../../video-coordination/interfaces/IVideoFrame';
 import { IVideoEncodingService } from '../core/interfaces';
 
 /**
  * Video encoding service implementation
  */
 export class VideoEncodingService implements IVideoEncodingService {
-  private frameService: VideoFrameService;
+  private frameService: IVideoFrameService;
 
-  constructor(frameService: VideoFrameService) {
+  constructor(frameService: IVideoFrameService) {
     this.frameService = frameService;
   }
 
@@ -41,7 +41,8 @@ export class VideoEncodingService implements IVideoEncodingService {
       }
 
       const timeInSeconds = frameIdx / config.fps;
-      const timestampMicro = this.frameService.calculateTimestamp(frameIdx, config.fps);
+      // Calculate timestamp in microseconds: frameIndex / fps * 1,000,000
+      const timestampMicro = (frameIdx / config.fps) * 1_000_000;
 
       // Render frame
       const { canvas, ctx } = await renderFrame(frameIdx, timeInSeconds);

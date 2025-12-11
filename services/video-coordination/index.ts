@@ -59,12 +59,7 @@ export type {
   FrameExtractionConfig,
 } from './interfaces/IConfigProvider';
 
-// Interfaces
-export type { IAudioPreparationService } from './interfaces/IAudioPreparation';
-export type { IAudioEncodingService } from './interfaces/IAudioEncoding';
-export type { IVideoFrameService } from './interfaces/IVideoFrame';
-export type { IMuxerService } from './interfaces/IMuxer';
-export type { IResourceManager } from './interfaces/IResourceManager';
+// Interfaces (only export types not already exported from implementations)
 export type { IEncoderManager } from './interfaces/IEncoderManager';
 export type { IFrameExtractor } from './interfaces/IFrameExtractor';
 export type { IVideoExtensionService } from './interfaces/IVideoExtension';

@@ -161,7 +161,7 @@ export async function downloadVideoFromOperation(
         return e instanceof VeoApiError && e.retryable;
       },
     }
-  );
+  ) as Blob;
   
   if (onProgress) onProgress(100);
   

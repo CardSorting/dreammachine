@@ -143,18 +143,5 @@ export interface IMuxerService {
   finalize(): Blob;
 }
 
-/**
- * Resource manager interface
- */
-export interface IResourceManager {
-  /**
-   * Register a resource for cleanup
-   * @param resource - Resource with dispose method
-   */
-  register<T extends { dispose?: () => void; close?: () => void }>(resource: T): void;
-
-  /**
-   * Dispose all registered resources
-   */
-  dispose(): void;
-}
+// IResourceManager is exported from video-coordination layer
+// Import it from '@/services/video-coordination/interfaces/IResourceManager' instead

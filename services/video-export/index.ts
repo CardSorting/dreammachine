@@ -21,7 +21,8 @@ export * from './video/VideoEncodingService';
 export * from './muxing/MuxerService';
 
 // Resources
-export * from './resources/ResourceManager';
+export { ResourceManager } from './resources/ResourceManager';
+export type { IResourceManager } from './resources/ResourceManager';
 export * from './resources/ResourcePool';
 
 // Orchestration

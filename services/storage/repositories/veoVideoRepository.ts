@@ -1,9 +1,11 @@
 /**
  * Veo-specific video storage repository
  * Extends base repository with Veo-specific operations
+ * 
+ * ⚠️ SERVER-ONLY: This module can only be used in server-side code.
  */
 
-import { VideoRepository, getVideoRepository } from './videoRepository';
+import type { VideoRepository } from './videoRepository';
 
 /**
  * Veo video repository
@@ -13,7 +15,20 @@ export class VeoVideoRepository {
   private baseRepository: VideoRepository;
 
   constructor(baseRepository?: VideoRepository) {
-    this.baseRepository = baseRepository || getVideoRepository();
+    if (baseRepository) {
+      this.baseRepository = baseRepository;
+    } else {
+      // Runtime guard: prevent usage in client-side code
+      if (typeof window !== 'undefined') {
+        throw new Error(
+          'VeoVideoRepository cannot be used in client-side code. ' +
+          'This module is server-only.'
+        );
+      }
+      // Dynamic import to avoid importing server-only code in client components
+      const { getVideoRepository } = require('./videoRepository');
+      this.baseRepository = getVideoRepository();
+    }
   }
 
   /**
@@ -115,6 +130,13 @@ export class VeoVideoRepository {
 let veoVideoRepositoryInstance: VeoVideoRepository | null = null;
 
 export function getVeoVideoRepository(): VeoVideoRepository {
+  // Runtime guard: prevent usage in client-side code
+  if (typeof window !== 'undefined') {
+    throw new Error(
+      'getVeoVideoRepository cannot be used in client-side code. ' +
+      'This function is server-only.'
+    );
+  }
   if (!veoVideoRepositoryInstance) {
     veoVideoRepositoryInstance = new VeoVideoRepository();
   }

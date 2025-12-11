@@ -2,10 +2,12 @@
  * Abstract video storage repository
  * Provides a clean interface for video storage operations
  * Following Repository pattern for testability and extensibility
+ * 
+ * ⚠️ SERVER-ONLY: This module can only be used in server-side code.
+ * This file should only be imported server-side. Use dynamic imports
+ * when loading from client-accessible code paths.
  */
 
-import { createClient } from '@/lib/supabase/server';
-import { requireServerUserId } from '@/lib/supabase/auth/server';
 import { supabaseConfig } from '@/lib/supabase/config';
 import { StorageError, ValidationError } from '@/lib/supabase/errors';
 
@@ -53,6 +55,8 @@ export class VideoValidation {
   }
 
   static async validateUserAuth(userId: string): Promise<void> {
+    // Dynamic import to avoid importing server-only code in client components
+    const { requireServerUserId } = await import('@/lib/supabase/auth/server');
     const authenticatedUserId = await requireServerUserId();
     if (authenticatedUserId !== userId) {
       throw new StorageError('Unauthorized: User does not match', 401);
@@ -65,6 +69,8 @@ export class VideoValidation {
  */
 export class VideoRepository implements IVideoRepository {
   protected async getSupabaseClient() {
+    // Dynamic import to avoid importing server-only code in client components
+    const { createClient } = await import('@/lib/supabase/server');
     return createClient();
   }
 

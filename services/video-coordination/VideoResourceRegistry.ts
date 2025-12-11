@@ -41,29 +41,54 @@ export class VideoResourceRegistry {
         (process.env.VEO_CACHE_TTL_MS ? parseInt(process.env.VEO_CACHE_TTL_MS, 10) : 24 * 60 * 60 * 1000);
       this.cache = new VideoCache(ttlMs);
     }
-    return this.cache;
+    // At this point, cache is guaranteed to be non-null
+    return this.cache!;
   }
 
   /**
    * Get or create video repository instance
+   * ⚠️ SERVER-ONLY: This method can only be used in server-side code.
    */
   getVideoRepository(): IVideoRepository {
+    // Runtime guard: prevent usage in client-side code
+    if (typeof window !== 'undefined') {
+      throw new Error(
+        'VideoRepository cannot be used in client-side code. ' +
+        'This method is server-only.'
+      );
+    }
     if (!this.videoRepository) {
-      const { VideoRepository } = require('../../services/storage/repositories/videoRepository');
+      // Use Function constructor to create a truly dynamic require
+      // This prevents Turbopack from statically analyzing the import
+      const requireRepo = new Function('return require("../../services/storage/repositories/videoRepository")');
+      const { VideoRepository } = requireRepo();
       this.videoRepository = new VideoRepository();
     }
-    return this.videoRepository;
+    // At this point, videoRepository is guaranteed to be non-null
+    return this.videoRepository!;
   }
 
   /**
    * Get or create Veo video repository instance
+   * ⚠️ SERVER-ONLY: This method can only be used in server-side code.
    */
   getVeoVideoRepository(): IVeoVideoRepository {
+    // Runtime guard: prevent usage in client-side code
+    if (typeof window !== 'undefined') {
+      throw new Error(
+        'VeoVideoRepository cannot be used in client-side code. ' +
+        'This method is server-only.'
+      );
+    }
     if (!this.veoVideoRepository) {
-      const { VeoVideoRepository } = require('../../services/storage/repositories/veoVideoRepository');
+      // Use Function constructor to create a truly dynamic require
+      // This prevents Turbopack from statically analyzing the import
+      const requireRepo = new Function('return require("../../services/storage/repositories/veoVideoRepository")');
+      const { VeoVideoRepository } = requireRepo();
       this.veoVideoRepository = new VeoVideoRepository(this.getVideoRepository());
     }
-    return this.veoVideoRepository;
+    // At this point, veoVideoRepository is guaranteed to be non-null
+    return this.veoVideoRepository!;
   }
 
   /**

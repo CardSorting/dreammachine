@@ -4,24 +4,20 @@
  * NO singletons, NO factory functions - pure dependency injection
  */
 
-import type { VideoDIContainer } from './VideoDIContainer';
-import type { VideoResourceRegistry } from './VideoResourceRegistry';
 import type { IAudioPreparationService } from './interfaces/IAudioPreparation';
 import type { IAudioEncodingService } from './interfaces/IAudioEncoding';
 import type { IVideoFrameService } from './interfaces/IVideoFrame';
 import type { IMuxerService } from './interfaces/IMuxer';
 import type { IResourceManager } from './interfaces/IResourceManager';
-import type { IEncoderManager } from './interfaces/IEncoderManager';
+import type { IEncoderManager, EncoderConfig } from './interfaces/IEncoderManager';
 import type { IFrameExtractor } from './interfaces/IFrameExtractor';
 import type { IProgressManager } from './interfaces/IProgressManager';
 import type { IConfigProvider } from './interfaces/IConfigProvider';
 import type { IVideoCacheService } from './interfaces/IVideoCache';
 import type { IVideoRepository, IVeoVideoRepository } from './interfaces/IVideoRepository';
 
-import { VideoDIContainer } from './VideoDIContainer';
-import { VideoResourceRegistry } from './VideoResourceRegistry';
-import type { DIContainerOptions } from './VideoDIContainer';
-import type { VideoResourceRegistryOptions } from './VideoResourceRegistry';
+import { VideoDIContainer, type DIContainerOptions } from './VideoDIContainer';
+import { VideoResourceRegistry, type VideoResourceRegistryOptions } from './VideoResourceRegistry';
 
 /**
  * Coordination service options
@@ -92,7 +88,7 @@ export class VideoCoordinationService {
    * Get encoder manager
    */
   getEncoderManager(options: {
-    config: IEncoderManager['config'];
+    config: EncoderConfig;
     muxer: { addVideoChunk: any; addAudioChunk: any };
     isTestMode?: boolean;
     onVideoError?: (error: Error) => void;

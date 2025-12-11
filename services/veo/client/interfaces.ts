@@ -60,7 +60,7 @@ export interface IVideoEncodingService {
   encodeFrames(
     frames: VideoFrame[],
     encoderManager: EncoderManager,
-    frameService: VideoFrameService,
+    frameService: import('@/services/video-coordination/interfaces/IVideoFrame').IVideoFrameService,
     fps: number,
     onProgress?: (progress: number) => void
   ): Promise<void>;
@@ -280,7 +280,7 @@ export interface IVideoFrameExtractor {
 export interface AudioReplacementDependencies {
   audioPrepService: import('@/services/video-coordination/interfaces/IAudioPreparation').IAudioPreparationService;
   audioEncodingService: import('@/services/video-coordination/interfaces/IAudioEncoding').IAudioEncodingService;
-  videoFrameService: VideoFrameService;
+  videoFrameService: import('@/services/video-coordination/interfaces/IVideoFrame').IVideoFrameService;
   muxerService: import('@/services/video-coordination/interfaces/IMuxer').IMuxerService;
   codecDetectionService: IVideoCodecDetectionService;
   videoDecodingOrchestrator: IVideoDecodingOrchestrator;

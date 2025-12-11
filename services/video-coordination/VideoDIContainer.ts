@@ -9,7 +9,7 @@ import type { IAudioEncodingService } from './interfaces/IAudioEncoding';
 import type { IVideoFrameService } from './interfaces/IVideoFrame';
 import type { IMuxerService } from './interfaces/IMuxer';
 import type { IResourceManager } from './interfaces/IResourceManager';
-import type { IEncoderManager } from './interfaces/IEncoderManager';
+import type { IEncoderManager, EncoderConfig } from './interfaces/IEncoderManager';
 import type { IFrameExtractor } from './interfaces/IFrameExtractor';
 import type { IProgressManager } from './interfaces/IProgressManager';
 import type { IConfigProvider } from './interfaces/IConfigProvider';
@@ -127,7 +127,7 @@ export class VideoDIContainer {
    * Get encoder manager
    */
   getEncoderManager(options: {
-    config: IEncoderManager['config'];
+    config: EncoderConfig;
     muxer: { addVideoChunk: any; addAudioChunk: any };
     isTestMode?: boolean;
     onVideoError?: (error: Error) => void;

@@ -7,7 +7,7 @@ import {
   validateVideoUri,
   validateAudioId,
   validateStoryId,
-} from '@/services/veo/utils/validationService';
+} from '@/lib/veo/actions/validation';
 import { pollOperationByName } from '@/services/veo/core/veoOperationManager';
 import type { 
   VeoVideoConfig, 

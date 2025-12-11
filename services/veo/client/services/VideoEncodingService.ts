@@ -5,7 +5,7 @@
 
 import type { IVideoEncodingService } from '../interfaces';
 import type { EncoderManager } from '@/services/video-coordination/shared/encoding/EncoderManager';
-import type { VideoFrameService } from '../../../video-coordination/shared/video/VideoFrameService';
+import type { IVideoFrameService } from '@/services/video-coordination/interfaces/IVideoFrame';
 import { VideoEncodingError } from '../errors/audioReplacementErrors';
 
 /**
@@ -18,7 +18,7 @@ export class VideoEncodingService implements IVideoEncodingService {
   async encodeFrames(
     frames: VideoFrame[],
     encoderManager: EncoderManager,
-    frameService: VideoFrameService,
+    frameService: IVideoFrameService,
     fps: number,
     onProgress?: (progress: number) => void
   ): Promise<void> {

@@ -15,12 +15,14 @@ import { UnifiedProgressManager } from '../../video-coordination/progress/Unifie
 import { CanvasPool } from '../resources/ResourcePool';
 import { VideoEncodingConfig, createConfig, DEFAULT_ENCODING_CONFIG } from '../core/VideoExportConfig';
 import { VideoExportContext, ProgressCallback } from '../core/VideoExportContext';
+import type { 
+  IAudioPreparationService,
+  IAudioEncodingService,
+  IVideoFrameService,
+  IMuxerService,
+  IResourceManager,
+} from '../../video-coordination';
 import { 
-  AudioPreparationService,
-  AudioEncodingService,
-  VideoFrameService,
-  MuxerService,
-  ResourceManager,
   createVideoCoordinationService,
 } from '../../video-coordination';
 import { VideoRenderingService } from '../video/VideoRenderingService';
@@ -30,13 +32,13 @@ import { VideoEncodingService } from '../video/VideoEncodingService';
  * Video export orchestrator
  */
 export class VideoExportOrchestrator {
-  private audioPrepService: AudioPreparationService;
-  private audioEncodingService: AudioEncodingService;
-  private frameService: VideoFrameService;
+  private audioPrepService: IAudioPreparationService;
+  private audioEncodingService: IAudioEncodingService;
+  private frameService: IVideoFrameService;
   private renderingService: VideoRenderingService;
   private encodingService: VideoEncodingService;
-  private muxerService: MuxerService;
-  private resourceManager: ResourceManager;
+  private muxerService: IMuxerService;
+  private resourceManager: IResourceManager;
 
   private coordination = createVideoCoordinationService();
 
@@ -170,7 +172,7 @@ export class VideoExportOrchestrator {
 
       // 8. Encode Audio Track
       if (!signal.aborted) {
-        const audioProgressManager = new ProgressManager({
+        const audioProgressManager = new UnifiedProgressManager({
           onProgress: (progress) => {
             progressManager.set(8 + progress * 2);
           },
@@ -209,7 +211,7 @@ export class VideoExportOrchestrator {
       );
 
       // 11. Video frame progress manager
-      const videoProgressManager = new ProgressManager({
+      const videoProgressManager = new UnifiedProgressManager({
         onProgress: (progress) => {
           progressManager.set(10 + progress * 90);
         },

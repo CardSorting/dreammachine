@@ -112,15 +112,6 @@ export const useStoryGeneration = (initialState: AppState = AppState.INPUT) => {
             return;
           }
         }
-
-        // Modern format only - no legacy support
-        if (result.success === false) {
-          setError(result.error);
-        } else if (result.jobId) {
-          setJobId(result.jobId);
-        } else if (result.story) {
-          setSuccess(result.story);
-        }
       } catch (e: unknown) {
         // Log and handle error consistently using centralized error handling
         logError(e, 'StoryGeneration');

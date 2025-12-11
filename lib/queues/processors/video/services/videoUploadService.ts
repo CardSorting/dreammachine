@@ -3,7 +3,7 @@
  * Handles video upload operations to storage
  */
 
-import type { VeoVideoRepository } from '@/services/storage/repositories/veoVideoRepository';
+import type { IVeoVideoRepository } from '@/services/video-coordination/interfaces/IVideoRepository';
 
 /**
  * Upload options
@@ -21,7 +21,7 @@ export interface VideoUploadOptions {
  */
 export class VideoUploadService {
   constructor(
-    private readonly repository: VeoVideoRepository
+    private readonly repository: IVeoVideoRepository
   ) {}
 
   /**
