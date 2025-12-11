@@ -13,8 +13,7 @@ import type { IEncoderManager, EncoderConfig } from './interfaces/IEncoderManage
 import type { IFrameExtractor } from './interfaces/IFrameExtractor';
 import type { IProgressManager } from './interfaces/IProgressManager';
 import type { IConfigProvider } from './interfaces/IConfigProvider';
-import type { IVideoCacheService } from './interfaces/IVideoCache';
-import type { IVideoRepository, IVeoVideoRepository } from './interfaces/IVideoRepository';
+import type { IVideoRepository } from './interfaces/IVideoRepository';
 
 import { VideoDIContainer, type DIContainerOptions } from './VideoDIContainer';
 import { VideoResourceRegistry, type VideoResourceRegistryOptions } from './VideoResourceRegistry';
@@ -119,38 +118,10 @@ export class VideoCoordinationService {
   }
 
   /**
-   * Get video cache
-   */
-  getVideoCache(): IVideoCacheService {
-    return this.registry.getVideoCache();
-  }
-
-  /**
    * Get video repository
    */
   getVideoRepository(): IVideoRepository {
     return this.registry.getVideoRepository();
-  }
-
-  /**
-   * Get Veo video repository
-   */
-  getVeoVideoRepository(): IVeoVideoRepository {
-    return this.registry.getVeoVideoRepository();
-  }
-
-  /**
-   * Get Veo client
-   */
-  getVeoClient(): any {
-    return this.registry.getVeoClient();
-  }
-
-  /**
-   * Get Veo video client
-   */
-  getVeoVideoClient(): any {
-    return this.registry.getVeoVideoClient();
   }
 
   /**

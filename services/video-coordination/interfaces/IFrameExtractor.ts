@@ -22,7 +22,7 @@ export interface ExtractedFrame {
 
 /**
  * Frame extractor interface
- * Abstracts video frame extraction for both Veo videos and regular videos
+ * Abstracts video frame extraction (deprecated - frame extraction has been removed)
  */
 export interface IFrameExtractor {
   /**

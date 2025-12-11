@@ -1,10 +1,16 @@
 /**
  * Video Cache Service
- * Handles caching of processed videos
+ * @deprecated Video processing has been removed
  */
 
 import { createVideoCoordinationService } from '@/services/video-coordination';
-import type { VeoVideoExtensionConfig } from '@/services/veo/types';
+
+// Placeholder type since VeoVideoExtensionConfig no longer exists
+interface VeoVideoExtensionConfig {
+  extensionSeconds: number;
+  prompt?: string;
+  maxExtensions?: number;
+}
 
 /**
  * Cache entry data

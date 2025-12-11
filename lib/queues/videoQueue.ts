@@ -1,33 +1,28 @@
-import { getOrCreateQueue, closeQueue } from './factory';
-import { QUEUE_NAMES } from './types';
+/**
+ * @deprecated Video processing queue has been removed
+ * This file is kept for compatibility but all functions are no-ops
+ */
+
 import type { VideoProcessingJobData, VideoProcessingJobResult } from './types';
+import type { Queue } from 'bullmq';
 
 /**
- * Get the video processing queue instance
- * 
- * This queue handles all video processing jobs (extend, replace audio, combined).
- * Jobs are automatically retried on failure with exponential backoff.
- * 
- * @returns Video processing queue instance
+ * @deprecated Video processing queue has been removed
  */
-export function getVideoProcessingQueue() {
-  return getOrCreateQueue<VideoProcessingJobData, VideoProcessingJobResult>(
-    QUEUE_NAMES.VIDEO_PROCESSING
-  );
+export function getVideoProcessingQueue(): Queue<VideoProcessingJobData, VideoProcessingJobResult> | null {
+  return null;
 }
 
 /**
- * Close the video processing queue gracefully
- * Call this during application shutdown
+ * @deprecated Video processing queue has been removed
  */
 export async function closeVideoProcessingQueue(): Promise<void> {
-  await closeQueue(QUEUE_NAMES.VIDEO_PROCESSING);
+  // No-op
 }
 
 /**
- * Reset the video processing queue instance (useful for testing)
- * @internal
+ * @deprecated Video processing queue has been removed
  */
 export async function resetVideoProcessingQueue(): Promise<void> {
-  await closeQueue(QUEUE_NAMES.VIDEO_PROCESSING);
+  // No-op
 }

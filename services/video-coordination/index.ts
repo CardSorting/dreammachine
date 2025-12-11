@@ -53,8 +53,6 @@ export { UnifiedConfigProvider } from './config/UnifiedConfigProvider';
 export type { IConfigProvider } from './interfaces/IConfigProvider';
 export type {
   VideoEncodingConfig,
-  VeoVideoConfig,
-  VeoVideoExtensionConfig,
   AudioReplacementConfig,
   FrameExtractionConfig,
 } from './interfaces/IConfigProvider';
@@ -65,5 +63,5 @@ export type { IFrameExtractor } from './interfaces/IFrameExtractor';
 export type { IVideoExtensionService } from './interfaces/IVideoExtension';
 export type { IVideoUploadService } from './interfaces/IVideoUpload';
 export type { IVideoCacheService } from './interfaces/IVideoCache';
-export type { IVideoRepository, IVeoVideoRepository } from './interfaces/IVideoRepository';
+export type { IVideoRepository } from './interfaces/IVideoRepository';
 export type { IProgressManager } from './interfaces/IProgressManager';

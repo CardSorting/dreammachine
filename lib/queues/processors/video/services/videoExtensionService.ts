@@ -1,10 +1,27 @@
 /**
  * Video Extension Service
- * Handles video extension operations using Veo API
+ * @deprecated Video processing has been removed
  */
 
-import { VideoExtensionGenerator } from '@/services/veo/generators/videoExtensionGenerator';
-import type { VeoVideoExtensionConfig } from '@/services/veo/types';
+// Placeholder types since veo types no longer exist
+interface VeoVideoExtensionConfig {
+  extensionSeconds: number;
+  prompt?: string;
+  maxExtensions?: number;
+}
+
+// Placeholder class since VideoExtensionGenerator no longer exists
+class VideoExtensionGenerator {
+  async extendVideoMultiple(
+    videoUri: string,
+    prompts: string[],
+    config: VeoVideoExtensionConfig,
+    baseConfig?: any,
+    options?: { onProgress?: (progress: number) => void }
+  ): Promise<{ videoBlob: Blob; finalVideoUri?: string }> {
+    throw new Error('Video extension has been removed');
+  }
+}
 import {
   createExtensionConfig,
   createExtensionPrompts,

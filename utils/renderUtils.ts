@@ -1,7 +1,7 @@
 /**
  * Shared Rendering Utilities
  * Consolidates common image drawing, scaling, and rendering logic following DRY principles
- * Used across all renderers: StaticImageRenderer, VeoVideoRenderer, VeoTransitionRenderer
+ * Used across all renderers: StaticImageRenderer
  */
 
 import { CANVAS_WIDTH, CANVAS_HEIGHT } from './canvasRenderer';

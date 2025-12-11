@@ -1,7 +1,7 @@
 /**
  * Unified Resource Manager
  * Manages lifecycle of resources (frames, encoders, services) with automatic cleanup
- * Merged from both video-export and veo/client implementations with best features
+ * Resource management implementation with best features
  */
 
 /**
@@ -35,7 +35,7 @@ export interface IResourceManager {
  * Unified resource manager implementation
  * Combines best features from both implementations:
  * - Returns resource from register (for chaining) - from video-export
- * - Disposes in reverse order (LIFO) - from veo/client (better for dependencies)
+ * - Disposes in reverse order (LIFO) - better for dependencies
  */
 export class ResourceManager implements IResourceManager {
   private resources: Array<{ dispose?: () => void; close?: () => void }> = [];

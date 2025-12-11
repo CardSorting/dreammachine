@@ -17,14 +17,7 @@ export interface StoryPage {
   startTime?: number; // timestamp in seconds for audio sync
   wordTimings?: WordTiming[]; // word-level timing data for karaoke-style rendering
   transcript?: string; // actual audio transcript for this page (for karaoke-style rendering)
-  // Veo video fields
-  videoUrl?: string; // URL to Veo-generated video for this page
-  videoGenerationStatus?: 'pending' | 'generating' | 'complete' | 'error'; // Track async generation
-  veoVideoId?: string; // Track Veo operation ID
-  referenceImages?: VeoReferenceImage[]; // For character consistency (up to 3 images)
-  isKeyMoment?: boolean; // Mark key narrative moments
-  useAsTransition?: boolean; // Use Veo video as transition between static images
-  extendedVideoUrl?: string; // Extended video URL (beyond 8s)
+  videoUrl?: string; // URL to video for this page
 }
 
 export interface Story {
@@ -148,17 +141,3 @@ export interface DiscoverSlide {
   trendingScore?: number;
 }
 
-// ============================================================================
-// Veo Video Types
-// ============================================================================
-
-export interface VeoReferenceImage {
-  imageData: string; // base64 encoded image
-  referenceType: 'character' | 'asset' | 'style';
-}
-
-export interface VeoVideoExtensionConfig {
-  extensionSeconds: number; // 7 seconds per extension, up to 20 times (max 140 seconds)
-  prompt?: string; // Optional prompt for extension
-  maxExtensions?: number; // Maximum number of extensions (default: 20)
-}

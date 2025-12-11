@@ -1,9 +1,13 @@
 /**
  * Video Upload Service
- * Handles video upload operations to storage
+ * @deprecated Video processing has been removed
  */
 
-import type { IVeoVideoRepository } from '@/services/video-coordination/interfaces/IVideoRepository';
+// Placeholder type since IVeoVideoRepository no longer exists
+interface IVeoVideoRepository {
+  uploadExtendedVeoVideo(videoBlob: Blob, storyId: string, userId: string, pageNumber?: number): Promise<string>;
+  uploadVeoVideo(videoBlob: Blob, storyId: string, userId: string, pageNumber?: number): Promise<string>;
+}
 
 /**
  * Upload options

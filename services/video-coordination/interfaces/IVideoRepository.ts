@@ -35,38 +35,3 @@ export interface IVideoRepository {
     fileName?: string
   ): Promise<void>;
 }
-
-/**
- * Veo-specific video repository interface
- * Extends base repository with Veo-specific operations
- */
-export interface IVeoVideoRepository {
-  /**
-   * Upload Veo-generated video
-   */
-  uploadVeoVideo(
-    videoBlob: Blob,
-    storyId: string,
-    userId: string,
-    pageNumber?: number
-  ): Promise<string>;
-
-  /**
-   * Upload extended Veo video
-   */
-  uploadExtendedVeoVideo(
-    videoBlob: Blob,
-    storyId: string,
-    userId: string,
-    pageNumber?: number
-  ): Promise<string>;
-
-  /**
-   * Get Veo video URL
-   */
-  getVeoVideoUrl(
-    storyId: string,
-    userId: string,
-    pageNumber?: number
-  ): Promise<string | null>;
-}

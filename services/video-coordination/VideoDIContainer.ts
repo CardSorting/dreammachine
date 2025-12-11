@@ -143,14 +143,10 @@ export class VideoDIContainer {
   }
 
   /**
-   * Get frame extractor (factory method - creates new instance each time)
+   * Get frame extractor (deprecated - video frame extraction has been removed)
    */
   async getFrameExtractor(videoUrl: string): Promise<IFrameExtractor> {
-    // Lazy import to avoid circular dependencies
-    const { VeoVideoFrameExtractor } = require('../../lib/veo/client/veoVideoFrameExtractor');
-    const extractor = new VeoVideoFrameExtractor(videoUrl);
-    await extractor.initialize();
-    return extractor;
+    throw new Error('Frame extraction has been removed from this application');
   }
 
   /**

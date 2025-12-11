@@ -1,8 +1,14 @@
 /**
  * Configuration and constants for video processing
+ * @deprecated Video processing has been removed
  */
 
-import type { VeoVideoExtensionConfig } from '@/services/veo/types';
+// Placeholder type since VeoVideoExtensionConfig no longer exists
+interface VeoVideoExtensionConfig {
+  extensionSeconds: number;
+  prompt?: string;
+  maxExtensions?: number;
+}
 
 /**
  * Progress stage definitions for video processing

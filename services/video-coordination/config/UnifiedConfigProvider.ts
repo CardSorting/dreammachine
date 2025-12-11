@@ -1,15 +1,13 @@
 /**
  * Unified Configuration Provider
  * Replaces ALL config systems with a single unified implementation
- * Supports: VideoEncodingConfig, VeoVideoConfig, VeoVideoExtensionConfig, AudioReplacementConfig, FrameExtractionConfig
+ * Supports: VideoEncodingConfig, AudioReplacementConfig, FrameExtractionConfig
  */
 
 import { CANVAS_WIDTH, CANVAS_HEIGHT } from '../shared/rendering/canvasConstants';
 import type {
   IConfigProvider,
   VideoEncodingConfig,
-  VeoVideoConfig,
-  VeoVideoExtensionConfig,
   AudioReplacementConfig,
   FrameExtractionConfig,
 } from '../interfaces/IConfigProvider';
@@ -28,23 +26,6 @@ const DEFAULT_VIDEO_ENCODING_CONFIG: VideoEncodingConfig = {
   keyframeInterval: 60, // 2 seconds at 30fps
 };
 
-/**
- * Default Veo video configuration
- */
-const DEFAULT_VEO_VIDEO_CONFIG: VeoVideoConfig = {
-  aspectRatio: '9:16',
-  resolution: '1080p',
-  durationSeconds: '6',
-  personGeneration: 'allow_all',
-};
-
-/**
- * Default video extension configuration
- */
-const DEFAULT_VIDEO_EXTENSION_CONFIG: VeoVideoExtensionConfig = {
-  extensionSeconds: 7,
-  maxExtensions: 20,
-};
 
 /**
  * Default audio replacement configuration
@@ -120,25 +101,6 @@ export class UnifiedConfigProvider implements IConfigProvider {
     return config;
   }
 
-  /**
-   * Get Veo video configuration
-   */
-  getVeoVideoConfig(overrides?: Partial<VeoVideoConfig>): VeoVideoConfig {
-    return {
-      ...DEFAULT_VEO_VIDEO_CONFIG,
-      ...overrides,
-    };
-  }
-
-  /**
-   * Get video extension configuration
-   */
-  getVideoExtensionConfig(overrides?: Partial<VeoVideoExtensionConfig>): VeoVideoExtensionConfig {
-    return {
-      ...DEFAULT_VIDEO_EXTENSION_CONFIG,
-      ...overrides,
-    };
-  }
 
   /**
    * Get audio replacement configuration
