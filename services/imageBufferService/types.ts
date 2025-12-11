@@ -1,5 +1,6 @@
 /**
  * Type definitions and configuration for ImageBufferService
+ * Comprehensive type definitions with discriminated unions for better type safety
  * 
  * @module services/imageBufferService/types
  */
@@ -39,6 +40,13 @@ export const DEFAULT_CONFIG: Readonly<ImageBufferConfig> = {
 export type ImageFormat = 'portrait' | 'square';
 
 /**
+ * Image source type (discriminated union)
+ */
+export type ImageSource = 
+  | { type: 'url'; url: string }
+  | { type: 'base64'; data: string };
+
+/**
  * Image source resolution result
  */
 export interface ImageSourceResult {
@@ -50,6 +58,8 @@ export interface ImageSourceResult {
   wasGenerated: boolean;
   /** Cache key used for this image */
   cacheKey: string;
+  /** Source type (for type narrowing) */
+  sourceType?: 'url' | 'base64';
 }
 
 /**
@@ -62,4 +72,61 @@ export interface CacheKeyOptions {
   imagePrompt: string;
   /** Image format */
   format: ImageFormat;
+}
+
+/**
+ * Job priority levels
+ */
+export type JobPriority = 'high' | 'medium' | 'low';
+
+/**
+ * Image generation request parameters
+ */
+export interface ImageGenerationRequest {
+  storyId: string;
+  pageIndex: number;
+  imagePrompt: string;
+  styleModifier: string;
+  format: ImageFormat;
+  priority?: JobPriority;
+}
+
+/**
+ * Image generation result (discriminated union)
+ */
+export type ImageGenerationResult = 
+  | { success: true; imageUrl: string; imageBase64?: string; jobId: string }
+  | { success: false; error: string; jobId?: string };
+
+/**
+ * Job status states
+ */
+export type JobStatusState = 'waiting' | 'active' | 'completed' | 'failed' | 'delayed' | 'paused';
+
+/**
+ * Job progress stage
+ */
+export type JobProgressStage = 'queued' | 'generating' | 'processing' | 'complete';
+
+/**
+ * Job progress information
+ */
+export interface JobProgress {
+  stage: JobProgressStage;
+  progress: number; // 0-100
+  message?: string;
+}
+
+/**
+ * Type guard to check if image data is a URL
+ */
+export function isImageUrl(imageData: string): boolean {
+  return imageData.startsWith('http://') || imageData.startsWith('https://');
+}
+
+/**
+ * Type guard to check if image data is base64
+ */
+export function isBase64Image(imageData: string): boolean {
+  return !isImageUrl(imageData) && imageData.length > 0;
 }

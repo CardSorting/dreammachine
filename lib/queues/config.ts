@@ -148,6 +148,55 @@ export const defaultVideoProcessingWorkerConfig: Partial<WorkerOptions> = {
 };
 
 /**
+ * Default job options for image generation queue
+ * Image generation is fast (~1s per image) but needs rate limiting
+ */
+export const defaultImageGenerationJobOptions: JobsOptions = {
+  // Native BullMQ retry configuration
+  attempts: 3,
+  backoff: {
+    type: 'exponential',
+    delay: 2000, // Start with 2s delay
+  },
+  
+  // Remove completed jobs after 24 hours (native BullMQ cleanup)
+  removeOnComplete: CleanupPolicies.default(),
+  
+  // Remove failed jobs after 7 days (native BullMQ cleanup)
+  removeOnFail: {
+    age: 7 * 24 * 60 * 60, // 7 days in seconds
+  },
+  
+  // Job timeout: 5 minutes per image (should be plenty for ~1s generation)
+  // This is a safety net in case of API issues
+  timeout: 5 * 60 * 1000, // 5 minutes
+};
+
+/**
+ * Default worker configuration for image generation
+ * Higher concurrency since image generation is fast and I/O bound
+ */
+export const defaultImageGenerationWorkerConfig: Partial<WorkerOptions> = {
+  // Higher concurrency for image generation (3-6 concurrent requests)
+  // Replicate API can handle multiple requests, but we need to respect rate limits
+  concurrency: Math.min(6, redisConfig.workerConcurrency || 5),
+  
+  // Native BullMQ stalled job handling
+  maxStalledCount: 2,
+  stalledInterval: 30 * 1000, // Check for stalled jobs every 30 seconds
+  
+  // Lock duration (how long a job is locked while processing)
+  // Image generation is fast (~1s), but allow up to 5 minutes for safety
+  lockDuration: 5 * 60 * 1000, // 5 minutes
+  
+  // Native BullMQ cleanup options
+  removeOnComplete: CleanupPolicies.default() as WorkerOptions['removeOnComplete'],
+  removeOnFail: {
+    age: 7 * 24 * 60 * 60, // 7 days in seconds
+  } as WorkerOptions['removeOnFail'],
+};
+
+/**
  * Queue configuration registry
  * Maps queue names to their configurations using native BullMQ types
  */
@@ -160,6 +209,9 @@ export const queueConfigs: Record<string, QueueConfig> = {
   'video-processing': {
     defaultJobOptions: defaultVideoProcessingJobOptions,
   },
+  'image-generation': {
+    defaultJobOptions: defaultImageGenerationJobOptions,
+  },
 };
 
 /**
@@ -169,6 +221,7 @@ export const queueConfigs: Record<string, QueueConfig> = {
 export const workerConfigs: Record<string, WorkerConfig> = {
   'story-generation': defaultStoryWorkerConfig,
   'video-processing': defaultVideoProcessingWorkerConfig,
+  'image-generation': defaultImageGenerationWorkerConfig,
 };
 
 /**

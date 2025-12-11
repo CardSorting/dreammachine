@@ -68,17 +68,21 @@ export class ImagePrefetcher {
       if (!this.cacheManager.has(nextIndex) && !this.cacheManager.isPending(nextIndex)) {
         // Use coordinator with low priority for prefetching
         // This ensures visible pages get priority while prefetch happens in background
-        this.coordinator.requestGeneration(
-          nextIndex,
-          page.imagePrompt,
-          this.styleModifier,
-          'low' // Low priority for prefetch
-        ).catch((error) => {
-          // Silently handle prefetch errors to avoid noise
-          if (this.config.isTestMode) {
-            console.debug(`Prefetch failed for index ${nextIndex}:`, error);
-          }
-        });
+        const storyId = this.story?.id || '';
+        if (storyId) {
+          this.coordinator.requestGeneration(
+            nextIndex,
+            page.imagePrompt,
+            this.styleModifier!,
+            storyId,
+            'low' // Low priority for prefetch
+          ).catch((error) => {
+            // Silently handle prefetch errors to avoid noise
+            if (this.config.isTestMode) {
+              console.debug(`Prefetch failed for index ${nextIndex}:`, error);
+            }
+          });
+        }
       }
     }
   }

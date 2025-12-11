@@ -14,14 +14,18 @@ export interface ReplicateError extends Error {
 /**
  * Check if error is a rate limit error
  */
-export function isRateLimitError(error: any): boolean {
+export function isRateLimitError(error: unknown): boolean {
   if (!error) return false;
   
+  if (!error || typeof error !== 'object') return false;
+  
   // Check HTTP status code
-  if (error.status === 429) return true;
+  if ('status' in error && (error as { status?: number }).status === 429) return true;
   
   // Check error message
-  const message = error.message?.toLowerCase() || '';
+  const message = ('message' in error && typeof error.message === 'string' 
+    ? error.message.toLowerCase() 
+    : '');
   if (
     message.includes('rate limit') ||
     message.includes('too many requests') ||
@@ -32,8 +36,11 @@ export function isRateLimitError(error: any): boolean {
   }
   
   // Check Replicate-specific error codes
-  if (error.code === 'RATE_LIMIT_EXCEEDED' || error.code === '429') {
-    return true;
+  if ('code' in error) {
+    const code = (error as { code?: string }).code;
+    if (code === 'RATE_LIMIT_EXCEEDED' || code === '429') {
+      return true;
+    }
   }
   
   return false;
@@ -42,18 +49,24 @@ export function isRateLimitError(error: any): boolean {
 /**
  * Extract retry-after value from error or headers
  */
-export function getRetryAfter(error: any): number | null {
-  // Check for Retry-After header
-  if (error.headers?.['retry-after']) {
-    const retryAfter = parseInt(error.headers['retry-after'], 10);
-    if (!isNaN(retryAfter)) {
-      return retryAfter * 1000; // Convert to milliseconds
+export function getRetryAfter(error: unknown): number | null {
+  // Type guard for error with headers
+  if (error && typeof error === 'object' && 'headers' in error) {
+    const headers = (error as { headers?: Record<string, string> }).headers;
+    if (headers?.['retry-after']) {
+      const retryAfter = parseInt(headers['retry-after'], 10);
+      if (!isNaN(retryAfter)) {
+        return retryAfter * 1000; // Convert to milliseconds
+      }
     }
   }
   
   // Check for retryAfter property
-  if (error.retryAfter) {
-    return error.retryAfter;
+  if (error && typeof error === 'object' && 'retryAfter' in error) {
+    const retryAfter = (error as { retryAfter?: number }).retryAfter;
+    if (typeof retryAfter === 'number') {
+      return retryAfter;
+    }
   }
   
   return null;
@@ -85,7 +98,7 @@ export async function withRateLimit<T>(
         const responseTime = Date.now() - startTime;
         rateLimiter.releaseToken(responseTime, true);
         return result;
-      } catch (error: any) {
+      } catch (error: unknown) {
         const responseTime = Date.now() - startTime;
         rateLimiter.releaseToken(responseTime, false);
         
@@ -117,8 +130,8 @@ export async function withRateLimit<T>(
         
         throw error;
       }
-    } catch (error: any) {
-      lastError = error;
+    } catch (error: unknown) {
+      lastError = error instanceof Error ? error : new Error(String(error));
       
       // If not a rate limit error or out of retries, throw immediately
       if (!isRateLimitError(error) || attempt >= maxRetries) {

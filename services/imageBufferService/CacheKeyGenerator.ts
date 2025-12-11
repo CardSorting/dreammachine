@@ -1,6 +1,7 @@
 /**
  * Generates cache keys for image resources
  * Centralizes cache key generation logic following DRY principles
+ * Uses efficient hashing for better performance and collision resistance
  * 
  * @module services/imageBufferService/CacheKeyGenerator
  */
@@ -8,27 +9,41 @@
 import { CacheKeyOptions, ImageFormat } from './types';
 
 /**
+ * Simple hash function for strings (djb2 algorithm)
+ * Fast and provides good distribution for cache keys
+ */
+function hashString(str: string): string {
+  let hash = 5381;
+  for (let i = 0; i < str.length; i++) {
+    hash = ((hash << 5) + hash) + str.charCodeAt(i);
+  }
+  // Convert to positive hex string
+  return Math.abs(hash).toString(16);
+}
+
+/**
  * Generates cache keys for image resources
  * Ensures consistent key format across the application
+ * Uses hashing for efficient key generation
  */
 export class CacheKeyGenerator {
-  private static readonly PROMPT_PREFIX_LENGTH = 32;
-
   /**
    * Generates a cache key for an image
+   * Uses hashing for efficient and collision-resistant keys
    * 
    * @param options - Cache key generation options
    * @returns Cache key string
    */
   static generate(options: CacheKeyOptions): string {
     const { index, imagePrompt, format } = options;
-    const promptPrefix = imagePrompt.substring(0, this.PROMPT_PREFIX_LENGTH);
     
-    if (format === 'portrait') {
-      return `img-portrait-${index}-${promptPrefix}`;
-    }
+    // Create a stable hash from prompt and style
+    // This ensures same prompt always generates same key
+    const promptHash = hashString(imagePrompt);
+    const formatPrefix = format === 'portrait' ? 'p' : 's';
     
-    return `img-${index}-${promptPrefix}`;
+    // Compact key format: format-index-hash
+    return `${formatPrefix}-${index}-${promptHash}`;
   }
 
   /**
@@ -38,7 +53,20 @@ export class CacheKeyGenerator {
    * @returns Page index if parseable, null otherwise
    */
   static extractIndex(cacheKey: string): number | null {
-    const match = cacheKey.match(/img(?:-portrait)?-(\d+)-/);
+    // Match format: p-{index}-{hash} or s-{index}-{hash}
+    const match = cacheKey.match(/^[ps]-(\d+)-/);
     return match ? parseInt(match[1], 10) : null;
+  }
+  
+  /**
+   * Extracts format from a cache key
+   * 
+   * @param cacheKey - Cache key to parse
+   * @returns Image format if parseable, null otherwise
+   */
+  static extractFormat(cacheKey: string): ImageFormat | null {
+    if (cacheKey.startsWith('p-')) return 'portrait';
+    if (cacheKey.startsWith('s-')) return 'square';
+    return null;
   }
 }

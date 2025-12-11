@@ -1,10 +1,13 @@
 import { getStoryQueue } from './storyQueue';
 import { getVideoProcessingQueue } from './videoQueue';
+import { getImageGenerationQueue } from './imageQueue';
 import type {
   StoryGenerationJobData,
   StoryGenerationJobResult,
   VideoProcessingJobData,
   VideoProcessingJobResult,
+  ImageGenerationJobData,
+  ImageGenerationJobResult,
   JobStatusResponse,
 } from './types';
 import { randomUUID } from 'crypto';
@@ -194,4 +197,113 @@ export async function enqueueVideoProcessing(
  */
 export async function getVideoProcessingJobStatus(jobId: string): Promise<JobStatusResponse | null> {
   return null;
+}
+
+/**
+ * Add an image generation job to the queue
+ * 
+ * @param jobData - Job data containing image generation parameters
+ * @returns Job ID
+ */
+export async function enqueueImageGeneration(
+  jobData: Omit<ImageGenerationJobData, 'jobId'>
+): Promise<{ jobId: string }> {
+  const queue = getImageGenerationQueue();
+  const jobId = randomUUID();
+
+  const fullJobData: ImageGenerationJobData = {
+    ...jobData,
+    jobId,
+  };
+
+  // Map priority to numeric value (high: 10, medium: 5, low: 1)
+  const priorityMap: Record<'high' | 'medium' | 'low', number> = {
+    high: 10,
+    medium: 5,
+    low: 1,
+  };
+  const priority = jobData.priority ? priorityMap[jobData.priority] : 5;
+
+  // Build job options with custom job ID and priority
+  const jobOptions = buildJobOptions()
+    .withJobId(jobId)
+    .withPriority(priority)
+    .build();
+
+  const job = await queue.add(`image-${jobData.format}-${jobId}`, fullJobData, jobOptions);
+
+  return { jobId: job.id || jobId };
+}
+
+/**
+ * Get image generation job status
+ * 
+ * @param jobId - Job ID to check
+ * @returns Job status information
+ */
+export async function getImageGenerationJobStatus(jobId: string): Promise<JobStatusResponse | null> {
+  const queue = getImageGenerationQueue();
+  const job = await queue.getJob(jobId);
+
+  if (!job) {
+    return null;
+  }
+
+  const rawState = await job.getState();
+  const progress = job.progress as any;
+  
+  // Get result from returnvalue if job is completed
+  const result: ImageGenerationJobResult | undefined = 
+    rawState === 'completed' && job.returnvalue 
+      ? (job.returnvalue as ImageGenerationJobResult)
+      : undefined;
+  
+  const failedReason = job.failedReason || undefined;
+
+  // Map BullMQ states to our JobStatusResponse state type
+  const state: JobStatusResponse['state'] = 
+    rawState === 'prioritized' ? 'waiting' : 
+    (rawState as JobStatusResponse['state']) || 'waiting';
+
+  return {
+    id: job.id!,
+    state,
+    progress,
+    result,
+    error: failedReason,
+    createdAt: job.timestamp,
+    processedAt: job.processedOn || undefined,
+    finishedAt: job.finishedOn || undefined,
+  };
+}
+
+/**
+ * Cancel an image generation job
+ * 
+ * @param jobId - Job ID to cancel
+ * @returns Success status
+ */
+export async function cancelImageGenerationJob(jobId: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    const queue = getImageGenerationQueue();
+    const job = await queue.getJob(jobId);
+
+    if (!job) {
+      return { success: false, error: 'Job not found' };
+    }
+
+    const state = await job.getState();
+    
+    if (state === 'completed' || state === 'failed') {
+      return { success: false, error: `Job already ${state}` };
+    }
+
+    await job.remove();
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown error',
+    };
+  }
 }

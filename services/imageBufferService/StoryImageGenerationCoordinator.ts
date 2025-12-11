@@ -1,194 +1,98 @@
 /**
  * Story Image Generation Coordinator
  * Manages image generation for story viewing with priority-based queuing
- * Prevents rate limiting by coordinating concurrent requests
+ * Uses BullMQ queue for server-side processing
  */
 
 import { Story } from '../../types';
-import { getReplicateRateLimiter, getRateLimiterStats } from './replicateRateLimiter';
-import { getGenerationRequestRegistry, GenerationRequestKey } from './GenerationRequestRegistry';
+import { getImageGenerationService } from './factories/ImageGenerationServiceFactory';
+import { getImageGenerationConfig } from './config/ImageGenerationConfig';
 
 export interface GenerationRequest {
   pageIndex: number;
   imagePrompt: string;
   styleModifier: string;
   priority: 'high' | 'medium' | 'low';
+  storyId: string;
   resolve: (value: string) => void;
   reject: (error: Error) => void;
   timestamp: number;
+  jobId?: string; // Track job ID for cancellation
 }
 
 /**
  * Coordinates image generation for story viewing
- * Uses priority-based queuing to ensure visible pages generate first
+ * Uses BullMQ queue with priority-based job submission
  */
 export class StoryImageGenerationCoordinator {
   private requestQueue: GenerationRequest[] = [];
-  private processingQueue = false;
-  private activeRequests = new Set<number>(); // Track active page indices
-  private readonly maxConcurrent = 2; // Conservative for UI (lower than video export)
+  private activeJobs = new Map<number, string>(); // Track active job IDs by page index
+  private readonly generationService = getImageGenerationService();
+  private readonly config = getImageGenerationConfig();
   private readonly prefetchWindow = 2; // Prefetch 2 pages ahead/behind
 
   /**
    * Request image generation with priority
+   * Submits job to queue and waits for completion
    */
   async requestGeneration(
     pageIndex: number,
     imagePrompt: string,
     styleModifier: string,
+    storyId: string,
     priority: 'high' | 'medium' | 'low' = 'medium'
   ): Promise<string> {
     // Check if already processing this page
-    if (this.activeRequests.has(pageIndex)) {
-      // Wait for existing request
-      return new Promise((resolve, reject) => {
-        const checkInterval = setInterval(() => {
-          if (!this.activeRequests.has(pageIndex)) {
-            clearInterval(checkInterval);
-            // Request should be resolved by now, but if not, retry
-            this.requestGeneration(pageIndex, imagePrompt, styleModifier, priority)
-              .then(resolve)
-              .catch(reject);
-          }
-        }, 100);
-      });
-    }
-
-    return new Promise((resolve, reject) => {
-      const request: GenerationRequest = {
-        pageIndex,
-        imagePrompt,
-        styleModifier,
-        priority,
-        resolve,
-        reject,
-        timestamp: Date.now(),
-      };
-
-      // Insert based on priority
-      this.insertRequestByPriority(request);
-      
-      // Start processing if not already
-      if (!this.processingQueue) {
-        this.processQueue();
-      }
-    });
-  }
-
-  /**
-   * Insert request into queue based on priority
-   */
-  private insertRequestByPriority(request: GenerationRequest): void {
-    const priorityOrder = { high: 0, medium: 1, low: 2 };
-    
-    // Find insertion point
-    let insertIndex = this.requestQueue.length;
-    for (let i = 0; i < this.requestQueue.length; i++) {
-      if (priorityOrder[request.priority] < priorityOrder[this.requestQueue[i].priority]) {
-        insertIndex = i;
-        break;
-      }
-    }
-    
-    this.requestQueue.splice(insertIndex, 0, request);
-  }
-
-  /**
-   * Process queued requests
-   */
-  private async processQueue(): Promise<void> {
-    this.processingQueue = true;
-    const rateLimiter = getReplicateRateLimiter();
-
-    while (this.requestQueue.length > 0 || this.activeRequests.size > 0) {
-      // Check if we can process more requests
-      if (this.activeRequests.size < this.maxConcurrent && this.requestQueue.length > 0) {
-        const request = this.requestQueue.shift();
-        if (request) {
-          this.activeRequests.add(request.pageIndex);
-          
-          // Process request asynchronously
-          this.processRequest(request, rateLimiter).finally(() => {
-            this.activeRequests.delete(request.pageIndex);
-          });
-        }
-      } else {
-        // Wait a bit before checking again
-        await new Promise(resolve => setTimeout(resolve, 50));
+    if (this.activeJobs.has(pageIndex)) {
+      // Wait for existing job
+      const existingJobId = this.activeJobs.get(pageIndex)!;
+      try {
+        const result = await this.generationService.waitForJob(existingJobId, {
+          timeout: this.config.maxPollingDuration,
+        });
+        return result.imageUrl;
+      } catch (error) {
+        // If job failed, remove from active jobs and retry
+        this.activeJobs.delete(pageIndex);
+        return this.requestGeneration(pageIndex, imagePrompt, styleModifier, storyId, priority);
       }
     }
 
-    this.processingQueue = false;
-  }
-
-  /**
-   * Process a single generation request
-   */
-  private async processRequest(
-    request: GenerationRequest,
-    rateLimiter: ReturnType<typeof getReplicateRateLimiter>
-  ): Promise<void> {
     try {
-      const registry = getGenerationRequestRegistry();
-      const requestKey: GenerationRequestKey = {
-        imagePrompt: request.imagePrompt,
-        format: 'square', // UI always uses square format
-        styleModifier: request.styleModifier,
-      };
-
-      // Use registry to deduplicate requests
-      const imageData = await registry.getOrCreate(requestKey, async () => {
-        // Acquire rate limiter token
-        await rateLimiter.acquireToken();
-        
-        const startTime = Date.now();
-        
-        try {
-          // Import here to avoid circular dependency
-          const { generatePageImage } = await import('../geminiService');
-          // Use URL by default for better performance (lazy base64 conversion)
-          const result = await generatePageImage(
-            request.imagePrompt,
-            request.styleModifier,
-            '1:1', // Square format for UI
-            false // Don't convert to base64 - keep URL for performance
-          );
-          
-          const responseTime = Date.now() - startTime;
-          rateLimiter.releaseToken(responseTime, true);
-          
-          return result;
-        } catch (error: any) {
-          const responseTime = Date.now() - startTime;
-          rateLimiter.releaseToken(responseTime, false);
-          
-          // Check if rate limit error
-          const { isRateLimitError } = await import('./ReplicateRateLimitHandler');
-          if (isRateLimitError(error)) {
-            rateLimiter.handleRateLimitError();
-            
-            // Re-queue with lower priority
-            if (request.priority !== 'low') {
-              request.priority = request.priority === 'high' ? 'medium' : 'low';
-              this.insertRequestByPriority(request);
-              throw error; // Let registry handle cleanup
-            }
-          }
-          
-          throw error;
+      // Submit job to queue
+      const jobId = await this.generationService.submitGenerationJob(
+        {
+          storyId,
+          pageIndex,
+          imagePrompt,
+          styleModifier,
+          format: 'square', // UI always uses square format
+          priority,
+        },
+        {
+          waitForCompletion: false, // Submit only, don't wait
         }
+      );
+
+      // Track active job
+      this.activeJobs.set(pageIndex, jobId);
+
+      // Wait for job completion
+      const result = await this.generationService.waitForJob(jobId, {
+        timeout: this.config.maxPollingDuration,
       });
 
-      request.resolve(imageData);
-    } catch (error: any) {
-      // Check for timeout (5 minute max wait)
-      if (Date.now() - request.timestamp > 300000) {
-        request.reject(new Error('Image generation request timed out'));
-      } else {
-        request.reject(error);
-      }
+      // Remove from active jobs
+      this.activeJobs.delete(pageIndex);
+
+      return result.imageUrl;
+    } catch (error) {
+      // Remove from active jobs on error
+      this.activeJobs.delete(pageIndex);
+      throw error;
     }
   }
+
 
   /**
    * Prefetch images for pages around the current page
@@ -199,6 +103,7 @@ export class StoryImageGenerationCoordinator {
     styleModifier: string
   ): void {
     const totalPages = story.pages.length;
+    const storyId = story.id || '';
     
     // Prefetch pages in window
     for (let offset = -this.prefetchWindow; offset <= this.prefetchWindow; offset++) {
@@ -216,21 +121,34 @@ export class StoryImageGenerationCoordinator {
       // Skip if already has image data
       if (page.imageData) continue;
       
-      // Skip if already in queue or processing
-      if (this.activeRequests.has(pageIndex)) continue;
-      if (this.requestQueue.some(r => r.pageIndex === pageIndex)) continue;
+      // Skip if already processing
+      if (this.activeJobs.has(pageIndex)) continue;
       
       // Determine priority based on distance
       const priority: 'high' | 'medium' | 'low' = 
         Math.abs(offset) === 1 ? 'medium' : 'low';
       
-      // Queue prefetch request
-      this.requestGeneration(
-        pageIndex,
-        page.imagePrompt,
-        styleModifier,
-        priority
-      ).catch(() => {
+      // Submit prefetch job (fire-and-forget, low priority)
+      this.generationService.submitGenerationJob(
+        {
+          storyId,
+          pageIndex,
+          imagePrompt: page.imagePrompt,
+          styleModifier,
+          format: 'square',
+          priority,
+        },
+        {
+          waitForCompletion: false, // Don't wait for prefetch
+        }
+      ).then((jobId) => {
+        // Track job but don't wait for it
+        this.activeJobs.set(pageIndex, jobId);
+        // Clean up after a delay (job will complete in background)
+        setTimeout(() => {
+          this.activeJobs.delete(pageIndex);
+        }, 60000); // Remove after 1 minute
+      }).catch(() => {
         // Silently fail prefetch requests
       });
     }
@@ -239,11 +157,14 @@ export class StoryImageGenerationCoordinator {
   /**
    * Cancel all pending requests
    */
-  cancelAll(): void {
-    const error = new Error('Image generation cancelled');
-    for (const request of this.requestQueue) {
-      request.reject(error);
-    }
+  async cancelAll(): Promise<void> {
+    const cancelPromises = Array.from(this.activeJobs.values()).map(jobId =>
+      this.generationService.cancelJob(jobId).catch(() => {
+        // Silently fail individual cancellations
+      })
+    );
+    await Promise.all(cancelPromises);
+    this.activeJobs.clear();
     this.requestQueue = [];
   }
 
@@ -251,26 +172,22 @@ export class StoryImageGenerationCoordinator {
    * Get current queue status
    */
   getQueueStatus(): {
-    queueLength: number;
-    activeRequests: number;
-    highPriority: number;
-    mediumPriority: number;
-    lowPriority: number;
+    activeJobs: number;
+    queuedRequests: number;
   } {
     return {
-      queueLength: this.requestQueue.length,
-      activeRequests: this.activeRequests.size,
-      highPriority: this.requestQueue.filter(r => r.priority === 'high').length,
-      mediumPriority: this.requestQueue.filter(r => r.priority === 'medium').length,
-      lowPriority: this.requestQueue.filter(r => r.priority === 'low').length,
+      activeJobs: this.activeJobs.size,
+      queuedRequests: this.requestQueue.length,
     };
   }
 
   /**
-   * Get rate limiter statistics
+   * Get statistics (placeholder for compatibility)
    */
   getStats() {
-    return getRateLimiterStats();
+    // Queue-based generation doesn't expose client-side rate limiter stats
+    // Stats are available on the server-side queue
+    return null;
   }
 }
 

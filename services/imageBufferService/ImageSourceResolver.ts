@@ -9,9 +9,10 @@ import { Story } from '../../types';
 import { ImageSourceResult, ImageFormat, ImageBufferConfig } from './types';
 import { CacheKeyGenerator } from './CacheKeyGenerator';
 import { getCachedResource, writeResource } from '../../utils/resourceCache';
-import { generatePageImage, generatePageImagePortrait } from '../geminiService';
 import { getStylePromptModifier } from '../../data/styles/registry';
-import { getGenerationRequestRegistry, GenerationRequestKey } from './GenerationRequestRegistry';
+import { getImageGenerationService } from './factories/ImageGenerationServiceFactory';
+import { isAborted, withTimeout } from './core/ImageGenerationUtils';
+import { getImageGenerationConfig } from './config/ImageGenerationConfig';
 
 /**
  * Resolves image data from various sources
@@ -19,6 +20,8 @@ import { getGenerationRequestRegistry, GenerationRequestKey } from './Generation
  */
 export class ImageSourceResolver {
   private readonly styleModifier: string;
+  private readonly generationService = getImageGenerationService();
+  private readonly generationConfig = getImageGenerationConfig();
 
   constructor(
     private readonly story: Story,
@@ -111,32 +114,50 @@ export class ImageSourceResolver {
       return null;
     }
 
-    // Generate on-demand with timeout and abort signal support
+    // Generate on-demand using queue-based generation
     try {
       // Check abort signal before starting generation
-      if (abortSignal?.aborted) {
+      if (isAborted(abortSignal)) {
         return null;
       }
 
-      // Generate image and return URL (lazy base64 conversion)
-      const generatedUrl = await this.generateImageWithTimeout(
-        page,
-        preferredFormat,
-        abortSignal,
-        5000, // 5 second timeout for Replicate (much faster than previous 20s Gemini)
-        false // Don't convert to base64 yet - keep URL for performance
-      );
-      
-      if (!generatedUrl) {
+      // Validate story ID is available (required for queue-based generation)
+      if (!this.story.id) {
+        console.warn(`Cannot generate image for page ${index}: story ID is required for queue-based generation`);
         return null;
       }
+
+      // Generate image using queue-based service
+      const result = await withTimeout(
+        this.generationService.generateImageSync(
+          {
+            storyId: this.story.id,
+            pageIndex: index,
+            imagePrompt: page.imagePrompt,
+            styleModifier: this.styleModifier,
+            format: preferredFormat,
+            priority: 'medium',
+          },
+          {
+            abortSignal,
+            waitForCompletion: true,
+            timeout: this.generationConfig.generationTimeout,
+          }
+        ),
+        this.generationConfig.generationTimeout,
+        abortSignal
+      );
+
+      if (!result || !result.imageUrl) {
+        return null;
+      }
+
+      const generatedUrl = result.imageUrl;
 
       // Write URL to cache (URLs are smaller and faster than base64)
       writeResource(cacheKey, generatedUrl);
       
-      // For story persistence, we need base64. Convert lazily only when updating story object.
-      // This is done on-demand when the story is saved, not during generation.
-      // For now, store URL in story object - conversion happens during save if needed.
+      // Store URL in story object
       if (preferredFormat === 'portrait') {
         page.imageDataPortrait = generatedUrl;
       } else {
@@ -157,7 +178,7 @@ export class ImageSourceResolver {
       };
     } catch (error) {
       // Check if it was an abort or timeout
-      if (abortSignal?.aborted) {
+      if (isAborted(abortSignal)) {
         return null;
       }
       if (error instanceof Error && (error.message.includes('timeout') || error.message.includes('aborted'))) {
@@ -196,87 +217,51 @@ export class ImageSourceResolver {
   }
 
   /**
-   * Generates an image on-demand with timeout and abort signal support
-   * @param convertToBase64 - If true, converts URL to base64. If false, returns URL (default: false for performance)
+   * Generates an image on-demand using queue-based generation
+   * @param timeoutMs - Timeout in milliseconds
    */
   private async generateImageWithTimeout(
     page: Story['pages'][0],
     format: ImageFormat,
     abortSignal?: AbortSignal,
-    timeoutMs: number = 20000,
-    convertToBase64: boolean = false
+    timeoutMs: number = 5000
   ): Promise<string | null> {
-    let timeoutId: ReturnType<typeof setTimeout> | null = null;
-    let abortHandler: (() => void) | null = null;
-
-    // Create a promise that rejects on timeout
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      timeoutId = setTimeout(() => {
-        reject(new Error(`Image generation timed out after ${timeoutMs}ms`));
-      }, timeoutMs);
-
-      // Clear timeout if aborted
-      if (abortSignal) {
-        abortHandler = () => {
-          if (timeoutId) clearTimeout(timeoutId);
-          reject(new Error('Image generation aborted'));
-        };
-        abortSignal.addEventListener('abort', abortHandler);
-      }
-    });
-
-    // Use registry for request deduplication
-    const registry = getGenerationRequestRegistry();
-    const requestKey: GenerationRequestKey = {
-      imagePrompt: page.imagePrompt,
-      format: format,
-      styleModifier: this.styleModifier,
-    };
-
-    // Create the generation promise with deduplication
-    const generationPromise = registry.getOrCreate(requestKey, async () => {
-      try {
-        if (format === 'portrait') {
-          return await generatePageImagePortrait(page.imagePrompt, this.styleModifier, convertToBase64);
-        } else {
-          return await generatePageImage(page.imagePrompt, this.styleModifier, '1:1', convertToBase64);
-        }
-      } catch (error) {
-        if (abortSignal?.aborted) {
-          throw new Error('Image generation aborted');
-        }
-        throw error;
-      }
-    });
-
-    // Race between generation and timeout
+    const pageIndex = this.story.pages.indexOf(page);
+    
+    // Validate story ID is available
+    if (!this.story.id) {
+      return null; // Silently fail for prefetch
+    }
+    
     try {
-      const result = await Promise.race([generationPromise, timeoutPromise]);
-      // Cleanup on success
-      if (timeoutId) clearTimeout(timeoutId);
-      if (abortSignal && abortHandler) {
-        abortSignal.removeEventListener('abort', abortHandler);
-      }
-      return result;
+      const result = await withTimeout(
+        this.generationService.generateImageSync(
+          {
+            storyId: this.story.id,
+            pageIndex,
+            imagePrompt: page.imagePrompt,
+            styleModifier: this.styleModifier,
+            format,
+            priority: 'low', // Prefetch uses low priority
+          },
+          {
+            abortSignal,
+            waitForCompletion: true,
+            timeout: timeoutMs,
+          }
+        ),
+        timeoutMs,
+        abortSignal
+      );
+
+      return result?.imageUrl || null;
     } catch (error) {
-      // Cleanup on error
-      if (timeoutId) clearTimeout(timeoutId);
-      if (abortSignal && abortHandler) {
-        abortSignal.removeEventListener('abort', abortHandler);
+      if (isAborted(abortSignal)) {
+        return null;
       }
       console.error(`Image generation failed for page ${page.pageNumber}`, error);
       return null;
     }
-  }
-
-  /**
-   * Generates an image on-demand (legacy method, use generateImageWithTimeout instead)
-   */
-  private async generateImage(
-    page: Story['pages'][0],
-    format: ImageFormat
-  ): Promise<string | null> {
-    return this.generateImageWithTimeout(page, format, undefined, 5000, false);
   }
   
   /**
@@ -350,26 +335,8 @@ export class ImageSourceResolver {
       return imageData;
     }
     
-    // Convert URL to base64
-    const response = await fetch(imageData);
-    if (!response.ok) {
-      throw new Error(`Failed to fetch image: ${response.statusText}`);
-    }
-    const arrayBuffer = await response.arrayBuffer();
-    
-    // Handle both browser and Node.js environments
-    if (typeof Buffer !== 'undefined') {
-      // Node.js environment
-      const buffer = Buffer.from(arrayBuffer);
-      return buffer.toString('base64');
-    } else {
-      // Browser environment - convert ArrayBuffer to base64
-      const bytes = new Uint8Array(arrayBuffer);
-      let binary = '';
-      for (let i = 0; i < bytes.byteLength; i++) {
-        binary += String.fromCharCode(bytes[i]);
-      }
-      return btoa(binary);
-    }
+    // Use utility function for URL to base64 conversion
+    const { urlToBase64 } = await import('./core/ImageGenerationUtils');
+    return await urlToBase64(imageData);
   }
 }

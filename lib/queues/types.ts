@@ -6,6 +6,7 @@ import type { Job } from 'bullmq';
  */
 export const QUEUE_NAMES = {
   STORY_GENERATION: 'story-generation',
+  IMAGE_GENERATION: 'image-generation',
 } as const;
 
 /**
@@ -103,13 +104,50 @@ export interface VideoProcessingJobProgress {
 }
 
 /**
+ * Image generation job data
+ */
+export interface ImageGenerationJobData extends BaseJobData {
+  storyId: string;
+  pageIndex: number;
+  imagePrompt: string;
+  styleModifier: string;
+  format: 'square' | 'portrait';
+  priority?: 'high' | 'medium' | 'low';
+}
+
+/**
+ * Image generation job result
+ */
+export interface ImageGenerationJobResult {
+  success: boolean;
+  imageUrl?: string;
+  imageBase64?: string;
+  error?: string;
+  pageIndex: number;
+}
+
+/**
+ * Image generation job progress
+ */
+export interface ImageGenerationJobProgress {
+  stage: 'queued' | 'generating' | 'processing' | 'complete';
+  progress: number; // 0-100
+  message?: string;
+}
+
+/**
+ * Typed job for image generation
+ */
+export type ImageGenerationJob = Job<ImageGenerationJobData, ImageGenerationJobResult>;
+
+/**
  * Job status response
  */
 export interface JobStatusResponse {
   id: string;
   state: 'waiting' | 'active' | 'completed' | 'failed' | 'delayed' | 'paused';
-  progress?: StoryGenerationJobProgress;
-  result?: StoryGenerationJobResult;
+  progress?: StoryGenerationJobProgress | ImageGenerationJobProgress;
+  result?: StoryGenerationJobResult | ImageGenerationJobResult;
   error?: string;
   createdAt?: number;
   processedAt?: number;

@@ -229,6 +229,10 @@ async function urlToBase64(imageUrl: string): Promise<string> {
  * Generates an image for a single page.
  * Uses Replicate's 'prunaai/z-image-turbo' model for high quality images.
  * 
+ * @deprecated This function is deprecated. Use queue-based image generation via ImageGenerationService instead.
+ * This function is kept for backward compatibility only.
+ * For new code, use the queue-based generation service which provides better reliability, persistence, and monitoring.
+ * 
  * @param imagePrompt - Visual description for the image
  * @param styleModifier - Optional style modifier to apply
  * @param aspectRatio - Optional aspect ratio ("1:1" for square, "9:16" for portrait)
@@ -339,6 +343,9 @@ export const generatePageImage = async (
 /**
  * Generates a portrait (9:16) image for video export.
  * Uses Replicate's 'prunaai/z-image-turbo' model with portrait aspect ratio.
+ * 
+ * @deprecated This function is deprecated. Use queue-based image generation via ImageGenerationService instead.
+ * This function is kept for backward compatibility only.
  * 
  * @param imagePrompt - Visual description for the image
  * @param styleModifier - Optional style modifier to apply
