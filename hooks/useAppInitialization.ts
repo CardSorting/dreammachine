@@ -1,7 +1,7 @@
 
 import { useState, useEffect } from 'react';
 import { AppState } from '../types';
-import { checkApiKeySelection } from '../services/geminiService';
+import { checkApiKeyAvailability } from '../services/gemini';
 import { initDB } from '../services/storageService';
 
 export const useAppInitialization = () => {
@@ -14,7 +14,7 @@ export const useAppInitialization = () => {
         await initDB(); // Initialize IndexedDB
         // Check if project's API key (NEXT_PUBLIC_GEMINI_API_KEY) is configured
         // If set, skip API key selection modal and go directly to input
-        const hasKey = await checkApiKeySelection();
+        const hasKey = await checkApiKeyAvailability();
         if (!hasKey) {
           setInitialAppState(AppState.API_KEY_SELECT);
         } else {

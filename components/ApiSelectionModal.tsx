@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Button } from './Button';
-import { openApiKeySelection } from '../services/geminiService';
+import { openApiKeySelection } from '../services/gemini';
 
 interface ApiSelectionModalProps {
   onSuccess: () => void;

@@ -5,7 +5,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Story, AppState } from '@/types';
-import { generateStoryStructure, generateStoryStructureFromAudio } from '@/services/geminiService';
+import { getMusicVideoService } from '@/services/gemini';
 import { saveStoryAction } from '@/app/actions/stories';
 import { useAuth } from '@/hooks/useAuth';
 import { saveAudioIfPresent, attachStoryMetadata } from '../utils/storyGenerationUtils';
@@ -30,11 +30,12 @@ export function useStoryGenerationMutation() {
       if (!input.mimeType) {
         throw new Error(ERROR_MESSAGES.AUDIO_TYPE_MISSING);
       }
-      const generatedStory = await generateStoryStructureFromAudio(
-        input.data,
-        input.mimeType,
-        input.context
-      );
+      const geminiService = getMusicVideoService();
+      const generatedStory = await geminiService.generateFromAudio({
+        audioBase64: input.data,
+        mimeType: input.mimeType,
+        context: input.context,
+      });
 
       // Attach metadata
       attachStoryMetadata(generatedStory, audioId, input.styleId);
