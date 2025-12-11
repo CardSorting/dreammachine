@@ -22,6 +22,7 @@ export interface StoryGenerationActionResult {
   success: boolean;
   story?: Story;
   error?: string;
+  imageJobIds?: string[]; // Job IDs for tracking image generation progress
 }
 
 /**
@@ -61,6 +62,7 @@ export async function generateVideoFromAudioAction(
     return {
       success: true,
       story: result.story,
+      imageJobIds: result.imageJobIds, // Return job IDs for client-side tracking
     };
   } catch (error: unknown) {
     return {

@@ -13,9 +13,12 @@ export {
   generateStoryFromAudio,
 } from './VideoGenerationService';
 
-// Image generation orchestrator
-export { ImageGenerationOrchestrator } from './ImageGenerationOrchestrator';
-export type { ImageGenerationStats } from './ImageGenerationOrchestrator';
+// Video generation orchestrator
+export { VideoGenerationOrchestrator, createVideoGenerationOrchestrator } from './VideoGenerationOrchestrator';
+export type { VideoGenerationOrchestratorOptions } from './VideoGenerationOrchestrator';
+
+// Re-export unified image generation types
+export type { ImageGenerationStats } from '../image-generation/core/UnifiedImageGenerationOrchestrator';
 
 // Types are client-safe
 export type {

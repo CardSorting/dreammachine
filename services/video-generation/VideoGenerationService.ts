@@ -1,20 +1,14 @@
 /**
  * Video Generation Service
- * Generates story structure and images from audio input (server-side only)
- * 
- * Flow:
- * 1. Generate story structure in-memory from audio (using Gemini)
- * 2. Generate all images server-side (using Replicate)
- * 3. Return complete story with images to client
+ * Thin wrapper around VideoGenerationOrchestrator for backward compatibility
  * 
  * ⚠️ IMPORTANT: This service is server-only.
  * Video rendering must be done client-side using VideoExportService.
  */
 
-import { Story } from '../../types';
-import { createServerImageService } from '../image-generation/server';
-import { ImageGenerationOrchestrator } from './ImageGenerationOrchestrator';
+import { VideoGenerationOrchestrator } from './VideoGenerationOrchestrator';
 import { getStylePromptModifier } from '../../data/styles/registry';
+import type { Story } from '../../types';
 
 export interface VideoGenerationInput {
   audioBlob: Blob;
@@ -62,17 +56,13 @@ export interface VideoGenerationOptions {
 
 /**
  * Video Generation Service
- * Handles the complete flow from audio to video
+ * Thin wrapper around VideoGenerationOrchestrator
+ * Maintained for backward compatibility
  */
 export class VideoGenerationService {
   /**
    * Generate story structure and images from audio input (server-side only)
-   * 
-   * This method generates:
-   * 1. Story structure using Gemini
-   * 2. All images using Replicate API
-   * 
-   * Video rendering must be done client-side using VideoExportService.
+   * Delegates to VideoGenerationOrchestrator
    * 
    * @param input - Audio input data
    * @param options - Generation options
@@ -81,79 +71,21 @@ export class VideoGenerationService {
   async generateStoryFromAudio(
     input: VideoGenerationInput,
     options: VideoGenerationOptions = {}
-  ): Promise<StoryGenerationResult> {
-    // Runtime check: This service should only be used server-side
+  ): Promise<StoryGenerationResult & { imageJobIds?: string[] }> {
     if (typeof window !== 'undefined') {
       throw new Error('VideoGenerationService can only be used server-side. Use server actions or API routes instead.');
     }
 
     const { onStoryProgress, signal } = options;
+    const styleModifier = input.styleId ? getStylePromptModifier(input.styleId) : '';
 
-    try {
-      // Stage 1: Generate story structure in-memory
-      onStoryProgress?.('Analyzing audio and generating story structure...', 10);
-      
-      // Use dynamic import with string concatenation to prevent static analysis
-      // This ensures server-only code is not bundled in client code
-      const geminiServerPath = '../gemini/' + 'server';
-      const geminiModule = await import(geminiServerPath);
-      const geminiService = geminiModule.GeminiServiceFactory.create({
-        requireAuth: false, // Video generation may not have user context
-        trackUsage: true,
-      });
-      const story = await geminiService.generateFromAudio({
-        audioBase64: input.audioBase64,
-        mimeType: input.mimeType,
-        context: input.context,
-      });
+    const orchestrator = new VideoGenerationOrchestrator(styleModifier, {
+      onProgress: onStoryProgress,
+      signal,
+      useQueue: true,
+    });
 
-      // Attach metadata to story (style)
-      if (input.styleId) {
-        story.styleId = input.styleId;
-      }
-
-      onStoryProgress?.('Story structure generated. Generating images...', 30);
-
-      // Stage 2: Generate all images server-side
-      const styleModifier = getStylePromptModifier(story.styleId);
-      const imageService = createServerImageService();
-      const orchestrator = new ImageGenerationOrchestrator(imageService, styleModifier);
-
-      const imageStats = await orchestrator.generateAllImages(
-        story,
-        (message, progress) => {
-          // Map image generation progress (0-100) to overall progress (30-90)
-          // Story generation is 0-30%, image generation is 30-90%, completion is 90-100%
-          const overallProgress = 30 + (progress * 0.6);
-          onStoryProgress?.(message, overallProgress);
-        },
-        signal
-      );
-
-      // Stage 3: Complete
-      const imagesGenerated = imageStats.successful > 0;
-      if (imagesGenerated) {
-        onStoryProgress?.(
-          `Complete: ${imageStats.successful}/${imageStats.total} images generated.`,
-          100
-        );
-      } else {
-        onStoryProgress?.(
-          'Warning: No images were generated. Video export may have blank frames.',
-          100
-        );
-      }
-
-      return {
-        story,
-        imagesGenerated,
-      };
-    } catch (error: any) {
-      if (signal?.aborted || error.message?.includes('aborted')) {
-        throw new Error('Story generation aborted');
-      }
-      throw new Error(`Story generation failed: ${error.message || 'Unknown error'}`);
-    }
+    return await orchestrator.generateStoryFromAudio(input, { signal, useQueue: true });
   }
 }
 
@@ -166,11 +98,12 @@ export function createVideoGenerationService(): VideoGenerationService {
 
 /**
  * Generate story from audio (convenience function)
+ * Maintained for backward compatibility
  */
 export async function generateStoryFromAudio(
   input: VideoGenerationInput,
   options: VideoGenerationOptions = {}
-): Promise<StoryGenerationResult> {
+): Promise<StoryGenerationResult & { imageJobIds?: string[] }> {
   const service = createVideoGenerationService();
   return service.generateStoryFromAudio(input, options);
 }

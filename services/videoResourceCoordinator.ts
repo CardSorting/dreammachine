@@ -2,6 +2,9 @@
  * Video Resource Coordinator
  * Pre-initializes and manages all video resources before rendering starts.
  * Eliminates competing async operations during frame rendering by preparing everything upfront.
+ * 
+ * Note: Images should be pre-generated via VideoGenerationOrchestrator before using this coordinator.
+ * This coordinator focuses solely on loading and preparing resources for rendering.
  */
 
 import { Story, StoryPage } from '../types';

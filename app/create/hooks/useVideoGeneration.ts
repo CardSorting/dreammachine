@@ -121,7 +121,7 @@ export const useVideoGeneration = (initialState: AppState = AppState.INPUT) => {
         // Update progress
         setProgress(10, 'Analyzing audio and generating story structure...');
 
-        // Stage 1: Call server action to generate story structure
+        // Stage 1: Call server action to generate story structure and images
         const actionResult = await generateVideoFromAudioAction({
           audioBlobBase64,
           audioBase64,
@@ -142,6 +142,13 @@ export const useVideoGeneration = (initialState: AppState = AppState.INPUT) => {
         }
 
         const story = actionResult.story;
+
+        // Note: Image generation job IDs are returned but images are already generated
+        // (orchestrator waits for completion server-side). Job IDs are available for
+        // progress tracking if needed in the future.
+        if (actionResult.imageJobIds && actionResult.imageJobIds.length > 0) {
+          setProgress(45, `Generated ${actionResult.imageJobIds.length} images...`);
+        }
 
         // Stage 2: Save audio to IndexedDB client-side
         setProgress(40, 'Preparing audio for video generation...');
