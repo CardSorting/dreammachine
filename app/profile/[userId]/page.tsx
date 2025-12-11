@@ -94,20 +94,13 @@ export default function ProfilePage() {
             <div className="flex-1 w-full">
               <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-4">
                 <div className="text-center md:text-left">
-                  {profile.fullName && (
-                    <h1 className="text-2xl md:text-3xl font-bold text-stone-900 mb-1">
-                      {profile.fullName}
-                    </h1>
-                  )}
+                  <h1 className="text-2xl md:text-3xl font-bold text-stone-900 mb-1">
+                    {profile.fullName || displayName}
+                  </h1>
                   {username && (
                     <p className="text-stone-600 text-base md:text-lg font-medium">
                       @{username}
                     </p>
-                  )}
-                  {!profile.fullName && !username && (
-                    <h1 className="text-2xl md:text-3xl font-bold text-stone-900 mb-1">
-                      {displayName}
-                    </h1>
                   )}
                 </div>
 
