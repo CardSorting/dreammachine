@@ -1,6 +1,9 @@
 
 import { GoogleGenAI, Type, Schema } from "@google/genai";
+import Replicate from "replicate";
 import { Story } from "../types";
+import { getReplicateRateLimiter } from "./imageBufferService/replicateRateLimiter";
+import { createRateLimitedReplicateCall, isRateLimitError } from "./imageBufferService/ReplicateRateLimitHandler";
 
 // --- CONSTANTS & CONFIGURATION ---
 
@@ -194,8 +197,37 @@ const parseStoryResponse = (text?: string): Story => {
 };
 
 /**
+ * Converts an image URL to base64 string
+ * Works in both browser and Node.js environments
+ * @param imageUrl - URL of the image
+ * @returns Base64 encoded image data (without data URI prefix)
+ */
+async function urlToBase64(imageUrl: string): Promise<string> {
+  const response = await fetch(imageUrl);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch image: ${response.statusText}`);
+  }
+  const arrayBuffer = await response.arrayBuffer();
+  
+  // Handle both browser and Node.js environments
+  if (typeof Buffer !== 'undefined') {
+    // Node.js environment
+    const buffer = Buffer.from(arrayBuffer);
+    return buffer.toString('base64');
+  } else {
+    // Browser environment - convert ArrayBuffer to base64
+    const bytes = new Uint8Array(arrayBuffer);
+    let binary = '';
+    for (let i = 0; i < bytes.byteLength; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary);
+  }
+}
+
+/**
  * Generates an image for a single page.
- * Uses 'gemini-3-pro-image-preview' (Nano Banana Pro) for high quality images.
+ * Uses Replicate's 'prunaai/z-image-turbo' model for high quality images.
  * 
  * @param imagePrompt - Visual description for the image
  * @param styleModifier - Optional style modifier to apply
@@ -206,12 +238,15 @@ export const generatePageImage = async (
   styleModifier: string = '',
   aspectRatio: "1:1" | "9:16" = "1:1"
 ): Promise<string> => {
-  // Prioritize project's API key
-  const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error("Gemini API key not found. Please set NEXT_PUBLIC_GEMINI_API_KEY environment variable.");
+  // Check for Replicate API token
+  // Note: Using NEXT_PUBLIC_ prefix for client-side access
+  // For better security, consider moving this to a server action
+  const apiToken = process.env.NEXT_PUBLIC_REPLICATE_API_TOKEN || process.env.REPLICATE_API_TOKEN;
+  if (!apiToken) {
+    throw new Error("Replicate API token not found. Please set NEXT_PUBLIC_REPLICATE_API_TOKEN (or REPLICATE_API_TOKEN) environment variable.");
   }
-  const ai = new GoogleGenAI({ apiKey });
+
+  const replicate = new Replicate({ auth: apiToken });
   
   // Enforce a specific artistic style in the prompt
   // If no styleModifier is passed, it defaults to a generic dream-like style
@@ -220,32 +255,88 @@ export const generatePageImage = async (
 
   const finalPrompt = `${combinedStyle}. ${imagePrompt}`;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-3-pro-image-preview',
-    contents: {
-      parts: [{ text: finalPrompt }]
-    },
-    config: {
-      imageConfig: {
-        aspectRatio: aspectRatio,
-        imageSize: "1K"
+  // Set dimensions based on aspect ratio
+  // Square (1:1): 1024x1024
+  // Portrait (9:16): 576x1024 (maintains 9:16 ratio)
+  const width = aspectRatio === "1:1" ? 1024 : 576;
+  const height = aspectRatio === "1:1" ? 1024 : 1024;
+
+  // Get rate limiter instance
+  const rateLimiter = getReplicateRateLimiter();
+  const rateLimitedCall = createRateLimitedReplicateCall(rateLimiter);
+
+  try {
+    // Wrap Replicate API call with rate limiting and retry logic
+    const output = await rateLimitedCall(
+      async () => {
+        return await replicate.run("prunaai/z-image-turbo", {
+          input: {
+            prompt: finalPrompt,
+            width: width,
+            height: height,
+            output_format: "jpg",
+            guidance_scale: 0, // Should be 0 for Turbo models
+            output_quality: 80,
+            num_inference_steps: 8
+          }
+        });
+      },
+      {
+        maxRetries: 3,
+        onRetry: (retryCount, error) => {
+          if (isRateLimitError(error)) {
+            console.warn(
+              `🔄 Retrying image generation after rate limit (attempt ${retryCount}/3)...`
+            );
+          }
+        }
       }
-    }
-  });
+    );
 
-  // Extract image
-  for (const part of response.candidates?.[0]?.content?.parts || []) {
-    if (part.inlineData?.data) {
-      return part.inlineData.data;
+    // Get the image URL from the output
+    // According to Replicate docs, output has a url() method
+    let imageUrl: string;
+    if (typeof output === 'string') {
+      // Direct URL string
+      imageUrl = output;
+    } else if (output && typeof (output as any).url === 'function') {
+      // Object with url() method (standard Replicate output)
+      imageUrl = (output as any).url();
+    } else if (output && typeof output === 'object' && 'url' in output) {
+      // Object with url property
+      imageUrl = (output as any).url;
+    } else if (output && typeof (output as any).toString === 'function') {
+      // Try to convert to string (might be a File/Blob)
+      imageUrl = (output as any).toString();
+    } else {
+      throw new Error(`Unexpected output format from Replicate: ${typeof output}`);
     }
+
+    if (!imageUrl || typeof imageUrl !== 'string') {
+      throw new Error("Failed to extract image URL from Replicate output");
+    }
+
+    // Convert URL to base64 to maintain compatibility with existing system
+    const base64Data = await urlToBase64(imageUrl);
+    return base64Data;
+  } catch (error) {
+    // Recover from rate limit if needed
+    rateLimiter.recoverFromRateLimit();
+    
+    if (error instanceof Error) {
+      // Preserve rate limit errors for better debugging
+      if (isRateLimitError(error)) {
+        throw new Error(`Rate limit exceeded: ${error.message}. Please try again in a moment.`);
+      }
+      throw new Error(`Image generation failed: ${error.message}`);
+    }
+    throw new Error("No image generated.");
   }
-
-  throw new Error("No image generated.");
 };
 
 /**
  * Generates a portrait (9:16) image for video export.
- * Uses the same prompt as the square image but with portrait aspect ratio.
+ * Uses Replicate's 'prunaai/z-image-turbo' model with portrait aspect ratio.
  * 
  * @param imagePrompt - Visual description for the image
  * @param styleModifier - Optional style modifier to apply

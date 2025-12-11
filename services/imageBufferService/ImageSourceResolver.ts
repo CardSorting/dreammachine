@@ -101,11 +101,11 @@ export class ImageSourceResolver {
       };
     }
 
-    // Check if generation is disabled (e.g., during video export initialization)
+    // Check if generation is disabled (legacy option, now generation is enabled by default)
     if (disableGeneration) {
       // Only log once per page to avoid spam, use debug level
       if (index < 5 || index % 10 === 0) {
-        console.debug(`[Page ${index}] Image not found in cache/page data, generation disabled during video export`);
+        console.debug(`[Page ${index}] Image not found in cache/page data, generation disabled`);
       }
       return null;
     }
@@ -121,7 +121,7 @@ export class ImageSourceResolver {
         page,
         preferredFormat,
         abortSignal,
-        20000 // 20 second timeout for generation
+        5000 // 5 second timeout for Replicate (much faster than previous 20s Gemini)
       );
       
       if (!generatedData) {
@@ -255,6 +255,6 @@ export class ImageSourceResolver {
     page: Story['pages'][0],
     format: ImageFormat
   ): Promise<string | null> {
-    return this.generateImageWithTimeout(page, format, undefined, 20000);
+    return this.generateImageWithTimeout(page, format, undefined, 5000);
   }
 }

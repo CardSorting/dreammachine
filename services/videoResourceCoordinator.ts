@@ -5,6 +5,7 @@
  */
 
 import { Story, StoryPage } from '../types';
+import { getReplicateRateLimiter, getRateLimiterStats } from './imageBufferService/replicateRateLimiter';
 
 /**
  * Simple static image renderer
@@ -52,21 +53,55 @@ export class VideoResourceCoordinator {
     const startTime = performance.now();
     const totalPages = story.pages.length;
     
-    // Load images in parallel batches to avoid timeout
-    // Batch size of 10 to balance performance and memory usage
-    const BATCH_SIZE = 10;
+    // Get rate limiter to monitor and adapt
+    const rateLimiter = getReplicateRateLimiter();
+    
+    // Adaptive batch sizing based on rate limiter state
+    // Start with conservative batch size, adjust based on rate limit hits
+    let currentBatchSize = 3; // Start conservative
+    const MIN_BATCH_SIZE = 1;
+    const MAX_BATCH_SIZE = 6;
+    
     let successfulLoads = 0;
     const failedPages: number[] = [];
+    let rateLimitHitsInSession = 0;
 
     console.log(`🎬 Initializing video resources for ${totalPages} pages...`);
 
-    for (let batchStart = 0; batchStart < totalPages; batchStart += BATCH_SIZE) {
+    for (let batchStart = 0; batchStart < totalPages; batchStart += currentBatchSize) {
       // Check abort signal before each batch
       if (signal?.aborted) {
         throw new Error('Initialization aborted');
       }
 
-      const batchEnd = Math.min(batchStart + BATCH_SIZE, totalPages);
+      // Adapt batch size based on rate limiter stats
+      const stats = getRateLimiterStats();
+      if (stats) {
+        // If we hit rate limits, reduce batch size
+        if (stats.rateLimitHits > rateLimitHitsInSession) {
+          rateLimitHitsInSession = stats.rateLimitHits;
+          currentBatchSize = Math.max(MIN_BATCH_SIZE, currentBatchSize - 1);
+          console.warn(
+            `⚠️  Rate limit detected. Reducing batch size to ${currentBatchSize} ` +
+            `(${stats.rateLimitHits} total rate limit hits)`
+          );
+        }
+        // If no rate limits for a while and we're below max, gradually increase
+        else if (
+          stats.rateLimitHits === rateLimitHitsInSession &&
+          stats.lastRateLimitTime === null &&
+          currentBatchSize < MAX_BATCH_SIZE &&
+          batchStart > 0 && batchStart % (currentBatchSize * 3) === 0 // Every 3 batches
+        ) {
+          currentBatchSize = Math.min(MAX_BATCH_SIZE, currentBatchSize + 1);
+          console.log(`📈 No rate limits detected. Increased batch size to ${currentBatchSize}`);
+        }
+        
+        // Recover from rate limits
+        rateLimiter.recoverFromRateLimit();
+      }
+
+      const batchEnd = Math.min(batchStart + currentBatchSize, totalPages);
       
       // Load all images in the current batch in parallel
       // Use allSettled so individual failures don't block the whole batch
@@ -74,11 +109,11 @@ export class VideoResourceCoordinator {
       
       for (let i = batchStart; i < batchEnd; i++) {
         // Pass abort signal through to image loading
-        // Disable generation during initialization - images should already exist!
-        // This prevents 30+ second delays from Gemini API calls
+        // Enable generation during initialization - Replicate is fast (~1s per image)
+        // With batching (6 parallel), 100 images take ~20-30 seconds (well under 45s timeout)
         const promise = Promise.allSettled([
-          imageBuffer.getImage(i, signal, true).catch(() => null), // disableGeneration = true
-          i + 1 < totalPages ? imageBuffer.getImage(i + 1, signal, true).catch(() => null) : Promise.resolve(null)
+          imageBuffer.getImage(i, signal, false).catch(() => null), // disableGeneration = false (enable generation)
+          i + 1 < totalPages ? imageBuffer.getImage(i + 1, signal, false).catch(() => null) : Promise.resolve(null)
         ]).then((results) => {
           const currentImage = results[0].status === 'fulfilled' ? results[0].value : null;
           const nextImage = results[1].status === 'fulfilled' ? results[1].value : null;
@@ -137,9 +172,15 @@ export class VideoResourceCoordinator {
       }
     }
 
+    // Log final statistics
+    const finalStats = getRateLimiterStats();
+    const statsInfo = finalStats
+      ? ` (Rate limit hits: ${finalStats.rateLimitHits}, Avg response: ${finalStats.averageResponseTime.toFixed(0)}ms)`
+      : '';
+
     console.log(
       `✅ Video resource initialization complete: ${successfulLoads}/${totalPages} images loaded ` +
-      `in ${elapsedTime.toFixed(0)}ms`
+      `in ${elapsedTime.toFixed(0)}ms${statsInfo}`
     );
 
     this.initialized = true;

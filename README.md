@@ -18,10 +18,14 @@ View your app in AI Studio: https://ai.studio/apps/drive/1fUVhE0sYVgJFHY94qlRHu0
 2. Create a `.env.local` file and set your API keys:
    ```
    NEXT_PUBLIC_GEMINI_API_KEY=your_api_key_here
+   NEXT_PUBLIC_REPLICATE_API_TOKEN=your_replicate_token_here
    DEEPGRAM_API_KEY=your_deepgram_api_key_here
    ```
    
-   **Optional:** Get a Deepgram API key at [deepgram.com](https://deepgram.com) for speech-to-text transcription with word-level timestamps. Used for karaoke-style word highlighting in video exports.
+   **API Keys:**
+   - **NEXT_PUBLIC_GEMINI_API_KEY**: Required for story structure generation. Get your key from [Google AI Studio](https://aistudio.google.com/)
+   - **NEXT_PUBLIC_REPLICATE_API_TOKEN**: Required for image generation. Get your token from [Replicate](https://replicate.com) (used with `prunaai/z-image-turbo` model)
+   - **DEEPGRAM_API_KEY**: Optional. Get a Deepgram API key at [deepgram.com](https://deepgram.com) for speech-to-text transcription with word-level timestamps. Used for karaoke-style word highlighting in video exports.
 3. Run the development server:
    `npm run dev`
 4. Open [http://localhost:3000](http://localhost:3000) in your browser
@@ -40,4 +44,5 @@ View your app in AI Studio: https://ai.studio/apps/drive/1fUVhE0sYVgJFHY94qlRHu0
 - **TypeScript** - Type safety
 - **Tailwind CSS** - Styling
 - **WebCodecs API** - Client-side video encoding
-- **Google Gemini API** - AI story generation and image creation
+- **Google Gemini API** - AI story generation
+- **Replicate API** - Image generation using `prunaai/z-image-turbo` model

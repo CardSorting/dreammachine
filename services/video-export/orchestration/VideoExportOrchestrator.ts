@@ -111,7 +111,9 @@ export class VideoExportOrchestrator {
       if (!context.isTestMode) {
         try {
           // Add timeout to prevent hanging on video initialization issues
-          const INITIALIZATION_TIMEOUT_MS = 30000; // 30 seconds
+          // With Replicate's fast generation (~1s per image), 100 images with batching takes ~20-30s
+          // Increased timeout slightly to account for network variability
+          const INITIALIZATION_TIMEOUT_MS = 45000; // 45 seconds (increased from 30s for generation margin)
           const initPromise = videoCoordinator.initializeForStory(storyWithTimings, imageBuffer, signal);
           
           let timeoutId: ReturnType<typeof setTimeout> | null = null;
