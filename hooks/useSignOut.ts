@@ -26,7 +26,7 @@
 
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { useAuth } from './useAuth';
 import type { AuthError } from '@supabase/supabase-js';
 import {
@@ -94,29 +94,117 @@ export interface UseSignOutReturn {
  * @returns Signout function and state
  */
 export function useSignOut(options: UseSignOutOptions = {}): UseSignOutReturn {
-  const { signOut: authSignOut, isLoading: isAuthLoading } = useAuth();
+  const { signOut: authSignOut, isLoading: isAuthLoading, user } = useAuth();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [error, setError] = useState<AuthError | Error | null>(null);
+  const redirectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const resetTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const isRedirectingRef = useRef(false);
+  const signOutCompleteRef = useRef(false);
 
   const {
     onSuccess,
     onError,
     onBeforeRedirect,
-    ...redirectOptions
+    ...redirectOptionsRaw
   } = options;
+
+  // Memoize redirectOptions to prevent unnecessary callback recreations
+  const redirectOptions = useMemo(
+    () => redirectOptionsRaw,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      redirectOptionsRaw.redirectTo,
+      redirectOptionsRaw.redirectDelay,
+      redirectOptionsRaw.useFullReload,
+    ]
+  );
+
+  // Cleanup timeouts on unmount
+  useEffect(() => {
+    return () => {
+      if (redirectTimeoutRef.current) {
+        clearTimeout(redirectTimeoutRef.current);
+      }
+      if (resetTimeoutRef.current) {
+        clearTimeout(resetTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  // Wait for auth state to clear (user becomes null) before redirecting
+  // This ensures the session is fully cleared before we redirect
+  useEffect(() => {
+    if (isSigningOut && signOutCompleteRef.current && !user && !isRedirectingRef.current) {
+      // Session has been cleared, now we can safely redirect
+      isRedirectingRef.current = true;
+      
+      // Clear safety timeout since we're redirecting
+      if (resetTimeoutRef.current) {
+        clearTimeout(resetTimeoutRef.current);
+        resetTimeoutRef.current = null;
+      }
+      
+      performSignOutRedirect({
+        ...redirectOptions,
+        onBeforeRedirect,
+      });
+      
+      // Reset state after redirect delay + buffer
+      const redirectDelay = redirectOptions.redirectDelay ?? DEFAULT_SIGN_OUT_OPTIONS.redirectDelay;
+      redirectTimeoutRef.current = setTimeout(() => {
+        setIsSigningOut(false);
+        isRedirectingRef.current = false;
+        signOutCompleteRef.current = false;
+      }, redirectDelay + 1000);
+    }
+  }, [isSigningOut, user, redirectOptions, onBeforeRedirect]);
+
+  // Reset isSigningOut if redirect doesn't happen within reasonable time
+  // This prevents infinite loops if redirect fails
+  useEffect(() => {
+    if (isSigningOut && !isRedirectingRef.current) {
+      resetTimeoutRef.current = setTimeout(() => {
+        // Check ref value at timeout execution time (not when timeout is set)
+        // Only reset if we're still signing out and redirect hasn't started
+        // This means the redirect likely failed
+        if (isSigningOut && !isRedirectingRef.current) {
+          if (process.env.NODE_ENV === 'development') {
+            console.warn('[useSignOut] Signout state reset after timeout - redirect may have failed');
+          }
+          setIsSigningOut(false);
+          signOutCompleteRef.current = false;
+        }
+      }, 10000); // 10 second safety timeout (increased to allow time for session clear)
+    }
+
+    return () => {
+      if (resetTimeoutRef.current) {
+        clearTimeout(resetTimeoutRef.current);
+        resetTimeoutRef.current = null;
+      }
+    };
+  }, [isSigningOut]);
 
   const signOut = useCallback(async () => {
     // Prevent concurrent signout attempts
-    if (isSigningOut || isAuthLoading) {
+    if (isSigningOut || isAuthLoading || isRedirectingRef.current) {
       return;
     }
 
     setIsSigningOut(true);
     setError(null);
+    isRedirectingRef.current = false;
+    signOutCompleteRef.current = false;
 
     try {
       // Execute signout via auth service
       const { error: signOutError } = await authSignOut();
+
+      // Give auth state time to update after signout
+      // This ensures the SIGNED_OUT event is processed and session is cleared
+      // Wait longer to ensure localStorage/cookies are cleared
+      await new Promise(resolve => setTimeout(resolve, 500));
 
       if (signOutError) {
         // Normalize AuthError to Error type for consistent handling
@@ -129,26 +217,58 @@ export function useSignOut(options: UseSignOutOptions = {}): UseSignOutReturn {
           onError(normalizedError);
         }
         
-        // Still redirect even on error - auth state should update regardless
-        // This ensures user is logged out even if there's a network issue
-        performSignOutRedirect({
-          ...redirectOptions,
-          onBeforeRedirect: () => {
-            onBeforeRedirect?.();
-            onSuccess?.(); // Call success even on error since we're redirecting
-          },
-        });
+        // Mark signout as complete
+        signOutCompleteRef.current = true;
+        onSuccess?.();
+        
+        // Wait a bit more to ensure session is fully cleared from storage
+        await new Promise(resolve => setTimeout(resolve, 300));
+        
+        // Now redirect - session should be cleared by now
+        // The useEffect will also handle redirect if user becomes null first
+        if (!user || !isRedirectingRef.current) {
+          isRedirectingRef.current = true;
+          performSignOutRedirect({
+            ...redirectOptions,
+            onBeforeRedirect: () => {
+              onBeforeRedirect?.();
+            },
+          });
+          
+          const redirectDelay = redirectOptions.redirectDelay ?? DEFAULT_SIGN_OUT_OPTIONS.redirectDelay;
+          redirectTimeoutRef.current = setTimeout(() => {
+            setIsSigningOut(false);
+            isRedirectingRef.current = false;
+            signOutCompleteRef.current = false;
+          }, redirectDelay + 1000);
+        }
+        
         return;
       }
 
       // Success path
+      signOutCompleteRef.current = true;
       onSuccess?.();
       
-      // Perform redirect with configured options
-      performSignOutRedirect({
-        ...redirectOptions,
-        onBeforeRedirect,
-      });
+      // Wait a bit more to ensure session is fully cleared from storage
+      await new Promise(resolve => setTimeout(resolve, 300));
+      
+      // Now redirect - session should be cleared by now
+      // The useEffect will also handle redirect if user becomes null first
+      if (!user || !isRedirectingRef.current) {
+        isRedirectingRef.current = true;
+        performSignOutRedirect({
+          ...redirectOptions,
+          onBeforeRedirect,
+        });
+        
+        const redirectDelay = redirectOptions.redirectDelay ?? DEFAULT_SIGN_OUT_OPTIONS.redirectDelay;
+        redirectTimeoutRef.current = setTimeout(() => {
+          setIsSigningOut(false);
+          isRedirectingRef.current = false;
+          signOutCompleteRef.current = false;
+        }, redirectDelay + 1000);
+      }
     } catch (err) {
       // Handle unexpected errors
       const normalizedError = normalizeAuthError(err);
@@ -160,21 +280,37 @@ export function useSignOut(options: UseSignOutOptions = {}): UseSignOutReturn {
         onError(normalizedError);
       }
       
-      // Still redirect on unexpected errors
-      performSignOutRedirect({
-        ...redirectOptions,
-        onBeforeRedirect: () => {
-          onBeforeRedirect?.();
-          onSuccess?.(); // Call success even on error
-        },
-      });
+      // Mark signout as complete
+      signOutCompleteRef.current = true;
+      onSuccess?.();
+      
+      // Wait a bit more to ensure session is fully cleared from storage
+      await new Promise(resolve => setTimeout(resolve, 300));
+      
+      // Now redirect - session should be cleared by now
+      // The useEffect will also handle redirect if user becomes null first
+      if (!user || !isRedirectingRef.current) {
+        isRedirectingRef.current = true;
+        performSignOutRedirect({
+          ...redirectOptions,
+          onBeforeRedirect: () => {
+            onBeforeRedirect?.();
+          },
+        });
+        
+        const redirectDelay = redirectOptions.redirectDelay ?? DEFAULT_SIGN_OUT_OPTIONS.redirectDelay;
+        redirectTimeoutRef.current = setTimeout(() => {
+          setIsSigningOut(false);
+          isRedirectingRef.current = false;
+          signOutCompleteRef.current = false;
+        }, redirectDelay + 1000);
+      }
     }
-    // Note: We don't set isSigningOut(false) here because the page will reload
-    // If redirect fails, the component will unmount anyway
   }, [
     authSignOut,
     isSigningOut,
     isAuthLoading,
+    user,
     onSuccess,
     onError,
     onBeforeRedirect,

@@ -144,12 +144,14 @@ export async function signInOperation(
 
 /**
  * Sign out the current user (shared implementation)
+ * Uses global scope to ensure all sessions are cleared
  */
 export async function signOutOperation(
   supabase: SupabaseClient
 ): Promise<AuthResult<void>> {
   try {
-    const { error } = await supabase.auth.signOut();
+    // Use global scope to ensure all sessions are cleared across all tabs/devices
+    const { error } = await supabase.auth.signOut({ scope: 'global' });
 
     if (error) {
       return {
