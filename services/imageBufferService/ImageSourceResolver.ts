@@ -32,18 +32,16 @@ export class ImageSourceResolver {
 
   /**
    * Resolves image data for a specific page index
-   * Tries sources in order: page data -> cache -> generation
-   * Handles fallback from portrait to square when portrait is preferred but unavailable
+   * Tries sources in order: page data -> cache -> queue-based generation
+   * Automatically falls back from portrait to square when portrait is preferred but unavailable
    * 
    * @param index - Page index
    * @param abortSignal - Optional abort signal to cancel generation
-   * @param disableGeneration - If true, skips image generation and returns null if not found
    * @returns Resolved image source result
    */
   async resolve(
     index: number,
-    abortSignal?: AbortSignal,
-    disableGeneration: boolean = false
+    abortSignal?: AbortSignal
   ): Promise<ImageSourceResult | null> {
     if (index < 0 || index >= this.story.pages.length) {
       return null;
@@ -78,7 +76,7 @@ export class ImageSourceResolver {
     
     let cachedData = getCachedResource(cacheKey);
     
-    // If portrait preferred but not in cache, try square cache as fallback
+    // If portrait preferred but not in cache, automatically try square cache
     if (!cachedData && preferredFormat === 'portrait') {
       const squareCacheKey = CacheKeyGenerator.generate({
         index,
@@ -103,15 +101,6 @@ export class ImageSourceResolver {
         wasGenerated: false,
         cacheKey,
       };
-    }
-
-    // Check if generation is disabled (legacy option, now generation is enabled by default)
-    if (disableGeneration) {
-      // Only log once per page to avoid spam, use debug level
-      if (index < 5 || index % 10 === 0) {
-        console.debug(`[Page ${index}] Image not found in cache/page data, generation disabled`);
-      }
-      return null;
     }
 
     // Generate on-demand using queue-based generation
@@ -164,10 +153,10 @@ export class ImageSourceResolver {
         page.imageData = generatedUrl;
       }
 
-      // Intelligently generate the other format in parallel (low priority, fire-and-forget)
-      // This improves cache hit rate for future requests
+      // Generate the other format in parallel (low priority, fire-and-forget)
+      // Improves cache hit rate for future requests
       this.prefetchAlternateFormat(page, preferredFormat, abortSignal).catch(() => {
-        // Silently fail - this is just a prefetch optimization
+        // Silently fail - prefetch is optional
       });
 
       return {
@@ -192,14 +181,14 @@ export class ImageSourceResolver {
 
   /**
    * Gets image data from page object
-   * Handles portrait/square format selection and fallback logic
+   * Handles portrait/square format selection with automatic fallback
    */
   private getImageDataFromPage(
     page: Story['pages'][0],
     preferredFormat: ImageFormat
   ): { data: string; format: ImageFormat } | null {
     if (preferredFormat === 'portrait') {
-      // Prefer portrait, fallback to square
+      // Prefer portrait, automatically fallback to square if unavailable
       if (page.imageDataPortrait) {
         return { data: page.imageDataPortrait, format: 'portrait' };
       }
@@ -218,13 +207,19 @@ export class ImageSourceResolver {
 
   /**
    * Generates an image on-demand using queue-based generation
+   * Used for prefetching alternate formats
+   * 
+   * @param page - Story page
+   * @param format - Image format to generate
+   * @param abortSignal - Optional abort signal
    * @param timeoutMs - Timeout in milliseconds
+   * @returns Generated image URL or null
    */
   private async generateImageWithTimeout(
     page: Story['pages'][0],
     format: ImageFormat,
     abortSignal?: AbortSignal,
-    timeoutMs: number = 5000
+    timeoutMs: number = 30000
   ): Promise<string | null> {
     const pageIndex = this.story.pages.indexOf(page);
     
@@ -259,14 +254,14 @@ export class ImageSourceResolver {
       if (isAborted(abortSignal)) {
         return null;
       }
-      console.error(`Image generation failed for page ${page.pageNumber}`, error);
+      // Silently fail for prefetch - errors are expected and non-critical
       return null;
     }
   }
   
   /**
    * Prefetches the alternate format (square/portrait) when one format is generated
-   * This improves cache hit rate for future requests
+   * Improves cache hit rate for future requests
    */
   private async prefetchAlternateFormat(
     page: Story['pages'][0],
@@ -296,14 +291,12 @@ export class ImageSourceResolver {
     }
 
     // Generate alternate format in background (low priority)
-    // Use a shorter timeout since this is just a prefetch
     try {
       const alternateUrl = await this.generateImageWithTimeout(
         page,
         alternateFormat,
         abortSignal,
-        3000, // Shorter timeout for prefetch
-        false // Keep URL
+        30000 // 30 second timeout for prefetch
       );
 
       if (alternateUrl) {

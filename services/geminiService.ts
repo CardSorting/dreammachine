@@ -1,9 +1,6 @@
 
 import { GoogleGenAI, Type, Schema } from "@google/genai";
 import { Story } from "../types";
-import { getReplicateRateLimiter } from "./imageBufferService/replicateRateLimiter";
-import { createRateLimitedReplicateCall, isRateLimitError } from "./imageBufferService/ReplicateRateLimitHandler";
-import { getReplicateClient } from "./imageBufferService/ReplicateClient";
 
 // --- CONSTANTS & CONFIGURATION ---
 
@@ -197,164 +194,16 @@ const parseStoryResponse = (text?: string): Story => {
 };
 
 /**
- * Converts an image URL to base64 string
- * Works in both browser and Node.js environments
- * @param imageUrl - URL of the image
- * @returns Base64 encoded image data (without data URI prefix)
+ * Image generation functions have been removed.
+ * All image generation now uses queue-based processing via BullMQ and Redis.
+ * 
+ * For client-side usage:
+ * - Import: `import { getImageGenerationService } from './imageBufferService/factories/ImageGenerationServiceFactory'`
+ * - Use: `await getImageGenerationService().generateImageSync({ storyId, pageIndex, imagePrompt, styleModifier, format })`
+ * 
+ * Server-side generation is handled by the queue processor in:
+ * - `lib/queues/processors/image/services/imageGenerationService.ts`
+ * 
+ * URL to base64 conversion utilities are available in:
+ * - `services/imageBufferService/core/ImageGenerationUtils.ts`
  */
-async function urlToBase64(imageUrl: string): Promise<string> {
-  const response = await fetch(imageUrl);
-  if (!response.ok) {
-    throw new Error(`Failed to fetch image: ${response.statusText}`);
-  }
-  const arrayBuffer = await response.arrayBuffer();
-  
-  // Handle both browser and Node.js environments
-  if (typeof Buffer !== 'undefined') {
-    // Node.js environment
-    const buffer = Buffer.from(arrayBuffer);
-    return buffer.toString('base64');
-  } else {
-    // Browser environment - convert ArrayBuffer to base64
-    const bytes = new Uint8Array(arrayBuffer);
-    let binary = '';
-    for (let i = 0; i < bytes.byteLength; i++) {
-      binary += String.fromCharCode(bytes[i]);
-    }
-    return btoa(binary);
-  }
-}
-
-/**
- * Generates an image for a single page.
- * Uses Replicate's 'prunaai/z-image-turbo' model for high quality images.
- * 
- * @deprecated This function is deprecated. Use queue-based image generation via ImageGenerationService instead.
- * This function is kept for backward compatibility only.
- * For new code, use the queue-based generation service which provides better reliability, persistence, and monitoring.
- * 
- * @param imagePrompt - Visual description for the image
- * @param styleModifier - Optional style modifier to apply
- * @param aspectRatio - Optional aspect ratio ("1:1" for square, "9:16" for portrait)
- * @param convertToBase64 - If true, converts URL to base64. If false, returns URL directly (default: false for performance)
- * @returns Image URL or base64 string depending on convertToBase64 parameter
- */
-export const generatePageImage = async (
-  imagePrompt: string, 
-  styleModifier: string = '',
-  aspectRatio: "1:1" | "9:16" = "1:1",
-  convertToBase64: boolean = false
-): Promise<string> => {
-  // Use shared Replicate client for connection reuse and better performance
-  const replicate = getReplicateClient();
-  
-  // Enforce a specific artistic style in the prompt
-  // If no styleModifier is passed, it defaults to a generic dream-like style
-  const baseStyle = "A symbolic, dream-like digital painting. High quality, detailed texture.";
-  const combinedStyle = styleModifier ? `${styleModifier}` : baseStyle;
-
-  const finalPrompt = `${combinedStyle}. ${imagePrompt}`;
-
-  // Set dimensions based on aspect ratio
-  // Square (1:1): 1024x1024
-  // Portrait (9:16): 576x1024 (maintains 9:16 ratio)
-  const width = aspectRatio === "1:1" ? 1024 : 576;
-  const height = aspectRatio === "1:1" ? 1024 : 1024;
-
-  // Get rate limiter instance
-  const rateLimiter = getReplicateRateLimiter();
-  const rateLimitedCall = createRateLimitedReplicateCall(rateLimiter);
-
-  try {
-    // Wrap Replicate API call with rate limiting and retry logic
-    const output = await rateLimitedCall(
-      async () => {
-        return await replicate.run("prunaai/z-image-turbo", {
-          input: {
-            prompt: finalPrompt,
-            width: width,
-            height: height,
-            output_format: "jpg",
-            guidance_scale: 0, // Should be 0 for Turbo models
-            output_quality: 80,
-            num_inference_steps: 8
-          }
-        });
-      },
-      {
-        maxRetries: 3,
-        onRetry: (retryCount, error) => {
-          if (isRateLimitError(error)) {
-            console.warn(
-              `🔄 Retrying image generation after rate limit (attempt ${retryCount}/3)...`
-            );
-          }
-        }
-      }
-    );
-
-    // Get the image URL from the output
-    // According to Replicate docs, output has a url() method
-    let imageUrl: string;
-    if (typeof output === 'string') {
-      // Direct URL string
-      imageUrl = output;
-    } else if (output && typeof (output as any).url === 'function') {
-      // Object with url() method (standard Replicate output)
-      imageUrl = (output as any).url();
-    } else if (output && typeof output === 'object' && 'url' in output) {
-      // Object with url property
-      imageUrl = (output as any).url;
-    } else if (output && typeof (output as any).toString === 'function') {
-      // Try to convert to string (might be a File/Blob)
-      imageUrl = (output as any).toString();
-    } else {
-      throw new Error(`Unexpected output format from Replicate: ${typeof output}`);
-    }
-
-    if (!imageUrl || typeof imageUrl !== 'string') {
-      throw new Error("Failed to extract image URL from Replicate output");
-    }
-
-    // Lazy base64 conversion: only convert when explicitly requested
-    // URLs work directly for HTMLImageElement, reducing latency and memory usage
-    if (convertToBase64) {
-      const base64Data = await urlToBase64(imageUrl);
-      return base64Data;
-    }
-    
-    // Return URL directly for better performance
-    return imageUrl;
-  } catch (error) {
-    // Recover from rate limit if needed
-    rateLimiter.recoverFromRateLimit();
-    
-    if (error instanceof Error) {
-      // Preserve rate limit errors for better debugging
-      if (isRateLimitError(error)) {
-        throw new Error(`Rate limit exceeded: ${error.message}. Please try again in a moment.`);
-      }
-      throw new Error(`Image generation failed: ${error.message}`);
-    }
-    throw new Error("No image generated.");
-  }
-};
-
-/**
- * Generates a portrait (9:16) image for video export.
- * Uses Replicate's 'prunaai/z-image-turbo' model with portrait aspect ratio.
- * 
- * @deprecated This function is deprecated. Use queue-based image generation via ImageGenerationService instead.
- * This function is kept for backward compatibility only.
- * 
- * @param imagePrompt - Visual description for the image
- * @param styleModifier - Optional style modifier to apply
- * @param convertToBase64 - If true, converts URL to base64. If false, returns URL directly (default: false for performance)
- */
-export const generatePageImagePortrait = async (
-  imagePrompt: string,
-  styleModifier: string = '',
-  convertToBase64: boolean = false
-): Promise<string> => {
-  return generatePageImage(imagePrompt, styleModifier, "9:16", convertToBase64);
-};

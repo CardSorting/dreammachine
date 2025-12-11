@@ -30,26 +30,29 @@ export class ImagePrefetcher {
   /**
    * Prefetches images ahead of the current index
    * Only prefetches images that aren't already cached or pending
-   * Uses StoryImageGenerationCoordinator for coordinated, priority-based generation
+   * Uses StoryImageGenerationCoordinator for coordinated, priority-based queue job submission
    * 
    * @param currentIndex - Current page index
    * @param totalPages - Total number of pages in the story
    */
   prefetch(currentIndex: number, totalPages: number): void {
-    // If we have story and styleModifier, use coordinator for better coordination
+    // Use coordinator for queue-based prefetching
     if (this.story && this.styleModifier !== undefined) {
       this.prefetchWithCoordinator(currentIndex, totalPages);
-    } else {
-      // Fallback to direct loading if coordinator not available
-      this.prefetchDirect(currentIndex, totalPages);
     }
   }
 
   /**
-   * Prefetch using StoryImageGenerationCoordinator for priority-based queuing
+   * Prefetch using StoryImageGenerationCoordinator for priority-based queue job submission
    */
   private prefetchWithCoordinator(currentIndex: number, totalPages: number): void {
     if (!this.story || this.styleModifier === undefined) return;
+
+    const storyId = this.story.id;
+    if (!storyId) {
+      // Cannot prefetch without story ID (required for queue-based generation)
+      return;
+    }
 
     for (let i = 1; i <= this.config.windowSize; i++) {
       const nextIndex = currentIndex + i;
@@ -68,40 +71,13 @@ export class ImagePrefetcher {
       if (!this.cacheManager.has(nextIndex) && !this.cacheManager.isPending(nextIndex)) {
         // Use coordinator with low priority for prefetching
         // This ensures visible pages get priority while prefetch happens in background
-        const storyId = this.story?.id || '';
-        if (storyId) {
-          this.coordinator.requestGeneration(
-            nextIndex,
-            page.imagePrompt,
-            this.styleModifier!,
-            storyId,
-            'low' // Low priority for prefetch
-          ).catch((error) => {
-            // Silently handle prefetch errors to avoid noise
-            if (this.config.isTestMode) {
-              console.debug(`Prefetch failed for index ${nextIndex}:`, error);
-            }
-          });
-        }
-      }
-    }
-  }
-
-  /**
-   * Direct prefetch (fallback when coordinator not available)
-   */
-  private prefetchDirect(currentIndex: number, totalPages: number): void {
-    for (let i = 1; i <= this.config.windowSize; i++) {
-      const nextIndex = currentIndex + i;
-      
-      if (nextIndex >= totalPages) {
-        break;
-      }
-
-      // Only prefetch if not already cached or pending
-      if (!this.cacheManager.has(nextIndex) && !this.cacheManager.isPending(nextIndex)) {
-        // Trigger load but don't await (fire and forget)
-        this.loadImage(nextIndex).catch((error) => {
+        this.coordinator.requestGeneration(
+          nextIndex,
+          page.imagePrompt,
+          this.styleModifier,
+          storyId,
+          'low' // Low priority for prefetch
+        ).catch((error) => {
           // Silently handle prefetch errors to avoid noise
           if (this.config.isTestMode) {
             console.debug(`Prefetch failed for index ${nextIndex}:`, error);

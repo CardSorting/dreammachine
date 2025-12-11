@@ -8,24 +8,12 @@ import { Story } from '../../types';
 import { getImageGenerationService } from './factories/ImageGenerationServiceFactory';
 import { getImageGenerationConfig } from './config/ImageGenerationConfig';
 
-export interface GenerationRequest {
-  pageIndex: number;
-  imagePrompt: string;
-  styleModifier: string;
-  priority: 'high' | 'medium' | 'low';
-  storyId: string;
-  resolve: (value: string) => void;
-  reject: (error: Error) => void;
-  timestamp: number;
-  jobId?: string; // Track job ID for cancellation
-}
-
 /**
  * Coordinates image generation for story viewing
  * Uses BullMQ queue with priority-based job submission
+ * All generation is handled server-side via queue
  */
 export class StoryImageGenerationCoordinator {
-  private requestQueue: GenerationRequest[] = [];
   private activeJobs = new Map<number, string>(); // Track active job IDs by page index
   private readonly generationService = getImageGenerationService();
   private readonly config = getImageGenerationConfig();
@@ -155,7 +143,7 @@ export class StoryImageGenerationCoordinator {
   }
 
   /**
-   * Cancel all pending requests
+   * Cancel all pending jobs
    */
   async cancelAll(): Promise<void> {
     const cancelPromises = Array.from(this.activeJobs.values()).map(jobId =>
@@ -165,7 +153,6 @@ export class StoryImageGenerationCoordinator {
     );
     await Promise.all(cancelPromises);
     this.activeJobs.clear();
-    this.requestQueue = [];
   }
 
   /**
@@ -173,20 +160,19 @@ export class StoryImageGenerationCoordinator {
    */
   getQueueStatus(): {
     activeJobs: number;
-    queuedRequests: number;
   } {
     return {
       activeJobs: this.activeJobs.size,
-      queuedRequests: this.requestQueue.length,
     };
   }
 
   /**
-   * Get statistics (placeholder for compatibility)
+   * Get statistics
+   * Queue-based generation statistics are available on the server-side queue
    */
   getStats() {
     // Queue-based generation doesn't expose client-side rate limiter stats
-    // Stats are available on the server-side queue
+    // Stats are available on the server-side queue via BullMQ monitoring
     return null;
   }
 }

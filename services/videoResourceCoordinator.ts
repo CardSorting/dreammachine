@@ -44,7 +44,7 @@ export class VideoResourceCoordinator {
   async initializeForStory(
     story: Story,
     imageBuffer: {
-      getImage: (index: number, abortSignal?: AbortSignal, disableGeneration?: boolean) => Promise<HTMLImageElement | null>;
+      getImage: (index: number, abortSignal?: AbortSignal) => Promise<HTMLImageElement | null>;
     },
     signal?: AbortSignal,
     progressive: boolean = true
@@ -123,11 +123,11 @@ export class VideoResourceCoordinator {
       
       for (let i = batchStart; i < batchEnd; i++) {
         // Pass abort signal through to image loading
-        // Enable generation during initialization - Replicate is fast (~1s per image)
+        // Queue-based generation is fast and handles rate limiting server-side
         // With parallel batches, 100 images take ~10-15 seconds (well under 45s timeout)
         const promise = Promise.allSettled([
-          imageBuffer.getImage(i, signal, false).catch(() => null), // disableGeneration = false (enable generation)
-          i + 1 < totalPages ? imageBuffer.getImage(i + 1, signal, false).catch(() => null) : Promise.resolve(null)
+          imageBuffer.getImage(i, signal).catch(() => null),
+          i + 1 < totalPages ? imageBuffer.getImage(i + 1, signal).catch(() => null) : Promise.resolve(null)
         ]).then((results) => {
           const currentImage = results[0].status === 'fulfilled' ? results[0].value : null;
           const nextImage = results[1].status === 'fulfilled' ? results[1].value : null;
