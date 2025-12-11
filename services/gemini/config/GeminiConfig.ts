@@ -10,6 +10,23 @@ export const GEMINI_CONFIG = {
 } as const;
 
 /**
+ * Story cache configuration
+ */
+export const STORY_CACHE_CONFIG = {
+  TTL_SECONDS: 7 * 24 * 60 * 60, // 7 days
+  PREFIX: 'story:cache',
+} as const;
+
+/**
+ * Rate limit configuration
+ */
+export const RATE_LIMIT_CONFIG = {
+  DEFAULT_MAX_CALLS: 100,
+  DEFAULT_WINDOW_MINUTES: 60,
+  KEY_PREFIX: 'rate:limit',
+} as const;
+
+/**
  * Get Gemini API key from environment
  * Prioritizes NEXT_PUBLIC_GEMINI_API_KEY
  */

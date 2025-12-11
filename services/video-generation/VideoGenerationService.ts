@@ -9,7 +9,7 @@
  */
 
 import { Story } from '../../types';
-import { getMusicVideoService } from '../gemini';
+import { GeminiServiceFactory } from '../gemini/factories/GeminiServiceFactory';
 import { createVideoExportService, VideoExportServiceOptions, VideoExportResult } from '../video-export';
 import { getAudio, saveAudio } from '../storageService';
 
@@ -75,7 +75,10 @@ export class VideoGenerationService {
       // Stage 1: Generate story structure in-memory
       onStoryProgress?.('Analyzing audio and generating story structure...', 10);
       
-      const geminiService = getMusicVideoService();
+      const geminiService = GeminiServiceFactory.create({
+        requireAuth: false, // Video generation may not have user context
+        trackUsage: true,
+      });
       const story = await geminiService.generateFromAudio({
         audioBase64: input.audioBase64,
         mimeType: input.mimeType,

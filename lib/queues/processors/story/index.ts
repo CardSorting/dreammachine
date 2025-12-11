@@ -3,12 +3,14 @@
  * Centralized exports for story generation functionality
  */
 
+// Processor (BullMQ entry point)
+export { storyProcessor } from './storyProcessor';
+
 // Orchestrator (for advanced use cases)
 export { StoryGenerationOrchestrator } from './storyGenerationOrchestrator';
 export type { StoryGenerationDependencies } from './storyGenerationOrchestrator';
 
 // Services
-export { GeminiStoryService } from './services/geminiStoryService';
 export { StoryImageService } from './services/storyImageService';
 export { StoryProgressService } from './services/progressService';
 

@@ -12,7 +12,7 @@
  *   tsx scripts/worker.ts
  */
 
-import { startImageGenerationWorker } from '../lib/queues/workers';
+import { startImageGenerationWorker, startStoryGenerationWorker } from '../lib/queues/workers';
 import { startLifecycle, registerShutdownHandler } from '../lib/queues/lifecycle';
 
 console.log('🚀 Starting BullMQ workers...');
@@ -23,11 +23,15 @@ startLifecycle();
 // Start the image generation worker
 const imageWorker = startImageGenerationWorker();
 
+// Start the story generation worker
+const storyWorker = startStoryGenerationWorker();
+
 // Register shutdown handlers for the workers
 registerShutdownHandler(async () => {
   console.log('Closing workers...');
   await Promise.all([
     imageWorker.close(),
+    storyWorker.close(),
   ]);
 });
 

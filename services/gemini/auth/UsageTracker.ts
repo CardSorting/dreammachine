@@ -1,10 +1,11 @@
 /**
  * Usage Tracker
  * Tracks Gemini API usage per authenticated user
- * Enables rate limiting and analytics
+ * Uses Redis for rate limiting and database for analytics
  */
 
 import { createClient } from '@/lib/supabase/server';
+import { getRateLimiterService } from '@/lib/redis/services';
 import type { TextStoryGenerationConfig, AudioStoryGenerationConfig } from '../interfaces';
 
 export type CallType = 'text' | 'audio';
@@ -18,7 +19,8 @@ export interface UsageMetadata {
 
 /**
  * Track a Gemini API call
- * Records usage in the database for rate limiting and analytics
+ * Records usage in the database for analytics (fire-and-forget, non-blocking)
+ * Rate limiting is handled separately via Redis
  * 
  * @param callType - Type of API call ('text' or 'audio')
  * @param userId - Authenticated user ID
@@ -29,23 +31,24 @@ export async function trackUsage(
   userId: string,
   metadata?: UsageMetadata
 ): Promise<void> {
-  try {
-    const supabase = await createClient();
-    
-    const { error } = await supabase.from('gemini_usage').insert({
-      user_id: userId,
-      call_type: callType,
-      metadata: metadata ?? {},
-    });
+  // Fire-and-forget database insert for analytics
+  // Don't await - analytics shouldn't block the main flow
+  createClient()
+    .then(async (supabase) => {
+      const { error } = await supabase.from('gemini_usage').insert({
+        user_id: userId,
+        call_type: callType,
+        metadata: metadata ?? {},
+      });
 
-    if (error) {
+      if (error) {
+        console.error('Failed to track Gemini usage:', error);
+      }
+    })
+    .catch((error) => {
       // Log error but don't throw - usage tracking should not break the main flow
-      console.error('Failed to track Gemini usage:', error);
-    }
-  } catch (error) {
-    // Log error but don't throw - usage tracking should not break the main flow
-    console.error('Error tracking Gemini usage:', error);
-  }
+      console.error('Error tracking Gemini usage:', error);
+    });
 }
 
 /**
@@ -85,19 +88,22 @@ export async function getUsageCount(
 
 /**
  * Check if user has exceeded rate limit
+ * Uses Redis for fast, distributed rate limiting
  * 
  * @param userId - Authenticated user ID
  * @param maxCalls - Maximum number of calls allowed (default: 100)
  * @param windowMinutes - Time window in minutes (default: 60)
+ * @param callType - Type of call ('text' or 'audio', default: 'text')
  * @returns True if rate limit exceeded, false otherwise
  */
 export async function isRateLimitExceeded(
   userId: string,
   maxCalls: number = 100,
-  windowMinutes: number = 60
+  windowMinutes: number = 60,
+  callType: CallType = 'text'
 ): Promise<boolean> {
-  const usageCount = await getUsageCount(userId, windowMinutes);
-  return usageCount >= maxCalls;
+  const rateLimiter = getRateLimiterService();
+  return await rateLimiter.checkLimit(userId, callType, maxCalls, windowMinutes);
 }
 
 /**

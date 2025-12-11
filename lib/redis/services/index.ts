@@ -10,3 +10,13 @@ export {
   getImageCacheService,
   resetImageCacheService,
 } from './ImageCacheService';
+
+export {
+  StoryCacheService,
+  getStoryCacheService,
+} from './StoryCacheService';
+
+export {
+  RateLimiterService,
+  getRateLimiterService,
+} from './RateLimiterService';

@@ -78,7 +78,8 @@ export class GeminiService implements IGeminiService {
         const exceeded = await isRateLimitExceeded(
           userId,
           this.rateLimit.maxCalls,
-          this.rateLimit.windowMinutes
+          this.rateLimit.windowMinutes,
+          'text'
         );
         if (exceeded) {
           throw new Error(
@@ -145,7 +146,8 @@ export class GeminiService implements IGeminiService {
         const exceeded = await isRateLimitExceeded(
           userId,
           this.rateLimit.maxCalls,
-          this.rateLimit.windowMinutes
+          this.rateLimit.windowMinutes,
+          'audio'
         );
         if (exceeded) {
           throw new Error(

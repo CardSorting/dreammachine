@@ -1,21 +1,19 @@
 /**
  * React Query mutation hook for story generation
- * Handles story generation with optimistic updates
+ * Handles story generation with queue-based async processing
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Story, AppState } from '@/types';
-import { getMusicVideoService } from '@/services/gemini';
-import { saveStoryAction } from '@/app/actions/stories';
+import { enqueueStoryGeneration } from '@/lib/queues/queueService';
 import { useAuth } from '@/hooks/useAuth';
-import { saveAudioIfPresent, attachStoryMetadata } from '../utils/storyGenerationUtils';
-import { LOADING_MESSAGES, ERROR_MESSAGES } from '../constants';
+import { saveAudioIfPresent } from '../utils/storyGenerationUtils';
+import { ERROR_MESSAGES } from '../constants';
 import { jobStatusKeys } from '../utils/queryKeys';
 import type { StoryGenerationInput, StoryGenerationMutationResult, JobId } from '../types';
 import { createJobId } from '../types';
 
 /**
- * Hook for story generation mutation with optimistic updates
+ * Hook for story generation mutation with queue-based processing
  */
 export function useStoryGenerationMutation() {
   const { user } = useAuth();
@@ -23,40 +21,40 @@ export function useStoryGenerationMutation() {
 
   return useMutation({
     mutationFn: async (input: StoryGenerationInput): Promise<StoryGenerationMutationResult> => {
+      if (!user) {
+        throw new Error('Authentication required');
+      }
+
       // Save audio if present
       const audioId = await saveAudioIfPresent(input.type, input.file);
 
-      // Generate story synchronously (queue-based generation removed)
-      if (!input.mimeType) {
+      // Validate audio input if needed
+      if (input.type === 'audio' && !input.mimeType) {
         throw new Error(ERROR_MESSAGES.AUDIO_TYPE_MISSING);
       }
-      const geminiService = getMusicVideoService();
-      const generatedStory = await geminiService.generateFromAudio({
-        audioBase64: input.data,
-        mimeType: input.mimeType,
-        context: input.context,
+
+      // Enqueue job - ONLY way to generate stories
+      const { jobId } = await enqueueStoryGeneration({
+        userId: user.id,
+        type: input.type === 'audio' ? 'generate-story-audio' : 'generate-story-text',
+        input: {
+          ...(input.type === 'audio' 
+            ? {
+                audioBase64: input.data,
+                mimeType: input.mimeType!,
+                context: input.context,
+                audioId,
+              }
+            : {
+                text: input.data,
+                context: input.context,
+              }
+          ),
+          styleId: input.styleId,
+        },
       });
 
-      // Attach metadata
-      attachStoryMetadata(generatedStory, audioId, input.styleId);
-
-      // Save to Supabase if user is authenticated
-      if (user) {
-        try {
-          const { id: savedStoryId, error } = await saveStoryAction(generatedStory);
-          if (!error && savedStoryId) {
-            generatedStory.id = savedStoryId;
-          } else if (error) {
-            console.error('Failed to save story:', error);
-            // Continue even if save fails
-          }
-        } catch (error) {
-          console.error('Failed to save story:', error);
-          // Continue even if save fails
-        }
-      }
-
-      return { success: true as const, story: generatedStory };
+      return { success: true as const, jobId: createJobId(jobId) };
     },
     // Optimistic update: immediately show loading state
     onMutate: async (input) => {

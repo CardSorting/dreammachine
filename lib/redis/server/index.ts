@@ -56,3 +56,13 @@ export {
   getImageCacheService,
   resetImageCacheService,
 } from '../services/ImageCacheService';
+
+export {
+  StoryCacheService,
+  getStoryCacheService,
+} from '../services/StoryCacheService';
+
+export {
+  RateLimiterService,
+  getRateLimiterService,
+} from '../services/RateLimiterService';

@@ -16,12 +16,8 @@ export type {
   AudioStoryGenerationConfig,
 } from './interfaces';
 
-// Factories
-export {
-  GeminiServiceFactory,
-  getMusicVideoService,
-  createMusicVideoService,
-} from './factories';
+// Factories - class only, no convenience functions
+export { GeminiServiceFactory } from './factories';
 
 // Configuration
 export {

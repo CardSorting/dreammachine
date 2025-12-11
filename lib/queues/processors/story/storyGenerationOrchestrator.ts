@@ -11,17 +11,19 @@ import type {
   GenerateStoryTextJobData,
   GenerateStoryAudioJobData,
 } from '../../types';
-import { GeminiStoryService } from './services/geminiStoryService';
+import type { IGeminiService } from '@/services/gemini/interfaces';
 import { StoryRepository, type IStoryRepository } from './repositories/storyRepository';
 import { StoryImageService } from './services/storyImageService';
 import { StoryProgressService } from './services/progressService';
+import { getStoryCacheService } from '@/lib/redis/services';
+import { StoryCacheKeyGenerator } from '@/lib/redis/utils/StoryCacheKeyGenerator';
 
 /**
  * Dependencies for the orchestrator
  * All dependencies are required - no optional parameters for modern code
  */
 export interface StoryGenerationDependencies {
-  readonly geminiService: GeminiStoryService;
+  readonly geminiService: IGeminiService;
   readonly repository: IStoryRepository;
   readonly imageService: StoryImageService;
 }
@@ -81,23 +83,71 @@ export class StoryGenerationOrchestrator {
   /**
    * Generate story structure based on input type
    * Uses discriminated union type narrowing - no type assertions needed
+   * Implements Redis caching to avoid redundant API calls
    */
   private async generateStoryStructure(
     jobData: StoryGenerationJobData
   ): Promise<Story> {
+    const cacheService = getStoryCacheService();
+    
     switch (jobData.type) {
-      case 'generate-story-text':
-        return await this.dependencies.geminiService.generateFromText({
+      case 'generate-story-text': {
+        // Generate cache key
+        const inputHash = StoryCacheKeyGenerator.hashTextInput(
+          jobData.input.text,
+          jobData.input.context
+        );
+        
+        // Check cache first
+        const cachedStory = await cacheService.get(inputHash, 'text');
+        if (cachedStory) {
+          return cachedStory;
+        }
+        
+        // Cache miss - generate story
+        const story = await this.dependencies.geminiService.generateFromText({
           text: jobData.input.text,
           context: jobData.input.context,
         });
+        
+        // Cache the result (non-blocking)
+        cacheService.set(inputHash, 'text', story).catch((error) => {
+          console.error('Failed to cache story:', error);
+          // Don't throw - caching is optional
+        });
+        
+        return story;
+      }
 
-      case 'generate-story-audio':
-        return await this.dependencies.geminiService.generateFromAudio({
+      case 'generate-story-audio': {
+        // Generate cache key
+        const inputHash = StoryCacheKeyGenerator.hashAudioInput(
+          jobData.input.audioBase64,
+          jobData.input.mimeType,
+          jobData.input.context
+        );
+        
+        // Check cache first
+        const cachedStory = await cacheService.get(inputHash, 'audio');
+        if (cachedStory) {
+          return cachedStory;
+        }
+        
+        // Cache miss - generate story
+        const story = await this.dependencies.geminiService.generateFromAudio({
           audioBase64: jobData.input.audioBase64,
           mimeType: jobData.input.mimeType,
           context: jobData.input.context,
         });
+        
+        // Cache the result (non-blocking)
+        cacheService.set(inputHash, 'audio', story).catch((error) => {
+          console.error('Failed to cache story:', error);
+          // Don't throw - caching is optional
+        });
+        
+        return story;
+      }
 
       default: {
         // Exhaustiveness check - TypeScript will error if new job type is added
