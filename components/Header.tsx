@@ -25,6 +25,12 @@ export const Header: React.FC = () => {
           {user ? (
             <>
               <Link 
+                href="/create" 
+                className="text-sm font-medium text-stone-700 hover:text-indigo-600 transition-colors"
+              >
+                Create
+              </Link>
+              <Link 
                 href={`/profile/${user.id}`} 
                 className="text-sm font-medium text-stone-700 hover:text-indigo-600 transition-colors"
               >

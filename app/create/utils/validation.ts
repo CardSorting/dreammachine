@@ -50,12 +50,23 @@ export function validateStoryInput(input: StoryGenerationInput): {
 
 /**
  * Checks if input is ready for submission
+ * Note: For audio, this checks file and mimeType only (data is generated on submit)
  */
 export function isInputReady(input: Partial<StoryGenerationInput>): boolean {
   if (input.type === 'text') {
     return !!(input.data && input.data.trim().length >= MIN_TEXT_LENGTH);
   } else if (input.type === 'audio') {
-    return !!(input.file && input.data && input.mimeType);
+    // For audio, we only need file and mimeType at this stage
+    // The base64 data will be generated during form submission
+    return !!(input.file && input.mimeType);
   }
   return false;
+}
+
+/**
+ * Checks if audio file is ready for submission
+ * Separate utility for audio-specific validation before data conversion
+ */
+export function isAudioFileReady(file: File | null): boolean {
+  return !!(file && file.type && file.type.startsWith('audio/'));
 }
