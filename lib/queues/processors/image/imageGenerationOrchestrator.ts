@@ -13,6 +13,7 @@ import type {
 import { createServerImageService } from '../../../../services/image-generation/server';
 import { UnifiedImageGenerationOrchestrator } from '../../../../services/image-generation/core/UnifiedImageGenerationOrchestrator';
 import { QueueProgressReporter } from '../../../../services/shared/progress/QueueProgressReporter';
+import { extractErrorMessage } from '../../../../services/shared/errors/VideoGenerationErrors';
 import type { Job } from 'bullmq';
 
 /**
@@ -82,7 +83,7 @@ export class ImageGenerationOrchestrator {
         };
       }
     } catch (error) {
-      const errorMessage = this.extractErrorMessage(error);
+      const errorMessage = extractErrorMessage(error);
       console.error(`Image generation failed for page ${pageIndex}:`, error);
 
       return {
@@ -91,22 +92,5 @@ export class ImageGenerationOrchestrator {
         pageIndex,
       };
     }
-  }
-
-  /**
-   * Extract error message from unknown error type
-   * Modern error handling pattern
-   */
-  private extractErrorMessage(error: unknown): string {
-    if (error instanceof Error) {
-      return error.message;
-    }
-    if (typeof error === 'string') {
-      return error;
-    }
-    if (error && typeof error === 'object' && 'message' in error) {
-      return String(error.message);
-    }
-    return 'Unknown error occurred during image generation';
   }
 }

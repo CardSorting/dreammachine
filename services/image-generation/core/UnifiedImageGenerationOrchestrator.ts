@@ -12,10 +12,12 @@ import type { IClientImageService, ImageGenerationParams as ClientImageGeneratio
 import type { IUnifiedImageCache } from '../../imageBufferService/interfaces/IUnifiedImageCache';
 import type { IProgressReporter } from '../../shared/progress/UnifiedProgressReporter';
 import type { ImageFormat, ImageSourceResult } from '../../imageBufferService/types';
+import type { ImageGenerationJobResult } from '../../../lib/queues/types';
 import { CacheKeyGenerator } from '../../imageBufferService/CacheKeyGenerator';
 import { isAborted, withTimeout } from '../../imageBufferService/core/ImageGenerationUtils';
 import { getImageGenerationConfig } from '../../imageBufferService/config/ImageGenerationConfig';
 import { NoOpProgressReporter } from '../../shared/progress/NoOpProgressReporter';
+import { extractErrorMessage } from '../../shared/errors/VideoGenerationErrors';
 
 /**
  * Statistics for batch image generation
@@ -156,7 +158,7 @@ export class UnifiedImageGenerationOrchestrator {
         jobId,
       };
     } catch (error) {
-      const errorMessage = this.extractErrorMessage(error);
+      const errorMessage = extractErrorMessage(error);
       this.progressReporter.error(errorMessage);
       
       return {
@@ -382,6 +384,14 @@ export class UnifiedImageGenerationOrchestrator {
   }
 
   /**
+   * Extract error message from unknown error type
+   * Uses shared error extraction utility
+   */
+  private extractErrorMessage(error: unknown): string {
+    return extractErrorMessage(error);
+  }
+
+  /**
    * Generate batch via queue (server-side only)
    * Enqueues all jobs and waits for completion
    */
@@ -464,12 +474,14 @@ export class UnifiedImageGenerationOrchestrator {
           // Update story page with image URL if available
           const jobIndex = stats.jobIds?.indexOf(jobId);
           if (jobIndex !== undefined && jobIndex >= 0 && status.result) {
+            // Type assertion: getImageGenerationJobStatus returns ImageGenerationJobResult for image jobs
+            const imageResult = status.result as ImageGenerationJobResult;
             const page = story.pages[jobIndex];
-            if (page && status.result.imageUrl) {
+            if (page && imageResult.imageUrl) {
               if (format === 'portrait') {
-                page.imageDataPortrait = status.result.imageUrl;
+                page.imageDataPortrait = imageResult.imageUrl;
               } else {
-                page.imageData = status.result.imageUrl;
+                page.imageData = imageResult.imageUrl;
               }
             }
           }
@@ -558,21 +570,5 @@ export class UnifiedImageGenerationOrchestrator {
     } else {
       page.imageData = url;
     }
-  }
-
-  /**
-   * Extract error message from unknown error type
-   */
-  private extractErrorMessage(error: unknown): string {
-    if (error instanceof Error) {
-      return error.message;
-    }
-    if (typeof error === 'string') {
-      return error;
-    }
-    if (error && typeof error === 'object' && 'message' in error) {
-      return String(error.message);
-    }
-    return 'Unknown error occurred during image generation';
   }
 }

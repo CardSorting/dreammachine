@@ -11,7 +11,7 @@ export {
   createClientImageService,
 } from './ClientImageServiceFactory';
 
-// Server factory exports (server-only)
+// Server factory exports (server-only, deprecated - use services/image-generation/server directly)
 export {
   ServerImageServiceFactory,
   getServerImageService,

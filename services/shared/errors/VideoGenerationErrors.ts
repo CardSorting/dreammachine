@@ -90,6 +90,7 @@ export class QueueOperationError extends VideoGenerationError {
 
 /**
  * Extract error message from unknown error type
+ * Unified function for all error extraction across the codebase
  */
 export function extractVideoGenerationErrorMessage(error: unknown): string {
   if (error instanceof VideoGenerationError) {
@@ -106,6 +107,12 @@ export function extractVideoGenerationErrorMessage(error: unknown): string {
   }
   return 'Unknown error occurred during video generation';
 }
+
+/**
+ * Generic error message extraction (alias for broader use)
+ * Use this instead of duplicating extractErrorMessage functions
+ */
+export const extractErrorMessage = extractVideoGenerationErrorMessage;
 
 /**
  * Check if error is recoverable
