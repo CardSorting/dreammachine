@@ -2,26 +2,22 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { UserMenu } from './auth/UserMenu';
 import { useAuth } from '../hooks/useAuth';
+import { useAuthNavigation } from '../hooks/useAuthNavigation';
 import { Button } from './Button';
 
 export const Header: React.FC = () => {
   const { user } = useAuth();
-  const router = useRouter();
-
-  const handleAuthClick = (mode: 'login' | 'signup' = 'signup') => {
-    router.push(`/auth?mode=${mode}`);
-  };
+  const { navigateToAuth } = useAuthNavigation();
 
   return (
     <nav className="w-full bg-white/80 backdrop-blur-md border-b border-stone-200 sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        <div className="flex items-center gap-2">
+        <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
           <span className="text-2xl">📚</span>
           <span className="font-serif font-bold text-xl tracking-tight text-stone-800">DreamBees Art</span>
-        </div>
+        </Link>
         <div className="flex items-center gap-4">
           <Link href="/discover" className="text-sm font-medium text-stone-700 hover:text-indigo-600 transition-colors">
             Discover
@@ -37,14 +33,14 @@ export const Header: React.FC = () => {
             <>
               <Button
                 variant="outline"
-                onClick={() => handleAuthClick('login')}
+                onClick={() => navigateToAuth('login')}
                 className="text-sm px-4 py-2"
               >
                 Sign In
               </Button>
               <Button
                 variant="primary"
-                onClick={() => handleAuthClick('signup')}
+                onClick={() => navigateToAuth('signup')}
                 className="text-sm px-4 py-2"
               >
                 Get Started
