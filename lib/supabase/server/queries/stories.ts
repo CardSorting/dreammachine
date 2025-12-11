@@ -225,76 +225,50 @@ export async function deleteStory(storyId: string): Promise<void> {
 
 /**
  * Create story pages
+ * @deprecated story_pages table was removed - videos don't have pages. This function is a no-op.
  * 
  * @param storyId - Story ID
  * @param pages - Array of page data
- * @returns Created pages
- * @throws {DatabaseError} If creation fails
- * 
- * @example
- * ```ts
- * const pages = await createStoryPages(storyId, [
- *   { page_number: 1, narration: '...', image_prompt: '...' },
- * ]);
- * ```
+ * @returns Empty array (no-op)
  */
 export async function createStoryPages(
   storyId: string,
   pages: Omit<StoryPageInsert, 'story_id' | 'created_at'>[]
 ): Promise<StoryPageRow[]> {
-  // story_pages table was removed - videos don't have pages
-  // Return empty array
-  console.warn('createStoryPages called but story_pages table was removed (videos don\'t have pages)');
+  // Videos don't have pages - this is a no-op
   return [];
 }
 
 /**
  * Update story pages (replaces all pages)
+ * @deprecated story_pages table was removed - videos don't have pages. This function is a no-op.
  * 
  * @param storyId - Story ID
  * @param pages - Array of page data
- * @returns Updated pages
- * @throws {DatabaseError} If update fails
- * 
- * @example
- * ```ts
- * const pages = await updateStoryPages(storyId, [
- *   { page_number: 1, narration: '...', image_prompt: '...' },
- * ]);
- * ```
+ * @returns Empty array (no-op)
  */
 export async function updateStoryPages(
   storyId: string,
   pages: Omit<StoryPageInsert, 'story_id' | 'created_at'>[]
 ): Promise<StoryPageRow[]> {
-  // story_pages table was removed - videos don't have pages
-  // Return empty array
-  console.warn('updateStoryPages called but story_pages table was removed (videos don\'t have pages)');
+  // Videos don't have pages - this is a no-op
   return [];
 }
 
 /**
  * Update a single story page's image data
+ * @deprecated story_pages table was removed - videos don't have pages. This function is a no-op.
  * 
  * @param storyId - Story ID
  * @param pageNumber - Page number
  * @param imageData - Image URL or data
- * @throws {DatabaseError} If update fails
- * @throws {NotFoundError} If story or page not found
- * 
- * @example
- * ```ts
- * await updateStoryPageImage(storyId, 1, 'https://example.com/image.png');
- * ```
  */
 export async function updateStoryPageImage(
   storyId: string,
   pageNumber: number,
   imageData: string
 ): Promise<void> {
-  // story_pages table was removed - videos don't have pages
-  // No-op for videos
-  console.warn('updateStoryPageImage called but story_pages table was removed (videos don\'t have pages)');
+  // Videos don't have pages - this is a no-op
 }
 
 /**

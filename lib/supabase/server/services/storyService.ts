@@ -7,7 +7,7 @@
  */
 
 import * as storyQueries from '../queries/stories';
-import { convertStoryRowToStory, convertStoryPageToInsert, convertStoryToInsert } from '../../shared/converters';
+import { convertStoryRowToStory, convertStoryToInsert } from '../../shared/converters';
 import type { Story, StoryPage } from '@/types';
 import type { StoryQueryOptions } from '../../shared/types';
 
@@ -80,6 +80,7 @@ export async function getStoryById(storyId: string, allowPublic: boolean = false
 
 /**
  * Create a new story
+ * Videos don't have pages, so only the story record is created
  * 
  * @param storyData - Story data to insert
  * @returns Created story ID
@@ -98,26 +99,12 @@ export async function createStory(storyData: {
 
   const story = await storyQueries.createStory(storyInsert);
 
-  // Create pages (only if pages exist - videos don't have pages)
-  if (storyData.pages && storyData.pages.length > 0) {
-    const pagesData = storyData.pages.map((page, index) =>
-      convertStoryPageToInsert(page, index + 1)
-    );
-    // Note: story_pages table was removed, so this will fail
-    // For videos, we skip page creation
-    try {
-      await storyQueries.createStoryPages(story.id, pagesData);
-    } catch (error) {
-      // Ignore error if story_pages table doesn't exist (expected for videos)
-      console.warn('Could not create story pages (expected for videos):', error);
-    }
-  }
-
   return story.id;
 }
 
 /**
  * Update an existing story
+ * Videos don't have pages, so only story metadata is updated
  * 
  * @param storyId - Story ID
  * @param updates - Story updates
@@ -139,21 +126,6 @@ export async function updateStory(
   if (Object.keys(storyUpdates).length > 0) {
     await storyQueries.updateStory(storyId, storyUpdates);
   }
-
-  // Update pages (only if pages exist - videos don't have pages)
-  if (updates.pages && updates.pages.length > 0) {
-    const pagesData = updates.pages.map((page) =>
-      convertStoryPageToInsert(page, page.pageNumber)
-    );
-    // Note: story_pages table was removed, so this will fail
-    // For videos, we skip page updates
-    try {
-      await storyQueries.updateStoryPages(storyId, pagesData);
-    } catch (error) {
-      // Ignore error if story_pages table doesn't exist (expected for videos)
-      console.warn('Could not update story pages (expected for videos):', error);
-    }
-  }
 }
 
 /**
@@ -167,6 +139,7 @@ export async function deleteStory(storyId: string): Promise<void> {
 
 /**
  * Update a story page's image URL
+ * No-op: story_pages table was removed - videos don't have pages
  * 
  * @param storyId - Story ID
  * @param pageNumber - Page number
@@ -177,14 +150,7 @@ export async function updateStoryPageImage(
   pageNumber: number,
   imageUrl: string
 ): Promise<void> {
-  // Note: story_pages table was removed, so this will fail
-  // For videos, we skip page image updates
-  try {
-    await storyQueries.updateStoryPageImage(storyId, pageNumber, imageUrl);
-  } catch (error) {
-    // Ignore error if story_pages table doesn't exist (expected for videos)
-    console.warn('Could not update story page image (expected for videos):', error);
-  }
+  // Videos don't have pages, so this is a no-op
 }
 
 /**

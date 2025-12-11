@@ -71,8 +71,8 @@ export async function incrementVideoViewsAction(
     const supabase = await createClient();
 
     // Use the database function to increment views
-    const { error } = await supabase.rpc('increment_video_views' as any, {
-      story_id_param: storyId,
+    const { error } = await supabase.rpc('increment_video_views', {
+      video_id_param: storyId,
     });
 
     if (error) {
@@ -122,6 +122,7 @@ export async function uploadVideoAction(
 
     // Create a minimal story record for the video (temporary until we create videos table)
     // This allows the video to be displayed in feed/dashboard
+    // Videos don't have pages - the stories table doesn't have a pages column
     const { data: storyData, error: storyError } = await supabase
       .from('stories')
       .insert({
@@ -134,7 +135,6 @@ export async function uploadVideoAction(
         video_thumbnail_url: thumbnailUrl,
         video_description: videoDescription || undefined,
         video_duration: videoDuration,
-        pages: [], // Empty pages array since we're not using story structure
       })
       .select()
       .single();

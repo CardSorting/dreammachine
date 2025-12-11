@@ -59,10 +59,7 @@ export class StoryGenerationOrchestrator {
 
       const storyId = await this.saveStory(generatedStory, userId);
 
-      // Stage 4: Upload images (non-blocking)
-      await this.uploadImages(generatedStory, storyId, userId);
-
-      // Stage 5: Complete
+      // Stage 4: Complete
       this.progressService.complete();
 
       return {
@@ -130,6 +127,7 @@ export class StoryGenerationOrchestrator {
 
   /**
    * Save story to database
+   * Videos don't have pages, so only the story record is created
    */
   private async saveStory(story: Story, userId: string): Promise<string> {
     try {
@@ -140,56 +138,14 @@ export class StoryGenerationOrchestrator {
         audioId: story.audioId,
       });
 
-      // Insert story pages
-      const pagesData = story.pages.map((page, index) => ({
-        storyId,
-        pageNumber: page.pageNumber ?? index + 1,
-        slideTitle: page.slideTitle ?? null,
-        narration: page.narration,
-        imagePrompt: page.imagePrompt,
-        imageData: page.imageData ?? null,
-        startTime: page.startTime ?? null,
-      }));
-
-      // story_pages table was removed - videos don't have pages
-      // Skip page creation for videos
-      try {
-        await this.dependencies.repository.createStoryPages(pagesData);
-      } catch (error) {
-        // Ignore error if table doesn't exist (expected for videos)
-        console.warn('Could not create story pages (expected for videos):', error);
-      }
-
       story.id = storyId;
       return storyId;
     } catch (error) {
       console.error('Failed to save story:', error);
-      // Continue even if save fails - return the story anyway
       throw error;
     }
   }
 
-  /**
-   * Upload images for story pages
-   * This is non-blocking and errors are logged but don't fail the job
-   */
-  private async uploadImages(
-    story: Story,
-    storyId: string,
-    userId: string
-  ): Promise<void> {
-    try {
-      await this.dependencies.imageService.uploadStoryImages(
-        story,
-        storyId,
-        userId,
-        this.dependencies.repository
-      );
-    } catch (error) {
-      // Image upload failures are non-critical
-      console.error('Error during image upload (non-critical):', error);
-    }
-  }
 
   /**
    * Extract error message from unknown error type

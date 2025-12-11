@@ -5,8 +5,6 @@ import { getErrorMessage } from '@/lib/supabase/errors';
 import * as storyService from '@/lib/supabase/server/services/storyService';
 import type { Story } from '@/types';
 import { revalidatePath } from 'next/cache';
-import { uploadImage } from '@/services/storage/storyStorage';
-import { needsImageUpload } from '@/utils/imageUtils';
 
 export async function saveStoryAction(story: Story): Promise<{ id: string | null; error: string | null }> {
   try {
@@ -21,49 +19,22 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
           title: story.title,
           styleId: story.styleId,
           audioId: story.audioId,
-          pages: story.pages || [], // Videos don't have pages
         });
         storyId = story.id;
       } catch (error) {
         return { id: null, error: getErrorMessage(error) };
       }
     } else {
-      // Create new story
+      // Create new story (videos don't have pages)
       try {
         storyId = await storyService.createStory({
           title: story.title,
           styleId: story.styleId,
           audioId: story.audioId,
-          pages: (story.pages || []).map((page) => ({
-            slideTitle: page.slideTitle,
-            narration: page.narration,
-            imagePrompt: page.imagePrompt,
-            imageData: page.imageData,
-            startTime: page.startTime,
-          })),
+          pages: [], // Videos don't have pages
         });
       } catch (error) {
         return { id: null, error: getErrorMessage(error) };
-      }
-    }
-
-    // Upload images if present (base64 images that aren't already URLs)
-    // Use consolidated utility to determine if upload is needed
-    // Note: Videos don't have pages, so skip image upload for videos
-    if (story.pages && story.pages.length > 0) {
-      for (const page of story.pages) {
-        if (needsImageUpload(page.imageData)) {
-          try {
-            const pageId = `page-${page.pageNumber || story.pages.indexOf(page) + 1}`;
-            const imageUrl = await uploadImage(page.imageData!, storyId, pageId, userId);
-            // Update page with image URL using service layer
-            const pageNumber = page.pageNumber || story.pages.indexOf(page) + 1;
-            await storyService.updateStoryPageImage(storyId, pageNumber, imageUrl);
-          } catch (error) {
-            console.error('Error uploading image:', error);
-            // Continue without image - non-critical
-          }
-        }
       }
     }
 
@@ -143,38 +114,14 @@ export async function duplicateStoryAction(storyId: string): Promise<{ id: strin
     }
 
     // Create a new story with "Copy" appended to the title
-    // Note: Videos don't have pages, so duplicate is simplified
+    // Videos don't have pages, so duplicate is simplified
     const newTitle = `${originalStory.title} (Copy)`;
     const newStoryId = await storyService.createStory({
       title: newTitle,
       styleId: originalStory.styleId,
       audioId: originalStory.audioId,
-      pages: (originalStory.pages || []).map((page) => ({
-        slideTitle: page.slideTitle,
-        narration: page.narration,
-        imagePrompt: page.imagePrompt,
-        imageData: page.imageData,
-        startTime: page.startTime,
-      })),
+      pages: [], // Videos don't have pages
     });
-
-    // Copy images if present (base64 images that aren't already URLs)
-    // Note: Videos don't have pages, so skip image copy for videos
-    if (originalStory.pages && originalStory.pages.length > 0) {
-      for (const page of originalStory.pages) {
-        if (needsImageUpload(page.imageData)) {
-          try {
-            const pageNumber = page.pageNumber || originalStory.pages.indexOf(page) + 1;
-            const pageId = `page-${pageNumber}`;
-            const imageUrl = await uploadImage(page.imageData!, newStoryId, pageId, userId);
-            await storyService.updateStoryPageImage(newStoryId, pageNumber, imageUrl);
-          } catch (error) {
-            console.error('Error uploading image:', error);
-            // Continue without image - non-critical
-          }
-        }
-      }
-    }
 
     revalidatePath('/dashboard');
 

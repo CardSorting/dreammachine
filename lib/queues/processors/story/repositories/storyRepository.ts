@@ -86,50 +86,22 @@ export class StoryRepository implements IStoryRepository {
 
   /**
    * Create story pages in bulk
+   * No-op: story_pages table was removed - videos don't have pages
    */
   async createStoryPages(pages: StoryPageInsertData[]): Promise<void> {
-    const supabase = await createClient();
-
-    const pagesData = pages.map((page) => ({
-      story_id: page.storyId,
-      page_number: page.pageNumber,
-      slide_title: page.slideTitle ?? null,
-      narration: page.narration,
-      image_prompt: page.imagePrompt,
-      image_data: page.imageData ?? null,
-      start_time: page.startTime ?? null,
-    }));
-
-    // story_pages table was removed - videos don't have pages
-    // Skip page creation for videos
-    if (pagesData.length > 0) {
-      try {
-        const { error: pagesError } = await supabase
-          .from('story_pages')
-          .insert(pagesData);
-
-        if (pagesError) {
-          // Ignore error if table doesn't exist (expected for videos)
-          console.warn('Could not save story pages (expected for videos):', pagesError.message);
-        }
-      } catch (error) {
-        // Ignore error if table doesn't exist (expected for videos)
-        console.warn('Could not save story pages (expected for videos):', error);
-      }
-    }
+    // Videos don't have pages, so this is a no-op
   }
 
   /**
    * Update a page's image URL
+   * No-op: story_pages table was removed - videos don't have pages
    */
   async updatePageImage(
     storyId: string,
     pageNumber: number,
     imageUrl: string
   ): Promise<void> {
-    // story_pages table was removed - videos don't have pages
-    // No-op for videos
-    console.warn('updatePageImage called but story_pages table was removed (expected for videos)');
+    // Videos don't have pages, so this is a no-op
   }
 }
 
