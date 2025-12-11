@@ -6,7 +6,11 @@
  * @server-only This file should NEVER be imported in client-side code
  */
 
-import 'server-only';
+// Server-only code - should only be used on the server
+// Using runtime checks instead of 'server-only' to allow SSR imports
+if (typeof window !== 'undefined') {
+  throw new Error('Usage tracker can only be used on the server');
+}
 
 import { createClient } from '@/lib/supabase/server';
 import { getRateLimiterService } from '@/lib/redis/services';

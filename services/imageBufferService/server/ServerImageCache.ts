@@ -6,7 +6,11 @@
  * @module services/imageBufferService/server/ServerImageCache
  */
 
-import 'server-only';
+// Server-only code - should only be used on the server
+// Using runtime checks instead of 'server-only' to allow SSR imports
+if (typeof window !== 'undefined') {
+  throw new Error('Server image cache can only be used on the server');
+}
 
 import type { IUnifiedImageCache } from '../interfaces/IUnifiedImageCache';
 import type { ImageFormat } from '../types';

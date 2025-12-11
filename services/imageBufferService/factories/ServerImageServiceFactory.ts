@@ -9,7 +9,11 @@
  * @server-only This file should NEVER be imported in client-side code
  */
 
-import 'server-only';
+// Server-only code - should only be used on the server
+// Using runtime checks instead of 'server-only' to allow SSR imports
+if (typeof window !== 'undefined') {
+  throw new Error('Server image service factory can only be used on the server');
+}
 
 // Re-export from unified service location
 export {

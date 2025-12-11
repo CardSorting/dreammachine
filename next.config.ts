@@ -11,7 +11,6 @@ const nextConfig: NextConfig = {
   serverExternalPackages: [
     'ioredis',
     'bullmq',
-    'server-only',
   ],
   
   // Enable instrumentation hook for server startup initialization
