@@ -76,9 +76,11 @@ export async function updateSession(request: NextRequest) {
 
     // Protected routes that require authentication
     if (!user && !publicRoute) {
-      // Redirect unauthenticated users to home page
+      // Redirect unauthenticated users to home page with returnTo parameter
       const url = request.nextUrl.clone();
       url.pathname = '/';
+      // Preserve the intended destination so user can return after login
+      url.searchParams.set('returnTo', pathname);
       return NextResponse.redirect(url);
     }
   } catch (error) {

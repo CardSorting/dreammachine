@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useAuth } from '../../hooks/useAuth';
 import { Button } from '../Button';
 
@@ -12,6 +13,7 @@ export const OAuthButtons: React.FC<OAuthButtonsProps> = ({ onSuccess }) => {
   const [isLoading, setIsLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { signInWithOAuth, error: authError } = useAuth();
+  const searchParams = useSearchParams();
 
   React.useEffect(() => {
     if (authError) {
@@ -23,7 +25,14 @@ export const OAuthButtons: React.FC<OAuthButtonsProps> = ({ onSuccess }) => {
   const handleOAuth = async (provider: 'google' | 'github') => {
     setError(null);
     setIsLoading(provider);
-    await signInWithOAuth(provider);
+    
+    // Get returnTo parameter to preserve user's intended destination
+    const returnTo = searchParams.get('returnTo');
+    const callbackUrl = returnTo 
+      ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(returnTo)}`
+      : undefined;
+    
+    await signInWithOAuth(provider, callbackUrl);
     // Note: OAuth redirects, so onSuccess won't be called here
   };
 

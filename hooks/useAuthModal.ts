@@ -1,28 +1,30 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 
 /**
- * Custom hook to manage auth modal state
- * @returns Object with modal state and handlers
+ * Custom hook to navigate to auth page
+ * @returns Object with navigation handlers
  */
 export function useAuthModal() {
-  const [isOpen, setIsOpen] = useState(false);
+  const router = useRouter();
 
-  const openModal = useCallback(() => {
-    setIsOpen(true);
-  }, []);
+  const openModal = useCallback((mode: 'login' | 'signup' = 'signup') => {
+    router.push(`/auth?mode=${mode}`);
+  }, [router]);
 
   const closeModal = useCallback(() => {
-    setIsOpen(false);
-  }, []);
+    router.push('/');
+  }, [router]);
 
   const handleSuccess = useCallback(() => {
-    setIsOpen(false);
+    // Success is handled by the auth page itself
+    // This is kept for backward compatibility
   }, []);
 
   return {
-    isOpen,
+    isOpen: false, // Always false since we're using a route now
     openModal,
     closeModal,
     handleSuccess,

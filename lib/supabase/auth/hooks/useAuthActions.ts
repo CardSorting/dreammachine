@@ -17,7 +17,7 @@ export interface AuthActions {
   signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
   signUp: (email: string, password: string, fullName?: string) => Promise<{ error: AuthError | null }>;
   signOut: () => Promise<{ error: AuthError | null }>;
-  signInWithOAuth: (provider: OAuthProvider) => Promise<{ error: AuthError | null }>;
+  signInWithOAuth: (provider: OAuthProvider, redirectTo?: string) => Promise<{ error: AuthError | null }>;
   resetPassword: (email: string) => Promise<{ error: AuthError | null }>;
   updatePassword: (newPassword: string) => Promise<{ error: AuthError | null }>;
 }
@@ -150,10 +150,10 @@ export function useAuthActions(
   }, [onSignOutSuccess, onError]);
 
   const signInWithOAuth = useCallback(
-    async (provider: OAuthProvider) => {
+    async (provider: OAuthProvider, redirectTo?: string) => {
       setIsLoading(true);
       try {
-        const { data, error } = await authService.signInWithOAuth(provider);
+        const { data, error } = await authService.signInWithOAuth(provider, redirectTo);
         
         if (error) {
           const authError = typeof error === 'string' 

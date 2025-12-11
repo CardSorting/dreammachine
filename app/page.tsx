@@ -1,26 +1,31 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '../hooks/useAuth';
 import { LoadingState } from '../components/LoadingState';
 import { Header } from '../components/Header';
 import { LandingPage } from '../components/landing/LandingPage';
+import { getAuthenticatedRedirect } from '../lib/supabase/auth/utils/routeProtection';
 
 /**
  * Root page / Home entry point
- * - Authenticated users → redirect to /dashboard
+ * - Authenticated users → redirect to /dashboard or returnTo path
  * - Unauthenticated users → show landing page
  */
 export default function Home() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   useEffect(() => {
     if (!authLoading && user) {
-      router.push('/dashboard');
+      // Check for returnTo parameter to redirect user to their intended destination
+      const returnTo = searchParams.get('returnTo');
+      const redirectPath = getAuthenticatedRedirect('/dashboard', returnTo);
+      router.push(redirectPath);
     }
-  }, [user, authLoading, router]);
+  }, [user, authLoading, router, searchParams]);
 
   // Show loading while checking auth
   if (authLoading) {

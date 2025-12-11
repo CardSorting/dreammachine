@@ -5,20 +5,20 @@ import { useAuthModal } from './useAuthModal';
 
 /**
  * Custom hook for landing page CTA handlers
- * Centralizes the "Get Started" action that opens the auth modal
- * @returns Object with handleGetStarted function and auth modal state
+ * Centralizes the "Get Started" action that navigates to auth page
+ * @returns Object with handleGetStarted function and auth navigation handlers
  */
 export function useLandingCTA() {
-  const { isOpen, openModal, closeModal, handleSuccess } = useAuthModal();
+  const { openModal, closeModal, handleSuccess } = useAuthModal();
 
   const handleGetStarted = useCallback(() => {
-    openModal();
+    openModal('signup');
   }, [openModal]);
 
   return {
     handleGetStarted,
     authModal: {
-      isOpen,
+      isOpen: false, // Always false since we're using a route now
       closeModal,
       handleSuccess,
     },

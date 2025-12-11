@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { AppState } from '../../types';
 import { ApiSelectionModal } from '../../components/ApiSelectionModal';
 import { InputSection } from '../../components/InputSection';
 import { BookViewer } from '../../components/BookViewer';
 import { LoadingState } from '../../components/LoadingState';
-import { AuthModal } from '../../components/auth/AuthModal';
 import { Header } from '../../components/Header';
 import { useAuth } from '../../hooks/useAuth';
 
@@ -16,7 +16,7 @@ import { useStoryGeneration } from '../../hooks/useStoryGeneration';
 
 export default function CreatePage() {
   const { user, loading: authLoading } = useAuth();
-  const [showAuthModal, setShowAuthModal] = useState(false);
+  const router = useRouter();
   const { initialAppState, isInitialized } = useAppInitialization();
   const { 
     appState, 
@@ -28,6 +28,13 @@ export default function CreatePage() {
     generateStory, 
     resetStory 
   } = useStoryGeneration();
+
+  // Redirect to auth if not authenticated
+  useEffect(() => {
+    if (!authLoading && !user) {
+      router.push('/auth?returnTo=/create');
+    }
+  }, [user, authLoading, router]);
 
   // Sync initial state when init completes
   useEffect(() => {
@@ -51,14 +58,6 @@ export default function CreatePage() {
 
       {/* Main Content Area */}
       <main className="flex flex-col items-center justify-center min-h-[calc(100vh-4rem)]">
-        
-        {showAuthModal && (
-          <AuthModal
-            isOpen={showAuthModal}
-            onClose={() => setShowAuthModal(false)}
-            onSuccess={() => setShowAuthModal(false)}
-          />
-        )}
 
         {appState === AppState.API_KEY_SELECT && (
           <ApiSelectionModal onSuccess={handleApiKeySuccess} />

@@ -11,16 +11,13 @@ import { PricingSection } from './PricingSection';
 import { FAQSection } from './FAQSection';
 import { CTASection } from './CTASection';
 import { LandingFooter } from './LandingFooter';
-import { AuthModal } from '../auth/AuthModal';
-import { LandingPageProvider, useLandingPageContext } from '../../contexts/LandingPageContext';
+import { LandingPageProvider } from '../../contexts/LandingPageContext';
 
 /**
  * Landing page content component
- * Uses LandingPageContext to access auth modal state
+ * Uses LandingPageContext to access auth navigation handlers
  */
 const LandingPageContent: React.FC = () => {
-  const { authModal } = useLandingPageContext();
-
   return (
     <>
       <HeroSection />
@@ -33,13 +30,6 @@ const LandingPageContent: React.FC = () => {
       <FAQSection />
       <CTASection />
       <LandingFooter />
-
-      <AuthModal
-        isOpen={authModal.isOpen}
-        onClose={authModal.closeModal}
-        onSuccess={authModal.handleSuccess}
-        initialMode="signup"
-      />
     </>
   );
 };

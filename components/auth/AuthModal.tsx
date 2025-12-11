@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { LoginForm } from './LoginForm';
 import { SignUpForm } from './SignUpForm';
 import { OAuthButtons } from './OAuthButtons';
 import { useAuth } from '../../hooks/useAuth';
 import { Button } from '../Button';
 import { ErrorDisplay } from './ErrorDisplay';
+import { getAuthenticatedRedirect } from '../../lib/supabase/auth/utils/routeProtection';
 
 type AuthMode = 'login' | 'signup' | 'reset';
 
@@ -24,11 +26,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onSuccess,
 }) => {
   const [mode, setMode] = useState<AuthMode>(initialMode);
+  const router = useRouter();
+  const searchParams = useSearchParams();
 
   if (!isOpen) return null;
 
   const handleSuccess = () => {
-    onSuccess?.();
+    // Check for returnTo parameter and redirect user to their intended destination
+    const returnTo = searchParams.get('returnTo');
+    if (returnTo) {
+      const redirectPath = getAuthenticatedRedirect('/dashboard', returnTo);
+      router.push(redirectPath);
+    } else {
+      // Default behavior: call onSuccess callback if provided
+      onSuccess?.();
+    }
     onClose();
   };
 

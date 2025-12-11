@@ -17,6 +17,16 @@ const PUBLIC_ROUTES = [
 ] as const;
 
 /**
+ * Public route patterns that don't require authentication
+ * These are checked after exact route matches
+ */
+const PUBLIC_ROUTE_PATTERNS = [
+  /^\/stories\/[^/]+$/, // Story view pages (e.g., /stories/123)
+  /^\/profile\/[^/]+$/, // Profile pages (e.g., /profile/user123)
+  /^\/hashtags\/[^/]+$/, // Hashtag pages (e.g., /hashtags/art)
+] as const;
+
+/**
  * Check if a route is public and doesn't require authentication
  * 
  * @param pathname - Route pathname
@@ -39,10 +49,17 @@ export function isPublicRoute(pathname: string): boolean {
   }
   
   // Check route prefixes
-  return PUBLIC_ROUTES.some(route => {
+  const isPublicPrefix = PUBLIC_ROUTES.some(route => {
     if (route === '/') return false; // Already handled
     return normalized.startsWith(route.toLowerCase());
   });
+  
+  if (isPublicPrefix) {
+    return true;
+  }
+  
+  // Check route patterns (for dynamic routes like /stories/[id])
+  return PUBLIC_ROUTE_PATTERNS.some(pattern => pattern.test(pathname));
 }
 
 /**
