@@ -9,8 +9,8 @@ const nextConfig: NextConfig = {
   
   // Enable instrumentation hook for server startup initialization
   // This allows running code (like starting BullMQ workers) when the server starts
+  // Note: instrumentationHook is automatically enabled in Next.js 13.2+ when instrumentation.ts exists
   experimental: {
-    instrumentationHook: true,
     serverActions: {
       bodySizeLimit: '350mb', // Supports video uploads up to 200MB with buffer
     },

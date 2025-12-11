@@ -394,6 +394,30 @@ export type Database = {
           },
         ]
       }
+      gemini_usage: {
+        Row: {
+          id: string
+          user_id: string
+          call_type: string
+          created_at: string
+          metadata: Json
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          call_type: string
+          created_at?: string
+          metadata?: Json
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          call_type?: string
+          created_at?: string
+          metadata?: Json
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

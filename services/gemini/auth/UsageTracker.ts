@@ -7,6 +7,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { getRateLimiterService } from '@/lib/redis/services';
 import type { TextStoryGenerationConfig, AudioStoryGenerationConfig } from '../interfaces';
+import type { Json } from '@/lib/supabase/types';
 
 export type CallType = 'text' | 'audio';
 
@@ -38,7 +39,7 @@ export async function trackUsage(
       const { error } = await supabase.from('gemini_usage').insert({
         user_id: userId,
         call_type: callType,
-        metadata: metadata ?? {},
+        metadata: (metadata ?? {}) as Json,
       });
 
       if (error) {
