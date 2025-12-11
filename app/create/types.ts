@@ -34,14 +34,6 @@ export interface StoryGenerationState {
   error: string | null;
 }
 
-/**
- * Job polling options
- */
-export interface JobPollingOptions {
-  onProgress?: (progress: number, message: string) => void;
-  onSuccess?: (story: Story) => void;
-  onError?: (error: string) => void;
-}
 
 /**
  * App state machine options

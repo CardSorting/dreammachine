@@ -12,6 +12,7 @@ interface StoryGenerationState {
   loadingStatus: string;
   loadingProgress: number;
   error: string | null;
+  jobId: string | null;
 }
 
 const initialState: StoryGenerationState = {
@@ -20,6 +21,7 @@ const initialState: StoryGenerationState = {
   loadingStatus: '',
   loadingProgress: 0,
   error: null,
+  jobId: null,
 };
 
 export function useStoryGenerationState(
@@ -76,6 +78,10 @@ export function useStoryGenerationState(
     }));
   }, []);
 
+  const setJobId = useCallback((jobId: string | null) => {
+    setState((prev) => ({ ...prev, jobId }));
+  }, []);
+
   const reset = useCallback(() => {
     setState({
       appState: AppState.INPUT,
@@ -83,6 +89,7 @@ export function useStoryGenerationState(
       loadingStatus: '',
       loadingProgress: 0,
       error: null,
+      jobId: null,
     });
   }, []);
 
@@ -93,6 +100,7 @@ export function useStoryGenerationState(
     setProgress,
     setSuccess,
     setError,
+    setJobId,
     reset,
   };
 }

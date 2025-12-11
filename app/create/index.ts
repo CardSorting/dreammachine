@@ -14,8 +14,9 @@ export { useAppStateMachine } from './hooks/useAppStateMachine';
 export { useCreatePageAuth } from './hooks/useCreatePageAuth';
 export { useCreatePage } from './hooks/useCreatePage';
 export { useErrorBoundary } from './hooks/useErrorBoundary';
-export { useJobPolling } from './hooks/useJobPolling';
+export { useJobStatusQuery } from './hooks/useJobStatusQuery';
 export { useStoryGeneration } from './hooks/useStoryGeneration';
+export { useStoryGenerationMutation } from './hooks/useStoryGenerationMutation';
 export { useStoryGenerationState } from './hooks/useStoryGenerationState';
 
 // Types
@@ -23,7 +24,6 @@ export type {
   StoryGenerationInput,
   StoryGenerationHandler,
   StoryGenerationState,
-  JobPollingOptions,
   AppStateMachineOptions,
 } from './types';
 
@@ -62,3 +62,6 @@ export {
   isGenerating,
   isGenerationComplete,
 } from './utils/stateSelectors';
+
+// Query keys
+export { jobStatusKeys, storyGenerationKeys } from './utils/queryKeys';

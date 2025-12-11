@@ -9,7 +9,8 @@ The `/create` page has been comprehensively refactored following world-class sof
 - **Before**: Single monolithic hook (`useStoryGeneration`) handling state, polling, and business logic
 - **After**: Split into focused, single-responsibility hooks:
   - `useStoryGenerationState` - State management only
-  - `useJobPolling` - Polling logic only
+  - `useJobStatusQuery` - Job status polling with React Query
+  - `useStoryGenerationMutation` - Story generation mutation with React Query
   - `useStoryGeneration` - Orchestration and coordination
   - `useAppStateMachine` - State machine pattern for app state transitions
   - `useCreatePageAuth` - Authentication logic
@@ -43,7 +44,6 @@ The `/create` page has been comprehensively refactored following world-class sof
   - `StoryGenerationInput` - Input type for story generation
   - `StoryGenerationHandler` - Handler function type
   - `StoryGenerationState` - State shape
-  - `JobPollingOptions` - Polling configuration
   - `AppStateMachineOptions` - State machine configuration
 - **Consistent type usage** across all hooks and components
 - **Eliminated type duplication** between components
@@ -81,8 +81,9 @@ app/create/
 │   ├── useCreatePage.ts (NEW - Unified hook)
 │   ├── useCreatePageAuth.ts
 │   ├── useErrorBoundary.ts (NEW)
-│   ├── useJobPolling.ts
+│   ├── useJobStatusQuery.ts (NEW - React Query polling)
 │   ├── useStoryGeneration.ts (MOVED from hooks/)
+│   ├── useStoryGenerationMutation.ts (NEW - React Query mutation)
 │   └── useStoryGenerationState.ts
 ├── utils/              # Utility functions
 │   ├── storyGenerationUtils.ts
@@ -120,7 +121,7 @@ app/create/
 - **Consistent Patterns**: Industry-standard React patterns
 - **Documentation**: Clear comments and type definitions
 - **Validation**: Centralized validation logic
-- **Backward Compatibility**: Old imports still work via re-exports
+- **Modern Architecture**: React Query for server state, local state for UI
 
 ## Architectural Patterns Applied
 
@@ -162,10 +163,10 @@ import {
 } from '@/app/create';
 ```
 
-### Backward Compatibility
-- Old `useStoryGeneration` import from `@/hooks/useStoryGeneration` still works
-- Re-exports maintain compatibility
-- All existing functionality preserved
+### Modern Implementation
+- Fully migrated to React Query for server state management
+- No legacy code remains
+- Clean, modern API with optimal performance
 
 ### Testing
 The refactored code is easier to test:
@@ -189,7 +190,7 @@ The refactored code is easier to test:
 11. ✅ **Validation** - Centralized validation logic
 12. ✅ **Selector Pattern** - Efficient state access
 13. ✅ **Facade Pattern** - Simplified API
-14. ✅ **Backward Compatibility** - No breaking changes
+14. ✅ **Modern Implementation** - React Query integration complete
 
 ## Performance Optimizations
 
@@ -216,4 +217,4 @@ The refactored code is easier to test:
 
 ## Conclusion
 
-The refactored `/create` page follows industry best practices and provides a solid foundation for future development. The code is more maintainable, testable, and performant while maintaining backward compatibility.
+The refactored `/create` page follows industry best practices and provides a solid foundation for future development. The code is more maintainable, testable, and performant with a modern React Query implementation.

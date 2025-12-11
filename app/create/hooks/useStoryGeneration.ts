@@ -1,24 +1,19 @@
 /**
  * Main hook for story generation
  * Orchestrates state management, polling, and story generation logic
- * Refactored to follow DRY principles and separation of concerns
+ * Refactored to use React Query for server state management
  */
 
 import { useCallback } from 'react';
-import { Story, AppState } from '@/types';
-import { generateStoryStructure, generateStoryStructureFromAudio } from '@/services/geminiService';
-import { saveStoryAction } from '@/app/actions/stories';
-import { useAuth } from '@/hooks/useAuth';
-import { enqueueStoryGenerationTextAction, enqueueStoryGenerationAudioAction } from '@/app/actions/queue';
+import { AppState } from '@/types';
 import { useStoryGenerationState } from './useStoryGenerationState';
-import { useJobPolling } from './useJobPolling';
+import { useJobStatusQuery } from './useJobStatusQuery';
+import { useStoryGenerationMutation } from './useStoryGenerationMutation';
 import { useErrorBoundary } from './useErrorBoundary';
-import { saveAudioIfPresent, attachStoryMetadata } from '../utils/storyGenerationUtils';
 import { LOADING_MESSAGES, ERROR_MESSAGES, INITIAL_PROGRESS } from '../constants';
 import type { StoryGenerationInput } from '../types';
 
 export const useStoryGeneration = (initialState: AppState = AppState.INPUT) => {
-  const { user } = useAuth();
   const { handleError, logError } = useErrorBoundary();
   const {
     appState,
@@ -32,141 +27,78 @@ export const useStoryGeneration = (initialState: AppState = AppState.INPUT) => {
     setSuccess,
     setError,
     reset,
+    setJobId,
+    jobId,
   } = useStoryGenerationState(initialState);
 
-  const { startPolling, stopPolling } = useJobPolling({
-    onProgress: (progress, message) => {
-      setProgress(progress, message);
+  // Use React Query for job status polling
+  const { data: jobStatus, error: jobStatusError } = useJobStatusQuery(jobId, {
+    enabled: jobId !== null,
+    onSuccess: (data) => {
+      // Update progress from job status
+      if (data.progress) {
+        setProgress(data.progress.progress || 0, data.progress.message || '');
+      }
+
+      // Handle completion
+      if (data.state === 'completed' && data.result?.success && data.result.story) {
+        setSuccess(data.result.story);
+        setJobId(null); // Stop polling
+      }
+
+      // Handle failure
+      if (data.state === 'failed' || (data.result && !data.result.success)) {
+        setError(data.error || data.result?.error || ERROR_MESSAGES.STORY_GENERATION_FAILED);
+        setJobId(null); // Stop polling
+      }
     },
-    onSuccess: (generatedStory: Story) => {
-      setSuccess(generatedStory);
-    },
-    onError: (errorMessage: string) => {
+    onError: (error) => {
+      logError(error, 'JobStatusQuery');
+      const errorMessage = handleError(error);
       setError(errorMessage);
+      setJobId(null); // Stop polling on error
     },
   });
 
-  /**
-   * Generate story using queue-based async processing
-   */
-  const generateStoryWithQueue = useCallback(
-    async (input: StoryGenerationInput) => {
-      // Save audio if present
-      const audioId = await saveAudioIfPresent(input.type, input.file);
-
-      // Enqueue job
-      let jobId: string;
-      if (input.type === 'audio') {
-        if (!input.mimeType) {
-          throw new Error(ERROR_MESSAGES.AUDIO_TYPE_MISSING);
-        }
-        const result = await enqueueStoryGenerationAudioAction({
-          audioBase64: input.data,
-          mimeType: input.mimeType,
-          context: input.context,
-          styleId: input.styleId,
-          audioId,
-        });
-        if (result.error || !result.jobId) {
-          throw new Error(result.error || ERROR_MESSAGES.FAILED_TO_ENQUEUE);
-        }
-        jobId = result.jobId;
-      } else {
-        const result = await enqueueStoryGenerationTextAction({
-          text: input.data,
-          context: input.context,
-          styleId: input.styleId,
-        });
-        if (result.error || !result.jobId) {
-          throw new Error(result.error || ERROR_MESSAGES.FAILED_TO_ENQUEUE);
-        }
-        jobId = result.jobId;
-      }
-
-      // Start polling for job status
-      startPolling(jobId);
-    },
-    [startPolling]
-  );
+  // Story generation mutation
+  const mutation = useStoryGenerationMutation();
 
   /**
-   * Generate story synchronously (fallback)
-   */
-  const generateStorySynchronously = useCallback(
-    async (input: StoryGenerationInput): Promise<Story> => {
-      // Save audio if present
-      const audioId = await saveAudioIfPresent(input.type, input.file);
-
-      // Generate story structure
-      let generatedStory: Story;
-      if (input.type === 'audio') {
-        if (!input.mimeType) {
-          throw new Error(ERROR_MESSAGES.AUDIO_TYPE_MISSING);
-        }
-        generatedStory = await generateStoryStructureFromAudio(
-          input.data,
-          input.mimeType,
-          input.context
-        );
-      } else {
-        generatedStory = await generateStoryStructure(input.data, input.context);
-      }
-
-      // Attach metadata
-      attachStoryMetadata(generatedStory, audioId, input.styleId);
-
-      // Save to Supabase if user is authenticated
-      if (user) {
-        try {
-          const { id: savedStoryId, error } = await saveStoryAction(generatedStory);
-          if (!error && savedStoryId) {
-            generatedStory.id = savedStoryId;
-          } else if (error) {
-            console.error('Failed to save story:', error);
-            // Continue even if save fails
-          }
-        } catch (error) {
-          console.error('Failed to save story:', error);
-          // Continue even if save fails
-        }
-      }
-
-      return generatedStory;
-    },
-    [user]
-  );
-
-  /**
-   * Main generate story function
+   * Main generate story function with optimistic updates
    */
   const generateStory = useCallback(
     async (input: StoryGenerationInput) => {
-      // Set initial processing state
+      // Set initial processing state (optimistic update)
       const loadingMessage =
         input.type === 'audio' ? LOADING_MESSAGES.AUDIO : LOADING_MESSAGES.TEXT;
       setProcessing(loadingMessage, INITIAL_PROGRESS);
 
       try {
-        // Use queue-based generation if requested and user is authenticated
-        if (input.useQueue && user) {
-          await generateStoryWithQueue(input);
+        // Execute mutation
+        const result = await mutation.mutateAsync(input);
+
+        // Handle queue-based result
+        if (result.jobId) {
+          setJobId(result.jobId);
+          // Polling will be handled by useJobStatusQuery
           return;
         }
 
-        // Fallback to synchronous generation
-        const generatedStory = await generateStorySynchronously(input);
-        setSuccess(generatedStory);
+        // Handle synchronous result
+        if (result.story) {
+          setSuccess(result.story);
+        } else if (result.error) {
+          setError(result.error);
+        }
       } catch (e: unknown) {
-        // Clean up polling on error
-        stopPolling();
-
         // Log and handle error consistently
         logError(e, 'StoryGeneration');
         const errorMessage = handleError(e);
         setError(errorMessage);
+        setJobId(null); // Stop polling on error
       }
     },
-    [user, setProcessing, setSuccess, setError, generateStoryWithQueue, generateStorySynchronously, stopPolling]
+    [mutation, setProcessing, setSuccess, setError, setJobId]
   );
 
   return {
@@ -177,6 +109,10 @@ export const useStoryGeneration = (initialState: AppState = AppState.INPUT) => {
     loadingProgress,
     error,
     generateStory,
-    resetStory: reset,
+    resetStory: useCallback(() => {
+      reset();
+      setJobId(null);
+    }, [reset, setJobId]),
+    isGenerating: mutation.isPending || jobId !== null,
   };
 };

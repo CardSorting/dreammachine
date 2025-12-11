@@ -1,0 +1,70 @@
+/**
+ * React Query hook for polling job status
+ * Replaces manual polling with React Query's built-in polling capabilities
+ */
+
+import { useQuery } from '@tanstack/react-query';
+import type { JobStatusResponse } from '@/lib/queues/types';
+import { jobStatusKeys } from '../utils/queryKeys';
+import { POLLING_INTERVAL_MS } from '../constants';
+
+/**
+ * Fetch job status from API
+ */
+async function fetchJobStatus(jobId: string): Promise<JobStatusResponse> {
+  const response = await fetch(`/api/queue/status/${jobId}`);
+  if (!response.ok) {
+    throw new Error('Failed to fetch job status');
+  }
+  return response.json();
+}
+
+/**
+ * Hook for polling job status with React Query
+ * Automatically handles polling, caching, and cleanup
+ */
+export function useJobStatusQuery(
+  jobId: string | null,
+  options: {
+    enabled?: boolean;
+    onSuccess?: (data: JobStatusResponse) => void;
+    onError?: (error: Error) => void;
+  } = {}
+) {
+  const { enabled = true, onSuccess, onError } = options;
+
+  return useQuery({
+    queryKey: jobId ? jobStatusKeys.detail(jobId) : ['jobStatus', 'null'],
+    queryFn: () => fetchJobStatus(jobId!),
+    enabled: enabled && jobId !== null,
+    // Poll every 2 seconds while job is in progress
+    refetchInterval: (query) => {
+      const data = query.state.data as JobStatusResponse | undefined;
+      if (!data) return POLLING_INTERVAL_MS;
+      
+      // Stop polling if job is completed or failed
+      if (data.state === 'completed' || data.state === 'failed') {
+        return false;
+      }
+      
+      // Continue polling for active jobs
+      return POLLING_INTERVAL_MS;
+    },
+    // Don't refetch on window focus for polling queries
+    refetchOnWindowFocus: false,
+    // Don't refetch on reconnect
+    refetchOnReconnect: false,
+    // Retry on error (transient network errors)
+    retry: (failureCount, error) => {
+      // Don't retry if job is not found (404)
+      if (error instanceof Error && error.message.includes('404')) {
+        return false;
+      }
+      // Retry up to 3 times for other errors
+      return failureCount < 3;
+    },
+    retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 10000),
+    onSuccess,
+    onError,
+  });
+}

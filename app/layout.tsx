@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Crimson_Pro, Lato } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '../components/auth/AuthProvider';
+import { QueryProvider } from './providers/QueryProvider';
 
 const crimsonPro = Crimson_Pro({
   subsets: ['latin'],
@@ -29,7 +30,9 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${crimsonPro.variable} ${lato.variable}`}>
       <body className="font-sans">
-        <AuthProvider>{children}</AuthProvider>
+        <QueryProvider>
+          <AuthProvider>{children}</AuthProvider>
+        </QueryProvider>
       </body>
     </html>
   );
