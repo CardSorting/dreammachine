@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, Suspense, useRef } from 'react';
+import React, { useState, Suspense, useRef, useEffect } from 'react';
 import { Story } from '../types';
 import { Button } from './Button';
 import { useAudioSync } from '../hooks/useAudioSync';
@@ -12,6 +12,8 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { formatTime } from '../utils/timeUtils';
 import { useAuth } from '../hooks/useAuth';
 import { saveStoryAction } from '@/app/actions/stories';
+import { getStoryImageGenerationCoordinator } from '../services/imageBufferService/StoryImageGenerationCoordinator';
+import { useEffect, useRef } from 'react';
 
 interface BookViewerProps {
   story: Story;
@@ -51,15 +53,26 @@ export const BookViewer: React.FC<BookViewerProps> = ({ story: initialStory, onR
 
   const currentPage = storyRef.current.pages[currentPageIndex];
   const styleModifier = getStylePromptModifier(storyRef.current.styleId);
+  const coordinatorRef = useRef(getStoryImageGenerationCoordinator());
+
+  // Prefetch images around current page
+  useEffect(() => {
+    const coordinator = coordinatorRef.current;
+    coordinator.prefetchAroundPage(storyRef.current, currentPageIndex, styleModifier);
+  }, [currentPageIndex, styleModifier]);
 
   const handleNext = () => {
     const newIndex = goToNext();
     syncAudioToPage(newIndex);
+    // Prefetch after navigation
+    coordinatorRef.current.prefetchAroundPage(storyRef.current, newIndex, styleModifier);
   };
 
   const handlePrev = () => {
     const newIndex = goToPrev();
     syncAudioToPage(newIndex);
+    // Prefetch after navigation
+    coordinatorRef.current.prefetchAroundPage(storyRef.current, newIndex, styleModifier);
   };
 
   const handleImageLoaded = (base64Data: string) => {
