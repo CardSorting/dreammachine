@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Story } from '../types';
-import { VideoExportService, PipelineState, VideoExportServiceOptions } from '../services/video-export';
+import { createVideoExportService, PipelineState, VideoExportServiceOptions } from '../services/video-export';
 import { useAuth } from './useAuth';
 
 export type ExportState = PipelineState;
@@ -13,7 +13,7 @@ export const useVideoExport = (story: Story) => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [uploadSuccess, setUploadSuccess] = useState(false);
   
-  const serviceRef = useRef<VideoExportService | null>(null);
+  const serviceRef = useRef<ReturnType<typeof createVideoExportService> | null>(null);
 
   // Initialize unified video export service
   useEffect(() => {
@@ -36,7 +36,7 @@ export const useVideoExport = (story: Story) => {
       }
     };
 
-    serviceRef.current = new VideoExportService(options);
+    serviceRef.current = createVideoExportService(options);
 
     return () => {
       if (serviceRef.current) {

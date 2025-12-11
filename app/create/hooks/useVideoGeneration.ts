@@ -8,10 +8,10 @@
  * - Error handling
  */
 
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef, useEffect } from 'react';
 import { AppState } from '@/types';
 import { useVideoGenerationState } from './useVideoGenerationState';
-import { VideoGenerationService, VideoGenerationInput, VideoGenerationOptions } from '@/services/video-generation';
+import { createVideoGenerationService, VideoGenerationInput, VideoGenerationOptions } from '@/services/video-generation';
 import { LOADING_MESSAGES, ERROR_MESSAGES, INITIAL_PROGRESS } from '../constants';
 import type { StoryGenerationInput } from '../types';
 
@@ -30,12 +30,19 @@ export const useVideoGeneration = (initialState: AppState = AppState.INPUT) => {
     reset,
   } = useVideoGenerationState(initialState);
 
-  const serviceRef = useRef<VideoGenerationService | null>(null);
+  const serviceRef = useRef<ReturnType<typeof createVideoGenerationService> | null>(null);
 
-  // Initialize service
-  if (!serviceRef.current) {
-    serviceRef.current = new VideoGenerationService();
-  }
+  // Initialize service with proper lifecycle management
+  useEffect(() => {
+    serviceRef.current = createVideoGenerationService();
+
+    return () => {
+      // Cleanup: clear service reference on unmount
+      // Note: VideoGenerationService doesn't maintain persistent state,
+      // but we clear the ref for consistency with useVideoExport pattern
+      serviceRef.current = null;
+    };
+  }, []);
 
   /**
    * Main generate video function

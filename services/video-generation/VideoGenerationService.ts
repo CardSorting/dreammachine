@@ -10,7 +10,7 @@
 
 import { Story } from '../../types';
 import { generateStoryStructureFromAudio } from '../geminiService';
-import { VideoExportService, VideoExportServiceOptions, VideoExportResult } from '../video-export';
+import { createVideoExportService, VideoExportServiceOptions, VideoExportResult } from '../video-export';
 import { getAudio } from '../../data/audioStorage';
 import { saveAudio } from '../../data/audioStorage';
 
@@ -101,7 +101,7 @@ export class VideoGenerationService {
         signal,
       };
 
-      const videoService = new VideoExportService(videoExportOptions);
+      const videoService = createVideoExportService(videoExportOptions);
       
       try {
         const videoResult = await videoService.exportStory(story);
