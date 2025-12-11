@@ -21,6 +21,13 @@ export {
   type ReplicateImageInput,
 } from './ImageGenerationCore';
 
+// Replicate Image Generation Core (shared function for all services)
+export {
+  generateImageWithReplicate,
+  type ReplicateGenerationParams,
+  type ReplicateGenerationDependencies,
+} from './ReplicateImageGenerationCore';
+
 // Rate Limiter Service
 export {
   getImageGenerationRateLimiter,

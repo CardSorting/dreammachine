@@ -4,62 +4,40 @@
  * Server Actions for Video Generation
  * 
  * ⚠️ IMPORTANT: VideoGenerationService is server-only due to GeminiService dependencies.
- * This server action provides the only way to access video generation from client code.
+ * This server action generates story structure from audio. Video rendering is done client-side.
  */
 
 import { createVideoGenerationService } from '@/services/video-generation';
 import type {
   VideoGenerationInput,
-  VideoGenerationResult,
 } from '@/services/video-generation';
 import type { Story } from '@/types';
 import { getErrorMessage } from '@/lib/supabase/errors';
+import { base64ToBlob } from '@/utils/blobUtils';
 
 /**
- * Convert Blob to base64 string (server-side)
+ * Server-side result type for story generation
  */
-async function blobToBase64(blob: Blob): Promise<string> {
-  const arrayBuffer = await blob.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
-  return buffer.toString('base64');
-}
-
-/**
- * Convert base64 string to Blob (server-side)
- */
-function base64ToBlob(base64: string, mimeType: string): Blob {
-  const buffer = Buffer.from(base64, 'base64');
-  return new Blob([buffer], { type: mimeType });
-}
-
-/**
- * Server-side result type (with base64 encoded blobs)
- */
-export interface VideoGenerationActionResult {
+export interface StoryGenerationActionResult {
   success: boolean;
-  videoBlobBase64?: string;
-  videoUrl?: string;
-  thumbnailBase64?: string;
-  duration?: number;
   story?: Story;
   error?: string;
 }
 
 /**
- * Generate video from audio input
+ * Generate story structure from audio input
  * 
- * This server action handles video generation from audio.
- * Progress updates are not supported in server actions, so the client
- * will show a generic "processing" state.
+ * This server action generates the story structure using Gemini.
+ * Video rendering must be done client-side using VideoExportService.
  * 
- * @param input - Video generation input with base64 audio data
- * @returns Video generation result with base64 encoded blobs
+ * @param input - Story generation input with base64 audio data
+ * @returns Story generation result
  */
 export async function generateVideoFromAudioAction(
   input: Omit<VideoGenerationInput, 'audioBlob'> & { audioBlobBase64: string }
-): Promise<VideoGenerationActionResult> {
+): Promise<StoryGenerationActionResult> {
   try {
-    // Convert base64 audio back to Blob
+    // Convert base64 audio back to Blob (for potential future use, though not needed server-side)
     const audioBlob = base64ToBlob(input.audioBlobBase64, input.mimeType);
 
     // Create service instance (server-only)
@@ -74,19 +52,11 @@ export async function generateVideoFromAudioAction(
       context: input.context,
     };
 
-    // Generate video (without progress callbacks since server actions don't support streaming)
-    const result = await service.generateVideoFromAudio(videoInput, {});
-
-    // Convert Blobs to base64 for transmission
-    const videoBlobBase64 = await blobToBase64(result.videoBlob);
-    const thumbnailBase64 = await blobToBase64(result.metadata.thumbnail);
+    // Generate story structure (server-side only)
+    const result = await service.generateStoryFromAudio(videoInput, {});
 
     return {
       success: true,
-      videoBlobBase64,
-      videoUrl: result.videoUrl,
-      thumbnailBase64,
-      duration: result.metadata.duration,
       story: result.story,
     };
   } catch (error: unknown) {

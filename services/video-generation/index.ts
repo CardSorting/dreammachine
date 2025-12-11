@@ -10,12 +10,14 @@
 export {
   VideoGenerationService,
   createVideoGenerationService,
-  generateVideoFromAudio,
+  generateStoryFromAudio,
+  generateVideoFromAudio, // Deprecated, use generateStoryFromAudio
 } from './VideoGenerationService';
 
 // Types are client-safe
 export type {
   VideoGenerationInput,
+  StoryGenerationResult,
   VideoGenerationResult,
   VideoGenerationOptions,
 } from './VideoGenerationService';

@@ -1,17 +1,16 @@
 /**
  * Video Generation Service
- * Generates videos directly from audio input without persisting story structure
+ * Generates story structure from audio input (server-side only)
  * 
  * Flow:
  * 1. Generate story structure in-memory from audio (using Gemini)
- * 2. Immediately export to video (using VideoExportService)
- * 3. Return video result
+ * 2. Return story structure to client
+ * 
+ * ⚠️ IMPORTANT: This service is server-only and only generates story structure.
+ * Video rendering must be done client-side using VideoExportService.
  */
 
 import { Story } from '../../types';
-// Use dynamic import for GeminiServiceFactory to avoid bundling server-only dependencies
-import { createVideoExportService, VideoExportServiceOptions, VideoExportResult } from '../video-export';
-import { getAudio, saveAudio } from '../storageService';
 
 export interface VideoGenerationInput {
   audioBlob: Blob;
@@ -21,6 +20,18 @@ export interface VideoGenerationInput {
   context?: string;
 }
 
+/**
+ * Story generation result (server-side only)
+ * Video rendering is handled client-side
+ */
+export interface StoryGenerationResult {
+  story: Story; // Story structure with pages and image prompts
+}
+
+/**
+ * Video generation result (client-side)
+ * Includes both story structure and rendered video
+ */
 export interface VideoGenerationResult {
   videoBlob: Blob;
   videoUrl: string;
@@ -28,7 +39,7 @@ export interface VideoGenerationResult {
     thumbnail: Blob;
     duration: number;
   };
-  story: Story; // In-memory story used for generation (not persisted)
+  story: Story; // Story structure used for generation
 }
 
 export interface VideoGenerationOptions {
@@ -36,16 +47,6 @@ export interface VideoGenerationOptions {
    * Progress callback for story generation phase
    */
   onStoryProgress?: (message: string, progress: number) => void;
-  
-  /**
-   * Progress callback for video export phase
-   */
-  onVideoProgress?: (percent: number) => void;
-  
-  /**
-   * State change callback for video export
-   */
-  onVideoStateChange?: (state: 'idle' | 'preparing' | 'rendering' | 'ready' | 'uploading' | 'completed' | 'error') => void;
   
   /**
    * Abort signal for cancellation
@@ -59,25 +60,28 @@ export interface VideoGenerationOptions {
  */
 export class VideoGenerationService {
   /**
-   * Generate video from audio input
+   * Generate story structure from audio input (server-side only)
+   * 
+   * This method only generates the story structure using Gemini.
+   * Video rendering must be done client-side using VideoExportService.
    * 
    * @param input - Audio input data
    * @param options - Generation options
-   * @returns Video generation result
+   * @returns Story generation result
    */
-  async generateVideoFromAudio(
+  async generateStoryFromAudio(
     input: VideoGenerationInput,
     options: VideoGenerationOptions = {}
-  ): Promise<VideoGenerationResult> {
+  ): Promise<StoryGenerationResult> {
     // Runtime check: This service should only be used server-side
     if (typeof window !== 'undefined') {
       throw new Error('VideoGenerationService can only be used server-side. Use server actions or API routes instead.');
     }
 
-    const { onStoryProgress, onVideoProgress, onVideoStateChange, signal } = options;
+    const { onStoryProgress, signal } = options;
 
     try {
-      // Stage 1: Generate story structure in-memory
+      // Generate story structure in-memory
       onStoryProgress?.('Analyzing audio and generating story structure...', 10);
       
       // Use dynamic import with string concatenation to prevent static analysis
@@ -94,89 +98,33 @@ export class VideoGenerationService {
         context: input.context,
       });
 
-      // Attach metadata to story (style, audio reference)
+      // Attach metadata to story (style)
       if (input.styleId) {
         story.styleId = input.styleId;
       }
 
-      // Save audio to IndexedDB for video export (video export expects audioId)
-      onStoryProgress?.('Preparing audio for video generation...', 30);
-      const audioId = `audio-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      await saveAudio(audioId, input.audioBlob);
-      story.audioId = audioId;
+      onStoryProgress?.('Story structure generated.', 100);
 
-      onStoryProgress?.('Story structure generated. Starting video generation...', 50);
-
-      // Stage 2: Export story to video
-      const videoExportOptions: VideoExportServiceOptions = {
-        onProgress: onVideoProgress,
-        onStateChange: onVideoStateChange,
-        signal,
+      return {
+        story,
       };
-
-      const videoService = createVideoExportService(videoExportOptions);
-      
-      try {
-        const videoResult = await videoService.exportStory(story);
-
-        // Extract metadata
-        const metadata = {
-          thumbnail: videoResult.metadata.thumbnail,
-          duration: videoResult.metadata.duration,
-        };
-
-        return {
-          videoBlob: videoResult.videoBlob,
-          videoUrl: videoResult.videoUrl,
-          metadata,
-          story, // Return in-memory story for reference
-        };
-      } finally {
-        // Cleanup video service resources
-        videoService.cleanup();
-      }
     } catch (error: any) {
       if (signal?.aborted || error.message?.includes('aborted')) {
-        throw new Error('Video generation aborted');
+        throw new Error('Story generation aborted');
       }
-      throw new Error(`Video generation failed: ${error.message || 'Unknown error'}`);
+      throw new Error(`Story generation failed: ${error.message || 'Unknown error'}`);
     }
   }
 
   /**
-   * Generate video from audio with existing audio ID
-   * Useful when audio is already saved
-   * 
-   * @param audioId - Existing audio ID
-   * @param audioBase64 - Base64 encoded audio
-   * @param mimeType - Audio MIME type
-   * @param options - Generation options
-   * @returns Video generation result
+   * @deprecated Use generateStoryFromAudio instead. This method is kept for backward compatibility.
+   * Generate video from audio input - now only generates story structure
    */
-  async generateVideoFromAudioId(
-    audioId: string,
-    audioBase64: string,
-    mimeType: string,
-    styleId?: string,
-    context?: string,
+  async generateVideoFromAudio(
+    input: VideoGenerationInput,
     options: VideoGenerationOptions = {}
-  ): Promise<VideoGenerationResult> {
-    // Get audio blob from storage
-    const audioBlob = await getAudio(audioId);
-    if (!audioBlob) {
-      throw new Error('Audio not found');
-    }
-
-    return this.generateVideoFromAudio(
-      {
-        audioBlob,
-        audioBase64,
-        mimeType,
-        styleId,
-        context,
-      },
-      options
-    );
+  ): Promise<StoryGenerationResult> {
+    return this.generateStoryFromAudio(input, options);
   }
 }
 
@@ -188,12 +136,22 @@ export function createVideoGenerationService(): VideoGenerationService {
 }
 
 /**
- * Generate video from audio (convenience function)
+ * Generate story from audio (convenience function)
+ */
+export async function generateStoryFromAudio(
+  input: VideoGenerationInput,
+  options: VideoGenerationOptions = {}
+): Promise<StoryGenerationResult> {
+  const service = createVideoGenerationService();
+  return service.generateStoryFromAudio(input, options);
+}
+
+/**
+ * @deprecated Use generateStoryFromAudio instead
  */
 export async function generateVideoFromAudio(
   input: VideoGenerationInput,
   options: VideoGenerationOptions = {}
-): Promise<VideoGenerationResult> {
-  const service = createVideoGenerationService();
-  return service.generateVideoFromAudio(input, options);
+): Promise<StoryGenerationResult> {
+  return generateStoryFromAudio(input, options);
 }

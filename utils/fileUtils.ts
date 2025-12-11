@@ -1,17 +1,7 @@
-
 /**
  * Converts a File object to a Base64 string (without the data URL prefix).
+ * 
+ * @deprecated Use fileToBase64 from '@/utils/blobUtils' instead.
+ * This is kept for backward compatibility.
  */
-export const fileToBase64 = (file: File): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = reader.result as string;
-      // Remove "data:mime/type;base64," prefix
-      const base64Data = result.split(',')[1];
-      resolve(base64Data);
-    };
-    reader.onerror = (error) => reject(error);
-    reader.readAsDataURL(file);
-  });
-};
+export { fileToBase64 } from './blobUtils';
