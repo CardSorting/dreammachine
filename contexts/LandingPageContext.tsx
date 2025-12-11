@@ -7,11 +7,6 @@ import { useSmoothScroll } from '../hooks/useSmoothScroll';
 interface LandingPageContextValue {
   handleGetStarted: () => void;
   scrollToSection: (id: string) => void;
-  authModal: {
-    isOpen: boolean;
-    closeModal: () => void;
-    handleSuccess: () => void;
-  };
 }
 
 const LandingPageContext = createContext<LandingPageContextValue | undefined>(
@@ -26,13 +21,12 @@ const LandingPageContext = createContext<LandingPageContextValue | undefined>(
 export const LandingPageProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
-  const { handleGetStarted, authModal } = useLandingCTA();
+  const { handleGetStarted } = useLandingCTA();
   const { scrollToSection } = useSmoothScroll();
 
   const value: LandingPageContextValue = {
     handleGetStarted,
     scrollToSection,
-    authModal,
   };
 
   return (
