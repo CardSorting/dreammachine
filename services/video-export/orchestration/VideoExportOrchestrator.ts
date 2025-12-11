@@ -293,6 +293,7 @@ export class VideoExportOrchestrator {
 
   /**
    * Prepare story with word timings
+   * Ensures every page has word timings, falling back to estimated timings if Deepgram fails
    */
   private async prepareStoryWithTimings(
     story: Story,
@@ -301,52 +302,102 @@ export class VideoExportOrchestrator {
     isTestMode: boolean
   ): Promise<Story> {
     let pageSegments: Array<{ transcript: string; wordTimings: WordTiming[] }> | null = null;
+    let usedDeepgram = false;
 
     if (!isTestMode) {
       try {
+        console.log('[VideoExport] Attempting to extract word timings from audio using Deepgram...');
         const result = await extractAndSplitTranscriptAction(audioBlob, story, audioDuration);
-        if (result.success && result.pages) {
-          pageSegments = result.pages.map((segment) => ({
-            transcript: segment.transcript,
-            wordTimings: segment.wordTimings.map((wt) => ({
-              word: wt.word,
-              startTime: wt.startTime,
-              endTime: wt.endTime,
-              confidence: wt.confidence,
-            })),
-          }));
+        
+        if (result.success && result.pages && result.pages.length > 0) {
+          // Validate that we got meaningful word timings
+          const totalWords = result.pages.reduce((sum, page) => sum + (page.wordTimings?.length || 0), 0);
+          
+          if (totalWords > 0) {
+            pageSegments = result.pages.map((segment) => ({
+              transcript: segment.transcript || '',
+              wordTimings: segment.wordTimings.map((wt) => ({
+                word: wt.word,
+                startTime: wt.startTime,
+                endTime: wt.endTime,
+                confidence: wt.confidence,
+              })),
+            }));
+            usedDeepgram = true;
+            console.log(`[VideoExport] Successfully extracted word timings from Deepgram: ${totalWords} words across ${result.pages.length} pages`);
+          } else {
+            console.warn('[VideoExport] Deepgram returned empty word timings. Falling back to estimated timings.');
+          }
+        } else {
+          console.warn('[VideoExport] Deepgram extraction failed or returned no pages:', result.error || 'Unknown error');
         }
       } catch (error) {
-        console.warn('Could not extract audio transcript, will use estimated timings:', error);
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        console.warn('[VideoExport] Could not extract audio transcript from Deepgram, will use estimated timings:', errorMessage);
       }
+    } else {
+      console.log('[VideoExport] Test mode: skipping Deepgram extraction');
     }
 
     const storyWithTimings = { ...story };
 
-    if (pageSegments) {
+    if (pageSegments && pageSegments.length > 0) {
       // Use extracted word timings from audio
       storyWithTimings.pages = story.pages.map((page, index) => {
         const segment = pageSegments![index];
-        if (!segment) {
+        
+        // If no segment for this page, fall back to estimated timings
+        if (!segment || !segment.wordTimings || segment.wordTimings.length === 0) {
+          console.warn(`[VideoExport] Page ${index} has no Deepgram timings, using estimated timings`);
+          
+          const pageStartTime = page.startTime || 0;
+          const nextPageStartTime =
+            index + 1 < story.pages.length
+              ? story.pages[index + 1].startTime ?? audioDuration
+              : audioDuration;
+
+          const estimatedTimings = getWordTimingsForPage(page, nextPageStartTime);
+          
+          // Generate transcript from estimated word timings or use narration
+          const transcript = page.transcript || (estimatedTimings.length > 0
+            ? estimatedTimings.map(wt => wt.word).join(' ')
+            : page.narration || '');
+
           return {
             ...page,
-            wordTimings: page.wordTimings || [],
+            wordTimings: estimatedTimings,
+            transcript: transcript,
           };
         }
+        
+        // Use Deepgram timings, but prefer existing if they exist (for manual overrides)
         const wordTimings =
           page.wordTimings && page.wordTimings.length > 0
             ? page.wordTimings
             : segment.wordTimings;
 
+        // Ensure transcript is set - generate from word timings if missing
+        let transcript = segment.transcript || page.transcript;
+        if (!transcript && wordTimings.length > 0) {
+          transcript = wordTimings.map(wt => wt.word).join(' ');
+        }
+        // Final fallback to narration if still no transcript
+        if (!transcript) {
+          transcript = page.narration || '';
+        }
+
         return {
           ...page,
-          transcript: segment.transcript || page.transcript,
+          transcript: transcript,
           wordTimings: wordTimings,
         };
       });
     } else {
       // Fallback: Estimate word timings using client-side utilities
+      console.log('[VideoExport] Using estimated word timings (Deepgram not available or failed)');
+      
       storyWithTimings.pages = story.pages.map((page, index) => {
+        // Always ensure word timings exist
         if (!page.wordTimings || page.wordTimings.length === 0) {
           const pageStartTime = page.startTime || 0;
           const nextPageStartTime =
@@ -355,14 +406,70 @@ export class VideoExportOrchestrator {
               : audioDuration;
 
           const estimatedTimings = getWordTimingsForPage(page, nextPageStartTime);
+          
+          // Generate transcript from estimated word timings or use narration
+          const transcript = page.transcript || (estimatedTimings.length > 0
+            ? estimatedTimings.map(wt => wt.word).join(' ')
+            : page.narration || '');
+
           return {
             ...page,
             wordTimings: estimatedTimings,
+            transcript: transcript,
+          };
+        }
+        
+        // Ensure transcript exists even if word timings are already present
+        const transcript = page.transcript || (page.wordTimings && page.wordTimings.length > 0
+          ? page.wordTimings.map(wt => wt.word).join(' ')
+          : page.narration || '');
+
+        return {
+          ...page,
+          transcript: transcript,
+        };
+      });
+    }
+
+    // Validate that all pages have word timings
+    const pagesWithoutTimings = storyWithTimings.pages.filter(
+      page => !page.wordTimings || page.wordTimings.length === 0
+    );
+    
+    if (pagesWithoutTimings.length > 0) {
+      console.error(`[VideoExport] WARNING: ${pagesWithoutTimings.length} pages still have no word timings after processing!`);
+      // Generate timings for any remaining pages without them
+      storyWithTimings.pages = storyWithTimings.pages.map((page, index) => {
+        if (!page.wordTimings || page.wordTimings.length === 0) {
+          const pageStartTime = page.startTime || 0;
+          const nextPageStartTime =
+            index + 1 < story.pages.length
+              ? story.pages[index + 1].startTime ?? audioDuration
+              : audioDuration;
+
+          const estimatedTimings = getWordTimingsForPage(page, nextPageStartTime);
+          const transcript = page.transcript || page.narration || '';
+          
+          return {
+            ...page,
+            wordTimings: estimatedTimings,
+            transcript: transcript,
           };
         }
         return page;
       });
     }
+
+    // Final validation and logging
+    const totalWords = storyWithTimings.pages.reduce((sum, page) => sum + (page.wordTimings?.length || 0), 0);
+    const pagesWithTimings = storyWithTimings.pages.filter(page => page.wordTimings && page.wordTimings.length > 0).length;
+    
+    console.log(`[VideoExport] Word timing preparation complete:`, {
+      source: usedDeepgram ? 'Deepgram' : 'Estimated',
+      totalWords,
+      pagesWithTimings: `${pagesWithTimings}/${storyWithTimings.pages.length}`,
+      totalPages: storyWithTimings.pages.length
+    });
 
     return storyWithTimings;
   }

@@ -99,33 +99,178 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
       }
 
       // Text rendering - use karaoke style if transcript and word timings are available
-      ctx.font = `${CANVAS_KARAOKE_CONFIG.typography.fontSize}px ${CANVAS_KARAOKE_CONFIG.typography.fontFamily}`;
+      // Use fallback font stack for better compatibility with OffscreenCanvas
+      const fontFamily = CANVAS_KARAOKE_CONFIG.typography.fontFamily || '"Crimson Pro", serif';
+      ctx.font = `${CANVAS_KARAOKE_CONFIG.typography.fontSize}px ${fontFamily}, "Times New Roman", serif`;
       
       // For karaoke, use actual audio transcript if available, otherwise fall back to narration
       const wordTimings = textPage.wordTimings;
       const transcript = textPage.transcript;
-      const hasKaraokeData = wordTimings && wordTimings.length > 0 && transcript;
+      
+      // Comprehensive karaoke data validation
+      const validationErrors: string[] = [];
+      
+      // Check word timings
+      if (!wordTimings) {
+        validationErrors.push('wordTimings is null/undefined');
+      } else if (!Array.isArray(wordTimings)) {
+        validationErrors.push('wordTimings is not an array');
+      } else if (wordTimings.length === 0) {
+        validationErrors.push('wordTimings array is empty');
+      } else {
+        // Validate individual word timings
+        wordTimings.forEach((wt, idx) => {
+          if (!wt || typeof wt !== 'object') {
+            validationErrors.push(`wordTimings[${idx}] is invalid`);
+          } else {
+            if (!wt.word || typeof wt.word !== 'string' || wt.word.trim().length === 0) {
+              validationErrors.push(`wordTimings[${idx}].word is empty or invalid`);
+            }
+            if (typeof wt.startTime !== 'number' || wt.startTime < 0) {
+              validationErrors.push(`wordTimings[${idx}].startTime is invalid: ${wt.startTime}`);
+            }
+            if (typeof wt.endTime !== 'number' || wt.endTime <= wt.startTime) {
+              validationErrors.push(`wordTimings[${idx}].endTime is invalid: ${wt.endTime} (start: ${wt.startTime})`);
+            }
+          }
+        });
+      }
+      
+      // Check transcript
+      if (!transcript) {
+        validationErrors.push('transcript is null/undefined');
+      } else if (typeof transcript !== 'string') {
+        validationErrors.push('transcript is not a string');
+      } else if (transcript.trim().length === 0) {
+        validationErrors.push('transcript is empty');
+      }
+      
+      // Validate that word timings match transcript (if both exist)
+      if (wordTimings && Array.isArray(wordTimings) && wordTimings.length > 0 && transcript && typeof transcript === 'string') {
+        const wordsFromTimings = wordTimings.map(wt => wt.word).join(' ').toLowerCase().trim();
+        const transcriptLower = transcript.toLowerCase().trim();
+        
+        // Allow some flexibility (punctuation differences, etc.)
+        // But warn if they're completely different
+        if (wordsFromTimings.length > 0 && transcriptLower.length > 0) {
+          const similarity = calculateTextSimilarity(wordsFromTimings, transcriptLower);
+          if (similarity < 0.5) {
+            validationErrors.push(`wordTimings and transcript don't match (similarity: ${(similarity * 100).toFixed(1)}%)`);
+          }
+        }
+      }
+      
+      const hasKaraokeData = validationErrors.length === 0 && 
+                            wordTimings && 
+                            Array.isArray(wordTimings) && 
+                            wordTimings.length > 0 && 
+                            transcript && 
+                            transcript.trim().length > 0;
+      
+      // Debug logging (only for first frame to avoid spam)
+      if (!isTestMode && timeInSeconds < 0.1) {
+        if (hasKaraokeData) {
+          console.log(`🎤 [Karaoke] Valid karaoke data for page ${activePageIndex}:`, {
+            wordTimingsCount: wordTimings.length,
+            transcriptLength: transcript.length,
+            pageStartTime: textPage.startTime,
+            timeInSeconds
+          });
+        } else {
+          console.warn(`📝 [Karaoke] No valid karaoke data for page ${activePageIndex}, using narration fallback:`, {
+            errors: validationErrors,
+            hasWordTimings: !!wordTimings,
+            wordTimingsCount: wordTimings?.length || 0,
+            hasTranscript: !!transcript,
+            transcriptLength: transcript?.length || 0
+          });
+        }
+      }
       
       if (hasKaraokeData) {
-        const pageStartTime = textPage.startTime || 0;
-        const relativeTime = timeInSeconds - pageStartTime;
+        const pageStartTime = textPage.startTime ?? 0;
+        // Calculate relative time, ensuring it's never negative
+        // Clamp to 0 if timeInSeconds is before page start
+        const relativeTime = Math.max(0, timeInSeconds - pageStartTime);
         
-        // Use karaoke renderer abstraction
-        const karaokeRenderer = createCanvasKaraokeRenderer(ctx, CANVAS_KARAOKE_CONFIG);
-        karaokeRenderer.render(wordTimings, {
-          currentTime: relativeTime,
-          x: CANVAS_WIDTH / 2,
-          y: CANVAS_HEIGHT - 220,
-          maxWidth: CANVAS_KARAOKE_CONFIG.layout.maxWidth,
-          lineHeight: CANVAS_KARAOKE_CONFIG.typography.lineHeight
-        });
+        // Validate relative time is reasonable (not way beyond page duration)
+        const pageDuration = wordTimings.length > 0 
+          ? Math.max(...wordTimings.map(wt => wt.endTime))
+          : 0;
+        
+        if (relativeTime > pageDuration + 1.0) {
+          // Time is more than 1 second beyond expected page duration
+          // This might indicate a timing issue, but still render
+          if (!isTestMode && timeInSeconds < 0.1) {
+            console.warn(`[Karaoke] Relative time (${relativeTime.toFixed(2)}s) exceeds page duration (${pageDuration.toFixed(2)}s) for page ${activePageIndex}`);
+          }
+        }
+        
+        // Debug logging for first frame
+        if (!isTestMode && timeInSeconds < 0.1) {
+          console.log(`🎵 [Karaoke] Rendering karaoke:`, {
+            pageIndex: activePageIndex,
+            pageStartTime,
+            timeInSeconds,
+            relativeTime,
+            pageDuration,
+            wordCount: wordTimings.length,
+            firstWord: wordTimings[0]?.word,
+            lastWord: wordTimings[wordTimings.length - 1]?.word,
+            firstWordTime: wordTimings[0]?.startTime,
+            lastWordTime: wordTimings[wordTimings.length - 1]?.endTime
+          });
+        }
+        
+        try {
+          // Use karaoke renderer abstraction
+          const karaokeRenderer = createCanvasKaraokeRenderer(ctx, CANVAS_KARAOKE_CONFIG);
+          karaokeRenderer.render(wordTimings, {
+            currentTime: relativeTime,
+            x: CANVAS_WIDTH / 2,
+            y: CANVAS_HEIGHT - 220,
+            maxWidth: CANVAS_KARAOKE_CONFIG.layout.maxWidth,
+            lineHeight: CANVAS_KARAOKE_CONFIG.typography.lineHeight
+          });
+        } catch (renderError) {
+          console.error(`[Karaoke] Error rendering karaoke for page ${activePageIndex}:`, renderError);
+          // Fallback to regular text on render error
+          ctx.fillStyle = 'white';
+          const fallbackText = transcript || textPage.narration || '';
+          if (fallbackText) {
+            drawWrappedText(ctx, fallbackText, CANVAS_WIDTH / 2, CANVAS_HEIGHT - 220, CANVAS_KARAOKE_CONFIG.layout.maxWidth, CANVAS_KARAOKE_CONFIG.typography.lineHeight);
+          }
+        }
       } else {
         // Fallback to regular text rendering with narration
         ctx.fillStyle = 'white';
-        drawWrappedText(ctx, textPage.narration, CANVAS_WIDTH / 2, CANVAS_HEIGHT - 220, CANVAS_KARAOKE_CONFIG.layout.maxWidth, CANVAS_KARAOKE_CONFIG.typography.lineHeight);
+        const narrationText = textPage.narration || transcript || '';
+        if (narrationText) {
+          drawWrappedText(ctx, narrationText, CANVAS_WIDTH / 2, CANVAS_HEIGHT - 220, CANVAS_KARAOKE_CONFIG.layout.maxWidth, CANVAS_KARAOKE_CONFIG.typography.lineHeight);
+        }
       }
   }
 };
+
+/**
+ * Calculates text similarity between two strings (simple word-based)
+ * Returns a value between 0 and 1, where 1 is identical
+ */
+function calculateTextSimilarity(text1: string, text2: string): number {
+  const words1 = text1.toLowerCase().split(/\s+/).filter(w => w.length > 0);
+  const words2 = text2.toLowerCase().split(/\s+/).filter(w => w.length > 0);
+  
+  if (words1.length === 0 && words2.length === 0) return 1;
+  if (words1.length === 0 || words2.length === 0) return 0;
+  
+  const set1 = new Set(words1);
+  const set2 = new Set(words2);
+  
+  const intersection = new Set([...set1].filter(w => set2.has(w)));
+  const union = new Set([...set1, ...set2]);
+  
+  return intersection.size / union.size;
+}
 
 /**
  * Draws text wrapped within a specific width.
