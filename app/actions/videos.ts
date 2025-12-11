@@ -195,3 +195,208 @@ export async function getUserVideosAction(): Promise<{ videos: any[]; error: str
     return { videos: [], error: getErrorMessage(error) };
   }
 }
+
+/**
+ * Video query options for filtering and sorting
+ */
+export interface VideoQueryOptions {
+  userId?: string; // Filter by creator
+  isPublic?: boolean; // Filter by visibility
+  sortBy?: 'newest' | 'oldest' | 'views' | 'likes';
+  limit?: number;
+  offset?: number;
+  search?: string; // Search in title/description
+}
+
+/**
+ * Get a single video by ID with creator information
+ * 
+ * @param videoId - Video ID (story ID with has_video = true)
+ * @param allowPublic - If true, allows fetching public videos without auth
+ * @returns Video with creator info, or null if not found
+ */
+export async function getVideoByIdAction(
+  videoId: string,
+  allowPublic: boolean = false
+): Promise<{ video: any | null; error: string | null }> {
+  try {
+    const supabase = await createClient();
+
+    // Build query with creator profile join
+    let query = supabase
+      .from('stories')
+      .select(`
+        *,
+        profiles!stories_user_id_fkey (
+          id,
+          username,
+          full_name,
+          avatar_url,
+          follower_count
+        )
+      `)
+      .eq('id', videoId)
+      .eq('has_video', true)
+      .single();
+
+    // RLS policies handle access control
+    // If allowPublic is false, we still need auth for RLS
+    if (!allowPublic) {
+      await requireServerUserId();
+    }
+
+    const { data: story, error: storyError } = await query;
+
+    if (storyError) {
+      if (storyError.code === 'PGRST116') {
+        return { video: null, error: null }; // Not found
+      }
+      return { video: null, error: getErrorMessage(storyError) };
+    }
+
+    if (!story) {
+      return { video: null, error: null };
+    }
+
+    // Convert to Video type with creator info
+    const video = {
+      id: story.id,
+      title: story.title,
+      videoUrl: story.video_url,
+      videoThumbnailUrl: story.video_thumbnail_url,
+      videoDescription: story.video_description,
+      videoDuration: story.video_duration,
+      videoViews: story.video_views || 0,
+      createdAt: story.created_at,
+      updatedAt: story.updated_at,
+      isPublic: story.is_public,
+      userId: story.user_id,
+      likeCount: story.like_count || 0,
+      commentCount: story.comment_count || 0,
+      bookmarkCount: story.bookmark_count || 0,
+      creator: story.profiles ? {
+        id: story.profiles.id,
+        username: story.profiles.username || undefined,
+        fullName: story.profiles.full_name || undefined,
+        avatarUrl: story.profiles.avatar_url || undefined,
+        followerCount: story.profiles.follower_count || 0,
+      } : undefined,
+    };
+
+    return { video, error: null };
+  } catch (error: unknown) {
+    return { video: null, error: getErrorMessage(error) };
+  }
+}
+
+/**
+ * Get videos with filtering, sorting, and pagination
+ * 
+ * @param options - Query options for filtering and sorting
+ * @returns Array of videos with creator info
+ */
+export async function getVideosAction(
+  options: VideoQueryOptions = {}
+): Promise<{ videos: any[]; error: string | null }> {
+  try {
+    const supabase = await createClient();
+
+    const {
+      userId,
+      isPublic,
+      sortBy = 'newest',
+      limit = 20,
+      offset = 0,
+      search,
+    } = options;
+
+    // Build query with creator profile join
+    let query = supabase
+      .from('stories')
+      .select(`
+        *,
+        profiles!stories_user_id_fkey (
+          id,
+          username,
+          full_name,
+          avatar_url,
+          follower_count
+        )
+      `)
+      .eq('has_video', true);
+
+    // Apply filters
+    if (userId) {
+      query = query.eq('user_id', userId);
+    }
+
+    if (isPublic !== undefined) {
+      query = query.eq('is_public', isPublic);
+    }
+
+    // Apply search
+    if (search) {
+      query = query.or(`title.ilike.%${search}%,video_description.ilike.%${search}%`);
+    }
+
+    // Apply sorting
+    let orderBy = 'created_at';
+    let ascending = false;
+    switch (sortBy) {
+      case 'oldest':
+        orderBy = 'created_at';
+        ascending = true;
+        break;
+      case 'views':
+        orderBy = 'video_views';
+        ascending = false;
+        break;
+      case 'likes':
+        orderBy = 'like_count';
+        ascending = false;
+        break;
+      case 'newest':
+      default:
+        orderBy = 'created_at';
+        ascending = false;
+        break;
+    }
+
+    query = query.order(orderBy, { ascending }).range(offset, offset + limit - 1);
+
+    const { data: stories, error: storiesError } = await query;
+
+    if (storiesError) {
+      return { videos: [], error: getErrorMessage(storiesError) };
+    }
+
+    // Convert to Video format with creator info
+    const videos = (stories || []).map((story: any) => ({
+      id: story.id,
+      title: story.title,
+      videoUrl: story.video_url,
+      videoThumbnailUrl: story.video_thumbnail_url,
+      videoDescription: story.video_description,
+      videoDuration: story.video_duration,
+      videoViews: story.video_views || 0,
+      createdAt: story.created_at,
+      updatedAt: story.updated_at,
+      isPublic: story.is_public,
+      userId: story.user_id,
+      likeCount: story.like_count || 0,
+      commentCount: story.comment_count || 0,
+      bookmarkCount: story.bookmark_count || 0,
+      creator: story.profiles ? {
+        id: story.profiles.id,
+        username: story.profiles.username || undefined,
+        fullName: story.profiles.full_name || undefined,
+        avatarUrl: story.profiles.avatar_url || undefined,
+        followerCount: story.profiles.follower_count || 0,
+      } : undefined,
+    }));
+
+    return { videos, error: null };
+  } catch (error: unknown) {
+    return { videos: [], error: getErrorMessage(error) };
+  }
+}

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { Button } from '@/components/Button';
 import { QuickActionsMenu } from './QuickActionsMenu';
 
@@ -149,24 +150,28 @@ export const VideoCard: React.FC<VideoCardProps> = ({
         {/* Actions */}
         <div className="flex items-center justify-between">
           <div className="flex gap-2">
-            {video.videoUrl && (
+            <Link href={`/videos/${video.id}`}>
               <Button
                 variant="secondary"
-                size="sm"
-                onClick={() => window.open(video.videoUrl!, '_blank')}
                 disabled={isProcessing}
+                className="text-sm px-4 py-2"
               >
                 View
               </Button>
-            )}
+            </Link>
           </div>
 
           <QuickActionsMenu
-            itemId={video.id}
-            isPublic={isPublic}
+            story={{
+              id: video.id,
+              title: video.title,
+              isPublic: video.isPublic,
+              videoUrl: video.videoUrl || undefined,
+              hasVideo: true,
+            } as any}
             onDelete={onDelete}
             onToggleVisibility={onToggleVisibility}
-            disabled={isProcessing}
+            isProcessing={isProcessing}
           />
         </div>
       </div>

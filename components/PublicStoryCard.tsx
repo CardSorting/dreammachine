@@ -101,17 +101,15 @@ export const PublicStoryCard: React.FC<PublicStoryCardProps> = ({ story }) => {
     </>
   );
 
-  // Link to video if available, otherwise to feed
-  if (hasVideo && story.videoUrl) {
+  // Link to video detail page if available, otherwise to feed
+  if (hasVideo && story.id) {
     return (
-      <a
-        href={story.videoUrl}
-        target="_blank"
-        rel="noopener noreferrer"
+      <Link
+        href={`/videos/${story.id}`}
         className="block bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden hover:shadow-lg transition-all duration-200 group"
       >
         {cardContent}
-      </a>
+      </Link>
     );
   }
 
