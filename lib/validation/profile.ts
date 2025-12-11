@@ -19,10 +19,90 @@ export interface ValidationResult {
  * - Only alphanumeric, underscores, and hyphens
  * - Must start with a letter or number
  * - No consecutive special characters
+ * - Case-insensitive (stored in lowercase)
+ * - Cannot be a reserved username
  */
 const USERNAME_MIN_LENGTH = 3;
 const USERNAME_MAX_LENGTH = 30;
 const USERNAME_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]*[a-zA-Z0-9]$|^[a-zA-Z0-9]$/;
+
+/**
+ * Reserved usernames that cannot be used
+ * These are common system/route names that could cause conflicts
+ */
+const RESERVED_USERNAMES = new Set([
+  // System routes
+  'admin',
+  'api',
+  'app',
+  'apps',
+  'dashboard',
+  'settings',
+  'profile',
+  'profiles',
+  'user',
+  'users',
+  'account',
+  'accounts',
+  'auth',
+  'login',
+  'logout',
+  'signup',
+  'signin',
+  'signout',
+  'register',
+  'discover',
+  'feed',
+  'stories',
+  'story',
+  'create',
+  'edit',
+  'delete',
+  'search',
+  'explore',
+  'home',
+  'about',
+  'contact',
+  'help',
+  'support',
+  'privacy',
+  'terms',
+  'legal',
+  'blog',
+  'news',
+  'docs',
+  'documentation',
+  // Common system names
+  'root',
+  'system',
+  'test',
+  'testing',
+  'dev',
+  'development',
+  'staging',
+  'prod',
+  'production',
+  'www',
+  'mail',
+  'email',
+  'ftp',
+  'localhost',
+  // Social/community
+  'community',
+  'forum',
+  'forums',
+  'discussion',
+  'chat',
+  'messaging',
+  'notifications',
+  'activity',
+  'following',
+  'followers',
+  'likes',
+  'bookmarks',
+  'comments',
+  'replies',
+].map(name => name.toLowerCase()));
 
 /**
  * Full name validation rules:
@@ -49,14 +129,26 @@ const URL_PATTERN = /^https?:\/\/.+/;
 
 /**
  * Validate username
+ * 
+ * @param username - Username to validate
+ * @param options - Validation options
+ * @param options.checkReserved - Whether to check against reserved usernames (default: true)
+ * @returns Validation result
  */
-export function validateUsername(username: string): ValidationResult {
+export function validateUsername(
+  username: string,
+  options: { checkReserved?: boolean } = {}
+): ValidationResult {
+  const { checkReserved = true } = options;
+
   if (!username || username.trim().length === 0) {
     return { isValid: true }; // Username is optional
   }
 
   const trimmed = username.trim();
+  const lowercased = trimmed.toLowerCase();
 
+  // Length validation
   if (trimmed.length < USERNAME_MIN_LENGTH) {
     return {
       isValid: false,
@@ -71,6 +163,7 @@ export function validateUsername(username: string): ValidationResult {
     };
   }
 
+  // Pattern validation
   if (!USERNAME_PATTERN.test(trimmed)) {
     return {
       isValid: false,
@@ -83,6 +176,37 @@ export function validateUsername(username: string): ValidationResult {
     return {
       isValid: false,
       error: 'Username cannot contain consecutive underscores or hyphens',
+    };
+  }
+
+  // Check for reserved usernames (case-insensitive)
+  if (checkReserved && RESERVED_USERNAMES.has(lowercased)) {
+    return {
+      isValid: false,
+      error: 'This username is reserved and cannot be used',
+    };
+  }
+
+  // Check for common patterns that might be problematic
+  if (lowercased.startsWith('_') || lowercased.endsWith('_')) {
+    return {
+      isValid: false,
+      error: 'Username cannot start or end with an underscore',
+    };
+  }
+
+  if (lowercased.startsWith('-') || lowercased.endsWith('-')) {
+    return {
+      isValid: false,
+      error: 'Username cannot start or end with a hyphen',
+    };
+  }
+
+  // Check for only numbers (usernames should have at least one letter)
+  if (/^\d+$/.test(trimmed)) {
+    return {
+      isValid: false,
+      error: 'Username must contain at least one letter',
     };
   }
 

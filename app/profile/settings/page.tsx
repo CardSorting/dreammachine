@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { LoadingState } from '@/components/LoadingState';
@@ -22,6 +22,17 @@ export default function ProfileSettingsPage() {
   const { user, profile, loading: authLoading } = useAuth();
   const router = useRouter();
 
+  // Memoize initial data to prevent recreating object on every render
+  const initialData = useMemo(
+    () => ({
+      fullName: profile?.full_name || '',
+      username: profile?.username || '',
+      bio: profile?.bio || '',
+      avatarUrl: profile?.avatar_url || '',
+    }),
+    [profile?.full_name, profile?.username, profile?.bio, profile?.avatar_url]
+  );
+
   // Initialize form with current profile data
   const {
     formData,
@@ -34,12 +45,7 @@ export default function ProfileSettingsPage() {
     handleSubmit,
     clearErrors,
   } = useProfileForm({
-    initialData: {
-      fullName: profile?.full_name || '',
-      username: profile?.username || '',
-      bio: profile?.bio || '',
-      avatarUrl: profile?.avatar_url || '',
-    },
+    initialData,
     onSubmit: async (data) => {
       const result = await updateProfileAction(data);
       return { error: result.error };
@@ -53,16 +59,6 @@ export default function ProfileSettingsPage() {
       }, 1500);
     },
   });
-
-  // Update form when profile data loads
-  useEffect(() => {
-    if (profile) {
-      updateField('fullName', profile.full_name || '');
-      updateField('username', profile.username || '');
-      updateField('bio', profile.bio || '');
-      updateField('avatarUrl', profile.avatar_url || '');
-    }
-  }, [profile, updateField]);
 
   // Redirect if not authenticated
   useEffect(() => {
@@ -174,7 +170,7 @@ export default function ProfileSettingsPage() {
             onBlur={() => validateField('username')}
             placeholder="your-username"
             error={errors.username}
-            helperText="3-30 characters, letters, numbers, underscores, and hyphens only"
+            helperText="3-30 characters, letters, numbers, underscores, and hyphens. Must contain at least one letter."
             maxLength={30}
             pattern="[a-zA-Z0-9_-]+"
           />

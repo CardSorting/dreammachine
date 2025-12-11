@@ -78,7 +78,7 @@ export function sanitizeText(
  * Sanitize username input
  * 
  * @param input - Raw username input
- * @returns Sanitized username
+ * @returns Sanitized username (lowercase)
  */
 export function sanitizeUsername(input: string): string {
   if (typeof input !== 'string') {
@@ -94,8 +94,8 @@ export function sanitizeUsername(input: string): string {
   // Remove consecutive special characters
   sanitized = sanitized.replace(/[_-]{2,}/g, (match) => match[0]);
 
-  // Trim whitespace
-  sanitized = sanitized.trim();
+  // Trim whitespace and convert to lowercase for consistency
+  sanitized = sanitized.trim().toLowerCase();
 
   return sanitized;
 }

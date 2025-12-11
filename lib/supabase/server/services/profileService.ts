@@ -9,6 +9,7 @@
 import { createClient } from '../../server';
 import { getServerUser } from '../../auth/server';
 import { DatabaseError, NotFoundError, handleDatabaseError, isPostgrestError } from '../../errors';
+import { isUsernameAvailable } from '../queries/profiles';
 import type { Database } from '../../types';
 import type { Profile } from '../../auth/types';
 import type { PostgrestError } from '@supabase/supabase-js';

@@ -5,7 +5,7 @@
  * following DRY principles and best practices.
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import type { ProfileFormData, ProfileValidationErrors } from '@/lib/validation/profile';
 import { validateProfileForm } from '@/lib/validation/profile';
 import { sanitizeProfileForm } from '@/lib/sanitization/form';
@@ -37,18 +37,50 @@ export function useProfileForm({
   onSubmit,
   onSuccess,
 }: UseProfileFormOptions): UseProfileFormReturn {
-  const [formData, setFormData] = useState<ProfileFormData>(initialData);
+  // Memoize initial data to prevent unnecessary re-renders
+  const memoizedInitialData = useMemo(() => initialData, [
+    initialData.fullName,
+    initialData.username,
+    initialData.bio,
+    initialData.avatarUrl,
+  ]);
+
+  const [formData, setFormData] = useState<ProfileFormData>(memoizedInitialData);
   const [errors, setErrors] = useState<ProfileValidationErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  
+  // Track previous initialData values to detect actual changes
+  const prevInitialDataRef = useRef<string>(
+    JSON.stringify({
+      fullName: memoizedInitialData.fullName,
+      username: memoizedInitialData.username,
+      bio: memoizedInitialData.bio,
+      avatarUrl: memoizedInitialData.avatarUrl,
+    })
+  );
 
-  // Update initial data when it changes
+  // Update form data only when initialData actually changes (not on every render)
   useEffect(() => {
-    if (initialData) {
-      setFormData(initialData);
+    const currentInitialData = JSON.stringify({
+      fullName: memoizedInitialData.fullName,
+      username: memoizedInitialData.username,
+      bio: memoizedInitialData.bio,
+      avatarUrl: memoizedInitialData.avatarUrl,
+    });
+
+    // Only update if initialData has actually changed
+    if (currentInitialData !== prevInitialDataRef.current) {
+      setFormData(memoizedInitialData);
+      prevInitialDataRef.current = currentInitialData;
     }
-  }, [initialData]);
+  }, [
+    memoizedInitialData.fullName,
+    memoizedInitialData.username,
+    memoizedInitialData.bio,
+    memoizedInitialData.avatarUrl,
+  ]);
 
   // Update a single field with client-side sanitization
   const updateField = useCallback((field: keyof ProfileFormData, value: string) => {
@@ -62,24 +94,20 @@ export function useProfileForm({
     }));
 
     // Clear error for this field when user starts typing
-    if (errors[field]) {
-      setErrors((prev) => {
+    setErrors((prev) => {
+      if (prev[field]) {
         const newErrors = { ...prev };
         delete newErrors[field];
         return newErrors;
-      });
-    }
+      }
+      return prev;
+    });
 
-    // Clear submit error when user makes changes
-    if (submitError) {
-      setSubmitError(null);
-    }
-
-    // Clear success state when user makes changes
-    if (success) {
-      setSuccess(false);
-    }
-  }, [errors, submitError, success]);
+    // Clear submit error and success state when user makes changes
+    // Using functional updates to read current state without dependencies
+    setSubmitError((prev) => prev ? null : prev);
+    setSuccess((prev) => prev ? false : prev);
+  }, []); // No dependencies - using functional updates to avoid stale closures
 
   // Validate a single field
   const validateField = useCallback((field: keyof ProfileFormData) => {
@@ -145,11 +173,11 @@ export function useProfileForm({
 
   // Reset form to initial state
   const reset = useCallback(() => {
-    setFormData(initialData);
+    setFormData(memoizedInitialData);
     setErrors({});
     setSubmitError(null);
     setSuccess(false);
-  }, [initialData]);
+  }, [memoizedInitialData]);
 
   // Clear all errors and success state
   const clearErrors = useCallback(() => {

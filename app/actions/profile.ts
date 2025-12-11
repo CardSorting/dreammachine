@@ -1,7 +1,8 @@
 'use server';
 
 import { getErrorMessage } from '@/lib/supabase/errors';
-import { updateProfileServer } from '@/lib/supabase/server/services/profileService';
+import { updateProfileServer, getCurrentProfileServer } from '@/lib/supabase/server/services/profileService';
+import { isUsernameAvailable } from '@/lib/supabase/server/queries/profiles';
 import { convertProfileRowToUserProfile } from '@/lib/supabase/shared/converters';
 import { validateProfileForm } from '@/lib/validation/profile';
 import { sanitizeProfileForm } from '@/lib/sanitization/form';
@@ -32,6 +33,24 @@ export async function updateProfileAction(
       return { profile: null, error: firstError || 'Validation failed' };
     }
 
+    // Step 3: Check username availability if username is being updated
+    if (sanitized.username !== undefined && sanitized.username.trim()) {
+      const currentProfile = await getCurrentProfileServer();
+      const excludeUserId = currentProfile?.id;
+      
+      const available = await isUsernameAvailable(
+        sanitized.username.trim(),
+        excludeUserId
+      );
+
+      if (!available) {
+        return {
+          profile: null,
+          error: 'This username is already taken. Please choose another one.',
+        };
+      }
+    }
+
     // Convert camelCase to snake_case for database (using sanitized data)
     const dbUpdates: {
       full_name?: string | null;
@@ -44,7 +63,8 @@ export async function updateProfileAction(
       dbUpdates.full_name = sanitized.fullName || null;
     }
     if (sanitized.username !== undefined) {
-      dbUpdates.username = sanitized.username || null;
+      // Store username in lowercase for case-insensitive uniqueness
+      dbUpdates.username = sanitized.username.trim().toLowerCase() || null;
     }
     if (sanitized.bio !== undefined) {
       dbUpdates.bio = sanitized.bio || null;
