@@ -1,8 +1,11 @@
 import { Story } from '../types';
-import { renderStoryToVideo, ProgressCallback } from './videoExportService';
+import { VideoExportOrchestrator } from './video-export/orchestration/VideoExportOrchestrator';
+import { DEFAULT_ENCODING_CONFIG } from './video-export/core/VideoExportConfig';
 import { prepareUploadMetadata, createUploadFormData, UploadMetadata } from './videoUploadPreparation';
 import { uploadStoryVideoAction } from '../app/actions/videos';
 import { addHashtagsToStoryAction } from '../app/actions/hashtags';
+
+export type ProgressCallback = (percent: number) => void;
 
 export type PipelineState = 
   | 'idle'           // Initial state
@@ -33,9 +36,11 @@ export class VideoExportPipeline {
   private abortController: AbortController | null = null;
   private callbacks: PipelineCallbacks;
   private result: PipelineResult | null = null;
+  private orchestrator: VideoExportOrchestrator;
 
   constructor(callbacks: PipelineCallbacks = {}) {
     this.callbacks = callbacks;
+    this.orchestrator = new VideoExportOrchestrator();
   }
 
   /**
@@ -74,13 +79,14 @@ export class VideoExportPipeline {
       // Stage 2: Render video and prepare metadata in parallel
       this.setState('rendering');
       
-      // Start rendering with progress callback
-      const renderPromise = renderStoryToVideo(
+      // Start rendering with progress callback using modern orchestrator
+      const renderPromise = this.orchestrator.renderStoryToVideo(
         story,
         effectiveSignal,
         (percent) => {
           this.callbacks.onProgress?.(percent);
-        }
+        },
+        DEFAULT_ENCODING_CONFIG
       );
 
       // Wait for video blob first (metadata prep needs it)

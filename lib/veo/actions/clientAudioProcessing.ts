@@ -7,7 +7,7 @@
  * via server actions.
  */
 
-import { replaceAudioTrack } from '@/services/veo/client/audioReplacementService';
+import { createAudioReplacementOrchestrator } from '@/services/veo/client/factories/audioReplacementFactory';
 import { getVeoVideoRepository } from '@/services/storage/repositories/veoVideoRepository';
 
 /**
@@ -32,9 +32,10 @@ export async function replaceVeoAudioClient(
   try {
     if (onProgress) onProgress(0);
 
-    // Replace audio track (client-side using WebCodecs)
+    // Create orchestrator and replace audio track (client-side using WebCodecs)
     if (onProgress) onProgress(10);
-    const processedVideoBlob = await replaceAudioTrack(
+    const orchestrator = createAudioReplacementOrchestrator();
+    const processedVideoBlob = await orchestrator.replaceAudio(
       videoBlob,
       audioBlob,
       (progress) => {

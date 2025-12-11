@@ -42,7 +42,11 @@ export { downloadVideoFromUri } from './server/videoDownloadService';
 export { getAudioBlobFromStorage, getAudioBlobFromId } from './server/audioStorageService';
 
 // Client-side services (browser only)
-export { replaceAudioTrack } from './client/audioReplacementService';
+export {
+  AudioReplacementOrchestrator,
+  createAudioReplacementOrchestrator,
+} from './client/audioReplacementService';
+export type { AudioReplacementDependencies } from './client/interfaces';
 
 // Shared types
 export type { AudioReplacementProgressCallback } from './shared/types';

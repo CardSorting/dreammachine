@@ -4,7 +4,6 @@
  * Follows best practices for WebCodecs API usage
  */
 
-import { VideoEncodingConfig } from './videoEncodingUtils';
 import { BackpressureHandler } from './videoEncodingUtils';
 
 export interface EncoderConfig {

@@ -13,7 +13,7 @@ import { VideoResourceCoordinator } from '../../videoResourceCoordinator';
 import { EncoderManager } from '../../../utils/encoderManager';
 import { ProgressManager } from '../../../utils/progressManager';
 import { CanvasPool } from '../resources/ResourcePool';
-import { VideoEncodingConfig, createConfig } from '../core/VideoExportConfig';
+import { VideoEncodingConfig, createConfig, DEFAULT_ENCODING_CONFIG } from '../core/VideoExportConfig';
 import { VideoExportContext, ProgressCallback } from '../core/VideoExportContext';
 import { AudioPreparationService } from '../audio/AudioPreparationService';
 import { AudioEncodingService } from '../audio/AudioEncodingService';
