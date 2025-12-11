@@ -210,6 +210,63 @@ export function validateUsername(
     };
   }
 
+  // Additional security checks
+  // Check for suspicious patterns (SQL injection attempts, XSS attempts)
+  const suspiciousPatterns = [
+    /(\b(SELECT|INSERT|UPDATE|DELETE|DROP|CREATE|ALTER|EXEC|EXECUTE|UNION)\b)/i,
+    /[<>'"`]/,
+    /javascript:/i,
+    /on\w+\s*=/i,
+    /data:text\/html/i,
+    /eval\s*\(/i,
+    /expression\s*\(/i,
+  ];
+
+  for (const pattern of suspiciousPatterns) {
+    if (pattern.test(trimmed)) {
+      return {
+        isValid: false,
+        error: 'Username contains invalid characters or patterns',
+      };
+    }
+  }
+
+  // Check for excessive special characters (more than 3 underscores/hyphens total)
+  const specialCharCount = (trimmed.match(/[_-]/g) || []).length;
+  if (specialCharCount > 3) {
+    return {
+      isValid: false,
+      error: 'Username cannot contain more than 3 underscores or hyphens',
+    };
+  }
+
+  // Check for repeated characters (more than 3 consecutive same characters)
+  if (/(.)\1{3,}/.test(trimmed)) {
+    return {
+      isValid: false,
+      error: 'Username cannot contain more than 3 consecutive identical characters',
+    };
+  }
+
+  // Check for common spam patterns
+  const spamPatterns = [
+    /^spam/i,
+    /^bot/i,
+    /^fake/i,
+    /^test\d+$/i,
+    /^user\d+$/i,
+    /^admin\d+$/i,
+  ];
+
+  for (const pattern of spamPatterns) {
+    if (pattern.test(trimmed)) {
+      return {
+        isValid: false,
+        error: 'This username pattern is not allowed',
+      };
+    }
+  }
+
   return { isValid: true };
 }
 

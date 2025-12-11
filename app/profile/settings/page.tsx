@@ -1,15 +1,17 @@
 'use client';
 
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { LoadingState } from '@/components/LoadingState';
 import { Header } from '@/components/Header';
 import { Button } from '@/components/Button';
 import { FormField } from '@/components/forms/FormField';
+import { ImageUpload } from '@/components/forms/ImageUpload';
 import { Alert } from '@/components/forms/Alert';
 import { Avatar } from '@/components/ui';
 import { updateProfileAction } from '@/app/actions/profile';
+import { uploadAvatarAction } from '@/app/actions/avatar';
 import { useProfileForm } from '@/hooks/useProfileForm';
 
 /**
@@ -21,6 +23,9 @@ import { useProfileForm } from '@/hooks/useProfileForm';
 export default function ProfileSettingsPage() {
   const { user, profile, loading: authLoading } = useAuth();
   const router = useRouter();
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [avatarUploadError, setAvatarUploadError] = useState<string | null>(null);
 
   // Memoize initial data to prevent recreating object on every render
   const initialData = useMemo(
@@ -80,7 +85,49 @@ export default function ProfileSettingsPage() {
   }
 
   const displayName = profile?.full_name || profile?.username || user.email?.split('@')[0] || 'User';
-  const currentAvatarUrl = formData.avatarUrl || profile?.avatar_url || undefined;
+  
+  // Create object URL for preview and clean up on unmount
+  useEffect(() => {
+    if (avatarFile) {
+      const objectUrl = URL.createObjectURL(avatarFile);
+      return () => {
+        URL.revokeObjectURL(objectUrl);
+      };
+    }
+  }, [avatarFile]);
+
+  // Handle avatar file upload
+  const handleAvatarUpload = useCallback(async (file: File | null) => {
+    setAvatarFile(file);
+    setAvatarUploadError(null);
+
+    if (file) {
+      setIsUploadingAvatar(true);
+      try {
+        const uploadFormData = new FormData();
+        uploadFormData.append('avatar', file);
+
+        const { avatarUrl, error } = await uploadAvatarAction(uploadFormData);
+
+        if (error) {
+          setAvatarUploadError(error);
+          setAvatarFile(null);
+        } else if (avatarUrl) {
+          // Update form data with the uploaded URL
+          updateField('avatarUrl', avatarUrl);
+          // Keep the file for preview until form is submitted
+        }
+      } catch (err: any) {
+        setAvatarUploadError(err.message || 'Failed to upload avatar');
+        setAvatarFile(null);
+      } finally {
+        setIsUploadingAvatar(false);
+      }
+    } else {
+      // Clear avatar URL when file is removed
+      updateField('avatarUrl', '');
+    }
+  }, [updateField]);
 
   return (
     <div className="min-h-screen bg-stone-50">
@@ -116,35 +163,46 @@ export default function ProfileSettingsPage() {
 
         {/* Profile Form */}
         <form onSubmit={handleSubmit} className="bg-white rounded-xl shadow-sm border border-stone-200 p-8">
-          {/* Avatar Section */}
-          <div className="mb-8">
-            <label className="block text-sm font-medium text-stone-700 mb-2">
-              Profile Picture
-            </label>
-            <div className="flex items-center gap-6">
-              <Avatar
-                src={currentAvatarUrl}
-                alt={displayName}
-                size="xl"
-                fallbackInitial={displayName}
-                borderColor="border-indigo-100"
-                borderWidth={2}
-              />
-              <div className="flex-1">
-                <FormField
-                  id="avatarUrl"
-                  label=""
-                  type="url"
-                  value={formData.avatarUrl || ''}
-                  onChange={(value) => updateField('avatarUrl', value)}
-                  onBlur={() => validateField('avatarUrl')}
-                  placeholder="https://example.com/avatar.jpg"
-                  error={errors.avatarUrl}
-                  helperText="Enter a URL to your profile picture"
-                  className="mb-0"
-                />
-              </div>
+          {/* Avatar Upload Section */}
+          <ImageUpload
+            id="avatar"
+            label="Profile Picture"
+            value={avatarFile ? undefined : (formData.avatarUrl || undefined)}
+            onChange={handleAvatarUpload}
+            onError={(error) => setAvatarUploadError(error)}
+            disabled={isUploadingAvatar || isSubmitting}
+            previewSize="xl"
+          />
+
+          {avatarUploadError && (
+            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+              {avatarUploadError}
             </div>
+          )}
+
+          {isUploadingAvatar && (
+            <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg text-blue-700 text-sm">
+              Uploading avatar...
+            </div>
+          )}
+
+          {/* Alternative: Avatar URL (optional) */}
+          <div className="mb-6">
+            <FormField
+              id="avatarUrl"
+              label="Or enter avatar URL (optional)"
+              type="url"
+              value={formData.avatarUrl || ''}
+              onChange={(value) => {
+                updateField('avatarUrl', value);
+                setAvatarFile(null); // Clear file when URL is entered
+              }}
+              onBlur={() => validateField('avatarUrl')}
+              placeholder="https://example.com/avatar.jpg"
+              error={errors.avatarUrl}
+              helperText="Enter a URL to your profile picture instead of uploading"
+              disabled={isUploadingAvatar || isSubmitting}
+            />
           </div>
 
           {/* Full Name */}
