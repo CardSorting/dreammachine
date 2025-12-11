@@ -33,7 +33,7 @@ export type { UploadMetadata } from './upload/videoUploadPreparation';
 // ============================================================================
 // CORE - Configuration, context, utilities
 // ============================================================================
-export { VideoExportConfig, DEFAULT_ENCODING_CONFIG, createConfig, validateConfig } from './core/VideoExportConfig';
+export { DEFAULT_ENCODING_CONFIG, createConfig, validateConfig } from './core/VideoExportConfig';
 export type { VideoEncodingConfig } from './core/VideoExportConfig';
 export { VideoExportContext } from './core/VideoExportContext';
 export type { ProgressCallback } from './core/VideoExportContext';
