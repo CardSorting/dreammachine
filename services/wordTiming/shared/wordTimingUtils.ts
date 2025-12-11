@@ -1,5 +1,7 @@
 import { WordTiming, StoryPage } from '@/types';
 import { AudioTranscriptionResult, PageSegment } from './types';
+import { validateWordTimingArray } from './validation';
+import { logger, logHelpers } from './logger';
 
 /**
  * Normalizes word timings relative to a page start time.
@@ -68,7 +70,7 @@ export function splitTranscriptByPages(
 
   if (!fullTranscription || !fullTranscription.wordTimings || fullTranscription.wordTimings.length === 0) {
     // Return empty segments for all pages if no word timings
-    console.warn('[WordTiming] No word timings to split. Returning empty segments for all pages.');
+    logger.warn('No word timings to split. Returning empty segments for all pages.');
     return pages.map(() => ({
       transcript: '',
       wordTimings: []
@@ -110,9 +112,9 @@ export function splitTranscriptByPages(
     const normalizedTimings = normalizeWordTimingsForPage(pageWordTimings, pageStartTime);
 
     // Validate normalized timings
-    const validation = validateWordTimings(normalizedTimings);
+    const validation = validateWordTimingArray(normalizedTimings);
     if (!validation.valid && normalizedTimings.length > 0) {
-      console.warn(`[WordTiming] Validation warnings for page ${i}:`, validation.errors);
+      logHelpers.logValidationWarnings(i, validation.errors);
     }
 
     pageSegments.push({
@@ -122,14 +124,10 @@ export function splitTranscriptByPages(
 
     // Log page segment info for debugging
     if (normalizedTimings.length > 0) {
-      console.log(`[WordTiming] Page ${i} segment:`, {
-        wordCount: normalizedTimings.length,
-        transcriptLength: pageTranscript.length,
-        timeRange: `${pageStartTime.toFixed(2)}s - ${nextPageStartTime.toFixed(2)}s`,
-        normalizedRange: `${normalizedTimings[0]?.startTime.toFixed(2)}s - ${normalizedTimings[normalizedTimings.length - 1]?.endTime.toFixed(2)}s`
-      });
+      const timeRange = `${pageStartTime.toFixed(2)}s - ${nextPageStartTime.toFixed(2)}s`;
+      logHelpers.logPageSegment(i, normalizedTimings.length, pageTranscript.length, timeRange);
     } else {
-      console.warn(`[WordTiming] Page ${i} has no word timings. Time range: ${pageStartTime.toFixed(2)}s - ${nextPageStartTime.toFixed(2)}s`);
+      logger.warn(`Page ${i} has no word timings. Time range: ${pageStartTime.toFixed(2)}s - ${nextPageStartTime.toFixed(2)}s`);
     }
   }
 
@@ -139,7 +137,7 @@ export function splitTranscriptByPages(
   
   // Note: totalWordsInSegments may be > originalWordCount if words span multiple pages
   if (totalWordsInSegments === 0 && originalWordCount > 0) {
-    console.error('[WordTiming] WARNING: All words were lost during page splitting!', {
+    logger.error('WARNING: All words were lost during page splitting!', {
       originalWordCount,
       pageCount: pages.length,
       pageTimeRanges: pages.map((p, i) => ({
@@ -155,39 +153,17 @@ export function splitTranscriptByPages(
 
 /**
  * Validates word timings for consistency
+ * @deprecated Use validateWordTimingArray from './validation' instead
+ * This function is kept for backward compatibility
  */
 export function validateWordTimings(wordTimings: WordTiming[]): {
   valid: boolean;
   errors: string[];
 } {
-  const errors: string[] = [];
-
-  for (let i = 0; i < wordTimings.length; i++) {
-    const timing = wordTimings[i];
-    
-    if (timing.startTime < 0) {
-      errors.push(`Word ${i} (${timing.word}): startTime cannot be negative`);
-    }
-    
-    if (timing.endTime <= timing.startTime) {
-      errors.push(`Word ${i} (${timing.word}): endTime must be greater than startTime`);
-    }
-    
-    if (!timing.word || timing.word.trim().length === 0) {
-      errors.push(`Word ${i}: word text cannot be empty`);
-    }
-  }
-
-  // Check for overlapping or out-of-order timings
-  for (let i = 1; i < wordTimings.length; i++) {
-    if (wordTimings[i].startTime < wordTimings[i - 1].endTime) {
-      errors.push(`Words ${i - 1} and ${i} have overlapping timings`);
-    }
-  }
-
+  const result = validateWordTimingArray(wordTimings);
   return {
-    valid: errors.length === 0,
-    errors
+    valid: result.valid,
+    errors: result.errors,
   };
 }
 

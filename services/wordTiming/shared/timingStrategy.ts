@@ -2,6 +2,7 @@ import { WordTiming, StoryPage } from '@/types';
 import { AudioTranscriptionResult, PageSegment } from './types';
 import { splitTranscriptByPages, normalizeWordTimingsForPage } from './wordTimingUtils';
 import { estimateWordTimings } from '../client/wordTimingClient';
+import { generateTranscriptFromWordTimings } from './transformers';
 
 /**
  * Timing source strategy interface
@@ -98,7 +99,7 @@ export class EstimationStrategy implements TimingSourceStrategy {
         : audioDuration;
       
       const wordTimings = this.getWordTimingsForPage(page, nextPageStartTime, audioDuration);
-      const transcript = wordTimings.map(t => t.word).join(' ');
+      const transcript = generateTranscriptFromWordTimings(wordTimings);
 
       return {
         transcript,

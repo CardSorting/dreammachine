@@ -3,6 +3,9 @@
 import { createClient } from '@deepgram/sdk';
 import { AudioTranscriptionResult } from '../shared/types';
 import { WordTiming } from '@/types';
+import { retryWithBackoff } from '../shared/retry';
+import { logger } from '../shared/logger';
+import { validateWordTiming } from '../shared/validation';
 
 /**
  * Server-only word timing extraction using Deepgram Speech-to-Text API
@@ -47,53 +50,6 @@ function validateApiKey(apiKey: string): boolean {
   return apiKey.trim().length >= 20;
 }
 
-/**
- * Retry helper for transient failures
- */
-async function retryWithBackoff<T>(
-  fn: () => Promise<T>,
-  maxRetries: number = 2,
-  baseDelay: number = 1000
-): Promise<T> {
-  let lastError: Error | null = null;
-  
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    try {
-      return await fn();
-    } catch (error) {
-      lastError = error instanceof Error ? error : new Error(String(error));
-      
-      // Don't retry on certain errors (auth, invalid input, etc.)
-      if (error instanceof Error) {
-        const errorMessage = error.message.toLowerCase();
-        if (
-          errorMessage.includes('unauthorized') ||
-          errorMessage.includes('invalid') ||
-          errorMessage.includes('forbidden') ||
-          errorMessage.includes('not found')
-        ) {
-          throw error; // Don't retry auth/validation errors
-        }
-      }
-      
-      // If this was the last attempt, throw the error
-      if (attempt === maxRetries) {
-        throw lastError;
-      }
-      
-      // Exponential backoff: wait before retrying
-      const delay = baseDelay * Math.pow(2, attempt);
-      await new Promise(resolve => setTimeout(resolve, delay));
-      
-      console.warn(`Deepgram request failed, retrying (attempt ${attempt + 1}/${maxRetries})...`, {
-        error: lastError.message,
-        delay: `${delay}ms`
-      });
-    }
-  }
-  
-  throw lastError || new Error('Retry failed');
-}
 
 /**
  * Extracts word-level timings and transcript from audio using Deepgram Speech-to-Text API.
@@ -113,19 +69,19 @@ export async function extractWordTimingsFromAudio(
   const apiKey = process.env.DEEPGRAM_API_KEY;
   
   if (!apiKey) {
-    console.warn('[Deepgram] API key not found in environment variables. Cannot extract transcript. Falling back to estimated timings.');
+    logger.warn('API key not found in environment variables. Cannot extract transcript. Falling back to estimated timings.');
     return null;
   }
 
   // Validate API key format
   if (!validateApiKey(apiKey)) {
-    console.warn('[Deepgram] API key format appears invalid. Key should be at least 20 characters. Falling back to estimated timings.');
+    logger.warn('API key format appears invalid. Key should be at least 20 characters. Falling back to estimated timings.');
     return null;
   }
 
   // Validate audio blob
   if (!audioBlob || audioBlob.size === 0) {
-    console.warn('[Deepgram] Invalid audio blob: empty or null. Cannot extract transcript.');
+    logger.warn('Invalid audio blob: empty or null. Cannot extract transcript.');
     return null;
   }
 
@@ -138,18 +94,18 @@ export async function extractWordTimingsFromAudio(
     try {
       audioBuffer = await blobToBuffer(audioBlob);
       if (!audioBuffer || audioBuffer.length === 0) {
-        console.warn('[Deepgram] Failed to convert audio blob to buffer. Audio may be corrupted.');
+        logger.warn('Failed to convert audio blob to buffer. Audio may be corrupted.');
         return null;
       }
     } catch (bufferError) {
-      console.error('[Deepgram] Error converting audio blob to buffer:', bufferError);
+      logger.error('Error converting audio blob to buffer:', { error: bufferError });
       return null;
     }
     
     // Normalize language code
     const normalizedLang = normalizeLanguageCode(languageCode);
 
-    console.log('[Deepgram] Starting transcription...', {
+    logger.info('Starting transcription...', {
       audioSize: `${(audioBlob.size / 1024).toFixed(2)} KB`,
       language: normalizedLang,
       model: 'nova-3'
@@ -157,24 +113,36 @@ export async function extractWordTimingsFromAudio(
 
     // Transcribe with Deepgram with retry logic
     // Using Nova-3 model for best cost/performance ratio ($0.0043/min)
-    const { result, error } = await retryWithBackoff(async () => {
-      const response = await deepgram.listen.prerecorded.transcribeFile(
-        audioBuffer,
-        {
-          model: 'nova-3', // Latest model with best cost/performance ratio ($0.0043/min)
-          language: normalizedLang,
-          punctuate: true,
-          diarize: false,
-          utterances: false, // We want word-level, not utterance-level
-          smart_format: true,
-          // Enable word timestamps (default behavior in Deepgram)
-        }
-      );
-      return response;
-    });
+    const { result, error } = await retryWithBackoff(
+      async () => {
+        const response = await deepgram.listen.prerecorded.transcribeFile(
+          audioBuffer,
+          {
+            model: 'nova-3', // Latest model with best cost/performance ratio ($0.0043/min)
+            language: normalizedLang,
+            punctuate: true,
+            diarize: false,
+            utterances: false, // We want word-level, not utterance-level
+            smart_format: true,
+            // Enable word timestamps (default behavior in Deepgram)
+          }
+        );
+        return response;
+      },
+      {
+        maxRetries: 2,
+        baseDelay: 1000,
+        onRetry: (attempt, error, delay) => {
+          logger.warn(`Deepgram request failed, retrying (attempt ${attempt}/2)...`, {
+            error: error.message,
+            delay: `${delay}ms`
+          });
+        },
+      }
+    );
 
     if (error) {
-      console.error('[Deepgram] Transcription error:', {
+      logger.error('Transcription error:', {
         message: error.message,
         error: JSON.stringify(error, null, 2)
       });
@@ -182,7 +150,7 @@ export async function extractWordTimingsFromAudio(
     }
 
     if (!result || !result.results) {
-      console.warn('[Deepgram] No results returned from API. Audio may be empty or unsupported format.');
+      logger.warn('No results returned from API. Audio may be empty or unsupported format.');
       return null;
     }
 
@@ -193,7 +161,7 @@ export async function extractWordTimingsFromAudio(
     // Deepgram returns results in channels, then alternatives
     const channel = result.results.channels?.[0];
     if (!channel || !channel.alternatives || channel.alternatives.length === 0) {
-      console.warn('[Deepgram] No channel or alternatives found in result. Audio may be silent or unsupported.');
+      logger.warn('No channel or alternatives found in result. Audio may be silent or unsupported.');
       return null;
     }
 
@@ -216,28 +184,32 @@ export async function extractWordTimingsFromAudio(
         const startTime = wordInfo.start ?? 0;
         const endTime = wordInfo.end ?? 0;
         
-        // Validate timing values
-        if (endTime <= startTime) {
-          console.warn(`[Deepgram] Invalid timing for word "${wordInfo.word}": endTime (${endTime}) <= startTime (${startTime}). Skipping.`);
-          continue;
-        }
-        
-        words.push({
+        // Create word timing object
+        const wordTiming: WordTiming = {
           word: wordInfo.word.trim(),
           startTime: startTime,
           endTime: endTime,
           confidence: wordInfo.confidence ?? 1.0,
-        });
+        };
+        
+        // Validate timing values using shared validation
+        const validation = validateWordTiming(wordTiming);
+        if (!validation.valid) {
+          logger.warn(`Invalid timing for word "${wordInfo.word}": ${validation.errors.join(', ')}. Skipping.`);
+          continue;
+        }
+        
+        words.push(wordTiming);
       }
     }
 
     if (words.length === 0) {
-      console.warn('[Deepgram] No word timings extracted. Audio may be empty or contain no speech.');
+      logger.warn('No word timings extracted. Audio may be empty or contain no speech.');
       return null;
     }
 
     // Log successful extraction
-    console.log('[Deepgram] Transcription successful:', {
+    logger.info('Transcription successful:', {
       wordCount: words.length,
       transcriptLength: fullTranscript.length,
       duration: words.length > 0 ? `${words[words.length - 1].endTime.toFixed(2)}s` : '0s',
@@ -253,7 +225,7 @@ export async function extractWordTimingsFromAudio(
     const errorMessage = error instanceof Error ? error.message : String(error);
     const errorDetails = error instanceof Error ? error.stack : undefined;
     
-    console.error('[Deepgram] Error extracting word timings from audio:', {
+    logger.error('Error extracting word timings from audio:', {
       message: errorMessage,
       details: errorDetails,
       audioSize: `${(audioBlob.size / 1024).toFixed(2)} KB`

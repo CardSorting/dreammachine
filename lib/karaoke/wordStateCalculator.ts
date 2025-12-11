@@ -1,5 +1,6 @@
 import { WordTiming } from '@/types';
 import { WordState } from './types';
+import { validateWordTiming } from '@/services/wordTiming/shared/validation';
 
 /**
  * Calculates which word is currently being spoken at a given time
@@ -143,18 +144,10 @@ export function calculateWordStates(
   // Filter and validate word timings first
   const validTimings = wordTimings
     .map((timing, index) => ({ timing, originalIndex: index }))
-    .filter(({ timing }) => {
+    .filter(({ timing, originalIndex }) => {
       if (!timing) return false;
-      if (!timing.word || typeof timing.word !== 'string' || timing.word.trim().length === 0) {
-        return false;
-      }
-      if (typeof timing.startTime !== 'number' || typeof timing.endTime !== 'number') {
-        return false;
-      }
-      if (timing.startTime < 0 || timing.endTime <= timing.startTime) {
-        return false;
-      }
-      return true;
+      const validation = validateWordTiming(timing, originalIndex);
+      return validation.valid;
     });
 
   if (validTimings.length === 0) {

@@ -7,6 +7,7 @@ import {
   fillCanvasBackground,
 } from './renderUtils';
 import { findActivePageIndex } from './pageIndexUtils';
+import { validateWordTimingArray } from '@/services/wordTiming/shared/validation';
 
 // Video export uses 9:16 portrait aspect ratio
 export const CANVAS_WIDTH = 1080;
@@ -107,34 +108,9 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
       const wordTimings = textPage.wordTimings;
       const transcript = textPage.transcript;
       
-      // Comprehensive karaoke data validation
-      const validationErrors: string[] = [];
-      
-      // Check word timings
-      if (!wordTimings) {
-        validationErrors.push('wordTimings is null/undefined');
-      } else if (!Array.isArray(wordTimings)) {
-        validationErrors.push('wordTimings is not an array');
-      } else if (wordTimings.length === 0) {
-        validationErrors.push('wordTimings array is empty');
-      } else {
-        // Validate individual word timings
-        wordTimings.forEach((wt, idx) => {
-          if (!wt || typeof wt !== 'object') {
-            validationErrors.push(`wordTimings[${idx}] is invalid`);
-          } else {
-            if (!wt.word || typeof wt.word !== 'string' || wt.word.trim().length === 0) {
-              validationErrors.push(`wordTimings[${idx}].word is empty or invalid`);
-            }
-            if (typeof wt.startTime !== 'number' || wt.startTime < 0) {
-              validationErrors.push(`wordTimings[${idx}].startTime is invalid: ${wt.startTime}`);
-            }
-            if (typeof wt.endTime !== 'number' || wt.endTime <= wt.startTime) {
-              validationErrors.push(`wordTimings[${idx}].endTime is invalid: ${wt.endTime} (start: ${wt.startTime})`);
-            }
-          }
-        });
-      }
+      // Comprehensive karaoke data validation using shared validation
+      const validation = validateWordTimingArray(wordTimings, { allowEmpty: false });
+      const validationErrors = validation.errors;
       
       // Check transcript
       if (!transcript) {

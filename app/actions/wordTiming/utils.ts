@@ -2,27 +2,14 @@ import { WordTiming, StoryPage, Story } from '@/types';
 import { WordTimingResponse, ExtractWordTimingsResult, ExtractAndSplitResult, EstimateWordTimingsResult, PageSegmentResponse } from './types';
 import { ERROR_MESSAGES, VALIDATION } from './constants';
 import { AudioTranscriptionResult } from '@/services/wordTiming/shared/types';
+import { transformWordTimingToResponse, transformWordTimingsArray } from '@/services/wordTiming/shared/transformers';
 
 /**
  * Transforms a single WordTiming to WordTimingResponse
- * Single source of truth for word timing transformation
+ * @deprecated Use transformWordTimingToResponse from '@/services/wordTiming/shared/transformers' instead
+ * Re-exported for backward compatibility
  */
-export function transformWordTimingToResponse(timing: WordTiming): WordTimingResponse {
-  return {
-    word: timing.word,
-    startTime: timing.startTime,
-    endTime: timing.endTime,
-    confidence: timing.confidence,
-  };
-}
-
-/**
- * Transforms an array of WordTiming to WordTimingResponse[]
- * Batch transformation utility
- */
-export function transformWordTimingsArray(timings: WordTiming[]): WordTimingResponse[] {
-  return timings.map(transformWordTimingToResponse);
-}
+export { transformWordTimingToResponse, transformWordTimingsArray };
 
 /**
  * Creates a success response for extractWordTimingsAction
