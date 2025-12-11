@@ -18,14 +18,39 @@ import type { AuthResult, OAuthProvider } from '../types';
 
 /**
  * Shared error normalization for consistent error handling
+ * Preserves all Supabase AuthError properties
  */
 export function normalizeAuthError(error: unknown): AuthError {
+  // If it's already a proper AuthError, return it as-is
   if (error && typeof error === 'object' && 'message' in error && 'status' in error) {
     return error as AuthError;
   }
+  
+  // If it's an Error instance, try to extract message and status
+  if (error instanceof Error) {
+    // Check if it's a Supabase AuthError by looking for status property
+    const errorObj = error as any;
+    if (errorObj.status !== undefined) {
+      return {
+        message: error.message,
+        status: errorObj.status,
+        name: errorObj.name || error.name || 'AuthError',
+      } as AuthError;
+    }
+    
+    // For generic errors, create a proper AuthError structure
+    return {
+      message: error.message || 'Authentication failed',
+      status: 500,
+      name: error.name || 'AuthError',
+    } as AuthError;
+  }
+  
+  // Fallback for unknown error types
   return {
-    message: error instanceof Error ? error.message : 'Authentication failed',
+    message: 'Authentication failed',
     status: 500,
+    name: 'AuthError',
   } as AuthError;
 }
 

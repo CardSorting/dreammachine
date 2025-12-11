@@ -4,6 +4,8 @@ import React, { useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { Button } from '../Button';
 import { ErrorDisplay } from './ErrorDisplay';
+import { getAuthErrorMessage } from '../../lib/errors/authErrors';
+import { validateSignInForm } from '../../lib/supabase/auth/utils/validation';
 
 interface LoginFormProps {
   onSuccess?: () => void;
@@ -20,20 +22,41 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const { signIn } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setFieldErrors({});
+
+    // Trim and normalize inputs
+    const trimmedEmail = email.trim().toLowerCase();
+    const trimmedPassword = password.trim();
+
+    // Client-side validation
+    const validation = validateSignInForm(trimmedEmail, trimmedPassword);
+    if (!validation.isValid) {
+      setFieldErrors(validation.errors);
+      return;
+    }
+
     setIsLoading(true);
 
-    const { error } = await signIn(email, password);
+    try {
+      const { error } = await signIn(trimmedEmail, trimmedPassword);
 
-    if (error) {
-      setError(error.message);
+      if (error) {
+        // Use user-friendly error message
+        setError(getAuthErrorMessage(error));
+        setIsLoading(false);
+      } else {
+        onSuccess?.();
+      }
+    } catch (err) {
+      // Handle unexpected errors
+      setError(err instanceof Error ? err.message : 'An unexpected error occurred');
       setIsLoading(false);
-    } else {
-      onSuccess?.();
     }
   };
 
@@ -49,11 +72,25 @@ export const LoginForm: React.FC<LoginFormProps> = ({
           id="email"
           type="email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            // Clear field error when user starts typing
+            if (fieldErrors.email) {
+              setFieldErrors((prev) => ({ ...prev, email: undefined }));
+            }
+          }}
           required
-          className="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition"
+          className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition ${
+            fieldErrors.email
+              ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+              : 'border-stone-300'
+          }`}
           placeholder="you@example.com"
+          disabled={isLoading}
         />
+        {fieldErrors.email && (
+          <p className="mt-1 text-sm text-red-600">{fieldErrors.email}</p>
+        )}
       </div>
 
       <div>
@@ -64,11 +101,25 @@ export const LoginForm: React.FC<LoginFormProps> = ({
           id="password"
           type="password"
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            // Clear field error when user starts typing
+            if (fieldErrors.password) {
+              setFieldErrors((prev) => ({ ...prev, password: undefined }));
+            }
+          }}
           required
-          className="w-full px-4 py-2 border border-stone-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition"
+          className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition ${
+            fieldErrors.password
+              ? 'border-red-300 focus:border-red-500 focus:ring-red-500'
+              : 'border-stone-300'
+          }`}
           placeholder="••••••••"
+          disabled={isLoading}
         />
+        {fieldErrors.password && (
+          <p className="mt-1 text-sm text-red-600">{fieldErrors.password}</p>
+        )}
       </div>
 
       {onSwitchToReset && (
@@ -83,7 +134,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
         </div>
       )}
 
-      <Button type="submit" isLoading={isLoading} className="w-full">
+      <Button type="submit" isLoading={isLoading} disabled={isLoading} className="w-full">
         Sign In
       </Button>
 
