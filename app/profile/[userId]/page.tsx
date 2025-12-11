@@ -68,7 +68,7 @@ export default function ProfilePage() {
   }
 
   const isOwnProfile = user?.id === userId;
-  const displayName = profile.username || profile.fullName || 'Anonymous';
+  const displayName = profile.fullName || profile.username || 'Anonymous';
   const username = profile.username;
 
   return (
@@ -94,11 +94,20 @@ export default function ProfilePage() {
             <div className="flex-1 w-full">
               <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-4">
                 <div className="text-center md:text-left">
-                  <h1 className="text-2xl md:text-3xl font-bold text-stone-900 mb-1">
-                    {displayName}
-                  </h1>
-                  {profile.fullName && username && (
-                    <p className="text-stone-600 text-sm md:text-base">@{username}</p>
+                  {profile.fullName && (
+                    <h1 className="text-2xl md:text-3xl font-bold text-stone-900 mb-1">
+                      {profile.fullName}
+                    </h1>
+                  )}
+                  {username && (
+                    <p className="text-stone-600 text-base md:text-lg font-medium">
+                      @{username}
+                    </p>
+                  )}
+                  {!profile.fullName && !username && (
+                    <h1 className="text-2xl md:text-3xl font-bold text-stone-900 mb-1">
+                      {displayName}
+                    </h1>
                   )}
                 </div>
 

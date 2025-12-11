@@ -169,7 +169,9 @@ export const StoryCard: React.FC<StoryCardProps> = ({
             />
             <div>
               <div className="font-semibold text-white">
-                {story.creator.username || story.creator.fullName || 'Anonymous'}
+                {story.creator.username 
+                  ? `@${story.creator.username}`
+                  : story.creator.fullName || 'Anonymous'}
               </div>
               {story.creator.followerCount !== undefined && (
                 <div className="text-xs text-white/80">

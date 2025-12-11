@@ -47,7 +47,11 @@ export const PublicStoryCard: React.FC<PublicStoryCardProps> = ({ story }) => {
               fallbackInitial={story.creatorName}
               className="bg-indigo-100"
             />
-            <span className="text-sm text-stone-600">{story.creatorName || 'Anonymous'}</span>
+            <span className="text-sm text-stone-600">
+              {story.creator?.username 
+                ? `@${story.creator.username}`
+                : story.creatorName || 'Anonymous'}
+            </span>
           </div>
         )}
 

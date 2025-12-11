@@ -209,7 +209,9 @@ export const CommentSection: React.FC<CommentSectionProps> = ({
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-1">
                       <span className="font-semibold text-stone-800 text-sm">
-                        {comment.user?.fullName || comment.user?.username || 'Anonymous'}
+                        {comment.user?.username 
+                          ? `@${comment.user.username}`
+                          : comment.user?.fullName || 'Anonymous'}
                       </span>
                       <span className="text-xs text-stone-500">
                         {new Date(comment.createdAt).toLocaleDateString()}
