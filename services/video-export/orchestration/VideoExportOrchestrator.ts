@@ -113,19 +113,26 @@ export class VideoExportOrchestrator {
           // Add timeout to prevent hanging on video initialization issues
           const INITIALIZATION_TIMEOUT_MS = 30000; // 30 seconds
           const initPromise = videoCoordinator.initializeForStory(storyWithTimings, imageBuffer, signal);
+          
+          let timeoutId: ReturnType<typeof setTimeout> | null = null;
           const timeoutPromise = new Promise<never>((_, reject) => {
-            const timeoutId = setTimeout(() => {
+            timeoutId = setTimeout(() => {
               reject(new Error('Video resource initialization timed out - continuing with static images'));
             }, INITIALIZATION_TIMEOUT_MS);
 
             // Clear timeout if aborted
             signal.addEventListener('abort', () => {
-              clearTimeout(timeoutId);
+              if (timeoutId) clearTimeout(timeoutId);
               reject(new Error('Export aborted'));
             });
           });
 
-          await Promise.race([initPromise, timeoutPromise]);
+          try {
+            await Promise.race([initPromise, timeoutPromise]);
+          } finally {
+            // Clear timeout if initialization completed successfully
+            if (timeoutId) clearTimeout(timeoutId);
+          }
         } catch (error) {
           // Don't log abort errors as they're expected
           if (!signal.aborted && !(error instanceof Error && error.message.includes('aborted'))) {

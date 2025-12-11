@@ -74,17 +74,31 @@ export class ImageBufferService {
    * Automatically triggers prefetching for subsequent pages.
    * 
    * @param index - Page index (0-based)
+   * @param abortSignal - Optional abort signal to cancel loading
+   * @param disableGeneration - If true, prevents image generation (for video export initialization)
    * @returns Promise resolving to HTMLImageElement or null if not found/error
    */
-  async getImage(index: number): Promise<HTMLImageElement | null> {
+  async getImage(
+    index: number,
+    abortSignal?: AbortSignal,
+    disableGeneration: boolean = false
+  ): Promise<HTMLImageElement | null> {
+    // Check abort signal before starting
+    if (abortSignal?.aborted) {
+      return null;
+    }
+
     // 1. Cleanup old images to free memory
     this.cacheManager.cleanup(index);
 
-    // 2. Prefetch upcoming images
-    this.prefetcher.prefetch(index, this.story.pages.length);
+    // 2. Prefetch upcoming images (only if not aborted and generation is enabled)
+    // Skip prefetching if generation is disabled to avoid unnecessary work
+    if (!abortSignal?.aborted && !disableGeneration) {
+      this.prefetcher.prefetch(index, this.story.pages.length);
+    }
 
     // 3. Get current image
-    return this.loadImage(index);
+    return this.loadImage(index, abortSignal, disableGeneration);
   }
 
   /**
@@ -92,9 +106,20 @@ export class ImageBufferService {
    * Handles caching and pending request deduplication
    * 
    * @param index - Page index
+   * @param abortSignal - Optional abort signal for cancellation
+   * @param disableGeneration - If true, prevents image generation (for video export initialization)
    * @returns Promise resolving to HTMLImageElement or null
    */
-  private async loadImage(index: number): Promise<HTMLImageElement | null> {
+  private async loadImage(
+    index: number,
+    abortSignal?: AbortSignal,
+    disableGeneration: boolean = false
+  ): Promise<HTMLImageElement | null> {
+    // Check abort signal before starting
+    if (abortSignal?.aborted) {
+      return null;
+    }
+
     // Check memory cache first
     if (this.cacheManager.has(index)) {
       return this.cacheManager.get(index)!;
@@ -106,7 +131,7 @@ export class ImageBufferService {
     }
 
     // Start loading
-    const promise = this.loadImageInternal(index);
+    const promise = this.loadImageInternal(index, abortSignal, disableGeneration);
     this.cacheManager.setPending(index, promise);
 
     try {
@@ -123,16 +148,32 @@ export class ImageBufferService {
   /**
    * Internal method to load an image from source
    * Resolves image data and loads it into HTMLImageElement
+   * @param abortSignal - Optional abort signal for cancellation
+   * @param disableGeneration - If true, prevents image generation (for video export initialization)
    */
-  private async loadImageInternal(index: number): Promise<HTMLImageElement | null> {
-    // Resolve image source (page data, cache, or generation)
-    const sourceResult = await this.sourceResolver.resolve(index);
+  private async loadImageInternal(
+    index: number,
+    abortSignal?: AbortSignal,
+    disableGeneration: boolean = false
+  ): Promise<HTMLImageElement | null> {
+    // Check abort signal before starting
+    if (abortSignal?.aborted) {
+      return null;
+    }
+
+    // Resolve image source (page data, cache, or generation if enabled)
+    const sourceResult = await this.sourceResolver.resolve(index, abortSignal, disableGeneration);
     if (!sourceResult || !sourceResult.imageData) {
       return null;
     }
 
-    // Load image into HTMLImageElement
-    return this.imageLoader.load(sourceResult.imageData);
+    // Check abort signal after resolution (generation might have taken time)
+    if (abortSignal?.aborted) {
+      return null;
+    }
+
+    // Load image into HTMLImageElement with timeout and abort signal
+    return this.imageLoader.load(sourceResult.imageData, abortSignal);
   }
 
   /**

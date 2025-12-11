@@ -32,9 +32,15 @@ export class ImageSourceResolver {
    * Handles fallback from portrait to square when portrait is preferred but unavailable
    * 
    * @param index - Page index
+   * @param abortSignal - Optional abort signal to cancel generation
+   * @param disableGeneration - If true, skips image generation and returns null if not found
    * @returns Resolved image source result
    */
-  async resolve(index: number): Promise<ImageSourceResult | null> {
+  async resolve(
+    index: number,
+    abortSignal?: AbortSignal,
+    disableGeneration: boolean = false
+  ): Promise<ImageSourceResult | null> {
     if (index < 0 || index >= this.story.pages.length) {
       return null;
     }
@@ -95,9 +101,29 @@ export class ImageSourceResolver {
       };
     }
 
-    // Generate on-demand
+    // Check if generation is disabled (e.g., during video export initialization)
+    if (disableGeneration) {
+      // Only log once per page to avoid spam, use debug level
+      if (index < 5 || index % 10 === 0) {
+        console.debug(`[Page ${index}] Image not found in cache/page data, generation disabled during video export`);
+      }
+      return null;
+    }
+
+    // Generate on-demand with timeout and abort signal support
     try {
-      const generatedData = await this.generateImage(page, preferredFormat);
+      // Check abort signal before starting generation
+      if (abortSignal?.aborted) {
+        return null;
+      }
+
+      const generatedData = await this.generateImageWithTimeout(
+        page,
+        preferredFormat,
+        abortSignal,
+        20000 // 20 second timeout for generation
+      );
+      
       if (!generatedData) {
         return null;
       }
@@ -119,6 +145,14 @@ export class ImageSourceResolver {
         cacheKey,
       };
     } catch (error) {
+      // Check if it was an abort or timeout
+      if (abortSignal?.aborted) {
+        return null;
+      }
+      if (error instanceof Error && (error.message.includes('timeout') || error.message.includes('aborted'))) {
+        console.warn(`Image generation ${error.message} for page ${index}`);
+        return null;
+      }
       console.error(`Failed to generate image for page ${index}`, error);
       return null;
     }
@@ -151,21 +185,76 @@ export class ImageSourceResolver {
   }
 
   /**
-   * Generates an image on-demand
+   * Generates an image on-demand with timeout and abort signal support
+   */
+  private async generateImageWithTimeout(
+    page: Story['pages'][0],
+    format: ImageFormat,
+    abortSignal?: AbortSignal,
+    timeoutMs: number = 20000
+  ): Promise<string | null> {
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    let abortHandler: (() => void) | null = null;
+
+    // Create a promise that rejects on timeout
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timeoutId = setTimeout(() => {
+        reject(new Error(`Image generation timed out after ${timeoutMs}ms`));
+      }, timeoutMs);
+
+      // Clear timeout if aborted
+      if (abortSignal) {
+        abortHandler = () => {
+          if (timeoutId) clearTimeout(timeoutId);
+          reject(new Error('Image generation aborted'));
+        };
+        abortSignal.addEventListener('abort', abortHandler);
+      }
+    });
+
+    // Create the generation promise
+    const generationPromise = (async () => {
+      try {
+        if (format === 'portrait') {
+          return await generatePageImagePortrait(page.imagePrompt, this.styleModifier);
+        } else {
+          return await generatePageImage(page.imagePrompt, this.styleModifier);
+        }
+      } catch (error) {
+        if (abortSignal?.aborted) {
+          throw new Error('Image generation aborted');
+        }
+        throw error;
+      }
+    })();
+
+    // Race between generation and timeout
+    try {
+      const result = await Promise.race([generationPromise, timeoutPromise]);
+      // Cleanup on success
+      if (timeoutId) clearTimeout(timeoutId);
+      if (abortSignal && abortHandler) {
+        abortSignal.removeEventListener('abort', abortHandler);
+      }
+      return result;
+    } catch (error) {
+      // Cleanup on error
+      if (timeoutId) clearTimeout(timeoutId);
+      if (abortSignal && abortHandler) {
+        abortSignal.removeEventListener('abort', abortHandler);
+      }
+      console.error(`Image generation failed for page ${page.pageNumber}`, error);
+      return null;
+    }
+  }
+
+  /**
+   * Generates an image on-demand (legacy method, use generateImageWithTimeout instead)
    */
   private async generateImage(
     page: Story['pages'][0],
     format: ImageFormat
   ): Promise<string | null> {
-    try {
-      if (format === 'portrait') {
-        return await generatePageImagePortrait(page.imagePrompt, this.styleModifier);
-      } else {
-        return await generatePageImage(page.imagePrompt, this.styleModifier);
-      }
-    } catch (error) {
-      console.error(`Image generation failed for page ${page.pageNumber}`, error);
-      return null;
-    }
+    return this.generateImageWithTimeout(page, format, undefined, 20000);
   }
 }
