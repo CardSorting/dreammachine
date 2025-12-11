@@ -170,28 +170,35 @@ export function useAuthState(): AuthState {
 
     // Initialize auth state using native Supabase session management
     // getUser() automatically refreshes expired sessions and provides the user
-    // We get session in parallel for efficiency, but getUser() is the source of truth
+    // This is the key fix: getUser() will read from cookies if localStorage is empty
+    // The @supabase/ssr package syncs cookies to localStorage, but on page refresh
+    // localStorage might be empty before the sync happens. getUser() handles this by
+    // checking cookies and refreshing the session if needed.
     const initializeAuth = async () => {
       if (isInitialized) return;
       isInitialized = true;
 
       try {
-        // Parallel execution: getUser() for user (auto-refreshes session) and getSession() for session data
-        // getUser() is the authoritative source - it auto-refreshes expired sessions
-        const [userResult, sessionResult] = await Promise.all([
-          supabase.auth.getUser(),
-          supabase.auth.getSession(),
-        ]);
+        // Call getUser() first - it automatically refreshes expired sessions
+        // and will read from cookies if localStorage is empty (page refresh scenario)
+        // This is the critical fix for session persistence on page refresh
+        const userResult = await supabase.auth.getUser();
         
         if (!mountedRef.current) return;
 
         const { data: { user }, error: getUserError } = userResult;
-        const { data: { session } } = sessionResult;
+
+        // After getUser(), get the session (which may have been refreshed from cookies)
+        const sessionResult = await supabase.auth.getSession();
+        const session = sessionResult.data.session;
 
         // Handle errors gracefully - missing sessions are expected for unauthenticated users
         if (getUserError) {
           // Only set error for non-missing-session errors
-          if (!getUserError.message.includes('session missing')) {
+          // "Invalid Refresh Token" can occur when cookies are stale - this is recoverable
+          if (!getUserError.message.includes('session missing') && 
+              !getUserError.message.includes('Invalid Refresh Token') &&
+              !getUserError.message.includes('JWT')) {
             setError(getUserError);
           }
           setLoading(false);
