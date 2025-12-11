@@ -7,11 +7,12 @@ import type { UnifiedConfigProvider } from './UnifiedConfigProvider';
 import type { VideoEncodingConfig } from '../interfaces/IConfigProvider';
 
 /**
- * Adapter for legacy VideoEncodingConfig format
+ * Get video encoding config from provider
+ * Modern implementation - no legacy adapters
  */
-export function adaptLegacyVideoEncodingConfig(
+export function getVideoEncodingConfig(
   provider: UnifiedConfigProvider,
-  legacyConfig: Partial<VideoEncodingConfig>
+  config: Partial<VideoEncodingConfig>
 ): VideoEncodingConfig {
-  return provider.getVideoEncodingConfig(legacyConfig);
+  return provider.getVideoEncodingConfig(config);
 }

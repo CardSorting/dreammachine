@@ -45,8 +45,6 @@ export {
   validateImagePrompt,
   validateImageFormat,
   retryWithBackoff,
-  formatImagePrompt, // Deprecated, use buildImagePrompt
-  getImageDimensions as getImageDimensionsUtil, // Deprecated, use getImageDimensions from ImageGenerationCore
 } from './ImageGenerationUtils';
 
 // Note: Client-side Image Generation Service has been moved to:

@@ -74,7 +74,7 @@ export class VideoResourceCoordinator {
     let rateLimitHitsInSession = 0;
     let nextBatchStart = 0;
 
-    console.log(`🎬 Initializing video resources for ${totalPages} pages with parallel batch processing...`);
+    console.log(`🎬 Initializing video resources for ${totalPages} pages (images should be pre-generated)...`);
 
     /**
      * Process a single batch

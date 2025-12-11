@@ -11,8 +11,11 @@ export {
   VideoGenerationService,
   createVideoGenerationService,
   generateStoryFromAudio,
-  generateVideoFromAudio, // Deprecated, use generateStoryFromAudio
 } from './VideoGenerationService';
+
+// Image generation orchestrator
+export { ImageGenerationOrchestrator } from './ImageGenerationOrchestrator';
+export type { ImageGenerationStats } from './ImageGenerationOrchestrator';
 
 // Types are client-safe
 export type {

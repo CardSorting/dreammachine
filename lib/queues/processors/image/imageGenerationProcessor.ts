@@ -12,7 +12,7 @@ import type {
   ImageGenerationJobResult,
 } from '../../types';
 import { ImageGenerationOrchestrator } from './imageGenerationOrchestrator';
-import { ImageGenerationService } from './services/imageGenerationService';
+import { createServerImageService } from '../../../../services/image-generation/server';
 
 /**
  * Process an image generation job
@@ -27,7 +27,7 @@ export async function imageGenerationProcessor(
   const { data: jobData } = job;
 
   // Create dependencies
-  const imageService = new ImageGenerationService();
+  const imageService = createServerImageService();
 
   // Create orchestrator with dependencies
   const orchestrator = new ImageGenerationOrchestrator(

@@ -10,6 +10,5 @@ export type { ImageGenerationDependencies } from './imageGenerationOrchestrator'
 // Processor
 export { imageGenerationProcessor } from './imageGenerationProcessor';
 
-// Services
-export { ImageGenerationService } from './services/imageGenerationService';
-export type { ImageGenerationParams, ImageGenerationResult } from './services/imageGenerationService';
+// Services are now in services/image-generation/server
+// This module only exports processor and orchestrator

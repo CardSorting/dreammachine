@@ -12,7 +12,6 @@ import { validateWordTimingArray } from '@/services/wordTiming/shared/validation
 // Video export uses 9:16 portrait aspect ratio
 export const CANVAS_WIDTH = 1080;
 export const CANVAS_HEIGHT = 1920; // 9:16 aspect ratio
-export const CANVAS_SIZE = CANVAS_WIDTH; // Keep for backward compatibility, but use CANVAS_WIDTH/HEIGHT
 const FONT_FACE = '"Crimson Pro", serif';
 const CROSSFADE_DURATION = 0.8; // seconds
 

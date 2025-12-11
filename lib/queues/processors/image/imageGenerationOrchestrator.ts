@@ -10,7 +10,7 @@ import type {
   ImageGenerationJobData,
   ImageGenerationJobResult,
 } from '../../types';
-import { ImageGenerationService } from './services/imageGenerationService';
+import { ServerImageService } from '../../../../services/image-generation/server';
 import type { Job } from 'bullmq';
 import type { ImageGenerationJobProgress } from '../../types';
 
@@ -69,7 +69,7 @@ class ImageProgressService {
  * Dependencies for the orchestrator
  */
 export interface ImageGenerationDependencies {
-  readonly imageService: ImageGenerationService;
+  readonly imageService: ServerImageService;
 }
 
 /**
@@ -105,9 +105,11 @@ export class ImageGenerationOrchestrator {
           styleModifier,
           format,
         },
-        false, // Don't convert to base64 by default (return URL)
-        storyId, // Pass storyId for Redis caching
-        pageIndex // Pass pageIndex for Redis caching
+        {
+          convertToBase64: false, // Don't convert to base64 by default (return URL)
+          storyId, // Pass storyId for Redis caching
+          pageIndex, // Pass pageIndex for Redis caching
+        }
       );
 
       // Stage 3: Processing (optional - could convert to base64 here if needed)

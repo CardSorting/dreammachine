@@ -35,7 +35,7 @@ export const DEFAULT_KARAOKE_CONFIG: KaraokeConfig = {
     lineHeight: 60,
   },
   layout: {
-    maxWidth: 980, // CANVAS_SIZE - 100
+    maxWidth: 980, // CANVAS_WIDTH (1080) - 100
     padding: 50,
   },
 };
@@ -46,7 +46,7 @@ export const DEFAULT_KARAOKE_CONFIG: KaraokeConfig = {
 export const CANVAS_KARAOKE_CONFIG: KaraokeConfig = {
   ...DEFAULT_KARAOKE_CONFIG,
   layout: {
-    maxWidth: 980, // CANVAS_SIZE (1080) - 100
+    maxWidth: 980, // CANVAS_WIDTH (1080) - 100
     padding: 50,
   },
 };

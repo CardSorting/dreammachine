@@ -4,7 +4,7 @@
  * Server Actions for Video Generation
  * 
  * ⚠️ IMPORTANT: VideoGenerationService is server-only due to GeminiService dependencies.
- * This server action generates story structure from audio. Video rendering is done client-side.
+ * This server action generates story structure and images from audio. Video rendering is done client-side.
  */
 
 import { createVideoGenerationService } from '@/services/video-generation';
@@ -25,13 +25,16 @@ export interface StoryGenerationActionResult {
 }
 
 /**
- * Generate story structure from audio input
+ * Generate story structure and images from audio input
  * 
- * This server action generates the story structure using Gemini.
+ * This server action generates:
+ * 1. Story structure using Gemini
+ * 2. All images using Replicate API
+ * 
  * Video rendering must be done client-side using VideoExportService.
  * 
  * @param input - Story generation input with base64 audio data
- * @returns Story generation result
+ * @returns Story generation result with images
  */
 export async function generateVideoFromAudioAction(
   input: Omit<VideoGenerationInput, 'audioBlob'> & { audioBlobBase64: string }
@@ -52,7 +55,7 @@ export async function generateVideoFromAudioAction(
       context: input.context,
     };
 
-    // Generate story structure (server-side only)
+    // Generate story structure and images (server-side only)
     const result = await service.generateStoryFromAudio(videoInput, {});
 
     return {

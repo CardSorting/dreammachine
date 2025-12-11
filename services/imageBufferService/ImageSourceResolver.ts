@@ -87,7 +87,11 @@ export class ImageSourceResolver {
 
   /**
    * Resolves image data for a specific page index
-   * Tries sources in order: page data -> cache -> queue-based generation
+   * Tries sources in order: page data -> cache -> queue-based generation (fallback only)
+   * 
+   * For video generation, images should already be present in page data (pre-generated server-side).
+   * Generation is only used as a fallback for edge cases.
+   * 
    * Automatically falls back from portrait to square when portrait is preferred but unavailable
    * 
    * @param index - Page index
