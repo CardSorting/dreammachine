@@ -3,7 +3,7 @@
  * Shared utilities for audio decoding, validation, and encoding
  */
 
-import { AudioWorkerManager } from '../../../../utils/audioWorkerManager';
+import { AudioWorkerManager } from '../../../../../utils/audioWorkerManager';
 import type { EncoderManager } from '../encoding/EncoderManager';
 
 /**

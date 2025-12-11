@@ -4,7 +4,7 @@
  */
 
 import { Story } from '../../../types';
-import type { EncoderManager } from '../../video-coordination/shared/encoding/EncoderManager';
+import type { IEncoderManager } from '../../video-coordination/interfaces/IEncoderManager';
 import type { VideoEncodingConfig } from './VideoExportConfig';
 
 /**
@@ -107,7 +107,7 @@ export interface IVideoEncodingService {
   encodeFrames(
     totalFrames: number,
     config: VideoEncodingConfig,
-    encoderManager: EncoderManager,
+    encoderManager: IEncoderManager,
     signal: AbortSignal,
     renderFrame: (frameIndex: number, timeInSeconds: number) => Promise<{ canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D }>,
     onProgress?: (progress: number) => void

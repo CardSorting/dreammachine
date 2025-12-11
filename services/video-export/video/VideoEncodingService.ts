@@ -3,7 +3,7 @@
  * Handles video frame encoding loop with backpressure and progress tracking
  */
 
-import { EncoderManager } from '../../video-coordination/shared/encoding/EncoderManager';
+import type { IEncoderManager } from '../../video-coordination/interfaces/IEncoderManager';
 import type { VideoEncodingConfig } from '../core/VideoExportConfig';
 import type { IVideoFrameService } from '../../video-coordination/interfaces/IVideoFrame';
 import { IVideoEncodingService } from '../core/interfaces';
@@ -24,7 +24,7 @@ export class VideoEncodingService implements IVideoEncodingService {
   async encodeFrames(
     totalFrames: number,
     config: VideoEncodingConfig,
-    encoderManager: EncoderManager,
+    encoderManager: IEncoderManager,
     signal: AbortSignal,
     renderFrame: (frameIndex: number, timeInSeconds: number) => Promise<{ canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D }>,
     onProgress?: (progress: number) => void

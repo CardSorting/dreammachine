@@ -10,7 +10,6 @@ import { extractAndSplitTranscriptAction } from '../../../app/actions/wordTiming
 import { getWordTimingsForPage } from '../../wordTiming/client/wordTimingClient';
 import { ImageBufferService } from '../../imageBufferService';
 import { VideoResourceCoordinator } from '../../videoResourceCoordinator';
-import { EncoderManager } from '../../video-coordination/shared/encoding/EncoderManager';
 import { UnifiedProgressManager } from '../../video-coordination/progress/UnifiedProgressManager';
 import { CanvasPool } from '../resources/ResourcePool';
 import { VideoEncodingConfig, createConfig, DEFAULT_ENCODING_CONFIG } from '../core/VideoExportConfig';
@@ -21,6 +20,7 @@ import type {
   IVideoFrameService,
   IMuxerService,
   IResourceManager,
+  IEncoderManager,
 } from '../../video-coordination';
 import { 
   createVideoCoordinationService,
@@ -157,8 +157,8 @@ export class VideoExportOrchestrator {
       );
       this.resourceManager.register(this.muxerService);
 
-      // 7. Setup Encoders
-      const encoderManager = new EncoderManager({
+      // 7. Setup Encoders - Use coordination service for centralized management
+      const encoderManager = this.coordination.getEncoderManager({
         config: {
           video: {
             codec: validatedConfig.codec,

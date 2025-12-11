@@ -4,7 +4,7 @@
  */
 
 import { processAudioTrack } from './audioProcessing';
-import type { EncoderManager } from '../encoding/EncoderManager';
+import type { IEncoderManager } from '../../interfaces/IEncoderManager';
 
 /**
  * Audio encoding service interface
@@ -20,7 +20,7 @@ export interface IAudioEncodingService {
    */
   encodeAudio(
     audioBuffer: AudioBuffer,
-    encoderManager: EncoderManager,
+    encoderManager: IEncoderManager,
     signal: AbortSignal,
     onProgress?: (progress: number) => void
   ): Promise<{ success: boolean; errorCount: number }>;
@@ -32,11 +32,11 @@ export interface IAudioEncodingService {
 export class AudioEncodingService implements IAudioEncodingService {
   /**
    * Encode audio track
-   * Uses EncoderManager for consistent encoding with error handling
+   * Uses IEncoderManager interface for consistent encoding with error handling
    */
   async encodeAudio(
     audioBuffer: AudioBuffer,
-    encoderManager: EncoderManager,
+    encoderManager: IEncoderManager,
     signal: AbortSignal,
     onProgress?: (progress: number) => void
   ): Promise<{ success: boolean; errorCount: number }> {

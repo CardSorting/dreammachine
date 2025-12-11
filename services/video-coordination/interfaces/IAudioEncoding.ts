@@ -2,7 +2,7 @@
  * Audio Encoding Service Interface
  */
 
-import type { EncoderManager } from '../shared/encoding/EncoderManager';
+import type { IEncoderManager } from './IEncoderManager';
 
 /**
  * Audio encoding service interface
@@ -18,7 +18,7 @@ export interface IAudioEncodingService {
    */
   encodeAudio(
     audioBuffer: AudioBuffer,
-    encoderManager: EncoderManager,
+    encoderManager: IEncoderManager,
     signal: AbortSignal,
     onProgress?: (progress: number) => void
   ): Promise<{ success: boolean; errorCount: number }>;
