@@ -318,12 +318,15 @@ export async function processStoryGenerationJob(
           try {
             const pageId = `page-${page.pageNumber || generatedStory.pages.indexOf(page) + 1}`;
             const imageUrl = await uploadImage(page.imageData!, storyId, pageId, userId);
-            // Update page with image URL
+            // Update page with image URL in database
             await supabase
               .from('story_pages')
               .update({ image_data: imageUrl })
               .eq('story_id', storyId)
               .eq('page_number', page.pageNumber || generatedStory.pages.indexOf(page) + 1);
+            // Update the story object with the URL so it's returned to the client
+            // This prevents images from being regenerated on subsequent visits
+            page.imageData = imageUrl;
           } catch (error) {
             console.error('Error uploading image:', error);
             // Continue without image - non-critical
