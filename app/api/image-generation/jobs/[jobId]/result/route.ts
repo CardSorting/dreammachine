@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getImageGenerationJobStatus } from '@/lib/queues/queueService';
+import { getStatus } from '@/lib/queues/queueService';
 import { getServerUser } from '@/lib/supabase/auth/server';
+import { QUEUE_NAMES } from '@/lib/queues/types';
 import type { ImageGenerationJobResult } from '@/lib/queues/types';
 
 /**
@@ -39,7 +40,7 @@ export async function GET(
       );
     }
 
-    const status = await getImageGenerationJobStatus(jobId);
+    const status = await getStatus<ImageGenerationJobResult>(QUEUE_NAMES.IMAGE_GENERATION, jobId);
 
     if (!status) {
       return NextResponse.json(

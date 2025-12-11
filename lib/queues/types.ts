@@ -79,31 +79,6 @@ export interface StoryGenerationJobProgress {
 export type StoryGenerationJob = Job<StoryGenerationJobData, StoryGenerationJobResult>;
 
 /**
- * Video processing job data (deprecated - kept for compatibility)
- */
-export type VideoProcessingJobData = never;
-
-/**
- * Video processing job result (deprecated - kept for compatibility)
- */
-export interface VideoProcessingJobResult {
-  success: boolean;
-  videoUrl?: string;
-  error?: string;
-  storyId?: string;
-  pageNumber?: number;
-}
-
-/**
- * Video processing job progress (deprecated - kept for compatibility)
- */
-export interface VideoProcessingJobProgress {
-  stage: 'extending' | 'extracting' | 'replacing-audio' | 'uploading' | 'complete';
-  progress: number; // 0-100
-  message?: string;
-}
-
-/**
  * Image generation job data
  */
 export interface ImageGenerationJobData extends BaseJobData {

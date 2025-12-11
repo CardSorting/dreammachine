@@ -128,103 +128,28 @@ export interface MetricsCollector {
   emit(event: string, data: Record<string, any>): void;
 }
 
-import { healthCheck } from '../redis/server';
-import { getQueue, getQueueNames } from './factory';
+import { getUnifiedMonitoring } from './monitoring/UnifiedQueueMonitoring';
+import { getQueueNames } from './factory';
 import { getWorkerNames, getWorkerRegistryEntry } from './workerFactory';
 
 /**
  * Console-based metrics collector
  * Logs metrics to console (default implementation)
+ * Uses UnifiedQueueMonitoring internally to eliminate duplication
  */
 export class ConsoleMetricsCollector implements MetricsCollector {
+  private readonly monitoring = getUnifiedMonitoring();
+
   async collectQueueMetrics(queueName: string): Promise<QueueMetrics | null> {
-    try {
-      const queue = getQueue(queueName);
-      if (!queue) {
-        return null;
-      }
-
-      // Use native BullMQ getJobCounts() for better efficiency
-      const [counts, isPaused] = await Promise.all([
-        queue.getJobCounts(),
-        queue.isPaused(),
-      ]);
-      
-      const paused = isPaused ? 1 : 0;
-      
-      const waiting = counts.waiting || 0;
-      const active = counts.active || 0;
-      const completed = counts.completed || 0;
-      const failed = counts.failed || 0;
-      const delayed = counts.delayed || 0;
-
-      return {
-        queueName,
-        waiting,
-        active,
-        completed,
-        failed,
-        delayed,
-        paused,
-        timestamp: Date.now(),
-      };
-    } catch {
-      return null;
-    }
+    return this.monitoring.getQueueMetrics(queueName);
   }
 
   async collectWorkerMetrics(workerName: string): Promise<WorkerMetrics | null> {
-    try {
-      const entry = getWorkerRegistryEntry(workerName);
-      if (!entry) {
-        return null;
-      }
-
-      const { worker, config } = entry;
-      const isRunning = worker.isRunning();
-
-      return {
-        workerName,
-        active: isRunning ? (config.concurrency ?? 0) : 0,
-        concurrency: config.concurrency ?? 0,
-        timestamp: Date.now(),
-      };
-    } catch {
-      return null;
-    }
+    return this.monitoring.getWorkerMetrics(workerName);
   }
 
   async collectSystemHealth(): Promise<SystemHealthMetrics> {
-    const redisHealth = await healthCheck();
-    const queueNames = getQueueNames();
-    const workerNames = getWorkerNames();
-
-    const queues: QueueMetrics[] = [];
-    for (const queueName of queueNames) {
-      const metrics = await this.collectQueueMetrics(queueName);
-      if (metrics) {
-        queues.push(metrics);
-      }
-    }
-
-    const workers: WorkerMetrics[] = [];
-    for (const workerName of workerNames) {
-      const metrics = await this.collectWorkerMetrics(workerName);
-      if (metrics) {
-        workers.push(metrics);
-      }
-    }
-
-    return {
-      redis: {
-        healthy: redisHealth.healthy,
-        error: redisHealth.error,
-      },
-      queues,
-      workers,
-      healthy: redisHealth.healthy && queues.length > 0,
-      timestamp: Date.now(),
-    };
+    return this.monitoring.collectSystemHealth();
   }
 
   emit(event: string, data: Record<string, any>): void {

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { enqueueImageGeneration } from '@/lib/queues/queueService';
+import { enqueueImage } from '@/lib/queues/queueService';
 import { getServerUser } from '@/lib/supabase/auth/server';
 import type { ImageGenerationJobData } from '@/lib/queues/types';
 
@@ -64,8 +64,9 @@ export async function POST(request: NextRequest) {
       priority: priority || 'medium',
     };
 
-    // Enqueue the job
-    const { jobId } = await enqueueImageGeneration(jobData);
+    // Enqueue the job using unified service
+    // Use enqueueImage for type-safe convenience, falls back to enqueueImageGeneration for backward compatibility
+    const jobId = await enqueueImage(jobData);
 
     return NextResponse.json({ jobId }, { status: 201 });
   } catch (error) {

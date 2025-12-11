@@ -4,7 +4,7 @@
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { enqueueStoryGeneration } from '@/lib/queues/queueService';
+import { enqueueStory } from '@/lib/queues/queueService';
 import { useAuth } from '@/hooks/useAuth';
 import { saveAudioIfPresent } from '../utils/storyGenerationUtils';
 import { ERROR_MESSAGES } from '../constants';
@@ -33,8 +33,8 @@ export function useStoryGenerationMutation() {
         throw new Error(ERROR_MESSAGES.AUDIO_TYPE_MISSING);
       }
 
-      // Enqueue job - ONLY way to generate stories
-      const { jobId } = await enqueueStoryGeneration({
+      // Enqueue job using unified queue service
+      const jobId = await enqueueStory({
         userId: user.id,
         type: input.type === 'audio' ? 'generate-story-audio' : 'generate-story-text',
         input: {

@@ -8,6 +8,7 @@ import { Queue } from 'bullmq';
 import type { JobsOptions } from 'bullmq';
 import { getRedisConnection } from '../redis/server';
 import { getQueueConfig, type QueueConfig } from './config';
+import { getQueueRegistry } from './core/QueueRegistry';
 
 /**
  * Queue registry entry
@@ -63,12 +64,24 @@ class QueueFactory {
     // Set up event listeners
     this.setupQueueEvents(queue, queueName);
 
-    // Register queue
+    // Register queue in local registry
     this.queues.set(queueName, {
       queue,
       name: queueName,
       config,
     });
+
+    // Register queue in global QueueRegistry
+    const registry = getQueueRegistry();
+    registry.register(
+      queueName,
+      config,
+      () => queue,
+      {
+        type: queueName.includes('story') ? 'story' : queueName.includes('image') ? 'image' : 'other',
+        description: `Queue for ${queueName}`,
+      }
+    );
 
     console.log(`✅ Queue created: ${queueName}`);
 
@@ -148,10 +161,23 @@ class QueueFactory {
       try {
         await entry.queue.close();
         this.queues.delete(queueName);
+        
+        // Unregister from global registry
+        const registry = getQueueRegistry();
+        registry.unregister(queueName);
+        
         console.log(`✅ Queue closed: ${queueName}`);
       } catch (error) {
         console.error(`❌ Error closing queue [${queueName}]:`, error);
         this.queues.delete(queueName);
+        
+        // Still try to unregister
+        try {
+          const registry = getQueueRegistry();
+          registry.unregister(queueName);
+        } catch {
+          // Ignore registry errors
+        }
       }
     }
   }

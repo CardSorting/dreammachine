@@ -1,24 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getJobStatus } from '@/lib/queues/queueService';
+import { getStatus } from '@/lib/queues/queueService';
 import { getServerUser } from '@/lib/supabase/auth/server';
+import { QUEUE_NAMES } from '@/lib/queues/types';
 
 /**
- * GET /api/queue/status/[jobId]
+ * GET /api/queues/[queueName]/jobs/[jobId]
  * 
- * Get the status of a story generation job
- * Requires authentication to ensure users can only access their own jobs
+ * Generic route handler for getting job status from any queue
+ * Replaces duplicate /api/queue/status/[jobId] and /api/image-generation/jobs/[jobId]
  * 
  * @param request - Next.js request object
- * @param params - Route parameters containing jobId
+ * @param params - Route parameters containing queueName and jobId
  * @returns Job status information
  */
 
-// Configure max duration for this API route (in seconds)
-// Set to 5 minutes for video processing job status checks
 export const maxDuration = 300;
+
 export async function GET(
   request: NextRequest,
-  { params }: { params: Promise<{ jobId: string }> }
+  { params }: { params: Promise<{ queueName: string; jobId: string }> }
 ) {
   try {
     // Require authentication
@@ -31,16 +31,25 @@ export async function GET(
       );
     }
 
-    const { jobId } = await params;
+    const { queueName, jobId } = await params;
 
-    if (!jobId) {
+    if (!queueName || !jobId) {
       return NextResponse.json(
-        { error: 'Job ID is required' },
+        { error: 'Queue name and job ID are required' },
         { status: 400 }
       );
     }
 
-    const status = await getJobStatus(jobId);
+    // Validate queue name
+    const validQueueNames = Object.values(QUEUE_NAMES);
+    if (!validQueueNames.includes(queueName as any)) {
+      return NextResponse.json(
+        { error: `Invalid queue name. Must be one of: ${validQueueNames.join(', ')}` },
+        { status: 400 }
+      );
+    }
+
+    const status = await getStatus(queueName, jobId);
 
     if (!status) {
       return NextResponse.json(
@@ -61,4 +70,3 @@ export async function GET(
     );
   }
 }
-

@@ -418,16 +418,15 @@ export class UnifiedImageGenerationOrchestrator {
 
     // Dynamic import to avoid bundling server-only code in client
     // Use string concatenation and runtime check to prevent static analysis
-    let enqueueImageGeneration: any;
-    let getImageGenerationJobStatus: any;
+    let enqueueImage: any;
+    let getStatus: any;
     
     try {
       // Only attempt import on server
       if (typeof window === 'undefined' && process.env.NEXT_RUNTIME === 'nodejs') {
-        const queueServicePath = '../../../lib/queues/queueService' + '.server';
-        const queueService = await import(queueServicePath);
-        enqueueImageGeneration = queueService.enqueueImageGeneration;
-        getImageGenerationJobStatus = queueService.getImageGenerationJobStatus;
+        const queueService = await import('@/lib/queues/queueService');
+        enqueueImage = queueService.enqueueImage;
+        getStatus = queueService.getStatus;
       } else {
         throw new Error('Queue service not available in this context');
       }
@@ -443,8 +442,8 @@ export class UnifiedImageGenerationOrchestrator {
       jobIds: [],
     };
 
-    // Enqueue all jobs
-    const jobPromises: Promise<{ jobId: string }>[] = [];
+    // Enqueue all jobs using unified service
+    const jobPromises: Promise<string>[] = [];
     for (let i = 0; i < story.pages.length; i++) {
       const page = story.pages[i];
       if (!page.imagePrompt) {
@@ -457,7 +456,8 @@ export class UnifiedImageGenerationOrchestrator {
         throw new Error('Image generation aborted');
       }
 
-      const jobPromise = enqueueImageGeneration({
+      // Use unified enqueueImage service (returns jobId directly)
+      const jobPromise = enqueueImage({
         userId: '', // Will be set by queue processor if needed
         storyId: story.id || '',
         pageIndex: i,
@@ -472,11 +472,11 @@ export class UnifiedImageGenerationOrchestrator {
 
     const jobResults = await Promise.allSettled(jobPromises);
     
-    // Extract job IDs
+    // Extract job IDs (enqueueImage returns jobId string directly)
     for (let i = 0; i < jobResults.length; i++) {
       const result = jobResults[i];
       if (result.status === 'fulfilled') {
-        stats.jobIds?.push(result.value.jobId);
+        stats.jobIds?.push(result.value);
       } else {
         stats.failed++;
         stats.failedPages.push(i);
@@ -495,7 +495,8 @@ export class UnifiedImageGenerationOrchestrator {
       for (const jobId of stats.jobIds || []) {
         if (completedJobs.has(jobId)) continue;
 
-        const status = await getImageGenerationJobStatus(jobId);
+        // Use unified getStatus function with queue name
+        const status = await getStatus('image-generation', jobId);
         if (!status) continue;
 
         if (status.state === 'completed') {

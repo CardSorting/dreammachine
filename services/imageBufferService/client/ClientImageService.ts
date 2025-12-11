@@ -183,7 +183,8 @@ export class ClientImageService implements IClientImageService {
    */
   async getJobStatus(jobId: string): Promise<JobStatus> {
     try {
-      const response = await fetch(`${this.config.apiBaseUrl}/api/image-generation/jobs/${jobId}`);
+      // Use unified queue API route
+      const response = await fetch(`${this.config.apiBaseUrl}/api/queues/image-generation/jobs/${jobId}`);
 
       if (response.status === 404) {
         throw new JobNotFoundError(jobId);
@@ -275,7 +276,8 @@ export class ClientImageService implements IClientImageService {
    */
   async cancelJob(jobId: string): Promise<void> {
     try {
-      const response = await fetch(`${this.config.apiBaseUrl}/api/image-generation/jobs/${jobId}`, {
+      // Use unified queue API route
+      const response = await fetch(`${this.config.apiBaseUrl}/api/queues/image-generation/jobs/${jobId}/cancel`, {
         method: 'DELETE',
       });
 

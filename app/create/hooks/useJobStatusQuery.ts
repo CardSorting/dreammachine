@@ -6,14 +6,16 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { JobStatusResponse } from '@/lib/queues/types';
+import { QUEUE_NAMES } from '@/lib/queues/types';
 import { jobStatusKeys } from '../utils/queryKeys';
 import { POLLING_INTERVAL_MS } from '../constants';
 
 /**
  * Fetch job status from API
+ * Uses unified queue API route
  */
-async function fetchJobStatus(jobId: string): Promise<JobStatusResponse> {
-  const response = await fetch(`/api/queue/status/${jobId}`);
+async function fetchJobStatus(jobId: string, queueName: string = QUEUE_NAMES.STORY_GENERATION): Promise<JobStatusResponse> {
+  const response = await fetch(`/api/queues/${queueName}/jobs/${jobId}`);
   if (!response.ok) {
     throw new Error('Failed to fetch job status');
   }
@@ -28,15 +30,16 @@ export function useJobStatusQuery(
   jobId: string | null,
   options: {
     enabled?: boolean;
+    queueName?: string;
     onSuccess?: (data: JobStatusResponse) => void;
     onError?: (error: Error) => void;
   } = {}
 ) {
-  const { enabled = true, onSuccess, onError } = options;
+  const { enabled = true, queueName = QUEUE_NAMES.STORY_GENERATION, onSuccess, onError } = options;
 
   const query = useQuery({
     queryKey: jobId ? jobStatusKeys.detail(jobId) : ['jobStatus', 'null'],
-    queryFn: () => fetchJobStatus(jobId!),
+    queryFn: () => fetchJobStatus(jobId!, queueName),
     enabled: enabled && jobId !== null,
     // Poll every 2 seconds while job is in progress
     refetchInterval: (query) => {
