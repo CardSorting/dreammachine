@@ -154,7 +154,7 @@ export async function updateStoryPageImage(
 }
 
 /**
- * Get public stories for gallery
+ * Get public stories for feed
  * 
  * @param options - Query options
  * @returns Array of public stories

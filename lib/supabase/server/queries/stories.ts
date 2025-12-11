@@ -272,7 +272,7 @@ export async function updateStoryPageImage(
 }
 
 /**
- * Get public stories for gallery/discovery
+ * Get public stories for feed
  * 
  * @param options - Query options
  * @returns Array of public stories with creator info

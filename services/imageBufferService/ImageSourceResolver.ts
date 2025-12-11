@@ -351,9 +351,6 @@ export class ImageSourceResolver {
     }
     
     // Convert URL to base64
-    const { urlToBase64 } = await import('../geminiService');
-    // We need to access the private urlToBase64 function, so we'll import it differently
-    // Actually, let's create a utility function for this
     const response = await fetch(imageData);
     if (!response.ok) {
       throw new Error(`Failed to fetch image: ${response.statusText}`);

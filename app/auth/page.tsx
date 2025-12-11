@@ -45,7 +45,7 @@ function AuthContent() {
   const handleSuccess = useCallback(() => {
     // Check for returnTo parameter and redirect user to their intended destination
     const returnTo = searchParams.get('returnTo');
-    const redirectPath = getAuthenticatedRedirect('/dashboard', returnTo);
+    const redirectPath = getAuthenticatedRedirect('/feed', returnTo);
     router.replace(redirectPath);
   }, [router, searchParams]);
 

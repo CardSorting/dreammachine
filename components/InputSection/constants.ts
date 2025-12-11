@@ -4,7 +4,6 @@
  */
 
 export const INPUT_TABS = {
-  TEXT: 'text',
   AUDIO: 'audio',
 } as const;
 

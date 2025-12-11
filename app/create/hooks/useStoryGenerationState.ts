@@ -66,7 +66,7 @@ export function useStoryGenerationState(
   const setSuccess = useCallback((story: Story) => {
     setState((prev) => ({
       ...prev,
-      appState: AppState.VIEWING,
+      appState: AppState.VIDEO_READY,
       story,
       loadingStatus: '',
       loadingProgress: 100,

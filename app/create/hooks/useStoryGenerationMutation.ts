@@ -7,7 +7,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Story, AppState } from '@/types';
 import { generateStoryStructure, generateStoryStructureFromAudio } from '@/services/geminiService';
 import { saveStoryAction } from '@/app/actions/stories';
-import { enqueueStoryGenerationAudioAction } from '@/app/actions/queue';
 import { useAuth } from '@/hooks/useAuth';
 import { saveAudioIfPresent, attachStoryMetadata } from '../utils/storyGenerationUtils';
 import { LOADING_MESSAGES, ERROR_MESSAGES } from '../constants';
@@ -27,26 +26,7 @@ export function useStoryGenerationMutation() {
       // Save audio if present
       const audioId = await saveAudioIfPresent(input.type, input.file);
 
-      // Use queue-based generation if requested and user is authenticated
-      if (input.useQueue && user) {
-        if (!input.mimeType) {
-          throw new Error(ERROR_MESSAGES.AUDIO_TYPE_MISSING);
-        }
-        const result = await enqueueStoryGenerationAudioAction({
-          audioBase64: input.data,
-          mimeType: input.mimeType,
-          context: input.context,
-          styleId: input.styleId,
-          audioId,
-        });
-        if (result.error || !result.jobId) {
-          throw new Error(result.error || ERROR_MESSAGES.FAILED_TO_ENQUEUE);
-        }
-        const jobId = createJobId(result.jobId);
-        return { success: true as const, jobId };
-      }
-
-      // Fallback to synchronous generation
+      // Generate story synchronously (queue-based generation removed)
       if (!input.mimeType) {
         throw new Error(ERROR_MESSAGES.AUDIO_TYPE_MISSING);
       }

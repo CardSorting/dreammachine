@@ -24,10 +24,10 @@ export function isErrorState(appState: AppState): boolean {
 }
 
 /**
- * Selector to check if the app is in a viewing state
+ * Selector to check if the app is in a viewing state (video ready)
  */
 export function isViewingState(appState: AppState): boolean {
-  return appState === AppState.VIEWING;
+  return appState === AppState.VIDEO_READY;
 }
 
 /**

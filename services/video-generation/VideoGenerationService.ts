@@ -11,8 +11,7 @@
 import { Story } from '../../types';
 import { generateStoryStructureFromAudio } from '../geminiService';
 import { createVideoExportService, VideoExportServiceOptions, VideoExportResult } from '../video-export';
-import { getAudio } from '../../data/audioStorage';
-import { saveAudio } from '../../data/audioStorage';
+import { getAudio, saveAudio } from '../storageService';
 
 export interface VideoGenerationInput {
   audioBlob: Blob;
@@ -89,7 +88,8 @@ export class VideoGenerationService {
 
       // Save audio to IndexedDB for video export (video export expects audioId)
       onStoryProgress?.('Preparing audio for video generation...', 30);
-      const audioId = await saveAudio(input.audioBlob);
+      const audioId = `audio-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      await saveAudio(audioId, input.audioBlob);
       story.audioId = audioId;
 
       onStoryProgress?.('Story structure generated. Starting video generation...', 50);

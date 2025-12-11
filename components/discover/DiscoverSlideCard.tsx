@@ -9,7 +9,7 @@ interface DiscoverSlideCardProps {
 }
 
 export const DiscoverSlideCard: React.FC<DiscoverSlideCardProps> = ({ slide }) => {
-  // Link to feed since story routes are removed
+  // Link to main feed
   const feedUrl = `/feed`;
 
   return (
