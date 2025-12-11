@@ -7,6 +7,7 @@
  */
 
 import { GenerationTimeoutError } from '../errors/ImageGenerationErrors';
+import { buildImagePrompt, getImageDimensions as coreGetImageDimensions } from './ImageGenerationCore';
 
 /**
  * Create a promise that rejects after a timeout
@@ -118,6 +119,8 @@ export async function urlToBase64(imageUrl: string): Promise<string> {
 
 /**
  * Format image prompt with style modifier
+ * @deprecated Use buildImagePrompt from './ImageGenerationCore' instead
+ * Kept for backwards compatibility
  * 
  * @param imagePrompt - Base image prompt
  * @param styleModifier - Style modifier to apply
@@ -129,8 +132,8 @@ export function formatImagePrompt(
   styleModifier: string = '',
   baseStyle: string = 'A symbolic, dream-like digital painting. High quality, detailed texture.'
 ): string {
-  const combinedStyle = styleModifier || baseStyle;
-  return `${combinedStyle}. ${imagePrompt}`;
+  // Use core function to avoid duplication
+  return buildImagePrompt(imagePrompt, styleModifier, baseStyle);
 }
 
 /**
@@ -161,12 +164,12 @@ export function validateImageFormat(format: string): format is 'square' | 'portr
 
 /**
  * Get image dimensions based on format
+ * @deprecated Use getImageDimensions from './ImageGenerationCore' instead
+ * Kept for backwards compatibility
  */
 export function getImageDimensions(format: 'square' | 'portrait'): { width: number; height: number } {
-  if (format === 'portrait') {
-    return { width: 576, height: 1024 };
-  }
-  return { width: 1024, height: 1024 };
+  // Use core function to avoid duplication
+  return coreGetImageDimensions(format);
 }
 
 /**

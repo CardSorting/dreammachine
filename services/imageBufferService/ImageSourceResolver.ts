@@ -13,6 +13,7 @@ import { getStylePromptModifier } from '../../data/styles/registry';
 import { getImageGenerationService } from './factories/ImageGenerationServiceFactory';
 import { isAborted, withTimeout } from './core/ImageGenerationUtils';
 import { getImageGenerationConfig } from './config/ImageGenerationConfig';
+import { getImageCacheService } from '../../lib/redis/services/ImageCacheService';
 
 /**
  * Resolves image data from various sources
@@ -22,6 +23,7 @@ export class ImageSourceResolver {
   private readonly styleModifier: string;
   private readonly generationService = getImageGenerationService();
   private readonly generationConfig = getImageGenerationConfig();
+  private readonly redisCache = typeof window === 'undefined' ? getImageCacheService() : null;
 
   constructor(
     private readonly story: Story,
@@ -67,14 +69,29 @@ export class ImageSourceResolver {
       };
     }
 
-    // Try cache for preferred format
+    // Try cache for preferred format (multi-layer: Redis -> resource cache)
     let cacheKey = CacheKeyGenerator.generate({
       index,
       imagePrompt: page.imagePrompt,
       format: preferredFormat,
     });
     
-    let cachedData = getCachedResource(cacheKey);
+    // Check Redis cache first (server-side only)
+    let cachedData: string | null | undefined = null;
+    if (this.redisCache && this.story.id) {
+      const promptHash = CacheKeyGenerator.hashPrompt(page.imagePrompt);
+      cachedData = await this.redisCache.get(this.story.id, index, preferredFormat, promptHash);
+      
+      // If found in Redis, also write to resource cache for faster subsequent access
+      if (cachedData) {
+        writeResource(cacheKey, cachedData);
+      }
+    }
+    
+    // If not in Redis, check resource cache
+    if (!cachedData) {
+      cachedData = getCachedResource(cacheKey);
+    }
     
     // If portrait preferred but not in cache, automatically try square cache
     if (!cachedData && preferredFormat === 'portrait') {
@@ -83,10 +100,24 @@ export class ImageSourceResolver {
         imagePrompt: page.imagePrompt,
         format: 'square',
       });
-      const squareCachedData = getCachedResource(squareCacheKey);
-      if (squareCachedData) {
+      
+      // Check Redis for square format
+      if (this.redisCache && this.story.id) {
+        const promptHash = CacheKeyGenerator.hashPrompt(page.imagePrompt);
+        cachedData = await this.redisCache.get(this.story.id, index, 'square', promptHash);
+        if (cachedData) {
+          writeResource(squareCacheKey, cachedData);
+        }
+      }
+      
+      // If not in Redis, check resource cache
+      if (!cachedData) {
+        cachedData = getCachedResource(squareCacheKey);
+      }
+      
+      if (cachedData) {
         return {
-          imageData: squareCachedData,
+          imageData: cachedData,
           format: 'square',
           wasGenerated: false,
           cacheKey: squareCacheKey,
@@ -143,8 +174,22 @@ export class ImageSourceResolver {
 
       const generatedUrl = result.imageUrl;
 
-      // Write URL to cache (URLs are smaller and faster than base64)
+      // Write URL to all cache layers (Redis -> resource cache)
       writeResource(cacheKey, generatedUrl);
+      
+      // Also write to Redis cache if available (server-side)
+      if (this.redisCache && this.story.id) {
+        const promptHash = CacheKeyGenerator.hashPrompt(page.imagePrompt);
+        await this.redisCache.set(
+          this.story.id,
+          index,
+          preferredFormat,
+          promptHash,
+          generatedUrl
+        ).catch(() => {
+          // Fail gracefully - Redis caching is optional
+        });
+      }
       
       // Store URL in story object
       if (preferredFormat === 'portrait') {
@@ -300,8 +345,22 @@ export class ImageSourceResolver {
       );
 
       if (alternateUrl) {
-        // Cache the alternate format
+        // Cache the alternate format in all layers
         writeResource(alternateCacheKey, alternateUrl);
+        
+        // Also write to Redis cache if available (server-side)
+        if (this.redisCache && this.story.id) {
+          const promptHash = CacheKeyGenerator.hashPrompt(page.imagePrompt);
+          await this.redisCache.set(
+            this.story.id,
+            this.story.pages.indexOf(page),
+            alternateFormat,
+            promptHash,
+            alternateUrl
+          ).catch(() => {
+            // Fail gracefully - Redis caching is optional
+          });
+        }
         
         // Update story object
         if (alternateFormat === 'portrait') {

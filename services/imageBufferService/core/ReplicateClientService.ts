@@ -1,8 +1,9 @@
 /**
- * Shared Replicate Client
- * Reuses a single Replicate instance for connection pooling and better performance
+ * Unified Replicate Client Service
+ * Centralized Replicate client creation for both client and server environments
+ * Replaces old ReplicateClient.ts with improved architecture
  * 
- * @module services/imageBufferService/ReplicateClient
+ * @module services/imageBufferService/core/ReplicateClientService
  */
 
 import Replicate from "replicate";
@@ -12,13 +13,18 @@ let replicateClient: Replicate | null = null;
 
 /**
  * Get or create the shared Replicate client instance
+ * Works in both client and server environments
  * Reuses connections for better performance
+ * 
+ * @returns Replicate client instance
  */
 export function getReplicateClient(): Replicate {
   if (!replicateClient) {
     const apiToken = process.env.NEXT_PUBLIC_REPLICATE_API_TOKEN || process.env.REPLICATE_API_TOKEN;
     if (!apiToken) {
-      throw new Error("Replicate API token not found. Please set NEXT_PUBLIC_REPLICATE_API_TOKEN (or REPLICATE_API_TOKEN) environment variable.");
+      throw new Error(
+        "Replicate API token not found. Please set NEXT_PUBLIC_REPLICATE_API_TOKEN (or REPLICATE_API_TOKEN) environment variable."
+      );
     }
     
     replicateClient = new Replicate({ 
@@ -33,6 +39,7 @@ export function getReplicateClient(): Replicate {
 
 /**
  * Reset the client (for testing or token updates)
+ * Useful for testing or when API token changes
  */
 export function resetReplicateClient(): void {
   replicateClient = null;

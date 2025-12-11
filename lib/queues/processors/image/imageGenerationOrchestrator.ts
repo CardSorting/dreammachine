@@ -90,13 +90,13 @@ export class ImageGenerationOrchestrator {
    * Execute the full image generation workflow
    */
   async execute(jobData: ImageGenerationJobData): Promise<ImageGenerationJobResult> {
-    const { pageIndex, imagePrompt, styleModifier, format } = jobData;
+    const { storyId, pageIndex, imagePrompt, styleModifier, format } = jobData;
 
     try {
       // Stage 1: Queued (already set when job was created)
       this.progressService.queued();
 
-      // Stage 2: Generate image
+      // Stage 2: Generate image (with Redis caching)
       this.progressService.generating(`Generating ${format} image for page ${pageIndex}...`);
       
       const imageUrl = await this.dependencies.imageService.generateImage(
@@ -105,7 +105,9 @@ export class ImageGenerationOrchestrator {
           styleModifier,
           format,
         },
-        false // Don't convert to base64 by default (return URL)
+        false, // Don't convert to base64 by default (return URL)
+        storyId, // Pass storyId for Redis caching
+        pageIndex // Pass pageIndex for Redis caching
       );
 
       // Stage 3: Processing (optional - could convert to base64 here if needed)

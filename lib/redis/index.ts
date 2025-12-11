@@ -48,3 +48,10 @@ export {
 } from './errors';
 
 export { REDIS_CONSTANTS, RECONNECTABLE_ERROR_CODES } from './constants';
+
+// Services
+export {
+  ImageCacheService,
+  getImageCacheService,
+  resetImageCacheService,
+} from './services/ImageCacheService';

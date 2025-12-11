@@ -1,38 +1,34 @@
 /**
  * Shared Replicate Rate Limiter Instance
- * Singleton pattern to ensure consistent rate limiting across all image generation calls
+ * DEPRECATED: Use getImageGenerationRateLimiter from core/RateLimiterService instead
+ * This file is kept for backwards compatibility during migration
+ * 
+ * @deprecated Use getImageGenerationRateLimiter from './core/RateLimiterService'
  */
 
-import { RateLimiter, RateLimitConfig } from './RateLimiter';
-
-// Create a singleton instance
-let rateLimiterInstance: RateLimiter | null = null;
+import { getImageGenerationRateLimiter, resetImageGenerationRateLimiter, getRateLimiterStats as getStats } from './core/RateLimiterService';
+import type { RateLimitConfig } from './RateLimiter';
 
 /**
  * Get or create the shared rate limiter instance
+ * @deprecated Use getImageGenerationRateLimiter from './core/RateLimiterService'
  */
-export function getReplicateRateLimiter(config?: Partial<RateLimitConfig>): RateLimiter {
-  if (!rateLimiterInstance) {
-    rateLimiterInstance = new RateLimiter(config);
-  }
-  return rateLimiterInstance;
+export function getReplicateRateLimiter(config?: Partial<RateLimitConfig>) {
+  return getImageGenerationRateLimiter(config);
 }
 
 /**
  * Reset the rate limiter (useful for testing or recovery)
+ * @deprecated Use resetImageGenerationRateLimiter from './core/RateLimiterService'
  */
-export function resetReplicateRateLimiter(): void {
-  if (rateLimiterInstance) {
-    rateLimiterInstance.reset();
-  }
+export function resetReplicateRateLimiter(config?: Partial<RateLimitConfig>): void {
+  resetImageGenerationRateLimiter(config);
 }
 
 /**
  * Get current rate limiter statistics
+ * @deprecated Use getRateLimiterStats from './core/RateLimiterService'
  */
 export function getRateLimiterStats() {
-  if (!rateLimiterInstance) {
-    return null;
-  }
-  return rateLimiterInstance.getStats();
+  return getStats();
 }

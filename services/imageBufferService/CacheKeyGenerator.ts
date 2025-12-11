@@ -2,6 +2,7 @@
  * Generates cache keys for image resources
  * Centralizes cache key generation logic following DRY principles
  * Uses efficient hashing for better performance and collision resistance
+ * Supports both in-memory and Redis cache keys
  * 
  * @module services/imageBufferService/CacheKeyGenerator
  */
@@ -68,5 +69,35 @@ export class CacheKeyGenerator {
     if (cacheKey.startsWith('p-')) return 'portrait';
     if (cacheKey.startsWith('s-')) return 'square';
     return null;
+  }
+
+  /**
+   * Generates a Redis cache key for an image
+   * Format: image:{storyId}:{pageIndex}:{format}:{promptHash}
+   * 
+   * @param storyId - Story ID
+   * @param pageIndex - Page index
+   * @param imagePrompt - Image prompt (will be hashed)
+   * @param format - Image format
+   * @returns Redis cache key
+   */
+  static generateRedisKey(
+    storyId: string,
+    pageIndex: number,
+    imagePrompt: string,
+    format: ImageFormat
+  ): string {
+    const promptHash = hashString(imagePrompt);
+    return `image:${storyId}:${pageIndex}:${format}:${promptHash}`;
+  }
+
+  /**
+   * Generates prompt hash for consistent key generation
+   * 
+   * @param imagePrompt - Image prompt
+   * @returns Hash string
+   */
+  static hashPrompt(imagePrompt: string): string {
+    return hashString(imagePrompt);
   }
 }

@@ -36,6 +36,15 @@ export interface ImageGenerationConfig {
   
   /** Whether test mode is enabled */
   readonly isTestMode: boolean;
+  
+  /** Redis cache TTL for images in seconds (default: 7 days) */
+  readonly redisCacheTtlSeconds: number;
+  
+  /** Image format dimensions */
+  readonly formatDimensions: {
+    square: { width: number; height: number };
+    portrait: { width: number; height: number };
+  };
 }
 
 /**
@@ -51,6 +60,11 @@ const DEFAULT_CONFIG: Readonly<ImageGenerationConfig> = {
   useQueue: true, // Use queue by default
   apiBaseUrl: typeof window !== 'undefined' ? window.location.origin : '',
   isTestMode: false,
+  redisCacheTtlSeconds: 7 * 24 * 60 * 60, // 7 days
+  formatDimensions: {
+    square: { width: 1024, height: 1024 },
+    portrait: { width: 576, height: 1024 },
+  },
 } as const;
 
 /**
