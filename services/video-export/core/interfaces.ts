@@ -33,7 +33,7 @@ export interface IAudioEncodingService {
    */
   encodeAudio(
     audioBuffer: AudioBuffer,
-    encoderManager: EncoderManager,
+    encoderManager: IEncoderManager,
     signal: AbortSignal,
     onProgress?: (progress: number) => void
   ): Promise<{ success: boolean; errorCount: number }>;

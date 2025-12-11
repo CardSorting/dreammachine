@@ -66,9 +66,6 @@ export class VideoRenderingService implements IVideoRenderingService {
     // Find active page using cached page index finder
     const activePageIndex = this.pageIndexCache.findActivePage(timeInSeconds);
 
-    // Get renderer for this page
-    const pageRenderer = renderer || this.videoCoordinator?.getRenderer(activePageIndex) || null;
-
     // Render frame using existing drawFrame utility
     await drawFrame({
       ctx,
@@ -76,7 +73,6 @@ export class VideoRenderingService implements IVideoRenderingService {
       timeInSeconds,
       currentImage,
       nextImage,
-      renderer: pageRenderer,
     });
   }
 

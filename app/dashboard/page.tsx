@@ -201,7 +201,9 @@ export default function DashboardPage() {
     
     try {
       setBulkDeleting(true);
-      const deletePromises = draftsToDelete.map(story => deleteStoryAction(story.id));
+      const deletePromises = draftsToDelete
+        .filter(story => story.id)
+        .map(story => deleteStoryAction(story.id!));
       const results = await Promise.all(deletePromises);
       
       const errors = results.filter(r => r.error);

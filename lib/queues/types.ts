@@ -94,6 +94,15 @@ export interface VideoProcessingJobResult {
 }
 
 /**
+ * Video processing job progress (deprecated - kept for compatibility)
+ */
+export interface VideoProcessingJobProgress {
+  stage: 'extending' | 'extracting' | 'replacing-audio' | 'uploading' | 'complete';
+  progress: number; // 0-100
+  message?: string;
+}
+
+/**
  * Job status response
  */
 export interface JobStatusResponse {

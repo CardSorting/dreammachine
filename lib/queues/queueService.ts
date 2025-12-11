@@ -174,6 +174,7 @@ export async function cleanOldJobs(
 
 /**
  * Add a video processing job to the queue
+ * @deprecated Video processing has been removed
  * 
  * @param jobData - Job data containing video processing parameters
  * @returns Job ID
@@ -181,63 +182,16 @@ export async function cleanOldJobs(
 export async function enqueueVideoProcessing(
   jobData: Omit<VideoProcessingJobData, 'jobId'>
 ): Promise<{ jobId: string }> {
-  const queue = getVideoProcessingQueue();
-  const jobId = randomUUID();
-
-  const fullJobData: VideoProcessingJobData = {
-    ...jobData,
-    jobId,
-  } as VideoProcessingJobData;
-
-  // Build job options with custom job ID
-  const jobOptions = buildJobOptions()
-    .withJobId(jobId)
-    .withPriority(0)
-    .build();
-
-  const job = await queue.add(`${jobData.type}-${jobId}`, fullJobData, jobOptions);
-
-  return { jobId: job.id || jobId };
+  throw new Error('Video processing has been removed');
 }
 
 /**
  * Get video processing job status
+ * @deprecated Video processing has been removed
  * 
  * @param jobId - Job ID to check
  * @returns Job status information
  */
 export async function getVideoProcessingJobStatus(jobId: string): Promise<JobStatusResponse | null> {
-  const queue = getVideoProcessingQueue();
-  const job = await queue.getJob(jobId);
-
-  if (!job) {
-    return null;
-  }
-
-  const rawState = await job.getState();
-  const progress = job.progress as any;
-  
-  // Get result from returnvalue if job is completed
-  const result: VideoProcessingJobResult | undefined = 
-    rawState === 'completed' && job.returnvalue 
-      ? (job.returnvalue as VideoProcessingJobResult)
-      : undefined;
-  
-  const failedReason = job.failedReason || undefined;
-
-  // Map BullMQ states to our JobStatusResponse state type
-  const state: JobStatusResponse['state'] = 
-    rawState === 'prioritized' ? 'waiting' : 
-    (rawState as JobStatusResponse['state']) || 'waiting';
-
-  return {
-    id: job.id!,
-    state,
-    progress,
-    result,
-    error: failedReason,
-    createdAt: job.timestamp,
-    processedAt: job.processedOn || undefined,
-    finishedAt: job.finishedOn || undefined,
-  };
+  return null;
 }

@@ -3,8 +3,8 @@
  * Shared utilities for audio decoding, validation, and encoding
  */
 
-import { AudioWorkerManager } from '../../../../../utils/audioWorkerManager';
-import type { EncoderManager } from '../encoding/EncoderManager';
+import { AudioWorkerManager } from '../../../../utils/audioWorkerManager';
+import type { IEncoderManager } from '../../interfaces/IEncoderManager';
 
 /**
  * Decodes a Blob into an AudioBuffer.
@@ -106,7 +106,7 @@ export function createAudioData(
  * Uses Web Worker for non-blocking audio processing when available
  */
 export const processAudioTrack = async (
-  encoderManager: EncoderManager,
+  encoderManager: IEncoderManager,
   audioBuffer: AudioBuffer,
   signal: AbortSignal,
   onProgress?: (progress: number) => void
