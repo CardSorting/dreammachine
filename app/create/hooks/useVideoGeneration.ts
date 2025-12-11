@@ -111,7 +111,7 @@ export const useVideoGeneration = (initialState: AppState = AppState.INPUT) => {
         }
 
         // Convert base64 results back to Blobs
-        if (!actionResult.videoBlobBase64 || !actionResult.thumbnailBase64) {
+        if (!actionResult.videoBlobBase64 || !actionResult.thumbnailBase64 || !actionResult.story) {
           setError('Invalid response from server');
           return;
         }
