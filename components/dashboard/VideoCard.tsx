@@ -150,7 +150,7 @@ export const VideoCard: React.FC<VideoCardProps> = ({
         {/* Actions */}
         <div className="flex items-center justify-between">
           <div className="flex gap-2">
-            <Link href={`/videos/${video.id}`}>
+            <Link href={`/feed`}>
               <Button
                 variant="secondary"
                 disabled={isProcessing}

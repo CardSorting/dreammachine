@@ -61,7 +61,7 @@ export default function ProfilePage() {
         message={error || 'The profile you are looking for does not exist.'}
         action={{
           label: 'Back to Discover',
-          href: '/discover',
+          href: '/feed',
         }}
       />
     );
@@ -117,8 +117,8 @@ export default function ProfilePage() {
                       <Link href="/profile/settings">
                         <Button variant="outline">Edit Profile</Button>
                       </Link>
-                      <Link href="/dashboard">
-                        <Button>Manage Stories</Button>
+                      <Link href="/feed">
+                        <Button>View Feed</Button>
                       </Link>
                     </>
                   )}

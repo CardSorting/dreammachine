@@ -20,7 +20,6 @@ export async function toggleStoryLikeAction(
   try {
     const isLiked = await socialService.toggleStoryLike(storyId);
     revalidatePath('/feed');
-    revalidatePath('/discover');
     return { isLiked, error: null };
   } catch (error: unknown) {
     return { isLiked: false, error: getErrorMessage(error) };

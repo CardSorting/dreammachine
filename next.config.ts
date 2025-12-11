@@ -24,6 +24,32 @@ const nextConfig: NextConfig = {
     // Allow external image domains if needed
     remotePatterns: [],
   },
+  
+  // Redirect legacy routes to new feed route
+  async redirects() {
+    return [
+      {
+        source: '/discover',
+        destination: '/feed',
+        permanent: true,
+      },
+      {
+        source: '/videos',
+        destination: '/feed',
+        permanent: true,
+      },
+      {
+        source: '/dashboard',
+        destination: '/feed',
+        permanent: true,
+      },
+      {
+        source: '/landing',
+        destination: '/',
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

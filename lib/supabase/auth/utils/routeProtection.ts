@@ -9,8 +9,6 @@
  */
 const PUBLIC_ROUTES = [
   '/',
-  '/landing',
-  '/discover',
   '/auth',
   '/api/auth',
   '/_next',
@@ -41,7 +39,7 @@ const PUBLIC_ROUTE_PATTERNS = [
  * 
  * @example
  * ```ts
- * if (isPublicRoute('/landing')) {
+ * if (isPublicRoute('/feed')) {
  *   // Allow access without authentication
  * }
  * ```
@@ -86,7 +84,7 @@ export function isPublicRoute(pathname: string): boolean {
  * 
  * @example
  * ```ts
- * if (requiresAuth('/dashboard')) {
+ * if (requiresAuth('/feed')) {
  *   // Redirect to login if not authenticated
  * }
  * ```
@@ -113,17 +111,17 @@ export function getUnauthenticatedRedirect(defaultPath: string = '/'): string {
 /**
  * Get redirect URL after successful authentication
  * 
- * @param defaultPath - Default redirect path (default: '/dashboard')
+ * @param defaultPath - Default redirect path (default: '/feed')
  * @param returnTo - Optional return-to path from query params
  * @returns Redirect URL
  * 
  * @example
  * ```ts
- * const redirectUrl = getAuthenticatedRedirect('/dashboard', searchParams.get('returnTo'));
+ * const redirectUrl = getAuthenticatedRedirect('/feed', searchParams.get('returnTo'));
  * ```
  */
 export function getAuthenticatedRedirect(
-  defaultPath: string = '/dashboard',
+  defaultPath: string = '/feed',
   returnTo?: string | null
 ): string {
   // Validate returnTo to prevent open redirects

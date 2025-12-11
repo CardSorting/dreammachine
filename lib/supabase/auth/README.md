@@ -128,7 +128,7 @@ import { useAuthActions } from '@/lib/supabase/auth/hooks';
 
 function LoginForm() {
   const { signIn, signUp, signOut, isLoading } = useAuthActions({
-    onSignInSuccess: () => router.push('/dashboard'),
+    onSignInSuccess: () => router.push('/feed'),
     onError: (error) => toast.error(error.message),
   });
   
@@ -153,7 +153,7 @@ if (requiresAuth(pathname)) {
   // Require authentication
 }
 
-const redirectUrl = getAuthenticatedRedirect('/dashboard', returnTo);
+const redirectUrl = getAuthenticatedRedirect('/feed', returnTo);
 ```
 
 ### Validation

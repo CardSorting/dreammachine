@@ -37,7 +37,7 @@ function AuthContent() {
   useEffect(() => {
     if (!loading && user) {
       const returnTo = searchParams.get('returnTo');
-      const redirectPath = getAuthenticatedRedirect('/dashboard', returnTo);
+      const redirectPath = getAuthenticatedRedirect('/feed', returnTo);
       router.replace(redirectPath);
     }
   }, [user, loading, router, searchParams]);

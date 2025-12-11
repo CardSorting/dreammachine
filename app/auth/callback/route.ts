@@ -69,7 +69,7 @@ export async function GET(request: Request) {
 
   // Redirect to the intended destination or default authenticated route
   // getAuthenticatedRedirect validates the path to prevent open redirects
-  const redirectPath = getAuthenticatedRedirect('/dashboard', next);
+  const redirectPath = getAuthenticatedRedirect('/feed', next);
   return NextResponse.redirect(new URL(redirectPath, requestUrl.origin));
 }
 

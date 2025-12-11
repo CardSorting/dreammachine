@@ -38,7 +38,7 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
       }
     }
 
-    revalidatePath('/dashboard');
+    revalidatePath('/feed');
 
     return { id: storyId, error: null };
   } catch (error: unknown) {
@@ -49,7 +49,7 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
 export async function deleteStoryAction(storyId: string): Promise<{ error: string | null }> {
   try {
     await storyService.deleteStory(storyId);
-    revalidatePath('/dashboard');
+    revalidatePath('/feed');
     return { error: null };
   } catch (error: unknown) {
     return { error: getErrorMessage(error) };
@@ -86,8 +86,7 @@ export async function getPublicStoriesAction(limit: number = 20, offset: number 
 export async function toggleStoryVisibilityAction(storyId: string, isPublic: boolean): Promise<{ error: string | null }> {
   try {
     await storyService.toggleStoryVisibility(storyId, isPublic);
-    revalidatePath('/dashboard');
-    revalidatePath('/discover');
+    revalidatePath('/feed');
     return { error: null };
   } catch (error: unknown) {
     return { error: getErrorMessage(error) };
@@ -123,7 +122,7 @@ export async function duplicateStoryAction(storyId: string): Promise<{ id: strin
       pages: [], // Videos don't have pages
     });
 
-    revalidatePath('/dashboard');
+    revalidatePath('/feed');
 
     return { id: newStoryId, error: null };
   } catch (error: unknown) {

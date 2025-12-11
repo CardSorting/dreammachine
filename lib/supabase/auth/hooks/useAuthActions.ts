@@ -54,7 +54,7 @@ function normalizeAuthError(error: unknown): AuthError {
  * ```tsx
  * function LoginForm() {
  *   const { signIn, isLoading } = useAuthActions({
- *     onSignInSuccess: () => router.push('/dashboard'),
+ *     onSignInSuccess: () => router.push('/feed'),
  *     onError: (error) => toast.error(error.message),
  *   });
  *   

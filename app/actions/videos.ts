@@ -49,7 +49,7 @@ export async function uploadStoryVideoAction(
       videoDuration,
     });
 
-    revalidatePath('/dashboard');
+    revalidatePath('/feed');
     revalidatePath('/feed');
 
     return { success: true, error: null };
@@ -143,7 +143,7 @@ export async function uploadVideoAction(
       return { success: false, videoId: null, error: getErrorMessage(storyError) };
     }
 
-    revalidatePath('/dashboard');
+    revalidatePath('/feed');
     revalidatePath('/feed');
 
     return { success: true, videoId, error: null };

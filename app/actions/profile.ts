@@ -77,7 +77,7 @@ export async function updateProfileAction(
     const profile = convertProfileRowToUserProfile(profileRow);
 
     // Revalidate relevant paths
-    revalidatePath('/dashboard');
+    revalidatePath('/feed');
     revalidatePath(`/profile/${profileRow.id}`);
     revalidatePath('/profile/settings');
 

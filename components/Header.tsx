@@ -19,12 +19,11 @@ export const Header: React.FC = () => {
           <span className="font-serif font-bold text-xl tracking-tight text-stone-800">DreamBees Art</span>
         </Link>
         <div className="flex items-center gap-4">
-          <Link href="/discover" className="text-sm font-medium text-stone-700 hover:text-indigo-600 transition-colors">
-            Discover
-          </Link>
-          <Link href="/videos" className="text-sm font-medium text-stone-700 hover:text-indigo-600 transition-colors">
-            Videos
-          </Link>
+          {user && (
+            <Link href="/feed" className="text-sm font-medium text-stone-700 hover:text-indigo-600 transition-colors">
+              Feed
+            </Link>
+          )}
           {user ? (
             <>
               <Link 

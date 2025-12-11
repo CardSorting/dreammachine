@@ -105,7 +105,7 @@ export const PublicStoryCard: React.FC<PublicStoryCardProps> = ({ story }) => {
   if (hasVideo && story.id) {
     return (
       <Link
-        href={`/videos/${story.id}`}
+        href={`/feed`}
         className="block bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden hover:shadow-lg transition-all duration-200 group"
       >
         {cardContent}

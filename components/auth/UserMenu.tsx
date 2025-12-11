@@ -64,15 +64,6 @@ export const UserMenu: React.FC = () => {
             <p className="text-sm font-semibold text-stone-800">{displayName}</p>
             <p className="text-xs text-stone-500 truncate">{user.email}</p>
           </div>
-          <button
-            onClick={() => {
-              router.push('/dashboard');
-              setIsOpen(false);
-            }}
-            className="w-full text-left px-4 py-2 text-sm text-stone-700 hover:bg-stone-50 transition-colors"
-          >
-            Dashboard
-          </button>
           {user && (
             <button
               onClick={() => {

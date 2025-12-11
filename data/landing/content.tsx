@@ -255,10 +255,9 @@ export const footerContent = {
   links: {
     product: [
       { label: 'Features', href: '#features' },
-      { label: 'Discover', href: '/discover' },
+      { label: 'Feed', href: '/feed' },
       { label: 'Pricing', href: '#pricing' },
       { label: 'Use Cases', href: '#use-cases' },
-      { label: 'Dashboard', href: '/dashboard' },
     ],
     company: [
       { label: 'About', href: '#about' },

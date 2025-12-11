@@ -21,7 +21,7 @@ function HomeContent() {
     if (!authLoading && user) {
       // Check for returnTo parameter to redirect user to their intended destination
       const returnTo = searchParams.get('returnTo');
-      const redirectPath = getAuthenticatedRedirect('/dashboard', returnTo);
+      const redirectPath = getAuthenticatedRedirect('/feed', returnTo);
       router.push(redirectPath);
     }
   }, [user, authLoading, router, searchParams]);
@@ -55,7 +55,7 @@ function HomeContent() {
 
 /**
  * Root page / Home entry point
- * - Authenticated users → redirect to /dashboard or returnTo path
+ * - Authenticated users → redirect to /feed or returnTo path
  * - Unauthenticated users → show landing page
  * 
  * Wraps HomeContent in Suspense boundary to satisfy Next.js 16 requirements

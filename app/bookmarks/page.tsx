@@ -146,7 +146,7 @@ export default function BookmarksPage() {
             description="Start exploring stories and bookmark your favorites!"
             action={{
               label: 'Explore Stories',
-              href: '/discover',
+              href: '/feed',
             }}
           />
         )}

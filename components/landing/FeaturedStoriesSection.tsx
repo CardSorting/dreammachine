@@ -49,7 +49,7 @@ export const FeaturedStoriesSection: React.FC = () => {
             ))}
           </div>
           <div className="text-center">
-            <Link href="/discover">
+            <Link href="/feed">
               <Button variant="outline" className="text-lg px-8 py-4">
                 View All Stories
               </Button>
