@@ -5,6 +5,23 @@ import { extractWordTimingsFromAudio } from '@/services/wordTiming/server/wordTi
 import { splitTranscriptByPages } from '@/services/wordTiming/shared/wordTimingUtils';
 import { estimateWordTimings } from '@/services/wordTiming/client/wordTimingClient';
 import { StoryPage, Story } from '@/types';
+import { ExtractWordTimingsResult, ExtractAndSplitResult, EstimateWordTimingsResult } from './wordTiming/types';
+import {
+  createExtractWordTimingsSuccess,
+  createExtractWordTimingsError,
+  createExtractAndSplitSuccess,
+  createExtractAndSplitError,
+  createEstimateWordTimingsSuccess,
+  createEstimateWordTimingsError,
+  validateAudioBlob,
+  validateStory,
+  validatePage,
+  validatePageDuration,
+  validateAudioDuration,
+  validateExtractionResult,
+} from './wordTiming/utils';
+import { ERROR_MESSAGES, DEFAULT_LANGUAGE_CODE } from './wordTiming/constants';
+import { logger, logHelpers } from './wordTiming/logger';
 
 /**
  * Extract word-level timings and transcript from audio file
@@ -15,43 +32,27 @@ import { StoryPage, Story } from '@/types';
  */
 export async function extractWordTimingsAction(
   audioBlob: Blob,
-  languageCode: string = 'en-US'
-): Promise<{ 
-  success: boolean; 
-  transcript: string | null;
-  wordTimings: Array<{ word: string; startTime: number; endTime: number; confidence?: number }> | null;
-  error: string | null 
-}> {
+  languageCode: string = DEFAULT_LANGUAGE_CODE
+): Promise<ExtractWordTimingsResult> {
+  // Input validation
+  const audioValidationError = validateAudioBlob(audioBlob);
+  if (audioValidationError) {
+    return createExtractWordTimingsError(audioValidationError);
+  }
+
   try {
     const result = await extractWordTimingsFromAudio(audioBlob, languageCode);
     
-    if (!result || result.wordTimings.length === 0) {
-      return { 
-        success: false, 
-        transcript: null,
-        wordTimings: null, 
-        error: 'No word timings extracted. Audio may be empty or unsupported format. Deepgram API key may be missing.' 
-      };
+    // Early return for empty results
+    if (!validateExtractionResult(result)) {
+      return createExtractWordTimingsError(ERROR_MESSAGES.NO_WORD_TIMINGS_EXTRACTED);
     }
 
-    return { 
-      success: true, 
-      transcript: result.transcript,
-      wordTimings: result.wordTimings.map(wt => ({
-        word: wt.word,
-        startTime: wt.startTime,
-        endTime: wt.endTime,
-        confidence: wt.confidence
-      })), 
-      error: null 
-    };
+    return createExtractWordTimingsSuccess(result.transcript, result.wordTimings);
   } catch (error: unknown) {
-    return { 
-      success: false, 
-      transcript: null,
-      wordTimings: null, 
-      error: getErrorMessage(error) 
-    };
+    const errorMessage = getErrorMessage(error);
+    logger.error('Error extracting word timings', { error: errorMessage });
+    return createExtractWordTimingsError(errorMessage);
   }
 }
 
@@ -68,35 +69,41 @@ export async function extractAndSplitTranscriptAction(
   audioBlob: Blob,
   story: Story,
   audioDuration: number,
-  languageCode: string = 'en-US'
-): Promise<{
-  success: boolean;
-  pages: Array<{ transcript: string; wordTimings: Array<{ word: string; startTime: number; endTime: number; confidence?: number }> }> | null;
-  error: string | null;
-}> {
+  languageCode: string = DEFAULT_LANGUAGE_CODE
+): Promise<ExtractAndSplitResult> {
+  // Input validation
+  const audioValidationError = validateAudioBlob(audioBlob);
+  if (audioValidationError) {
+    return createExtractAndSplitError(audioValidationError);
+  }
+
+  const storyValidationError = validateStory(story);
+  if (storyValidationError) {
+    return createExtractAndSplitError(storyValidationError);
+  }
+
+  const audioDurationError = validateAudioDuration(audioDuration);
+  if (audioDurationError) {
+    return createExtractAndSplitError(audioDurationError);
+  }
+
   try {
-    console.log('[WordTiming] Starting transcript extraction and splitting...', {
-      audioSize: `${(audioBlob.size / 1024).toFixed(2)} KB`,
-      pageCount: story.pages.length,
-      audioDuration: `${audioDuration.toFixed(2)}s`,
+    logHelpers.logExtractionWithStory(
+      audioBlob.size,
+      story.pages.length,
+      audioDuration,
       languageCode
-    });
+    );
 
     const result = await extractWordTimingsFromAudio(audioBlob, languageCode);
     
-    if (!result || result.wordTimings.length === 0) {
-      console.warn('[WordTiming] No transcript extracted from audio');
-      return {
-        success: false,
-        pages: null,
-        error: 'No transcript extracted. Audio may be empty or unsupported format. Deepgram API key may be missing.'
-      };
+    // Early return for empty results
+    if (!validateExtractionResult(result)) {
+      logger.warn('No transcript extracted from audio');
+      return createExtractAndSplitError(ERROR_MESSAGES.NO_TRANSCRIPT_EXTRACTED);
     }
 
-    console.log('[WordTiming] Extracted transcript, splitting by pages...', {
-      totalWords: result.wordTimings.length,
-      transcriptLength: result.transcript.length
-    });
+    logHelpers.logExtractionSuccess(result.wordTimings.length, result.transcript.length);
 
     const pageSegments = splitTranscriptByPages(
       { transcript: result.transcript, wordTimings: result.wordTimings },
@@ -108,47 +115,34 @@ export async function extractAndSplitTranscriptAction(
     const pagesWithWords = pageSegments.filter(seg => seg.wordTimings.length > 0).length;
     const totalWordsInSegments = pageSegments.reduce((sum, seg) => sum + seg.wordTimings.length, 0);
     
-    console.log('[WordTiming] Splitting complete:', {
-      totalPages: pageSegments.length,
+    logHelpers.logSplittingComplete(
+      pageSegments.length,
       pagesWithWords,
       totalWordsInSegments,
-      originalWordCount: result.wordTimings.length
+      result.wordTimings.length
+    );
+
+    // Log individual page segments
+    pageSegments.forEach((segment, index) => {
+      if (segment.wordTimings.length > 0) {
+        const firstWord = segment.wordTimings[0];
+        const lastWord = segment.wordTimings[segment.wordTimings.length - 1];
+        const timeRange = `${firstWord.startTime.toFixed(2)}s - ${lastWord.endTime.toFixed(2)}s`;
+        
+        logHelpers.logPageSegment(
+          index,
+          segment.wordTimings.length,
+          segment.transcript.length,
+          timeRange
+        );
+      }
     });
     
-    return {
-      success: true,
-      pages: pageSegments.map((segment, index) => {
-        const wordTimings = segment.wordTimings.map(wt => ({
-          word: wt.word,
-          startTime: wt.startTime,
-          endTime: wt.endTime,
-          confidence: wt.confidence
-        }));
-
-        // Log page segment info
-        if (wordTimings.length > 0) {
-          console.log(`[WordTiming] Page ${index} segment:`, {
-            wordCount: wordTimings.length,
-            transcriptLength: segment.transcript.length,
-            timeRange: `${wordTimings[0]?.startTime.toFixed(2)}s - ${wordTimings[wordTimings.length - 1]?.endTime.toFixed(2)}s`
-          });
-        }
-
-        return {
-          transcript: segment.transcript,
-          wordTimings
-        };
-      }),
-      error: null
-    };
+    return createExtractAndSplitSuccess(pageSegments);
   } catch (error: unknown) {
     const errorMessage = getErrorMessage(error);
-    console.error('[WordTiming] Error in extractAndSplitTranscriptAction:', errorMessage);
-    return {
-      success: false,
-      pages: null,
-      error: errorMessage
-    };
+    logger.error('Error in extractAndSplitTranscriptAction', { error: errorMessage });
+    return createExtractAndSplitError(errorMessage);
   }
 }
 
@@ -163,29 +157,25 @@ export async function extractAndSplitTranscriptAction(
 export async function estimateWordTimingsAction(
   page: StoryPage,
   pageDuration: number
-): Promise<{ 
-  success: boolean; 
-  wordTimings: Array<{ word: string; startTime: number; endTime: number; confidence?: number }> | null;
-  error: string | null 
-}> {
+): Promise<EstimateWordTimingsResult> {
+  // Input validation
+  const pageValidationError = validatePage(page);
+  if (pageValidationError) {
+    return createEstimateWordTimingsError(pageValidationError);
+  }
+
+  const durationValidationError = validatePageDuration(pageDuration);
+  if (durationValidationError) {
+    return createEstimateWordTimingsError(durationValidationError);
+  }
+
   try {
     const wordTimings = estimateWordTimings(page, pageDuration);
     
-    return { 
-      success: true, 
-      wordTimings: wordTimings.map(wt => ({
-        word: wt.word,
-        startTime: wt.startTime,
-        endTime: wt.endTime,
-        confidence: wt.confidence
-      })), 
-      error: null 
-    };
+    return createEstimateWordTimingsSuccess(wordTimings);
   } catch (error: unknown) {
-    return { 
-      success: false, 
-      wordTimings: null, 
-      error: getErrorMessage(error) 
-    };
+    const errorMessage = getErrorMessage(error);
+    logger.error('Error estimating word timings', { error: errorMessage });
+    return createEstimateWordTimingsError(errorMessage);
   }
 }
