@@ -12,6 +12,10 @@ import { getServerUser } from '@/lib/supabase/auth/server';
  * @param params - Route parameters containing jobId
  * @returns Job status information
  */
+
+// Configure max duration for this API route (in seconds)
+// Set to 5 minutes for video processing job status checks
+export const maxDuration = 300;
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ jobId: string }> }

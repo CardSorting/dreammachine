@@ -22,6 +22,11 @@ export const metadata: Metadata = {
   description: 'Powered by Google Gemini 3 Pro & Nano Banana Pro',
 };
 
+// Configure max duration for server actions (in seconds)
+// Default is 10s, increased to 5 minutes (300s) for video uploads and processing
+// This applies to all server actions in the app
+export const maxDuration = 300;
+
 export default function RootLayout({
   children,
 }: {
