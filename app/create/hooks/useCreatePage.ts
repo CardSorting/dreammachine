@@ -2,9 +2,12 @@
  * Unified hook for the create page
  * Combines all create page logic into a single, cohesive hook
  * Follows the facade pattern for simplified API
+ * 
+ * Optimized with memoization to prevent unnecessary re-renders.
+ * All returned values are stable references unless their dependencies change.
  */
 
-import { useMemo } from 'react';
+import { useMemo, useCallback } from 'react';
 import { AppState } from '@/types';
 import { useAppInitialization } from '@/hooks/useAppInitialization';
 import { useCreatePageAuth } from './useCreatePageAuth';
@@ -14,6 +17,19 @@ import { useAppStateMachine } from './useAppStateMachine';
 /**
  * Unified hook that combines all create page logic
  * Provides a clean, simple API for the create page component
+ * 
+ * @returns An object containing all state and actions needed by the create page
+ * 
+ * @example
+ * ```tsx
+ * const {
+ *   isLoading,
+ *   appState,
+ *   story,
+ *   generateStory,
+ *   resetStory,
+ * } = useCreatePage();
+ * ```
  */
 export function useCreatePage() {
   // Authentication
@@ -33,25 +49,41 @@ export function useCreatePage() {
     onStateChange: storyGeneration.setAppState,
   });
 
-  // Computed state
+  // Computed state - memoized to prevent unnecessary recalculations
   const isLoading = useMemo(
     () => !isInitialized || authLoading,
     [isInitialized, authLoading]
   );
 
-  return {
-    // State
-    isLoading,
-    isAuthenticated,
-    appState: storyGeneration.appState,
-    story: storyGeneration.story,
-    loadingStatus: storyGeneration.loadingStatus,
-    loadingProgress: storyGeneration.loadingProgress,
-    error: storyGeneration.error,
+  // Memoize return object to maintain stable reference
+  // Only creates new object when dependencies actually change
+  return useMemo(
+    () => ({
+      // State
+      isLoading,
+      isAuthenticated,
+      appState: storyGeneration.appState,
+      story: storyGeneration.story,
+      loadingStatus: storyGeneration.loadingStatus,
+      loadingProgress: storyGeneration.loadingProgress,
+      error: storyGeneration.error,
 
-    // Actions
-    generateStory: storyGeneration.generateStory,
-    resetStory: storyGeneration.resetStory,
-    handleApiKeySuccess,
-  };
+      // Actions (these are already memoized by their respective hooks)
+      generateStory: storyGeneration.generateStory,
+      resetStory: storyGeneration.resetStory,
+      handleApiKeySuccess,
+    }),
+    [
+      isLoading,
+      isAuthenticated,
+      storyGeneration.appState,
+      storyGeneration.story,
+      storyGeneration.loadingStatus,
+      storyGeneration.loadingProgress,
+      storyGeneration.error,
+      storyGeneration.generateStory,
+      storyGeneration.resetStory,
+      handleApiKeySuccess,
+    ]
+  );
 }

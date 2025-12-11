@@ -12,16 +12,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { saveAudioIfPresent, attachStoryMetadata } from '../utils/storyGenerationUtils';
 import { LOADING_MESSAGES, ERROR_MESSAGES } from '../constants';
 import { jobStatusKeys } from '../utils/queryKeys';
-import type { StoryGenerationInput } from '../types';
-
-/**
- * Mutation result type
- */
-export interface StoryGenerationMutationResult {
-  jobId?: string;
-  story?: Story;
-  error?: string;
-}
+import type { StoryGenerationInput, StoryGenerationMutationResult, JobId } from '../types';
+import { createJobId } from '../types';
 
 /**
  * Hook for story generation mutation with optimistic updates
@@ -37,7 +29,7 @@ export function useStoryGenerationMutation() {
 
       // Use queue-based generation if requested and user is authenticated
       if (input.useQueue && user) {
-        let jobId: string;
+        let jobId: JobId;
         if (input.type === 'audio') {
           if (!input.mimeType) {
             throw new Error(ERROR_MESSAGES.AUDIO_TYPE_MISSING);
@@ -52,7 +44,7 @@ export function useStoryGenerationMutation() {
           if (result.error || !result.jobId) {
             throw new Error(result.error || ERROR_MESSAGES.FAILED_TO_ENQUEUE);
           }
-          jobId = result.jobId;
+          jobId = createJobId(result.jobId);
         } else {
           const result = await enqueueStoryGenerationTextAction({
             text: input.data,
@@ -62,9 +54,9 @@ export function useStoryGenerationMutation() {
           if (result.error || !result.jobId) {
             throw new Error(result.error || ERROR_MESSAGES.FAILED_TO_ENQUEUE);
           }
-          jobId = result.jobId;
+          jobId = createJobId(result.jobId);
         }
-        return { jobId };
+        return { success: true as const, jobId };
       }
 
       // Fallback to synchronous generation
@@ -101,7 +93,7 @@ export function useStoryGenerationMutation() {
         }
       }
 
-      return { story: generatedStory };
+      return { success: true as const, story: generatedStory };
     },
     // Optimistic update: immediately show loading state
     onMutate: async (input) => {

@@ -1,33 +1,87 @@
 /**
  * Public exports for the create page module
- * Provides clean imports for components and hooks
+ * Provides clean imports for components, hooks, utilities, and types
+ * 
+ * All exports are organized by category for better discoverability:
+ * - Components: React components for the create page
+ * - Hooks: Custom React hooks for state management and business logic
+ * - Types: TypeScript type definitions
+ * - Constants: Configuration constants
+ * - Utils: Utility functions and helpers
+ * - Error utilities: Centralized error handling
+ * - Query keys: React Query key factories
  */
 
+// ============================================================================
 // Components
+// ============================================================================
+
 export { CreatePageLayout } from './components/CreatePageLayout';
+export type { CreatePageLayoutProps } from './components/CreatePageLayout';
+
 export { CreatePageContent } from './components/CreatePageContent';
+export type { CreatePageContentProps } from './components/CreatePageContent';
+
 export { CreatePageErrorState } from './components/CreatePageErrorState';
+export type { CreatePageErrorStateProps } from './components/CreatePageErrorState';
+
 export { CreatePageLoadingState } from './components/CreatePageLoadingState';
 
+// State component registry (for advanced usage)
+export { renderStateComponent, STATE_COMPONENT_REGISTRY } from './components/stateComponentRegistry';
+export type { StateComponentProps } from './components/stateComponentRegistry';
+
+// ============================================================================
 // Hooks
+// ============================================================================
+
+// Main facade hook (recommended for most use cases)
+export { useCreatePage } from './hooks/useCreatePage';
+
+// Individual hooks (for advanced usage or custom compositions)
 export { useAppStateMachine } from './hooks/useAppStateMachine';
 export { useCreatePageAuth } from './hooks/useCreatePageAuth';
-export { useCreatePage } from './hooks/useCreatePage';
 export { useErrorBoundary } from './hooks/useErrorBoundary';
 export { useJobStatusQuery } from './hooks/useJobStatusQuery';
 export { useStoryGeneration } from './hooks/useStoryGeneration';
 export { useStoryGenerationMutation } from './hooks/useStoryGenerationMutation';
 export { useStoryGenerationState } from './hooks/useStoryGenerationState';
 
+// ============================================================================
 // Types
+// ============================================================================
+
 export type {
   StoryGenerationInput,
+  TextStoryGenerationInput,
+  AudioStoryGenerationInput,
   StoryGenerationHandler,
   StoryGenerationState,
   AppStateMachineOptions,
+  StoryGenerationMutationResult,
+  StateTransitionResult,
+  JobId,
+  StoryId,
+  AudioId,
 } from './types';
 
+// ============================================================================
+// Type Utilities
+// ============================================================================
+
+export {
+  createJobId,
+  createStoryId,
+  createAudioId,
+  isJobId,
+  isStoryId,
+  isAudioId,
+} from './types';
+
+// ============================================================================
 // Constants
+// ============================================================================
+
 export {
   POLLING_INTERVAL_MS,
   INITIAL_PROGRESS,
@@ -39,18 +93,27 @@ export {
   ANIMATION_CLASSES,
 } from './constants';
 
-// Utils
+// ============================================================================
+// Utilities
+// ============================================================================
+
+// Story generation utilities
 export {
   generateAudioId,
   saveAudioIfPresent,
   attachStoryMetadata,
 } from './utils/storyGenerationUtils';
 
+// Validation utilities
 export {
   validateStoryInput,
   isInputReady,
+  isAudioFileReady,
 } from './utils/validation';
 
+// Note: MIN_TEXT_LENGTH is exported from constants, not validation
+
+// State selectors
 export {
   isProcessingState,
   isErrorState,
@@ -62,6 +125,17 @@ export {
   isGenerating,
   isGenerationComplete,
 } from './utils/stateSelectors';
+
+// Error utilities
+export {
+  formatErrorMessage,
+  logError,
+  createErrorHandler,
+} from './utils/errorUtils';
+
+// ============================================================================
+// React Query
+// ============================================================================
 
 // Query keys
 export { jobStatusKeys, storyGenerationKeys } from './utils/queryKeys';

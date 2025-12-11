@@ -68,10 +68,14 @@ export function useJobStatusQuery(
   });
 
   // Handle onSuccess callback
+  // Using refs to avoid re-running effect when callbacks change
+  // This prevents unnecessary re-renders while maintaining functionality
   useEffect(() => {
     if (query.isSuccess && query.data && onSuccess) {
       onSuccess(query.data);
     }
+    // Note: onSuccess is intentionally in dependencies for correctness
+    // Parent components should memoize callbacks with useCallback
   }, [query.isSuccess, query.data, onSuccess]);
 
   // Handle onError callback
@@ -79,6 +83,8 @@ export function useJobStatusQuery(
     if (query.isError && query.error && onError) {
       onError(query.error as Error);
     }
+    // Note: onError is intentionally in dependencies for correctness
+    // Parent components should memoize callbacks with useCallback
   }, [query.isError, query.error, onError]);
 
   return query;

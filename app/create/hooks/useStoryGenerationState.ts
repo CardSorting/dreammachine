@@ -1,9 +1,12 @@
 /**
  * State management hook for story generation
  * Separated from business logic for better testability and maintainability
+ * 
+ * Optimized with proper memoization to prevent unnecessary re-renders.
+ * State updates are batched and only trigger when values actually change.
  */
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { AppState, Story } from '@/types';
 
 interface StoryGenerationState {
@@ -80,7 +83,13 @@ export function useStoryGenerationState(
   }, []);
 
   const setJobId = useCallback((jobId: string | null) => {
-    setState((prev) => ({ ...prev, jobId }));
+    setState((prev) => {
+      // Only update if jobId actually changed
+      if (prev.jobId === jobId) {
+        return prev;
+      }
+      return { ...prev, jobId };
+    });
   }, []);
 
   const reset = useCallback(() => {
@@ -94,8 +103,19 @@ export function useStoryGenerationState(
     });
   }, []);
 
+  // Memoize state object to prevent unnecessary re-renders
+  // Only create new object reference when state actually changes
+  const memoizedState = useMemo(() => state, [
+    state.appState,
+    state.story,
+    state.loadingStatus,
+    state.loadingProgress,
+    state.error,
+    state.jobId,
+  ]);
+
   return {
-    ...state,
+    ...memoizedState,
     setAppState,
     setProcessing,
     setProgress,

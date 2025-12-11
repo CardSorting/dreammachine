@@ -1,25 +1,22 @@
 /**
  * Main content component for the create page
  * Handles rendering different states based on app state
+ * Uses declarative state component registry for maintainable rendering
+ * 
+ * This component uses a registry pattern to map app states to components,
+ * making it easy to add new states or modify existing ones without
+ * modifying the component logic itself.
  */
+
+import React, { useMemo, memo } from 'react';
+import { AppState, Story } from '@/types';
+import type { StoryGenerationHandler } from '../types';
+import { renderStateComponent, type StateComponentProps } from './stateComponentRegistry';
 
 /**
- * Main content component for the create page
- * Handles rendering different states based on app state
- * Uses state machine pattern for predictable rendering
+ * Props for the CreatePageContent component
  */
-
-import React, { useMemo } from 'react';
-import { AppState, Story } from '@/types';
-import { ApiSelectionModal } from '@/components/ApiSelectionModal';
-import { InputSection } from '@/components/InputSection';
-import { BookViewer } from '@/components/BookViewer';
-import { LoadingState } from '@/components/LoadingState';
-import { CreatePageErrorState } from './CreatePageErrorState';
-import type { StoryGenerationHandler } from '../types';
-import { ANIMATION_CLASSES } from '../constants';
-
-interface CreatePageContentProps {
+export interface CreatePageContentProps {
   appState: AppState;
   story: Story | null;
   loadingStatus: string;
@@ -32,9 +29,12 @@ interface CreatePageContentProps {
 
 /**
  * State-based content renderer
- * Maps app states to appropriate UI components
+ * Uses declarative state component registry for rendering
+ * 
+ * Memoized to prevent unnecessary re-renders when props haven't changed.
+ * The component registry pattern makes state-to-component mapping maintainable.
  */
-export const CreatePageContent: React.FC<CreatePageContentProps> = ({
+export const CreatePageContent: React.FC<CreatePageContentProps> = memo(({
   appState,
   story,
   loadingStatus,
@@ -44,43 +44,19 @@ export const CreatePageContent: React.FC<CreatePageContentProps> = ({
   onResetStory,
   onApiKeySuccess,
 }) => {
-  // Memoize state-based rendering for performance
+  // Memoize state-based rendering using the declarative registry
   const content = useMemo(() => {
-    switch (appState) {
-      case AppState.API_KEY_SELECT:
-        return <ApiSelectionModal onSuccess={onApiKeySuccess} />;
-
-      case AppState.INPUT:
-        return (
-          <div className={`w-full ${ANIMATION_CLASSES.FADE_IN_UP}`}>
-            <InputSection onSubmit={onGenerateStory} isLoading={false} />
-          </div>
-        );
-
-      case AppState.PROCESSING_TEXT:
-        return (
-          <LoadingState status={loadingStatus} progress={loadingProgress} />
-        );
-
-      case AppState.VIEWING:
-        if (!story) {
-          return null;
-        }
-        return (
-          <div className={`w-full ${ANIMATION_CLASSES.FADE_IN}`}>
-            <BookViewer story={story} onReset={onResetStory} />
-          </div>
-        );
-
-      case AppState.ERROR:
-        if (!error) {
-          return null;
-        }
-        return <CreatePageErrorState error={error} onRetry={onResetStory} />;
-
-      default:
-        return null;
-    }
+    const props: StateComponentProps = {
+      appState,
+      story,
+      loadingStatus,
+      loadingProgress,
+      error,
+      onGenerateStory,
+      onResetStory,
+      onApiKeySuccess,
+    };
+    return renderStateComponent(props);
   }, [
     appState,
     story,
@@ -92,5 +68,20 @@ export const CreatePageContent: React.FC<CreatePageContentProps> = ({
     onApiKeySuccess,
   ]);
 
-  return content;
-};
+  return <>{content}</>;
+}, (prevProps, nextProps) => {
+  // Custom comparison function for React.memo
+  // Only re-render if relevant props have changed
+  return (
+    prevProps.appState === nextProps.appState &&
+    prevProps.story === nextProps.story &&
+    prevProps.loadingStatus === nextProps.loadingStatus &&
+    prevProps.loadingProgress === nextProps.loadingProgress &&
+    prevProps.error === nextProps.error &&
+    prevProps.onGenerateStory === nextProps.onGenerateStory &&
+    prevProps.onResetStory === nextProps.onResetStory &&
+    prevProps.onApiKeySuccess === nextProps.onApiKeySuccess
+  );
+});
+
+CreatePageContent.displayName = 'CreatePageContent';

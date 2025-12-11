@@ -1,15 +1,97 @@
 /**
  * Type definitions for the create page
  * Centralized type definitions following TypeScript best practices
+ * 
+ * Includes branded types for type safety and discriminated unions
+ * for better type inference and compile-time safety.
  */
 
 import { Story, AppState } from '@/types';
 
 /**
- * Input for story generation
+ * Branded type for job IDs
+ * Prevents accidental mixing of different ID types
+ */
+export type JobId = string & { readonly __brand: 'JobId' };
+
+/**
+ * Branded type for story IDs
+ * Prevents accidental mixing of different ID types
+ */
+export type StoryId = string & { readonly __brand: 'StoryId' };
+
+/**
+ * Branded type for audio IDs
+ * Prevents accidental mixing of different ID types
+ */
+export type AudioId = string & { readonly __brand: 'AudioId' };
+
+/**
+ * Creates a branded JobId from a string
+ * Use this when you have a validated job ID string
+ */
+export function createJobId(value: string): JobId {
+  if (!value || typeof value !== 'string') {
+    throw new Error('Invalid job ID: must be a non-empty string');
+  }
+  return value as JobId;
+}
+
+/**
+ * Creates a branded StoryId from a string
+ * Use this when you have a validated story ID string
+ */
+export function createStoryId(value: string): StoryId {
+  if (!value || typeof value !== 'string') {
+    throw new Error('Invalid story ID: must be a non-empty string');
+  }
+  return value as StoryId;
+}
+
+/**
+ * Creates a branded AudioId from a string
+ * Use this when you have a validated audio ID string
+ */
+export function createAudioId(value: string): AudioId {
+  if (!value || typeof value !== 'string') {
+    throw new Error('Invalid audio ID: must be a non-empty string');
+  }
+  return value as AudioId;
+}
+
+/**
+ * Type guard to check if a string is a valid JobId
+ */
+export function isJobId(value: string): value is JobId {
+  return typeof value === 'string' && value.length > 0;
+}
+
+/**
+ * Type guard to check if a string is a valid StoryId
+ */
+export function isStoryId(value: string): value is StoryId {
+  return typeof value === 'string' && value.length > 0;
+}
+
+/**
+ * Type guard to check if a string is a valid AudioId
+ */
+export function isAudioId(value: string): value is AudioId {
+  return typeof value === 'string' && value.length > 0;
+}
+
+/**
+ * Input type for story generation
+ * Uses discriminated union for better type safety
+ */
+export type StoryGenerationInputType = 'text' | 'audio';
+
+/**
+ * Discriminated union for story generation input
+ * TypeScript can narrow types based on the 'type' field
  */
 export interface StoryGenerationInput {
-  type: 'text' | 'audio';
+  type: StoryGenerationInputType;
   data: string;
   mimeType?: string;
   file?: File;
@@ -19,28 +101,89 @@ export interface StoryGenerationInput {
 }
 
 /**
+ * Text input variant (discriminated union member)
+ */
+export interface TextStoryGenerationInput extends StoryGenerationInput {
+  type: 'text';
+  file?: never;
+  mimeType?: never;
+}
+
+/**
+ * Audio input variant (discriminated union member)
+ */
+export interface AudioStoryGenerationInput extends StoryGenerationInput {
+  type: 'audio';
+  file: File;
+  mimeType: string;
+  data: string; // base64 encoded audio data
+}
+
+/**
  * Handler for story generation
+ * Accepts StoryGenerationInput and returns void or Promise<void>
  */
 export type StoryGenerationHandler = (input: StoryGenerationInput) => void | Promise<void>;
 
 /**
  * Story generation state
+ * Represents the current state of story generation
  */
 export interface StoryGenerationState {
-  appState: import('@/types').AppState;
+  appState: AppState;
   story: Story | null;
   loadingStatus: string;
   loadingProgress: number;
   error: string | null;
 }
 
+/**
+ * State transition result
+ * Discriminated union for state machine transitions
+ */
+export type StateTransitionResult =
+  | { success: true; newState: AppState }
+  | { success: false; error: string; currentState: AppState };
 
 /**
  * App state machine options
+ * Configuration for the app state machine hook
  */
 export interface AppStateMachineOptions {
-  initialAppState: import('@/types').AppState;
+  initialAppState: AppState;
   isInitialized: boolean;
-  currentAppState: import('@/types').AppState;
-  onStateChange: (newState: import('@/types').AppState) => void;
+  currentAppState: AppState;
+  onStateChange: (newState: AppState) => void;
+}
+
+/**
+ * Story generation mutation result
+ * Discriminated union for mutation results
+ * 
+ * For backward compatibility, also supports the old format without success flag
+ */
+export type StoryGenerationMutationResult =
+  | { success: true; story: Story; jobId?: never; error?: never }
+  | { success: true; jobId: JobId; story?: never; error?: never }
+  | { success: false; error: string; story?: never; jobId?: never }
+  // Legacy format for backward compatibility
+  | { jobId?: string; story?: Story; error?: string };
+
+/**
+ * Job status response type
+ * Represents the status of an async job
+ */
+export interface JobStatusResponse {
+  jobId: JobId;
+  state: 'pending' | 'processing' | 'completed' | 'failed';
+  progress?: {
+    progress: number;
+    message: string;
+  };
+  result?: {
+    success: boolean;
+    story?: Story;
+    error?: string;
+  };
+  error?: string;
 }

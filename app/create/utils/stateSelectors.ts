@@ -1,6 +1,9 @@
 /**
  * State selectors for the create page
  * Provides computed state values following selector pattern
+ * 
+ * These selectors are pure functions that can be memoized for performance.
+ * Use with useMemo in components for optimal re-render behavior.
  */
 
 import { AppState, Story } from '@/types';

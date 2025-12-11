@@ -4,11 +4,7 @@
  */
 
 import type { StoryGenerationInput } from '../types';
-
-/**
- * Minimum text length for story generation
- */
-export const MIN_TEXT_LENGTH = 50;
+import { MIN_TEXT_LENGTH } from '../constants';
 
 /**
  * Validates story generation input

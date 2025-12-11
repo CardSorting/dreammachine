@@ -12,6 +12,7 @@ import {
   isInputReady,
   isAudioFileReady,
 } from '@/app/create/utils/validation';
+import { formatErrorMessage } from '@/app/create/utils/errorUtils';
 import { INPUT_TABS, type InputTab } from '../constants';
 import { isValidAudioFile } from '../utils';
 
@@ -117,9 +118,8 @@ export function useInputForm({
         
         await onSubmit(input);
       } catch (error) {
-        const errorMessage = error instanceof Error 
-          ? error.message 
-          : 'Failed to process audio file';
+        // Use centralized error formatting utility
+        const errorMessage = formatErrorMessage(error) || 'Failed to process audio file';
         setValidationError(errorMessage);
       }
     }

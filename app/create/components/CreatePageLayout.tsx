@@ -1,16 +1,26 @@
 /**
  * Layout component for the create page
  * Provides consistent page structure
+ * 
+ * Memoized to prevent unnecessary re-renders when children change
+ * but the layout structure remains the same.
  */
 
-import React, { ReactNode } from 'react';
+import React, { ReactNode, memo } from 'react';
 import { Header } from '@/components/Header';
 
-interface CreatePageLayoutProps {
+/**
+ * Props for CreatePageLayout component
+ */
+export interface CreatePageLayoutProps {
   children: ReactNode;
 }
 
-export const CreatePageLayout: React.FC<CreatePageLayoutProps> = ({
+/**
+ * Layout component that wraps the create page content
+ * Provides consistent page structure with header and footer
+ */
+export const CreatePageLayout: React.FC<CreatePageLayoutProps> = memo(({
   children,
 }) => {
   return (
@@ -28,4 +38,6 @@ export const CreatePageLayout: React.FC<CreatePageLayoutProps> = ({
       </footer>
     </div>
   );
-};
+});
+
+CreatePageLayout.displayName = 'CreatePageLayout';
