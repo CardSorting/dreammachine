@@ -73,7 +73,7 @@ export class QueueRepository<TData = any, TResult = any>
       jobId,
     } as JobsOptions;
 
-    const job = await this.queue.add(jobName, data, jobOptions);
+    const job = await this.queue.add(jobName as any, data as any, jobOptions);
 
     return job.id || jobId;
   }

@@ -4,10 +4,21 @@
  * Follows the Orchestrator pattern for complex multi-step processes
  */
 
-import type {
-  VideoProcessingJobData,
-  VideoProcessingJobResult,
-} from '../../types';
+/**
+ * @deprecated Video processing has been removed
+ */
+type VideoProcessingJobData = never;
+
+/**
+ * @deprecated Video processing has been removed
+ */
+interface VideoProcessingJobResult {
+  success: boolean;
+  videoUrl?: string;
+  error?: string;
+  storyId?: string;
+  pageNumber?: number;
+}
 import { VideoExtensionService } from './services/videoExtensionService';
 import { VideoUploadService } from './services/videoUploadService';
 import { VideoCacheService } from './services/videoCacheService';

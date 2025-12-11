@@ -16,7 +16,7 @@ import { mapJobState, isTerminalState, isActiveState } from '../core/JobStateMap
  * @returns True if job is completed
  */
 export function isJobCompleted(status: JobStatusResponse | null): boolean {
-  return status?.state === 'completed' ?? false;
+  return status?.state === 'completed';
 }
 
 /**
@@ -26,7 +26,7 @@ export function isJobCompleted(status: JobStatusResponse | null): boolean {
  * @returns True if job has failed
  */
 export function isJobFailed(status: JobStatusResponse | null): boolean {
-  return status?.state === 'failed' ?? false;
+  return status?.state === 'failed';
 }
 
 /**

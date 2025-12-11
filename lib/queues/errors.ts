@@ -38,6 +38,19 @@ export class JobOperationError extends QueueError {
 }
 
 /**
+ * Error thrown when a queue operation fails
+ */
+export class QueueOperationError extends QueueError {
+  constructor(
+    message: string,
+    cause?: Error
+  ) {
+    super(message, 'QUEUE_OPERATION_ERROR', cause);
+    this.name = 'QueueOperationError';
+  }
+}
+
+/**
  * Error thrown when queue creation fails
  */
 export class QueueCreationError extends QueueError {

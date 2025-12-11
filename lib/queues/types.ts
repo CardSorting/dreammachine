@@ -117,12 +117,13 @@ export type ImageGenerationJob = Job<ImageGenerationJobData, ImageGenerationJobR
 
 /**
  * Job status response
+ * Generic type for type-safe result access
  */
-export interface JobStatusResponse {
+export interface JobStatusResponse<TResult = StoryGenerationJobResult | ImageGenerationJobResult> {
   id: string;
   state: 'waiting' | 'active' | 'completed' | 'failed' | 'delayed' | 'paused';
   progress?: StoryGenerationJobProgress | ImageGenerationJobProgress;
-  result?: StoryGenerationJobResult | ImageGenerationJobResult;
+  result?: TResult;
   error?: string;
   createdAt?: number;
   processedAt?: number;

@@ -136,7 +136,6 @@ export class UnifiedQueueMonitoring {
       redis: {
         healthy: redisHealth.healthy,
         error: redisHealth.error,
-        latency: redisHealth.latency,
       },
       queues,
       workers,
@@ -163,7 +162,6 @@ export class UnifiedQueueMonitoring {
       result.redis = {
         healthy: redisHealth.healthy,
         error: redisHealth.error,
-        latency: redisHealth.latency,
       };
       if (!redisHealth.healthy) {
         result.healthy = false;

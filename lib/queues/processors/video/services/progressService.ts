@@ -1,11 +1,20 @@
 /**
  * Progress Service for Video Processing
+ * @deprecated Video processing has been removed
  * Handles job progress updates with type safety
  */
 
 import type { Job } from 'bullmq';
-import type { VideoProcessingJobProgress } from '../../../types';
 import { PROGRESS_STAGES, PROGRESS_CALCULATORS } from '../config';
+
+/**
+ * @deprecated Video processing has been removed
+ */
+type VideoProcessingJobProgress = {
+  stage: 'extending' | 'extracting' | 'replacing-audio' | 'uploading' | 'complete';
+  progress: number;
+  message?: string;
+};
 
 /**
  * Progress Service

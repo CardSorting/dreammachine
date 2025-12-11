@@ -10,15 +10,11 @@ export {
 import { getUnifiedMonitoring } from './monitoring/UnifiedQueueMonitoring';
 import { emitMetric } from './metrics';
 import { formatErrorForLogging } from './errors';
-import { getQueueNames, getWorkerNames } from './factory';
+import { getQueueNames } from './factory';
+import { getWorkerNames } from './workerFactory';
 import type { QueueMetrics, WorkerMetrics, SystemHealthMetrics } from './metrics';
 
 const monitoring = getUnifiedMonitoring();
-
-/**
- * Queue health check result
- */
-export type { QueueHealthCheck } from './monitoring/UnifiedQueueMonitoring';
 
 /**
  * Perform comprehensive health check for queue system
@@ -69,7 +65,6 @@ export async function logQueueMetrics(): Promise<void> {
       redis: {
         healthy: health.redis.healthy,
         error: health.redis.error,
-        latency: health.redis.latency,
       },
       queues: health.queues.map((q) => ({
         name: q.name,

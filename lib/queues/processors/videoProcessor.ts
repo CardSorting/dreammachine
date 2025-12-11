@@ -4,10 +4,22 @@
  */
 
 import type { Job } from 'bullmq';
-import type {
-  VideoProcessingJobData,
-  VideoProcessingJobResult,
-} from '../types';
+
+/**
+ * @deprecated Video processing has been removed
+ */
+type VideoProcessingJobData = never;
+
+/**
+ * @deprecated Video processing has been removed
+ */
+interface VideoProcessingJobResult {
+  success: boolean;
+  videoUrl?: string;
+  error?: string;
+  storyId?: string;
+  pageNumber?: number;
+}
 
 /**
  * Process video processing job
