@@ -32,3 +32,6 @@ export type {
   VideoGenerationResult,
   VideoGenerationOptions,
 } from './types';
+
+// Adapter functions
+export { adaptStoryGenerationInputToVideoGenerationInput } from './types';

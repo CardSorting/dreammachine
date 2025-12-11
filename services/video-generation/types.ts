@@ -6,12 +6,13 @@
  */
 
 import type { Story } from '../../types';
+import type { StoryGenerationInput } from '../../app/create/types';
 
 /**
  * Video generation input
  */
 export interface VideoGenerationInput {
-  audioBlob: Blob;
+  audioBlob: File | Blob; // Accept both File and Blob for flexibility
   audioBase64: string;
   mimeType: string;
   styleId?: string;
@@ -55,4 +56,26 @@ export interface VideoGenerationOptions {
    * Abort signal for cancellation
    */
   signal?: AbortSignal;
+}
+
+/**
+ * Adapter function to convert StoryGenerationInput to VideoGenerationInput
+ * For audio input types only
+ */
+export function adaptStoryGenerationInputToVideoGenerationInput(
+  input: StoryGenerationInput
+): VideoGenerationInput {
+  if (input.type !== 'audio') {
+    throw new Error('Only audio input is supported for video generation');
+  }
+  if (!input.file || !input.mimeType || !input.data) {
+    throw new Error('Audio input requires file, mimeType, and data fields');
+  }
+  return {
+    audioBlob: input.file,
+    audioBase64: input.data,
+    mimeType: input.mimeType,
+    styleId: input.styleId,
+    context: input.context,
+  };
 }

@@ -7,18 +7,17 @@
  */
 
 import type { Story } from '../../types';
-import type { VideoGenerationInput, VideoGenerationResult, VideoGenerationOptions } from './types';
-import type { VideoGenerationOrchestratorOptions } from './VideoGenerationOrchestrator';
-import { VideoGenerationOrchestrator } from './VideoGenerationOrchestrator';
-import { VideoGenerationProgressReporter, VideoGenerationStage } from './progress/VideoGenerationProgressReporter';
+import type { VideoGenerationInput, VideoGenerationResult } from './types';
+import { adaptStoryGenerationInputToVideoGenerationInput } from './types';
+import type { StoryGenerationInput } from '../../app/create/types';
+import { VideoGenerationProgressReporter } from './progress/VideoGenerationProgressReporter';
 import { CallbackProgressReporter } from '../shared/progress/CallbackProgressReporter';
 import { getVideoGenerationConfig } from './config/VideoGenerationConfig';
-import { createVideoGenerationError, extractVideoGenerationErrorMessage } from '../shared/errors/VideoGenerationErrors';
+import { createVideoGenerationError, mapServerErrorToClientMessage } from '../shared/errors/VideoGenerationErrors';
 import { generateVideoFromAudioAction } from '../../app/actions/video-generation';
 import { saveAudio } from '../storageService';
 import { generateAudioId } from '../../app/create/utils/storyGenerationUtils';
-import { createVideoExportService, VideoExportServiceOptions } from '../video-export';
-import { getStylePromptModifier } from '../../data/styles/registry';
+import { createVideoExportService, VideoExportService, VideoExportServiceOptions } from '../video-export';
 
 /**
  * Coordinator options
@@ -40,7 +39,13 @@ export interface VideoGenerationCoordinatorOptions {
   useQueue?: boolean;
   
   /**
-   * Video export service options (client-side only)
+   * Video export service instance (optional, will be created if not provided)
+   * If provided, caller is responsible for lifecycle management (cleanup)
+   */
+  videoExportService?: VideoExportService;
+  
+  /**
+   * Video export service options (used only if videoExportService not provided)
    */
   videoExportOptions?: VideoExportServiceOptions;
 }
@@ -56,15 +61,27 @@ export class VideoGenerationCoordinator {
    * Generate video from audio input
    * Coordinates server-side (story + images) and client-side (video rendering) phases
    * 
-   * @param input - Audio input data
+   * @param input - Story generation input (audio type only)
    * @param options - Generation options
    * @returns Video generation result
    */
   async generateVideo(
-    input: VideoGenerationInput,
+    input: StoryGenerationInput,
     options: VideoGenerationCoordinatorOptions = {}
   ): Promise<VideoGenerationResult> {
-    const { onProgress, signal, useQueue = true, videoExportOptions } = options;
+    const { onProgress, signal, useQueue = true, videoExportService, videoExportOptions } = options;
+
+    // Validate input type
+    if (input.type !== 'audio') {
+      throw new Error('Video generation only supports audio input');
+    }
+
+    if (!input.file || !input.mimeType || !input.data) {
+      throw new Error('Audio input requires file, mimeType, and data fields');
+    }
+
+    // Adapt StoryGenerationInput to VideoGenerationInput
+    const videoInput = adaptStoryGenerationInputToVideoGenerationInput(input);
 
     // Validate client-side only
     if (typeof window === 'undefined') {
@@ -72,17 +89,29 @@ export class VideoGenerationCoordinator {
     }
 
     try {
-      // Create progress callback
-      const progressCallback = onProgress || (() => {});
+      // Create progress reporter for consistent progress aggregation
+      const baseReporter = new CallbackProgressReporter(onProgress || (() => {}));
+      const progressReporter = new VideoGenerationProgressReporter(
+        baseReporter,
+        (aggregation) => {
+          // The aggregated progress is already forwarded to baseReporter
+          // This callback is for additional handling if needed
+        }
+      );
 
       // Stage 1: Server-side phase (0-50%)
-      progressCallback('Starting video generation...', 0);
+      progressReporter.update('audio-analysis', 0, 'Starting video generation...');
 
-      const serverResult = await this.generateStoryAndImages(input, {
+      const serverResult = await this.generateStoryAndImages(videoInput, {
         onProgress: (message, progress) => {
-          // Map server progress (0-100%) to overall progress (0-50%)
-          const overallProgress = (progress / 100) * this.config.progressStages.imageGeneration;
-          progressCallback(message, overallProgress);
+          // Map server progress stages to progress reporter
+          if (message.includes('audio') || message.includes('Analyzing')) {
+            progressReporter.update('audio-analysis', progress, message);
+          } else if (message.includes('image') || message.includes('Generated')) {
+            progressReporter.update('image-generation', progress, message);
+          } else {
+            progressReporter.update('image-generation', progress, message);
+          }
         },
         signal,
         useQueue,
@@ -95,26 +124,27 @@ export class VideoGenerationCoordinator {
       const story = serverResult.story;
 
       // Stage 2: Save audio to IndexedDB (client-side)
-      progressCallback('Preparing audio for video generation...', this.config.progressStages.imageGeneration);
+      progressReporter.update('image-generation', this.config.progressStages.imageGeneration, 'Preparing audio for video generation...');
       const audioId = generateAudioId();
-      await saveAudio(audioId, input.audioBlob);
+      await saveAudio(audioId, videoInput.audioBlob);
       story.audioId = audioId;
 
       // Stage 3: Client-side video rendering (50-100%)
-      progressCallback('Starting video rendering...', this.config.progressStages.imageGeneration);
+      progressReporter.update('video-rendering', 0, 'Starting video rendering...');
 
       const videoResult = await this.renderVideo(story, {
-        ...videoExportOptions,
-        onProgress: (percent) => {
-          // Map video export progress (0-100%) to overall progress (50-100%)
-          const videoRange = this.config.progressStages.videoRendering - this.config.progressStages.imageGeneration;
-          const overallProgress = this.config.progressStages.imageGeneration + (percent / 100) * videoRange;
-          progressCallback('Rendering video...', overallProgress);
+        videoExportService,
+        videoExportOptions: {
+          ...videoExportOptions,
+          onProgress: (percent) => {
+            // Map video export progress to video-rendering stage
+            progressReporter.update('video-rendering', percent, 'Rendering video...');
+          },
+          signal,
         },
-        signal,
       });
 
-      progressCallback('Video generation complete!', 100);
+      progressReporter.complete('Video generation complete!');
 
       return {
         videoBlob: videoResult.videoBlob,
@@ -127,8 +157,15 @@ export class VideoGenerationCoordinator {
         throw new Error('Video generation aborted');
       }
 
-      const videoError = createVideoGenerationError(error, 'video');
-      throw videoError;
+      // For server errors, the error message is already mapped
+      // For video rendering errors, use createVideoGenerationError
+      if (error instanceof Error && error.message.includes('Video export failed')) {
+        const videoError = createVideoGenerationError(error, 'video');
+        throw videoError;
+      }
+      
+      // Re-throw error as-is (already has appropriate message)
+      throw error;
     }
   }
 
@@ -169,7 +206,15 @@ export class VideoGenerationCoordinator {
 
     // Check for errors
     if (!actionResult.success || actionResult.error) {
-      throw new Error(actionResult.error || 'Story generation failed');
+      // Use error details if available for better error messages
+      const errorMessage = actionResult.errorDetails
+        ? mapServerErrorToClientMessage({
+            message: actionResult.error || 'Story generation failed',
+            code: actionResult.errorDetails.code,
+            recoverable: actionResult.errorDetails.recoverable,
+          })
+        : actionResult.error || 'Story generation failed';
+      throw new Error(errorMessage);
     }
 
     if (!actionResult.story) {
@@ -197,12 +242,15 @@ export class VideoGenerationCoordinator {
    * Uses VideoExportService to render video
    * 
    * @param story - Story with images
-   * @param options - Video export options
+   * @param options - Video export service instance or options
    * @returns Video export result
    */
   private async renderVideo(
     story: Story,
-    options: VideoExportServiceOptions
+    options: {
+      videoExportService?: VideoExportService;
+      videoExportOptions?: VideoExportServiceOptions;
+    }
   ): Promise<{
     videoBlob: Blob;
     videoUrl: string;
@@ -211,14 +259,23 @@ export class VideoGenerationCoordinator {
       duration: number;
     };
   }> {
-    const videoService = createVideoExportService(options);
-    const result = await videoService.exportStory(story);
-
-    return {
-      videoBlob: result.videoBlob,
-      videoUrl: result.videoUrl,
-      metadata: result.metadata,
-    };
+    // Use provided service or create temporary one
+    const videoService = options.videoExportService || createVideoExportService(options.videoExportOptions || {});
+    const shouldCleanup = !options.videoExportService; // Only cleanup if we created it
+    
+    try {
+      const result = await videoService.exportStory(story);
+      return {
+        videoBlob: result.videoBlob,
+        videoUrl: result.videoUrl,
+        metadata: result.metadata,
+      };
+    } finally {
+      // Cleanup only if we created the service
+      if (shouldCleanup) {
+        videoService.cleanup();
+      }
+    }
   }
 }
 

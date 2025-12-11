@@ -13,7 +13,6 @@ import type { Story } from '@/types';
 import { getErrorMessage } from '@/lib/supabase/errors';
 import { base64ToBlob } from '@/utils/blobUtils';
 import { createSerializableError } from '@/services/shared/errors/VideoGenerationErrors';
-import { getStylePromptModifier } from '@/data/styles/registry';
 
 /**
  * Server-side result type for story generation
@@ -62,9 +61,8 @@ export async function generateVideoFromAudioAction(
       context: input.context,
     };
 
-    // Create orchestrator with style modifier
-    const styleModifier = input.styleId ? getStylePromptModifier(input.styleId) : '';
-    const orchestrator = createVideoGenerationOrchestrator(styleModifier, {
+    // Create orchestrator with styleId (resolves style modifier internally)
+    const orchestrator = createVideoGenerationOrchestrator(input.styleId, {
       useQueue: true,
     });
 

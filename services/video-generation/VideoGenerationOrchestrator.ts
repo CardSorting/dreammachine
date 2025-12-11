@@ -22,6 +22,7 @@ import {
   extractVideoGenerationErrorMessage,
 } from '../shared/errors/VideoGenerationErrors';
 import { getVideoGenerationConfig } from './config/VideoGenerationConfig';
+import { getStylePromptModifier } from '../../data/styles/registry';
 
 /**
  * Video generation orchestrator options
@@ -62,15 +63,19 @@ export class VideoGenerationOrchestrator {
   private readonly progressReporter: IProgressReporter;
   private readonly imageOrchestrator: UnifiedImageGenerationOrchestrator;
   private readonly config = getVideoGenerationConfig();
+  private readonly styleModifier: string;
 
   constructor(
-    private readonly styleModifier: string,
+    styleId?: string,
     options: VideoGenerationOrchestratorOptions = {}
   ) {
     // Validate server-side only
     if (typeof window !== 'undefined') {
       throw new Error('VideoGenerationOrchestrator can only be used server-side');
     }
+
+    // Resolve style modifier from styleId internally
+    this.styleModifier = styleId ? getStylePromptModifier(styleId) : '';
 
     // Create progress reporter
     if (options.progressReporter) {
@@ -92,7 +97,7 @@ export class VideoGenerationOrchestrator {
         undefined, // No client service
         undefined, // No cache (server-side)
         this.progressReporter,
-        styleModifier
+        this.styleModifier
       );
     }
   }
@@ -211,13 +216,13 @@ export class VideoGenerationOrchestrator {
 /**
  * Create a video generation orchestrator instance
  * 
- * @param styleModifier - Style modifier for image generation
+ * @param styleId - Style ID for image generation (optional, will resolve style modifier internally)
  * @param options - Orchestrator options
  * @returns Video generation orchestrator
  */
 export function createVideoGenerationOrchestrator(
-  styleModifier: string,
+  styleId?: string,
   options: VideoGenerationOrchestratorOptions = {}
 ): VideoGenerationOrchestrator {
-  return new VideoGenerationOrchestrator(styleModifier, options);
+  return new VideoGenerationOrchestrator(styleId, options);
 }
