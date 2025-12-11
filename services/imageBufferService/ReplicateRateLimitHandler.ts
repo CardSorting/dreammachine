@@ -115,7 +115,8 @@ export async function withRateLimit<T>(
               : rateLimiter.calculateBackoffDelay(attempt);
             
             if (onRetry) {
-              onRetry(attempt + 1, error);
+              const err = error instanceof Error ? error : new Error(String(error));
+              onRetry(attempt + 1, err);
             }
             
             console.warn(

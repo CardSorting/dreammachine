@@ -1,4 +1,4 @@
-import { healthCheck } from '../redis/connection';
+import { healthCheck } from '../redis/server';
 import { getQueue, getQueueNames, getQueueRegistryEntry } from './factory';
 import { getWorker, getWorkerNames, getWorkerRegistryEntry } from './workerFactory';
 import {

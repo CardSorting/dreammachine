@@ -1,11 +1,18 @@
 /**
  * Client-Side Image Generation Service
- * Submits jobs to queue, polls for status, and retrieves results
- * Handles job submission, status polling, and result retrieval
+ * Implements IClientImageService using API routes
+ * No server dependencies - all operations go through HTTP API
  * 
- * @module services/imageBufferService/core/ImageGenerationService
+ * @module services/imageBufferService/client/ClientImageService
  */
 
+import type {
+  IClientImageService,
+  ImageGenerationParams,
+  ImageGenerationOptions,
+  JobStatus,
+  ImageGenerationResult,
+} from '../interfaces/IClientImageService';
 import { getImageGenerationConfig } from '../config/ImageGenerationConfig';
 import {
   JobSubmissionFailedError,
@@ -20,89 +27,24 @@ import {
   withTimeout,
   isAborted,
   pollUntil,
-  sleep,
   validateImagePrompt,
   validateImageFormat,
-} from './ImageGenerationUtils';
-import type { ImageFormat } from '../types';
-
-/**
- * Parameters for image generation
- */
-export interface ImageGenerationParams {
-  storyId: string;
-  pageIndex: number;
-  imagePrompt: string;
-  styleModifier: string;
-  format: ImageFormat;
-  priority?: 'high' | 'medium' | 'low';
-}
-
-/**
- * Options for image generation
- */
-export interface ImageGenerationOptions {
-  /** Abort signal to cancel the operation */
-  abortSignal?: AbortSignal;
-  
-  /** Whether to wait for job completion (default: true) */
-  waitForCompletion?: boolean;
-  
-  /** Timeout for the entire operation */
-  timeout?: number;
-  
-  /** Custom polling interval */
-  pollingInterval?: number;
-}
-
-/**
- * Job status response
- */
-interface JobStatus {
-  id: string;
-  state: 'waiting' | 'active' | 'completed' | 'failed' | 'delayed' | 'paused';
-  progress?: {
-    stage: string;
-    progress: number;
-    message?: string;
-  };
-  result?: {
-    success: boolean;
-    imageUrl?: string;
-    imageBase64?: string;
-    error?: string;
-    pageIndex: number;
-  };
-  error?: string;
-}
-
-/**
- * Result of image generation
- */
-export interface ImageGenerationResult {
-  imageUrl: string;
-  imageBase64?: string;
-  jobId: string;
-}
+} from '../core/ImageGenerationUtils';
 
 /**
  * Client-side image generation service
- * Submits jobs to queue and manages polling
+ * Uses API routes to communicate with server
  */
-export class ImageGenerationService {
+export class ClientImageService implements IClientImageService {
   private readonly config = getImageGenerationConfig();
 
   /**
-   * Submit an image generation job to the queue
-   * 
-   * @param params - Image generation parameters
-   * @param options - Generation options
-   * @returns Job ID
+   * Generate an image by submitting a job and optionally waiting for completion
    */
-  async submitGenerationJob(
+  async generateImage(
     params: ImageGenerationParams,
     options: ImageGenerationOptions = {}
-  ): Promise<string> {
+  ): Promise<ImageGenerationResult> {
     // Validate input
     const promptValidation = validateImagePrompt(params.imagePrompt);
     if (!promptValidation.valid) {
@@ -118,6 +60,43 @@ export class ImageGenerationService {
       throw new Error('Operation aborted');
     }
 
+    const waitForCompletion = options.waitForCompletion ?? true;
+
+    try {
+      // Submit job
+      const jobId = await this.submitGenerationJobInternal(params, options);
+
+      // If not waiting for completion, return immediately with jobId
+      if (!waitForCompletion) {
+        return {
+          imageUrl: '',
+          jobId,
+        };
+      }
+
+      // Wait for job completion
+      const result = await this.waitForJobInternal(jobId, options);
+
+      return {
+        imageUrl: result.imageUrl,
+        imageBase64: result.imageBase64,
+        jobId,
+      };
+    } catch (error) {
+      if (isAborted(options.abortSignal)) {
+        throw new Error('Operation aborted');
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Submit an image generation job to the queue (internal)
+   */
+  private async submitGenerationJobInternal(
+    params: ImageGenerationParams,
+    options: ImageGenerationOptions = {}
+  ): Promise<string> {
     try {
       const response = await fetch(`${this.config.apiBaseUrl}/api/image-generation/jobs`, {
         method: 'POST',
@@ -165,10 +144,42 @@ export class ImageGenerationService {
   }
 
   /**
+   * Submit a job without waiting for completion
+   */
+  async submitGenerationJob(
+    params: ImageGenerationParams,
+    options: ImageGenerationOptions = {}
+  ): Promise<string> {
+    // Validate input
+    const promptValidation = validateImagePrompt(params.imagePrompt);
+    if (!promptValidation.valid) {
+      throw new ValidationError(promptValidation.error || 'Invalid prompt');
+    }
+
+    if (!validateImageFormat(params.format)) {
+      throw new ValidationError(`Invalid format: ${params.format}. Must be "square" or "portrait"`);
+    }
+
+    // Check abort signal
+    if (isAborted(options.abortSignal)) {
+      throw new Error('Operation aborted');
+    }
+
+    return await this.submitGenerationJobInternal(params, options);
+  }
+
+  /**
+   * Wait for a job to complete
+   */
+  async waitForJob(
+    jobId: string,
+    options: ImageGenerationOptions = {}
+  ): Promise<ImageGenerationResult> {
+    return await this.waitForJobInternal(jobId, options);
+  }
+
+  /**
    * Get job status
-   * 
-   * @param jobId - Job ID
-   * @returns Job status
    */
   async getJobStatus(jobId: string): Promise<JobStatus> {
     try {
@@ -197,13 +208,9 @@ export class ImageGenerationService {
   }
 
   /**
-   * Wait for job completion
-   * 
-   * @param jobId - Job ID
-   * @param options - Options for waiting
-   * @returns Job result
+   * Wait for job completion (internal)
    */
-  async waitForJob(
+  private async waitForJobInternal(
     jobId: string,
     options: ImageGenerationOptions = {}
   ): Promise<ImageGenerationResult> {
@@ -237,15 +244,8 @@ export class ImageGenerationService {
         throw new JobFailedError(errorMessage, jobId);
       }
 
-      if (finalStatus.state !== 'completed' || !finalStatus.result) {
-        throw new JobFailedError('Job completed but no result available', jobId);
-      }
-
-      if (!finalStatus.result.success || !finalStatus.result.imageUrl) {
-        throw new JobFailedError(
-          finalStatus.result.error || 'Image generation failed',
-          jobId
-        );
+      if (!finalStatus.result?.imageUrl) {
+        throw new JobFailedError('Job completed but no image URL in result', jobId);
       }
 
       return {
@@ -254,12 +254,12 @@ export class ImageGenerationService {
         jobId,
       };
     } catch (error) {
-      if (error instanceof JobFailedError || error instanceof JobNotFoundError) {
-        throw error;
-      }
-
       if (isAborted(options.abortSignal)) {
         throw new Error('Operation aborted');
+      }
+
+      if (error instanceof JobFailedError) {
+        throw error;
       }
 
       if (error instanceof GenerationTimeoutError) {
@@ -271,109 +271,29 @@ export class ImageGenerationService {
   }
 
   /**
-   * Generate image synchronously (submit + wait)
-   * 
-   * @param params - Image generation parameters
-   * @param options - Generation options
-   * @returns Generated image result
+   * Cancel a running job
    */
-  async generateImageSync(
-    params: ImageGenerationParams,
-    options: ImageGenerationOptions = {}
-  ): Promise<ImageGenerationResult> {
-    const waitForCompletion = options.waitForCompletion !== false;
-
-    // Submit job
-    const jobId = await this.submitGenerationJob(params, options);
-
-    // If not waiting for completion, return early with job ID
-    if (!waitForCompletion) {
-      // Still need to return a result, so get status once
-      const status = await this.getJobStatus(jobId);
-      if (status.state === 'completed' && status.result?.imageUrl) {
-        return {
-          imageUrl: status.result.imageUrl,
-          imageBase64: status.result.imageBase64,
-          jobId,
-        };
-      }
-      // If not completed, throw error (can't return without result)
-      throw new Error('Job not completed yet. Use waitForJob() to poll for completion.');
-    }
-
-    // Wait for completion
-    return await this.waitForJob(jobId, options);
-  }
-
-  /**
-   * Cancel a job
-   * 
-   * @param jobId - Job ID to cancel
-   * @returns Success status
-   */
-  async cancelJob(jobId: string): Promise<boolean> {
+  async cancelJob(jobId: string): Promise<void> {
     try {
       const response = await fetch(`${this.config.apiBaseUrl}/api/image-generation/jobs/${jobId}`, {
         method: 'DELETE',
       });
 
+      if (response.status === 404) {
+        throw new JobNotFoundError(jobId);
+      }
+
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.error || `Failed to cancel job: ${response.statusText}`);
       }
-
-      const data = await response.json();
-      return data.success === true;
     } catch (error) {
-      throw new Error(`Failed to cancel job: ${extractErrorMessage(error)}`);
-    }
-  }
-
-  /**
-   * Submit multiple jobs in batch
-   * 
-   * @param storyId - Story ID
-   * @param jobs - Array of job parameters
-   * @returns Array of job IDs
-   */
-  async submitBatch(
-    storyId: string,
-    jobs: Array<{
-      pageIndex: number;
-      imagePrompt: string;
-      styleModifier: string;
-      format: ImageFormat;
-      priority?: 'high' | 'medium' | 'low';
-    }>
-  ): Promise<string[]> {
-    try {
-      const response = await fetch(`${this.config.apiBaseUrl}/api/image-generation/batch`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          storyId,
-          jobs,
-        }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new JobSubmissionFailedError(
-          errorData.error || `Failed to submit batch: ${response.statusText}`,
-        );
-      }
-
-      const data = await response.json();
-      return data.jobIds || [];
-    } catch (error) {
-      if (error instanceof JobSubmissionFailedError) {
+      if (error instanceof JobNotFoundError) {
         throw error;
       }
 
       throw new NetworkError(
-        `Failed to submit batch: ${extractErrorMessage(error)}`,
+        `Failed to cancel job: ${extractErrorMessage(error)}`,
         error instanceof Error ? error : undefined
       );
     }

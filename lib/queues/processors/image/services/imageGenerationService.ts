@@ -16,7 +16,7 @@ import {
 } from '../../../../../services/imageBufferService/core/ImageGenerationCore';
 import { urlToBase64 } from '../../../../../services/imageBufferService/core/ImageGenerationUtils';
 import { createRateLimitedReplicateCall, isRateLimitError } from '../../../../../services/imageBufferService/ReplicateRateLimitHandler';
-import { getImageCacheService } from '../../../../redis/services/ImageCacheService';
+import { getImageCacheService } from '../../../../redis/server';
 import { CacheKeyGenerator } from '../../../../../services/imageBufferService/CacheKeyGenerator';
 
 /**

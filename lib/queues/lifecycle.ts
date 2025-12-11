@@ -1,6 +1,6 @@
 import { closeAllQueues, getQueueNames } from './factory';
 import { closeAllWorkers, getWorkerNames } from './workerFactory';
-import { closeRedisConnection } from '../redis/connection';
+import { closeRedisConnection } from '../redis/server';
 
 /**
  * Lifecycle state

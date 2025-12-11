@@ -198,8 +198,9 @@ const parseStoryResponse = (text?: string): Story => {
  * All image generation now uses queue-based processing via BullMQ and Redis.
  * 
  * For client-side usage:
- * - Import: `import { getImageGenerationService } from './imageBufferService/factories/ImageGenerationServiceFactory'`
- * - Use: `await getImageGenerationService().generateImageSync({ storyId, pageIndex, imagePrompt, styleModifier, format })`
+ * - Import: `import { getClientImageService } from './imageBufferService/factories/ImageServiceFactory'`
+ * - Or use legacy: `import { getImageGenerationService } from './imageBufferService/factories/ImageGenerationServiceFactory'`
+ * - Use: `await getClientImageService().generateImage({ storyId, pageIndex, imagePrompt, styleModifier, format, priority })`
  * 
  * Server-side generation is handled by the queue processor in:
  * - `lib/queues/processors/image/services/imageGenerationService.ts`

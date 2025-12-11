@@ -167,9 +167,8 @@ export const defaultImageGenerationJobOptions: JobsOptions = {
     age: 7 * 24 * 60 * 60, // 7 days in seconds
   },
   
-  // Job timeout: 5 minutes per image (should be plenty for ~1s generation)
-  // This is a safety net in case of API issues
-  timeout: 5 * 60 * 1000, // 5 minutes
+  // Note: Job timeout is handled at the processor level, not in JobsOptions
+  // BullMQ doesn't support timeout in JobsOptions - use processor-level timeout instead
 };
 
 /**

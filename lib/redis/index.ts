@@ -1,57 +1,32 @@
 /**
- * Redis Module
+ * Redis Module - Modern Architecture
  * 
- * Provides a robust, production-ready Redis connection manager with:
- * - Automatic reconnection and error handling
- * - Health monitoring
- * - Type-safe configuration
- * - Support for URL-based and parameter-based connections
- * - TLS support
+ * This module has been refactored to provide clear separation between
+ * client-safe and server-only code. Backward compatibility has been removed.
+ * 
+ * ⚠️ IMPORTANT: This index no longer exports functionality directly.
+ * 
+ * **For server-side code:**
+ * ```typescript
+ * import { getRedisConnection, getImageCacheService } from '@/lib/redis/server';
+ * ```
+ * 
+ * **For client-side code (types/interfaces only):**
+ * ```typescript
+ * import type { ICacheService } from '@/lib/redis/client';
+ * ```
+ * 
+ * **For shared code (with dynamic imports):**
+ * ```typescript
+ * import type { ICacheService } from '@/lib/redis/client';
+ * 
+ * // In your code:
+ * const { getImageCacheService } = await import('@/lib/redis/server');
+ * const cache: ICacheService = getImageCacheService();
+ * ```
+ * 
+ * @module lib/redis
  */
 
-// Main connection API
-export {
-  getRedisConnection,
-  isRedisConnected,
-  healthCheck,
-  closeRedisConnection,
-  getConnectionState,
-  waitForRedisReady,
-  resetRedisConnection,
-} from './connection';
-
-// Configuration
-export { redisConfig, createRedisOptions } from './config';
-
-// Types
-export type {
-  RedisConnectionState,
-  RedisConnectionStatus,
-  ConnectionHealth,
-  RedisConfig,
-  ParsedRedisUrl,
-} from './types';
-
-// Utilities (for advanced use cases)
-export {
-  parseRedisUrl,
-  isTlsUrl,
-  createTlsConfig,
-  getErrorCode,
-  getErrorMessage,
-} from './utils';
-
-export {
-  shouldReconnectOnError,
-  createErrorContext,
-  getTroubleshootingTip,
-} from './errors';
-
-export { REDIS_CONSTANTS, RECONNECTABLE_ERROR_CODES } from './constants';
-
-// Services
-export {
-  ImageCacheService,
-  getImageCacheService,
-  resetImageCacheService,
-} from './services/ImageCacheService';
+// No exports - use lib/redis/server or lib/redis/client instead
+// This ensures clear separation and prevents accidental client bundling

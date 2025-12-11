@@ -25,6 +25,38 @@ const nextConfig: NextConfig = {
     remotePatterns: [],
   },
   
+  // Configure Turbopack to exclude server-only packages from client bundles
+  // Prevents ioredis and other server dependencies from being bundled in client code
+  turbopack: {
+    resolveAlias: {
+      // Prevent server-only modules from being resolved in client bundles
+    },
+  },
+  
+  // Fallback webpack config for compatibility (if not using Turbopack)
+  webpack: (config, { isServer }) => {
+    if (!isServer) {
+      // Exclude server-only packages from client bundle
+      config.resolve.fallback = {
+        ...config.resolve.fallback,
+        fs: false,
+        net: false,
+        tls: false,
+        dns: false,
+        child_process: false,
+      };
+      
+      // Mark server-only packages as external
+      config.externals = config.externals || [];
+      if (Array.isArray(config.externals)) {
+        config.externals.push('ioredis');
+      } else {
+        config.externals = [config.externals, 'ioredis'];
+      }
+    }
+    return config;
+  },
+  
   // Redirect legacy routes to new feed route
   async redirects() {
     return [

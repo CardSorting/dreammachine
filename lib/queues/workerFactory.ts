@@ -1,6 +1,6 @@
 import { Worker } from 'bullmq';
 import type { Processor, WorkerOptions } from 'bullmq';
-import { getRedisConnection } from '../redis/connection';
+import { getRedisConnection } from '../redis/server';
 import { getWorkerConfig, workerConfigToOptions, type WorkerConfig } from './config';
 
 /**

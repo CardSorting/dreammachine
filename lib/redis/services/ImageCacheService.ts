@@ -8,6 +8,7 @@
 
 import { getRedisConnection } from '../connection';
 import type { ImageFormat } from '../../../services/imageBufferService/types';
+import type { ICacheService, CacheLookupRequest } from '../interfaces/ICacheService';
 
 /**
  * Redis key prefix for image cache
@@ -56,8 +57,9 @@ function generateInvalidationPattern(storyId: string, pageIndex?: number): strin
 /**
  * Redis Image Cache Service
  * Handles persistent caching of generated images
+ * Implements ICacheService interface for client-safe type usage
  */
-export class ImageCacheService {
+export class ImageCacheService implements ICacheService {
   /**
    * Get cached image URL from Redis
    * 
@@ -182,14 +184,7 @@ export class ImageCacheService {
    * @param requests - Array of cache lookup requests
    * @returns Map of cache keys to image URLs (only includes found items)
    */
-  async getMany(
-    requests: Array<{
-      storyId: string;
-      pageIndex: number;
-      format: ImageFormat;
-      promptHash: string;
-    }>
-  ): Promise<Map<string, string>> {
+  async getMany(requests: CacheLookupRequest[]): Promise<Map<string, string>> {
     const results = new Map<string, string>();
     
     if (requests.length === 0) {

@@ -1,81 +1,65 @@
 /**
  * Image Generation Service Factory
  * Factory for creating configured services with dependency injection
- * Singleton management for shared service instances
+ * DEPRECATED: Use ImageServiceFactory instead for environment-aware services
+ * This factory is kept for backwards compatibility during migration
  * 
  * @module services/imageBufferService/factories/ImageGenerationServiceFactory
+ * @deprecated Use ImageServiceFactory.getClientImageService() instead
  */
 
-import { ImageGenerationService } from '../core/ImageGenerationService';
-import { getImageGenerationConfig, type ImageGenerationConfig } from '../config/ImageGenerationConfig';
+import { getClientImageService } from './ClientImageServiceFactory';
+import type { IClientImageService } from '../interfaces/IClientImageService';
 
 /**
  * Factory for creating image generation services
+ * @deprecated Use ImageServiceFactory instead
  */
 export class ImageGenerationServiceFactory {
-  private static instance: ImageGenerationService | null = null;
+  /**
+   * Get or create a singleton instance
+   * Returns the new ClientImageService for compatibility
+   * 
+   * @returns Client image service instance
+   * @deprecated Use ImageServiceFactory.getClientImageService() instead
+   */
+  static getInstance(): IClientImageService {
+    return getClientImageService();
+  }
 
   /**
    * Create a new image generation service instance
    * 
-   * @param config - Optional configuration overrides
-   * @returns New service instance
+   * @returns New client service instance
+   * @deprecated Use ImageServiceFactory.getClientImageService() instead
    */
-  static create(config?: Partial<ImageGenerationConfig>): ImageGenerationService {
-    // For now, we create a new instance each time
-    // In the future, we could use the config to determine if we should use a singleton
-    return new ImageGenerationService();
-  }
-
-  /**
-   * Get or create a singleton instance
-   * 
-   * @param config - Optional configuration overrides
-   * @returns Singleton service instance
-   */
-  static getInstance(config?: Partial<ImageGenerationConfig>): ImageGenerationService {
-    if (!ImageGenerationServiceFactory.instance) {
-      ImageGenerationServiceFactory.instance = new ImageGenerationService();
-    }
-    return ImageGenerationServiceFactory.instance;
+  static create(): IClientImageService {
+    return getClientImageService();
   }
 
   /**
    * Reset the singleton instance (useful for testing)
+   * Note: This doesn't actually reset since we use the new factory
    */
   static reset(): void {
-    ImageGenerationServiceFactory.instance = null;
-  }
-
-  /**
-   * Create a service with custom dependencies (for testing)
-   * 
-   * @param dependencies - Custom dependencies
-   * @returns Service instance
-   */
-  static createWithDependencies(dependencies: {
-    config?: Partial<ImageGenerationConfig>;
-  }): ImageGenerationService {
-    // For now, we don't have injectable dependencies
-    // This is a placeholder for future extensibility
-    return new ImageGenerationService();
+    // No-op - new factory handles this
   }
 }
 
 /**
  * Get the shared image generation service instance
  * Uses singleton pattern for consistency
+ * @deprecated Use getClientImageService() from ImageServiceFactory instead
  */
-export function getImageGenerationService(): ImageGenerationService {
+export function getImageGenerationService(): IClientImageService {
   return ImageGenerationServiceFactory.getInstance();
 }
 
 /**
  * Create a new image generation service instance
  * Useful when you need a fresh instance
+ * @deprecated Use getClientImageService() from ImageServiceFactory instead
  */
-export function createImageGenerationService(
-  config?: Partial<ImageGenerationConfig>
-): ImageGenerationService {
-  return ImageGenerationServiceFactory.create(config);
+export function createImageGenerationService(): IClientImageService {
+  return ImageGenerationServiceFactory.create();
 }

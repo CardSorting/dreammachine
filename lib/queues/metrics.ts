@@ -128,7 +128,7 @@ export interface MetricsCollector {
   emit(event: string, data: Record<string, any>): void;
 }
 
-import { healthCheck } from '../redis/connection';
+import { healthCheck } from '../redis/server';
 import { getQueue, getQueueNames } from './factory';
 import { getWorkerNames, getWorkerRegistryEntry } from './workerFactory';
 

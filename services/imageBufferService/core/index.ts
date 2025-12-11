@@ -42,10 +42,6 @@ export {
   getImageDimensions as getImageDimensionsUtil, // Deprecated, use getImageDimensions from ImageGenerationCore
 } from './ImageGenerationUtils';
 
-// Client-side Image Generation Service (for job submission)
-export {
-  ImageGenerationService,
-  type ImageGenerationParams,
-  type ImageGenerationOptions,
-  type ImageGenerationResult,
-} from './ImageGenerationService';
+// Note: Client-side Image Generation Service has been moved to:
+// - services/imageBufferService/client/ClientImageService
+// - Use ImageServiceFactory.getClientImageService() or getImageGenerationService() from factories

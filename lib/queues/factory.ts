@@ -1,6 +1,6 @@
 import { Queue } from 'bullmq';
 import type { JobsOptions } from 'bullmq';
-import { getRedisConnection } from '../redis/connection';
+import { getRedisConnection } from '../redis/server';
 import { getQueueConfig, type QueueConfig } from './config';
 
 /**
