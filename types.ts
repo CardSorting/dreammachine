@@ -60,7 +60,8 @@ export enum AppState {
   INPUT = 'INPUT',
   PROCESSING_TEXT = 'PROCESSING_TEXT',
   PROCESSING_IMAGES = 'PROCESSING_IMAGES',
-  VIEWING = 'VIEWING',
+  GENERATING_VIDEO = 'GENERATING_VIDEO',
+  VIDEO_READY = 'VIDEO_READY',
   ERROR = 'ERROR'
 }
 
@@ -140,4 +141,36 @@ export interface DiscoverSlide {
   commentCount?: number;
   trendingScore?: number;
 }
+
+// ============================================================================
+// Video Types (for persisted videos)
+// ============================================================================
+
+export interface Video {
+  id: string;
+  title: string;
+  videoUrl: string | null;
+  videoThumbnailUrl: string | null;
+  videoDescription: string | null;
+  videoDuration: number | null;
+  videoViews: number;
+  createdAt: string;
+  updatedAt: string;
+  isPublic: boolean;
+  userId: string;
+  likeCount: number;
+  commentCount: number;
+  bookmarkCount: number;
+  creator?: {
+    id: string;
+    username?: string;
+    fullName?: string;
+    avatarUrl?: string;
+    followerCount?: number;
+    isFollowing?: boolean;
+  };
+}
+
+// Note: Story and StoryPage types are kept for in-memory video generation
+// They are used internally by VideoGenerationService but not persisted
 

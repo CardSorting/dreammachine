@@ -9,7 +9,8 @@
  */
 
 import React, { useMemo, memo } from 'react';
-import { AppState, Story } from '@/types';
+import { AppState } from '@/types';
+import { VideoGenerationResult } from '@/services/video-generation';
 import type { StoryGenerationHandler } from '../types';
 import { renderStateComponent, type StateComponentProps } from './stateComponentRegistry';
 
@@ -18,12 +19,12 @@ import { renderStateComponent, type StateComponentProps } from './stateComponent
  */
 export interface CreatePageContentProps {
   appState: AppState;
-  story: Story | null;
+  videoResult: VideoGenerationResult | null;
   loadingStatus: string;
   loadingProgress: number;
   error: string | null;
-  onGenerateStory: StoryGenerationHandler;
-  onResetStory: () => void;
+  onGenerateVideo: StoryGenerationHandler;
+  onResetVideo: () => void;
   onApiKeySuccess: () => void;
 }
 
@@ -36,35 +37,35 @@ export interface CreatePageContentProps {
  */
 export const CreatePageContent: React.FC<CreatePageContentProps> = memo(({
   appState,
-  story,
+  videoResult,
   loadingStatus,
   loadingProgress,
   error,
-  onGenerateStory,
-  onResetStory,
+  onGenerateVideo,
+  onResetVideo,
   onApiKeySuccess,
 }) => {
   // Memoize state-based rendering using the declarative registry
   const content = useMemo(() => {
     const props: StateComponentProps = {
       appState,
-      story,
+      videoResult,
       loadingStatus,
       loadingProgress,
       error,
-      onGenerateStory,
-      onResetStory,
+      onGenerateVideo,
+      onResetVideo,
       onApiKeySuccess,
     };
     return renderStateComponent(props);
   }, [
     appState,
-    story,
+    videoResult,
     loadingStatus,
     loadingProgress,
     error,
-    onGenerateStory,
-    onResetStory,
+    onGenerateVideo,
+    onResetVideo,
     onApiKeySuccess,
   ]);
 
@@ -74,12 +75,12 @@ export const CreatePageContent: React.FC<CreatePageContentProps> = memo(({
   // Only re-render if relevant props have changed
   return (
     prevProps.appState === nextProps.appState &&
-    prevProps.story === nextProps.story &&
+    prevProps.videoResult === nextProps.videoResult &&
     prevProps.loadingStatus === nextProps.loadingStatus &&
     prevProps.loadingProgress === nextProps.loadingProgress &&
     prevProps.error === nextProps.error &&
-    prevProps.onGenerateStory === nextProps.onGenerateStory &&
-    prevProps.onResetStory === nextProps.onResetStory &&
+    prevProps.onGenerateVideo === nextProps.onGenerateVideo &&
+    prevProps.onResetVideo === nextProps.onResetVideo &&
     prevProps.onApiKeySuccess === nextProps.onApiKeySuccess
   );
 });

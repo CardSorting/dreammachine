@@ -5,13 +5,11 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { LoadingState } from '@/components/LoadingState';
 import { 
-  getUserStoriesAction, 
   deleteStoryAction, 
   toggleStoryVisibilityAction,
-  duplicateStoryAction 
 } from '@/app/actions/stories';
-import type { Story } from '@/types';
-import { EnhancedStoryCard } from '@/components/dashboard/EnhancedStoryCard';
+import { getUserVideosAction } from '@/app/actions/videos';
+import { VideoCard, type Video } from '@/components/dashboard/VideoCard';
 import { StatsCards } from '@/components/dashboard/StatsCards';
 import { FilterBar, type FilterType, type SortType } from '@/components/dashboard/FilterBar';
 import { Pagination } from '@/components/dashboard/Pagination';
@@ -26,7 +24,7 @@ export default function DashboardPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const { toasts, removeToast, success, error: showError } = useToast();
-  const [stories, setStories] = useState<Story[]>([]);
+  const [videos, setVideos] = useState<Video[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabType>('all');
@@ -35,7 +33,6 @@ export default function DashboardPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
-  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -48,22 +45,22 @@ export default function DashboardPage() {
     }
 
     if (user) {
-      loadStories();
+      loadVideos();
     }
   }, [user, loading]);
 
-  const loadStories = async () => {
+  const loadVideos = async () => {
     try {
       setIsLoading(true);
       setError(null);
-      const { stories: userStories, error: storiesError } = await getUserStoriesAction();
-      if (storiesError) {
-        setError(storiesError);
+      const { videos: userVideos, error: videosError } = await getUserVideosAction();
+      if (videosError) {
+        setError(videosError);
       } else {
-        setStories(userStories);
+        setVideos(userVideos);
       }
     } catch (err: any) {
-      setError(err.message || 'Failed to load stories');
+      setError(err.message || 'Failed to load videos');
     } finally {
       setIsLoading(false);
     }
@@ -74,46 +71,39 @@ export default function DashboardPage() {
     setCurrentPage(1);
   }, [activeTab, filter, searchQuery, sort]);
 
-  // Filter and sort stories
-  const filteredAndSortedStories = useMemo(() => {
-    let result = [...stories];
+  // Filter and sort videos
+  const filteredAndSortedVideos = useMemo(() => {
+    let result = [...videos];
 
     // Apply tab filter
     if (activeTab === 'drafts') {
-      result = result.filter(s => !s.isPublic);
+      result = result.filter(v => !v.isPublic);
     } else if (activeTab === 'published') {
-      result = result.filter(s => s.isPublic);
+      result = result.filter(v => v.isPublic);
     }
 
     // Apply additional filters
     if (filter === 'public') {
-      result = result.filter(s => s.isPublic);
+      result = result.filter(v => v.isPublic);
     } else if (filter === 'private') {
-      result = result.filter(s => !s.isPublic);
-    } else if (filter === 'with-video') {
-      result = result.filter(s => s.hasVideo);
-    } else if (filter === 'without-video') {
-      result = result.filter(s => !s.hasVideo);
+      result = result.filter(v => !v.isPublic);
     }
 
     // Apply search
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase();
-      result = result.filter(s => s.title.toLowerCase().includes(query));
+      result = result.filter(v => v.title.toLowerCase().includes(query));
     }
 
     // Apply sorting
     result.sort((a, b) => {
       switch (sort) {
         case 'updated':
-          // Since we don't have updated_at in Story type, use created_at equivalent
-          // For now, just maintain original order (stories are already sorted by created_at desc from server)
-          return 0;
+          return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
         case 'created':
-          // Same as above
-          return 0;
+          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
         case 'views':
-          return (b.viewCount || 0) - (a.viewCount || 0);
+          return (b.videoViews || 0) - (a.videoViews || 0);
         case 'likes':
           return (b.likeCount || 0) - (a.likeCount || 0);
         case 'title-asc':
@@ -126,75 +116,57 @@ export default function DashboardPage() {
     });
 
     return result;
-  }, [stories, activeTab, filter, searchQuery, sort]);
+  }, [videos, activeTab, filter, searchQuery, sort]);
 
-  // Paginate stories
-  const paginatedStories = useMemo(() => {
+  // Paginate videos
+  const paginatedVideos = useMemo(() => {
     const startIndex = (currentPage - 1) * itemsPerPage;
     const endIndex = startIndex + itemsPerPage;
-    return filteredAndSortedStories.slice(startIndex, endIndex);
-  }, [filteredAndSortedStories, currentPage, itemsPerPage]);
+    return filteredAndSortedVideos.slice(startIndex, endIndex);
+  }, [filteredAndSortedVideos, currentPage, itemsPerPage]);
 
-  const totalPages = Math.ceil(filteredAndSortedStories.length / itemsPerPage);
+  const totalPages = Math.ceil(filteredAndSortedVideos.length / itemsPerPage);
 
-  const handleDelete = async (storyId: string) => {
+  const handleDelete = async (videoId: string) => {
     try {
-      setDeletingId(storyId);
-      const story = stories.find(s => s.id === storyId);
-      const { error } = await deleteStoryAction(storyId);
+      setDeletingId(videoId);
+      const video = videos.find(v => v.id === videoId);
+      const { error } = await deleteStoryAction(videoId); // Using story action for now
       if (error) {
-        showError(`Failed to delete story: ${error}`);
+        showError(`Failed to delete video: ${error}`);
       } else {
-        setStories(stories.filter((s) => s.id !== storyId));
-        success(`"${story?.title || 'Story'}" has been deleted`);
+        setVideos(videos.filter((v) => v.id !== videoId));
+        success(`"${video?.title || 'Video'}" has been deleted`);
       }
     } catch (err: any) {
-      showError(`Failed to delete story: ${err.message}`);
+      showError(`Failed to delete video: ${err.message}`);
     } finally {
       setDeletingId(null);
     }
   };
 
-  const handleToggleVisibility = async (storyId: string, isPublic: boolean) => {
+  const handleToggleVisibility = async (videoId: string, isPublic: boolean) => {
     try {
-      setTogglingId(storyId);
-      const { error } = await toggleStoryVisibilityAction(storyId, isPublic);
+      setTogglingId(videoId);
+      const { error } = await toggleStoryVisibilityAction(videoId, isPublic); // Using story action for now
       if (error) {
-        showError(`Failed to update story visibility: ${error}`);
+        showError(`Failed to update video visibility: ${error}`);
       } else {
-        setStories(stories.map(s => s.id === storyId ? { ...s, isPublic } : s));
-        success(`Story ${isPublic ? 'published' : 'set to private'}`);
+        setVideos(videos.map(v => v.id === videoId ? { ...v, isPublic } : v));
+        success(`Video ${isPublic ? 'published' : 'set to private'}`);
       }
     } catch (err: any) {
-      showError(`Failed to update story visibility: ${err.message}`);
+      showError(`Failed to update video visibility: ${err.message}`);
     } finally {
       setTogglingId(null);
-    }
-  };
-
-  const handleDuplicate = async (storyId: string) => {
-    try {
-      setDuplicatingId(storyId);
-      const { id: newStoryId, error } = await duplicateStoryAction(storyId);
-      if (error) {
-        showError(`Failed to duplicate story: ${error}`);
-      } else if (newStoryId) {
-        // Reload stories to get the new duplicate
-        await loadStories();
-        success('Story duplicated successfully');
-      }
-    } catch (err: any) {
-      showError(`Failed to duplicate story: ${err.message}`);
-    } finally {
-      setDuplicatingId(null);
     }
   };
 
   // Bulk delete drafts
   const draftsToDelete = useMemo(() => {
     if (activeTab !== 'drafts') return [];
-    return filteredAndSortedStories.filter(s => !s.isPublic);
-  }, [activeTab, filteredAndSortedStories]);
+    return filteredAndSortedVideos.filter(v => !v.isPublic);
+  }, [activeTab, filteredAndSortedVideos]);
 
   const handleBulkDeleteConfirm = async () => {
     if (draftsToDelete.length === 0) return;
@@ -202,8 +174,8 @@ export default function DashboardPage() {
     try {
       setBulkDeleting(true);
       const deletePromises = draftsToDelete
-        .filter(story => story.id)
-        .map(story => deleteStoryAction(story.id!));
+        .filter(video => video.id)
+        .map(video => deleteStoryAction(video.id)); // Using story action for now
       const results = await Promise.all(deletePromises);
       
       const errors = results.filter(r => r.error);
@@ -211,7 +183,7 @@ export default function DashboardPage() {
         showError(`Failed to delete ${errors.length} of ${draftsToDelete.length} drafts`);
       } else {
         success(`Successfully deleted ${draftsToDelete.length} draft${draftsToDelete.length > 1 ? 's' : ''}`);
-        await loadStories();
+        await loadVideos();
       }
     } catch (err: any) {
       showError(`Failed to delete drafts: ${err.message}`);
@@ -240,7 +212,7 @@ export default function DashboardPage() {
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-4xl font-serif font-bold text-stone-800 mb-2">Dashboard</h1>
-          <p className="text-stone-600">Manage your stories and view your activity</p>
+          <p className="text-stone-600">Manage your videos and view your activity</p>
         </div>
 
         {/* Error Display */}
@@ -251,7 +223,7 @@ export default function DashboardPage() {
         )}
 
         {/* Stats Cards */}
-        <StatsCards stories={stories} />
+        <StatsCards videos={videos} />
 
         {/* Tabs */}
         <div className="mb-6 border-b border-stone-200">
@@ -264,9 +236,9 @@ export default function DashboardPage() {
               };
               
               const tabCounts = {
-                all: stories.length,
-                drafts: stories.filter(s => !s.isPublic).length,
-                published: stories.filter(s => s.isPublic).length,
+                all: videos.length,
+                drafts: videos.filter(v => !v.isPublic).length,
+                published: videos.filter(v => v.isPublic).length,
               };
 
               return (
@@ -316,31 +288,31 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {/* Stories Grid */}
-        {filteredAndSortedStories.length === 0 ? (
+        {/* Videos Grid */}
+        {filteredAndSortedVideos.length === 0 ? (
           <EmptyState
             title={
               searchQuery
-                ? 'No stories found'
+                ? 'No videos found'
                 : activeTab === 'drafts'
                 ? 'No drafts yet'
                 : activeTab === 'published'
-                ? 'No published stories yet'
-                : 'No stories yet'
+                ? 'No published videos yet'
+                : 'No videos yet'
             }
             description={
               searchQuery
-                ? `No stories match "${searchQuery}". Try adjusting your search or filters.`
+                ? `No videos match "${searchQuery}". Try adjusting your search or filters.`
                 : activeTab === 'drafts'
-                ? 'Your private stories (drafts) will appear here. Create a story and keep it private to get started.'
+                ? 'Your private videos (drafts) will appear here. Create a video and keep it private to get started.'
                 : activeTab === 'published'
-                ? 'Your public stories will appear here. Make a story public to share it with others.'
-                : 'You haven\'t created any stories yet. Get started by creating your first story!'
+                ? 'Your public videos will appear here. Make a video public to share it with others.'
+                : 'You haven\'t created any videos yet. Get started by creating your first video!'
             }
             action={
               !searchQuery
                 ? {
-                    label: 'Create Your First Story',
+                    label: 'Create Your First Video',
                     href: '/create',
                   }
                 : undefined
@@ -349,16 +321,14 @@ export default function DashboardPage() {
         ) : (
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-              {paginatedStories.map((story) => (
-                <EnhancedStoryCard
-                  key={story.id}
-                  story={story}
+              {paginatedVideos.map((video) => (
+                <VideoCard
+                  key={video.id}
+                  video={video}
                   onDelete={handleDelete}
                   onToggleVisibility={handleToggleVisibility}
-                  onDuplicate={handleDuplicate}
                   deletingId={deletingId}
                   togglingId={togglingId}
-                  duplicatingId={duplicatingId}
                 />
               ))}
             </div>
@@ -370,14 +340,14 @@ export default function DashboardPage() {
                 totalPages={totalPages}
                 onPageChange={setCurrentPage}
                 itemsPerPage={itemsPerPage}
-                totalItems={filteredAndSortedStories.length}
+                totalItems={filteredAndSortedVideos.length}
               />
             )}
 
             {/* Results count */}
             {totalPages <= 1 && (
               <div className="text-center text-sm text-stone-600 mb-4">
-                Showing {filteredAndSortedStories.length} of {stories.length} stories
+                Showing {filteredAndSortedVideos.length} of {videos.length} videos
               </div>
             )}
           </>

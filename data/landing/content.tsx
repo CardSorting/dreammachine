@@ -79,7 +79,7 @@ export const features: Feature[] = [
     ),
     title: 'Generate in Under 5 Minutes',
     description:
-      'Create professional music videos in minutes, not months. Our AI-powered platform generates stunning visual storybooks that sync perfectly with your music—no video production skills required.',
+      'Create professional music videos in minutes, not months. Our AI-powered platform generates stunning videos that sync perfectly with your music—no video production skills required.',
   },
   {
     icon: (
@@ -99,7 +99,7 @@ export const features: Feature[] = [
     ),
     title: 'Professional Video Export',
     description:
-      'Download your beautifully crafted visual storybook in HD or 4K. Perfect for sharing on social media, YouTube, or showcasing your work to labels and fans.',
+      'Download your beautifully crafted video in HD or 4K. Perfect for sharing on social media, YouTube, or showcasing your work to labels and fans.',
   },
   {
     icon: (
@@ -119,7 +119,7 @@ export const features: Feature[] = [
     ),
     title: 'Cloud Storage & Library',
     description:
-      'Every storybook video you create is stored securely in the cloud. Access your collection from anywhere, revisit your favorite visualizations, and never lose a single creation.',
+      'Every video you create is stored securely in the cloud. Access your collection from anywhere, revisit your favorite videos, and never lose a single creation.',
   },
   {
     icon: (
@@ -159,7 +159,7 @@ export const steps: Step[] = [
     number: '2',
     title: 'Watch the Machine Dream',
     description:
-      'Our AI analyzes your music and generates stunning visuals that sync with every beat and melody. It creates a visual storybook where each scene flows seamlessly with your sound.',
+      'Our AI analyzes your music and generates stunning visuals that sync with every beat and melody. It creates a video where each scene flows seamlessly with your sound.',
     icon: (
       <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
@@ -168,9 +168,9 @@ export const steps: Step[] = [
   },
   {
     number: '3',
-    title: 'Your Storybook Video Awaits',
+    title: 'Your Video Awaits',
     description:
-      'Download your beautifully crafted visual storybook video. Share it on social media, use it for promotion, or keep it as a unique visual representation of your music.',
+      'Download your beautifully crafted video. Share it on social media, use it for promotion, or keep it as a unique visual representation of your music.',
     icon: (
       <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
@@ -186,7 +186,7 @@ export const pricingTiers: PricingTier[] = [
     period: 'forever',
     description: 'Perfect for trying out the platform',
     features: [
-      '3 storybook videos per month',
+      '3 videos per month',
       'Basic visual styles',
       'Standard processing',
       'Cloud storage',
@@ -202,7 +202,7 @@ export const pricingTiers: PricingTier[] = [
     period: 'month',
     description: 'For musicians and creators',
     features: [
-      'Unlimited storybook videos',
+      'Unlimited videos',
       'All visual styles',
       'Priority processing',
       'Advanced customization',
@@ -238,7 +238,7 @@ export const ctaContent = {
   primary: {
     title: 'Ready to Visualize Your Music?',
     description:
-      'Join 2,000+ creators already transforming their audio into stunning visual storybooks. Get started in seconds—no credit card required, cancel anytime.',
+      'Join 2,000+ creators already transforming their audio into stunning videos. Get started in seconds—no credit card required, cancel anytime.',
     ctaPrimary: 'Start Creating Free',
     ctaSecondary: 'View Pricing',
     urgency: 'Join creators worldwide',
@@ -249,7 +249,7 @@ export const ctaContent = {
 export const footerContent = {
   brand: {
     name: 'DreamBees Art',
-    description: 'Transform your music into stunning visual storybooks powered by AI.',
+    description: 'Transform your music into stunning videos powered by AI.',
     technologies: 'Powered by Google Gemini 3 Pro & Nano Banana Pro',
   },
   links: {

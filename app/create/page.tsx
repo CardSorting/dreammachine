@@ -23,12 +23,12 @@ export default function CreatePage() {
   const {
     isLoading,
     appState,
-    story,
+    videoResult,
     loadingStatus,
     loadingProgress,
     error,
-    generateStory,
-    resetStory,
+    generateVideo,
+    resetVideo,
     handleApiKeySuccess,
   } = useCreatePage();
 
@@ -42,12 +42,12 @@ export default function CreatePage() {
     <CreatePageLayout>
       <CreatePageContent
         appState={appState}
-        story={story}
+        videoResult={videoResult}
         loadingStatus={loadingStatus}
         loadingProgress={loadingProgress}
         error={error}
-        onGenerateStory={generateStory}
-        onResetStory={resetStory}
+        onGenerateVideo={generateVideo}
+        onResetVideo={resetVideo}
         onApiKeySuccess={handleApiKeySuccess}
       />
     </CreatePageLayout>

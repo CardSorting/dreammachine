@@ -11,7 +11,7 @@ import { useMemo, useCallback } from 'react';
 import { AppState } from '@/types';
 import { useAppInitialization } from '@/hooks/useAppInitialization';
 import { useCreatePageAuth } from './useCreatePageAuth';
-import { useStoryGeneration } from './useStoryGeneration';
+import { useVideoGeneration } from './useVideoGeneration';
 import { useAppStateMachine } from './useAppStateMachine';
 
 /**
@@ -38,15 +38,15 @@ export function useCreatePage() {
   // App initialization
   const { initialAppState, isInitialized } = useAppInitialization();
 
-  // Story generation
-  const storyGeneration = useStoryGeneration(initialAppState);
+  // Video generation
+  const videoGeneration = useVideoGeneration(initialAppState);
 
   // State machine for app state transitions
   const { handleApiKeySuccess } = useAppStateMachine({
     initialAppState,
     isInitialized,
-    currentAppState: storyGeneration.appState,
-    onStateChange: storyGeneration.setAppState,
+    currentAppState: videoGeneration.appState,
+    onStateChange: videoGeneration.setAppState,
   });
 
   // Computed state - memoized to prevent unnecessary recalculations
@@ -62,27 +62,27 @@ export function useCreatePage() {
       // State
       isLoading,
       isAuthenticated,
-      appState: storyGeneration.appState,
-      story: storyGeneration.story,
-      loadingStatus: storyGeneration.loadingStatus,
-      loadingProgress: storyGeneration.loadingProgress,
-      error: storyGeneration.error,
+      appState: videoGeneration.appState,
+      videoResult: videoGeneration.videoResult,
+      loadingStatus: videoGeneration.loadingStatus,
+      loadingProgress: videoGeneration.loadingProgress,
+      error: videoGeneration.error,
 
       // Actions (these are already memoized by their respective hooks)
-      generateStory: storyGeneration.generateStory,
-      resetStory: storyGeneration.resetStory,
+      generateVideo: videoGeneration.generateVideo,
+      resetVideo: videoGeneration.resetVideo,
       handleApiKeySuccess,
     }),
     [
       isLoading,
       isAuthenticated,
-      storyGeneration.appState,
-      storyGeneration.story,
-      storyGeneration.loadingStatus,
-      storyGeneration.loadingProgress,
-      storyGeneration.error,
-      storyGeneration.generateStory,
-      storyGeneration.resetStory,
+      videoGeneration.appState,
+      videoGeneration.videoResult,
+      videoGeneration.loadingStatus,
+      videoGeneration.loadingProgress,
+      videoGeneration.error,
+      videoGeneration.generateVideo,
+      videoGeneration.resetVideo,
       handleApiKeySuccess,
     ]
   );

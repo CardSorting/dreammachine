@@ -5,10 +5,11 @@
  */
 
 import React from 'react';
-import { AppState, Story } from '@/types';
+import { AppState } from '@/types';
+import { VideoGenerationResult } from '@/services/video-generation';
 import { ApiSelectionModal } from '@/components/ApiSelectionModal';
 import { InputSection } from '@/components/InputSection';
-import { BookViewer } from '@/components/BookViewer';
+import { VideoPreview } from '@/components/VideoPreview';
 import { LoadingState } from '@/components/LoadingState';
 import { CreatePageErrorState } from './CreatePageErrorState';
 import { ANIMATION_CLASSES } from '../constants';
@@ -19,12 +20,12 @@ import type { StoryGenerationHandler } from '../types';
  */
 export interface StateComponentProps {
   appState: AppState;
-  story: Story | null;
+  videoResult: VideoGenerationResult | null;
   loadingStatus: string;
   loadingProgress: number;
   error: string | null;
-  onGenerateStory: StoryGenerationHandler;
-  onResetStory: () => void;
+  onGenerateVideo: StoryGenerationHandler;
+  onResetVideo: () => void;
   onApiKeySuccess: () => void;
 }
 
@@ -42,9 +43,9 @@ export const STATE_COMPONENT_REGISTRY: Record<AppState, StateComponentRenderer> 
     <ApiSelectionModal onSuccess={onApiKeySuccess} />
   ),
 
-  [AppState.INPUT]: ({ onGenerateStory }) => (
+  [AppState.INPUT]: ({ onGenerateVideo }) => (
     <div className={`w-full ${ANIMATION_CLASSES.FADE_IN_UP}`}>
-      <InputSection onSubmit={onGenerateStory} isLoading={false} />
+      <InputSection onSubmit={onGenerateVideo} isLoading={false} />
     </div>
   ),
 
@@ -56,22 +57,26 @@ export const STATE_COMPONENT_REGISTRY: Record<AppState, StateComponentRenderer> 
     <LoadingState status={loadingStatus} progress={loadingProgress} />
   ),
 
-  [AppState.VIEWING]: ({ story, onResetStory }) => {
-    if (!story) {
+  [AppState.GENERATING_VIDEO]: ({ loadingStatus, loadingProgress }) => (
+    <LoadingState status={loadingStatus} progress={loadingProgress} />
+  ),
+
+  [AppState.VIDEO_READY]: ({ videoResult, onResetVideo }) => {
+    if (!videoResult) {
       return null;
     }
     return (
       <div className={`w-full ${ANIMATION_CLASSES.FADE_IN}`}>
-        <BookViewer story={story} onReset={onResetStory} />
+        <VideoPreview videoResult={videoResult} onReset={onResetVideo} />
       </div>
     );
   },
 
-  [AppState.ERROR]: ({ error, onResetStory }) => {
+  [AppState.ERROR]: ({ error, onResetVideo }) => {
     if (!error) {
       return null;
     }
-    return <CreatePageErrorState error={error} onRetry={onResetStory} />;
+    return <CreatePageErrorState error={error} onRetry={onResetVideo} />;
   },
 };
 
