@@ -7,6 +7,13 @@ const nextConfig: NextConfig = {
   // For self-hosted deployment
   output: 'standalone',
   
+  // Mark server-only packages as external to prevent bundling in client code
+  serverExternalPackages: [
+    'ioredis',
+    'bullmq',
+    'server-only',
+  ],
+  
   // Enable instrumentation hook for server startup initialization
   // This allows running code (like starting BullMQ workers) when the server starts
   // Note: instrumentationHook is automatically enabled in Next.js 13.2+ when instrumentation.ts exists

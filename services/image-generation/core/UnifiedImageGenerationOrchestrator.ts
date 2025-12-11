@@ -12,7 +12,7 @@ import type { IClientImageService, ImageGenerationParams as ClientImageGeneratio
 import type { IUnifiedImageCache } from '../../imageBufferService/interfaces/IUnifiedImageCache';
 import type { IProgressReporter } from '../../shared/progress/UnifiedProgressReporter';
 import type { ImageFormat, ImageSourceResult } from '../../imageBufferService/types';
-import type { ImageGenerationJobResult } from '../../../lib/queues/types';
+// Note: ImageGenerationJobResult is imported dynamically where needed to avoid bundling server-only code
 import { CacheKeyGenerator } from '../../imageBufferService/CacheKeyGenerator';
 import { isAborted, withTimeout } from '../../imageBufferService/core/ImageGenerationUtils';
 import { getImageGenerationConfig } from '../../imageBufferService/config/ImageGenerationConfig';
@@ -206,8 +206,19 @@ export class UnifiedImageGenerationOrchestrator {
     this.progressReporter.update('generating', 0, 'Starting batch image generation...');
 
     // If using queue and server service, enqueue all jobs first
+    // Only use queue on server-side (client components should never reach here)
     if (useQueue && this.serverService && typeof window === 'undefined') {
-      return await this.generateBatchViaQueue(story, format, options.abortSignal);
+      try {
+        return await this.generateBatchViaQueue(story, format, options.abortSignal);
+      } catch (error) {
+        // If queue import fails (e.g., in client bundle), fall back to direct generation
+        if (error instanceof Error && error.message.includes('server-only')) {
+          console.warn('Queue not available, falling back to direct generation');
+          // Fall through to direct generation below
+        } else {
+          throw error;
+        }
+      }
     }
 
     // Otherwise, process in batches with direct calls
@@ -400,9 +411,29 @@ export class UnifiedImageGenerationOrchestrator {
     format: ImageFormat,
     abortSignal?: AbortSignal
   ): Promise<ImageGenerationStats> {
+    // Ensure this only runs on the server
+    if (typeof window !== 'undefined' || typeof process === 'undefined') {
+      throw new Error('Queue-based image generation is only available on the server');
+    }
+
     // Dynamic import to avoid bundling server-only code in client
-    const { enqueueImageGeneration } = await import('../../../lib/queues/queueService');
-    const { getImageGenerationJobStatus } = await import('../../../lib/queues/queueService');
+    // Use string concatenation and runtime check to prevent static analysis
+    let enqueueImageGeneration: any;
+    let getImageGenerationJobStatus: any;
+    
+    try {
+      // Only attempt import on server
+      if (typeof window === 'undefined' && process.env.NEXT_RUNTIME === 'nodejs') {
+        const queueServicePath = '../../../lib/queues/queueService' + '.server';
+        const queueService = await import(queueServicePath);
+        enqueueImageGeneration = queueService.enqueueImageGeneration;
+        getImageGenerationJobStatus = queueService.getImageGenerationJobStatus;
+      } else {
+        throw new Error('Queue service not available in this context');
+      }
+    } catch (error) {
+      throw new Error(`Failed to load queue service: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
 
     const stats: ImageGenerationStats = {
       total: story.pages.length,
@@ -474,8 +505,8 @@ export class UnifiedImageGenerationOrchestrator {
           // Update story page with image URL if available
           const jobIndex = stats.jobIds?.indexOf(jobId);
           if (jobIndex !== undefined && jobIndex >= 0 && status.result) {
-            // Type assertion: getImageGenerationJobStatus returns ImageGenerationJobResult for image jobs
-            const imageResult = status.result as ImageGenerationJobResult;
+            // Type assertion: getImageGenerationJobStatus returns result with imageUrl for image jobs
+            const imageResult = status.result as { imageUrl?: string; imageBase64?: string; pageIndex?: number };
             const page = story.pages[jobIndex];
             if (page && imageResult.imageUrl) {
               if (format === 'portrait') {

@@ -1,3 +1,9 @@
+// Server-only code - should only be used on the server
+// Using runtime checks instead of 'server-only' to allow SSR imports
+if (typeof window !== 'undefined') {
+  throw new Error('Queue factory can only be used on the server');
+}
+
 import { Queue } from 'bullmq';
 import type { JobsOptions } from 'bullmq';
 import { getRedisConnection } from '../redis/server';

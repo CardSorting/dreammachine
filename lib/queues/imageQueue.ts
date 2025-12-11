@@ -1,3 +1,9 @@
+// Server-only code - should only be used on the server
+// Using runtime checks instead of 'server-only' to allow SSR imports
+if (typeof window !== 'undefined') {
+  throw new Error('Image queue can only be used on the server');
+}
+
 import { getOrCreateQueue, closeQueue } from './factory';
 import { QUEUE_NAMES } from './types';
 import type { ImageGenerationJobData, ImageGenerationJobResult } from './types';

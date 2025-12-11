@@ -1,3 +1,9 @@
+// Server-only code - should only be used on the server
+// Using runtime checks instead of 'server-only' to allow SSR imports
+if (typeof window !== 'undefined') {
+  throw new Error('Queue service can only be used on the server');
+}
+
 import { getStoryQueue } from './storyQueue';
 import { getVideoProcessingQueue } from './videoQueue';
 import { getImageGenerationQueue } from './imageQueue';

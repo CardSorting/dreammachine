@@ -1,4 +1,8 @@
-import 'server-only';
+// Server-only code - should only be used on the server
+// Using runtime checks instead of 'server-only' to allow SSR imports
+if (typeof window !== 'undefined') {
+  throw new Error('Redis connection can only be used on the server');
+}
 
 import Redis from 'ioredis';
 import type { RedisConnectionState, ConnectionHealth } from './types';

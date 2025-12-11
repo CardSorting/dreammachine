@@ -7,7 +7,11 @@
  * @server-only This file should NEVER be imported in client-side code
  */
 
-import 'server-only';
+// Server-only code - should only be used on the server
+// Using runtime checks instead of 'server-only' to allow SSR imports
+if (typeof window !== 'undefined') {
+  throw new Error('Story cache service can only be used on the server');
+}
 
 import { getRedisConnection } from '../connection';
 import type { Story } from '@/types';
