@@ -1,27 +1,11 @@
-import Redis, { RedisOptions } from 'ioredis';
-import { redisConfig } from './config';
+import Redis from 'ioredis';
+import type { RedisConnectionState, ConnectionHealth } from './types';
+import { REDIS_CONSTANTS } from './constants';
+import { redisConfig, createRedisOptions } from './config';
+import { setupConnectionEventHandlers } from './events';
 
 /**
- * Redis connection state
- */
-export interface RedisConnectionState {
-  status: 'disconnected' | 'connecting' | 'connected' | 'ready' | 'error';
-  lastError?: Error;
-  connectedAt?: Date;
-  reconnectCount: number;
-}
-
-/**
- * Connection health check result
- */
-export interface ConnectionHealth {
-  healthy: boolean;
-  error?: string;
-  latency?: number;
-}
-
-/**
- * Singleton Redis connection instance
+ * Singleton Redis connection manager
  * Manages connection lifecycle, health monitoring, and automatic reconnection
  */
 class RedisConnectionManager {
@@ -31,7 +15,6 @@ class RedisConnectionManager {
     reconnectCount: 0,
   };
   private healthCheckInterval: NodeJS.Timeout | null = null;
-  private readonly healthCheckIntervalMs = 30000; // 30 seconds
 
   /**
    * Get or create the Redis connection
@@ -42,12 +25,7 @@ class RedisConnectionManager {
       return this.connection;
     }
 
-    // Validate server-side environment
-    if (typeof window !== 'undefined') {
-      throw new Error(
-        'Redis connection cannot be used in client-side code. This is a security risk.'
-      );
-    }
+    this.validateServerSide();
 
     try {
       this.connection = this.createConnection();
@@ -55,10 +33,18 @@ class RedisConnectionManager {
       this.startHealthMonitoring();
       return this.connection;
     } catch (error) {
-      this.state.status = 'error';
-      this.state.lastError = error instanceof Error ? error : new Error('Unknown error');
+      this.handleConnectionError(error);
+      throw error;
+    }
+  }
+
+  /**
+   * Validate that we're running server-side
+   */
+  private validateServerSide(): void {
+    if (typeof window !== 'undefined') {
       throw new Error(
-        `Failed to create Redis connection: ${error instanceof Error ? error.message : 'Unknown error'}`
+        'Redis connection cannot be used in client-side code. This is a security risk.'
       );
     }
   }
@@ -67,32 +53,14 @@ class RedisConnectionManager {
    * Create a new Redis connection with proper configuration
    */
   private createConnection(): Redis {
-    const options: RedisOptions = {
-      host: redisConfig.host,
-      port: redisConfig.port,
-      password: redisConfig.password,
-      ...redisConfig.connection,
-    };
+    const options = createRedisOptions();
 
-    // Add TLS configuration if enabled
-    if (redisConfig.tls) {
-      options.tls = {
-        rejectUnauthorized: false, // Allow self-signed certificates (common in cloud Redis)
-      };
-    }
-
-    // Use URL if provided (for cloud providers)
+    // Use URL if provided (for cloud providers like Upstash, Redis Cloud)
     if (redisConfig.url) {
-      return new Redis(redisConfig.url, {
-        ...redisConfig.connection,
-        ...(redisConfig.tls && {
-          tls: {
-            rejectUnauthorized: false,
-          },
-        }),
-      });
+      return new Redis(redisConfig.url, options);
     }
 
+    // Use individual connection parameters
     return new Redis(options);
   }
 
@@ -102,39 +70,22 @@ class RedisConnectionManager {
   private setupEventHandlers(): void {
     if (!this.connection) return;
 
-    this.connection.on('connect', () => {
-      this.state.status = 'connecting';
-      console.log('✅ Redis connection: connecting...');
+    setupConnectionEventHandlers(this.connection, this.state, {
+      onStateChange: (state) => {
+        this.state = state;
+      },
     });
+  }
 
-    this.connection.on('ready', () => {
-      this.state.status = 'ready';
-      this.state.connectedAt = new Date();
-      this.state.lastError = undefined;
-      console.log('✅ Redis connection: ready');
-    });
-
-    this.connection.on('error', (err: Error) => {
-      this.state.status = 'error';
-      this.state.lastError = err;
-      console.error('❌ Redis connection error:', err);
-    });
-
-    this.connection.on('close', () => {
-      this.state.status = 'disconnected';
-      console.log('⚠️ Redis connection: closed');
-    });
-
-    this.connection.on('reconnecting', (delay: number) => {
-      this.state.status = 'connecting';
-      this.state.reconnectCount++;
-      console.log(`🔄 Redis connection: reconnecting (attempt ${this.state.reconnectCount}, delay: ${delay}ms)...`);
-    });
-
-    this.connection.on('end', () => {
-      this.state.status = 'disconnected';
-      console.log('⚠️ Redis connection: ended');
-    });
+  /**
+   * Handle connection creation error
+   */
+  private handleConnectionError(error: unknown): void {
+    this.state.status = 'error';
+    this.state.lastError = error instanceof Error ? error : new Error('Unknown error');
+    throw new Error(
+      `Failed to create Redis connection: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
   }
 
   /**
@@ -151,7 +102,7 @@ class RedisConnectionManager {
       } catch (error) {
         console.error('Health check failed:', error);
       }
-    }, this.healthCheckIntervalMs);
+    }, REDIS_CONSTANTS.HEALTH_CHECK_INTERVAL_MS);
   }
 
   /**
@@ -208,8 +159,60 @@ class RedisConnectionManager {
       return false;
     }
 
-    const status = this.connection.status;
-    return status === 'ready' || status === 'connect';
+    // ioredis status can be: 'wait', 'end', 'connect', 'connecting', 'ready', 'close', 'reconnecting'
+    // Only 'ready' means fully connected and ready to accept commands
+    return this.connection.status === 'ready';
+  }
+
+  /**
+   * Wait for connection to be ready
+   * Useful for initialization code that needs to ensure Redis is connected
+   * 
+   * @param timeoutMs - Maximum time to wait in milliseconds
+   * @returns Promise that resolves when connection is ready, or rejects on timeout
+   */
+  async waitForReady(timeoutMs: number = REDIS_CONSTANTS.DEFAULT_WAIT_FOR_READY_TIMEOUT_MS): Promise<void> {
+    if (!this.connection) {
+      throw new Error('Connection not initialized');
+    }
+
+    // If already ready, return immediately
+    if (this.isConnected()) {
+      return;
+    }
+
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        cleanup();
+        reject(new Error(`Redis connection timeout after ${timeoutMs}ms`));
+      }, timeoutMs);
+
+      const onReady = () => {
+        cleanup();
+        resolve();
+      };
+
+      const onError = (err: Error) => {
+        cleanup();
+        reject(err);
+      };
+
+      const cleanup = () => {
+        clearTimeout(timeout);
+        this.connection?.removeListener('ready', onReady);
+        this.connection?.removeListener('error', onError);
+      };
+
+      // Check again in case it became ready between checks
+      if (this.isConnected()) {
+        cleanup();
+        resolve();
+        return;
+      }
+
+      this.connection.once('ready', onReady);
+      this.connection.once('error', onError);
+    });
   }
 
   /**
@@ -225,21 +228,23 @@ class RedisConnectionManager {
   async close(): Promise<void> {
     this.stopHealthMonitoring();
 
-    if (this.connection) {
-      try {
-        await this.connection.quit();
-        this.connection = null;
-        this.state.status = 'disconnected';
-        console.log('✅ Redis connection closed gracefully');
-      } catch (error) {
-        console.error('❌ Error closing Redis connection:', error);
-        // Force disconnect if quit fails
-        if (this.connection) {
-          this.connection.disconnect();
-        }
-        this.connection = null;
-        this.state.status = 'disconnected';
+    if (!this.connection) {
+      return;
+    }
+
+    try {
+      await this.connection.quit();
+      this.connection = null;
+      this.state.status = 'disconnected';
+      console.log('✅ Redis connection closed gracefully');
+    } catch (error) {
+      console.error('❌ Error closing Redis connection:', error);
+      // Force disconnect if quit fails
+      if (this.connection) {
+        this.connection.disconnect();
       }
+      this.connection = null;
+      this.state.status = 'disconnected';
     }
   }
 
@@ -304,10 +309,22 @@ export function getConnectionState(): Readonly<RedisConnectionState> {
 }
 
 /**
+ * Wait for Redis connection to be ready
+ * Useful for initialization code that needs to ensure Redis is connected
+ * 
+ * @param timeoutMs - Maximum time to wait in milliseconds
+ * @returns Promise that resolves when connection is ready, or rejects on timeout
+ */
+export async function waitForRedisReady(timeoutMs?: number): Promise<void> {
+  // Ensure connection exists
+  connectionManager.getConnection();
+  return connectionManager.waitForReady(timeoutMs);
+}
+
+/**
  * Reset connection (useful for testing)
  * @internal
  */
 export function resetRedisConnection(): void {
   connectionManager.reset();
 }
-

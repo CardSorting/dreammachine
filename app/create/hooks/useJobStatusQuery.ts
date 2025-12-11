@@ -3,6 +3,7 @@
  * Replaces manual polling with React Query's built-in polling capabilities
  */
 
+import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { JobStatusResponse } from '@/lib/queues/types';
 import { jobStatusKeys } from '../utils/queryKeys';
@@ -33,7 +34,7 @@ export function useJobStatusQuery(
 ) {
   const { enabled = true, onSuccess, onError } = options;
 
-  return useQuery({
+  const query = useQuery({
     queryKey: jobId ? jobStatusKeys.detail(jobId) : ['jobStatus', 'null'],
     queryFn: () => fetchJobStatus(jobId!),
     enabled: enabled && jobId !== null,
@@ -64,7 +65,21 @@ export function useJobStatusQuery(
       return failureCount < 3;
     },
     retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 10000),
-    onSuccess,
-    onError,
   });
+
+  // Handle onSuccess callback
+  useEffect(() => {
+    if (query.isSuccess && query.data && onSuccess) {
+      onSuccess(query.data);
+    }
+  }, [query.isSuccess, query.data, onSuccess]);
+
+  // Handle onError callback
+  useEffect(() => {
+    if (query.isError && query.error && onError) {
+      onError(query.error as Error);
+    }
+  }, [query.isError, query.error, onError]);
+
+  return query;
 }

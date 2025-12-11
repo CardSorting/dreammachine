@@ -1,0 +1,101 @@
+import { getErrorCode, getErrorMessage } from './utils';
+import { RECONNECTABLE_ERROR_CODES } from './constants';
+
+/**
+ * Error context for logging
+ */
+export interface ErrorContext {
+  message: string;
+  code?: string;
+  status?: string;
+  [key: string]: unknown;
+}
+
+/**
+ * Determine if an error should trigger reconnection
+ * 
+ * @param error - Error to check
+ * @returns True if error should trigger reconnection
+ */
+export function shouldReconnectOnError(error: Error): boolean {
+  const errorMessage = getErrorMessage(error);
+  const errorCode = getErrorCode(error);
+
+  // Reconnect on read-only mode
+  if (errorMessage.includes('readonly')) {
+    return true;
+  }
+
+  // Reconnect on connection errors
+  if (errorCode && RECONNECTABLE_ERROR_CODES.includes(errorCode as typeof RECONNECTABLE_ERROR_CODES[number])) {
+    return true;
+  }
+
+  // Reconnect on timeout errors
+  if (errorMessage.includes('timeout') || errorMessage.includes('timed out')) {
+    return true;
+  }
+
+  // Reconnect on connection refused
+  if (errorMessage.includes('connection refused') || errorMessage.includes('refused')) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Create error context for logging
+ * 
+ * @param error - Error object
+ * @param additionalContext - Additional context to include
+ * @returns Error context object
+ */
+export function createErrorContext(
+  error: Error | unknown,
+  additionalContext?: Record<string, unknown>
+): ErrorContext {
+  const context: ErrorContext = {
+    message: error instanceof Error ? error.message : String(error),
+  };
+
+  const code = getErrorCode(error);
+  if (code) {
+    context.code = code;
+  }
+
+  if (additionalContext) {
+    Object.assign(context, additionalContext);
+  }
+
+  return context;
+}
+
+/**
+ * Get troubleshooting tips for common Redis errors
+ * 
+ * @param error - Error object
+ * @param config - Redis configuration (host, port)
+ * @returns Troubleshooting tip or undefined
+ */
+export function getTroubleshootingTip(
+  error: Error | unknown,
+  config?: { host?: string; port?: number }
+): string | undefined {
+  const errorCode = getErrorCode(error);
+  const errorMessage = getErrorMessage(error);
+
+  if (errorCode === 'econnrefused') {
+    return `Check if Redis server is running and accessible at ${config?.host || 'localhost'}:${config?.port || 6379}`;
+  }
+
+  if (errorCode === 'etimedout') {
+    return 'Connection timeout - check network connectivity and firewall settings';
+  }
+
+  if (errorMessage.includes('noauth') || errorMessage.includes('authentication')) {
+    return 'Authentication failed - check REDIS_PASSWORD environment variable';
+  }
+
+  return undefined;
+}

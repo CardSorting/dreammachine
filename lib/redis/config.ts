@@ -1,26 +1,22 @@
 import { z } from 'zod';
 import type { RedisOptions } from 'ioredis';
+import type { RedisConfig, RedisEnv, ParsedRedisUrl } from './types';
+import { REDIS_CONSTANTS } from './constants';
+import { parseRedisUrl, isTlsUrl, createTlsConfig } from './utils';
+import { shouldReconnectOnError } from './errors';
 
 /**
  * Environment variable schema for Redis configuration
- * Validates all required and optional environment variables at runtime
  */
 const redisEnvSchema = z.object({
-  // Support Redis URL (for cloud providers like Upstash, Redis Cloud)
   REDIS_URL: z.string().optional(),
-  
-  // Or individual connection parameters
   REDIS_HOST: z.string().optional(),
   REDIS_PORT: z.string().optional().transform((val) => val ? parseInt(val, 10) : undefined),
   REDIS_PASSWORD: z.string().optional(),
-  
-  // TLS configuration (required for most cloud Redis providers)
   REDIS_TLS_ENABLED: z
     .string()
     .optional()
     .transform((val) => val === 'true' || val === '1'),
-  
-  // Optional worker concurrency configuration
   QUEUE_WORKER_CONCURRENCY: z
     .string()
     .optional()
@@ -28,10 +24,20 @@ const redisEnvSchema = z.object({
 });
 
 /**
- * Validated environment variables
- * Throws error if validation fails
+ * Cached environment variables (computed once)
  */
-function getRedisEnv() {
+let cachedEnv: RedisEnv | null = null;
+let cachedParsedUrl: ParsedRedisUrl | null = null;
+
+/**
+ * Get and validate Redis environment variables
+ * Results are cached to avoid repeated parsing
+ */
+function getRedisEnv(): RedisEnv {
+  if (cachedEnv) {
+    return cachedEnv;
+  }
+
   const env = {
     REDIS_URL: process.env.REDIS_URL,
     REDIS_HOST: process.env.REDIS_HOST,
@@ -44,244 +50,142 @@ function getRedisEnv() {
   const result = redisEnvSchema.safeParse(env);
 
   if (!result.success) {
-    const errors = result.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join('\n');
+    const errors = result.error.issues
+      .map((e) => `${e.path.join('.')}: ${e.message}`)
+      .join('\n');
     throw new Error(`Invalid Redis environment variables:\n${errors}`);
   }
 
   // Ensure either REDIS_URL or REDIS_HOST is provided
   // During build time (when env vars might not be set), provide defaults
-  // This allows Next.js to complete the build without requiring all env vars
   if (!result.data.REDIS_URL && !result.data.REDIS_HOST) {
-    // If we're server-side and missing env vars, likely during build
     if (typeof window === 'undefined') {
       // Provide safe defaults for build time
-      return {
+      cachedEnv = {
         REDIS_URL: undefined,
-        REDIS_HOST: 'localhost',
-        REDIS_PORT: 6379,
+        REDIS_HOST: REDIS_CONSTANTS.DEFAULT_HOST,
+        REDIS_PORT: REDIS_CONSTANTS.DEFAULT_PORT,
         REDIS_PASSWORD: undefined,
         REDIS_TLS_ENABLED: false,
-        QUEUE_WORKER_CONCURRENCY: 5,
+        QUEUE_WORKER_CONCURRENCY: REDIS_CONSTANTS.DEFAULT_WORKER_CONCURRENCY,
       };
+      return cachedEnv;
     }
     throw new Error('Either REDIS_URL or REDIS_HOST must be provided');
   }
 
-  return result.data;
+  cachedEnv = result.data;
+  return cachedEnv;
 }
 
 /**
- * Parse Redis URL to extract connection parameters
+ * Get parsed Redis URL (cached)
  */
-function parseRedisUrl(url: string): {
-  host: string;
-  port: number;
-  password?: string;
-  tls: boolean;
-} {
-  try {
-    const parsedUrl = new URL(url);
-    return {
-      host: parsedUrl.hostname,
-      port: parsedUrl.port ? parseInt(parsedUrl.port, 10) : 6379,
-      password: parsedUrl.password || undefined,
-      tls: parsedUrl.protocol === 'rediss:',
-    };
-  } catch {
-    // Fallback to defaults if URL parsing fails
-    return {
-      host: 'localhost',
-      port: 6379,
-      tls: false,
-    };
+function getParsedRedisUrl(): ParsedRedisUrl | null {
+  const env = getRedisEnv();
+  if (!env.REDIS_URL) {
+    return null;
   }
-}
 
-/**
- * Get Redis connection URL
- */
-function getRedisUrl(): string | undefined {
-  const env = getRedisEnv();
-  return env.REDIS_URL;
-}
-
-/**
- * Get Redis host
- */
-function getRedisHost(): string {
-  const env = getRedisEnv();
-  if (env.REDIS_URL) {
-    return parseRedisUrl(env.REDIS_URL).host;
+  if (cachedParsedUrl) {
+    return cachedParsedUrl;
   }
-  return env.REDIS_HOST || 'localhost';
+
+  cachedParsedUrl = parseRedisUrl(env.REDIS_URL);
+  return cachedParsedUrl;
 }
 
 /**
- * Get Redis port
+ * Build Redis configuration from environment variables
  */
-function getRedisPort(): number {
+function buildRedisConfig(): RedisConfig {
   const env = getRedisEnv();
-  if (env.REDIS_URL) {
-    return parseRedisUrl(env.REDIS_URL).port;
-  }
-  return env.REDIS_PORT || 6379;
-}
+  const parsedUrl = getParsedRedisUrl();
 
-/**
- * Get Redis password
- */
-function getRedisPassword(): string | undefined {
-  const env = getRedisEnv();
-  if (env.REDIS_URL) {
-    return parseRedisUrl(env.REDIS_URL).password;
-  }
-  return env.REDIS_PASSWORD;
-}
+  // Determine connection parameters
+  const url = env.REDIS_URL;
+  const host = parsedUrl?.host ?? env.REDIS_HOST ?? REDIS_CONSTANTS.DEFAULT_HOST;
+  const port = parsedUrl?.port ?? env.REDIS_PORT ?? REDIS_CONSTANTS.DEFAULT_PORT;
+  const password = parsedUrl?.password ?? env.REDIS_PASSWORD;
+  
+  // Determine TLS: from URL (rediss://) or from env var
+  const tlsFromUrl = parsedUrl?.tls ?? false;
+  const tlsFromEnv = env.REDIS_TLS_ENABLED ?? false;
+  const tls = tlsFromUrl || tlsFromEnv;
 
-/**
- * Check if TLS is enabled
- */
-function isRedisTlsEnabled(): boolean {
-  const env = getRedisEnv();
-  if (env.REDIS_URL) {
-    return parseRedisUrl(env.REDIS_URL).tls;
-  }
-  return env.REDIS_TLS_ENABLED || false;
-}
+  const workerConcurrency = env.QUEUE_WORKER_CONCURRENCY ?? REDIS_CONSTANTS.DEFAULT_WORKER_CONCURRENCY;
 
-/**
- * Get worker concurrency setting
- */
-function getWorkerConcurrency(): number {
-  const env = getRedisEnv();
-  return env.QUEUE_WORKER_CONCURRENCY || 5;
-}
+  // Build connection options
+  const connection: RedisOptions = {
+    maxRetriesPerRequest: REDIS_CONSTANTS.MAX_RETRIES_PER_REQUEST,
+    enableOfflineQueue: true,
+    connectTimeout: REDIS_CONSTANTS.DEFAULT_CONNECT_TIMEOUT_MS,
+    commandTimeout: REDIS_CONSTANTS.DEFAULT_COMMAND_TIMEOUT_MS,
+    retryStrategy: (times: number) => {
+      const delay = Math.min(
+        times * REDIS_CONSTANTS.RETRY_DELAY_MULTIPLIER,
+        REDIS_CONSTANTS.MAX_RETRY_DELAY_MS
+      );
+      return delay;
+    },
+    reconnectOnError: shouldReconnectOnError,
+  };
 
-/**
- * Redis configuration interface
- */
-export interface RedisConfig {
-  /**
-   * Redis connection URL (if provided)
-   */
-  url: string | undefined;
-
-  /**
-   * Redis host
-   */
-  host: string;
-
-  /**
-   * Redis port
-   */
-  port: number;
-
-  /**
-   * Redis password (if required)
-   */
-  password: string | undefined;
-
-  /**
-   * TLS enabled flag
-   */
-  tls: boolean;
-
-  /**
-   * Worker concurrency setting
-   */
-  workerConcurrency: number;
-
-  /**
-   * Connection options
-   */
-  connection: RedisOptions;
+  return {
+    url,
+    host,
+    port,
+    password,
+    tls,
+    workerConcurrency,
+    connection,
+  };
 }
 
 /**
  * Centralized Redis configuration
  * All configuration values are validated and parsed from environment variables
  */
-export const redisConfig: RedisConfig = {
-  /**
-   * Redis connection URL (if provided)
-   */
-  url: getRedisUrl(),
+export const redisConfig: RedisConfig = buildRedisConfig();
 
-  /**
-   * Redis host
-   */
-  host: getRedisHost(),
+/**
+ * Create Redis connection options from config
+ * Handles URL-based and parameter-based connections with proper TLS handling
+ */
+export function createRedisOptions(): RedisOptions {
+  const options: RedisOptions = {
+    ...redisConfig.connection,
+  };
 
-  /**
-   * Redis port
-   */
-  port: getRedisPort(),
+  // If using URL, handle TLS from URL
+  if (redisConfig.url) {
+    const urlHasTls = isTlsUrl(redisConfig.url);
+    const needsTlsConfig = redisConfig.tls && !urlHasTls;
 
-  /**
-   * Redis password (if required)
-   */
-  password: getRedisPassword(),
+    if (needsTlsConfig) {
+      options.tls = createTlsConfig();
+    }
 
-  /**
-   * TLS enabled flag
-   */
-  tls: isRedisTlsEnabled(),
+    return options;
+  }
 
-  /**
-   * Worker concurrency setting
-   */
-  workerConcurrency: getWorkerConcurrency(),
+  // If using individual parameters, add TLS if enabled
+  if (redisConfig.tls) {
+    options.tls = createTlsConfig();
+  }
 
-  /**
-   * Connection options
-   */
-  connection: {
-    /**
-     * Maximum number of retries per request
-     */
-    maxRetriesPerRequest: 3,
+  // Add connection parameters
+  options.host = redisConfig.host;
+  options.port = redisConfig.port;
+  if (redisConfig.password) {
+    options.password = redisConfig.password;
+  }
 
-    /**
-     * Enable offline queue to buffer commands when connection is lost
-     */
-    enableOfflineQueue: true,
-
-    /**
-     * Connection timeout in milliseconds
-     */
-    connectTimeout: 10000,
-
-    /**
-     * Command timeout in milliseconds
-     */
-    commandTimeout: 5000,
-
-    /**
-     * Retry strategy configuration
-     * Exponential backoff: 50ms, 100ms, 200ms, 400ms, 800ms, max 3000ms
-     */
-    retryStrategy: (times: number) => {
-      const delay = Math.min(times * 50, 3000);
-      return delay;
-    },
-
-    /**
-     * Reconnect on error
-     */
-    reconnectOnError: (err: Error) => {
-      const targetError = 'READONLY';
-      if (err.message.includes(targetError)) {
-        // Reconnect when Redis is in read-only mode
-        return true;
-      }
-      return false;
-    },
-  },
-} as const;
+  return options;
+}
 
 /**
  * Validate configuration at module load time
- * This ensures all required environment variables are present
  */
 try {
   // Access config to trigger validation
