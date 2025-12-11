@@ -10,6 +10,7 @@
 const PUBLIC_ROUTES = [
   '/',
   '/landing',
+  '/discover',
   '/auth',
   '/api/auth',
   '/_next',
