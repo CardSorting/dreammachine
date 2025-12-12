@@ -1,7 +1,17 @@
 import { WordTiming, StoryPage } from '@/types';
 import { PageSegment } from './types';
-import { WordTimingResponse } from '@/app/actions/wordTiming/types';
 import { normalizeWordTimingsForPage } from './wordTimingUtils';
+
+/**
+ * Word timing response type
+ * Used for API responses and transformations
+ */
+export interface WordTimingResponse {
+  word: string;
+  startTime: number;
+  endTime: number;
+  confidence?: number;
+}
 
 /**
  * Generates a transcript string from word timings

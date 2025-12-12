@@ -6,7 +6,8 @@
  */
 
 // Server-side exports (server-only)
-export { extractWordTimingsFromAudio } from './server/wordTimingExtractor';
+export { transcribeAudio } from './server/deepgramService';
+export { transformDeepgramResponse } from './server/deepgramTransformer';
 
 // Client-side exports (client-safe)
 export { 
@@ -19,7 +20,6 @@ export {
 // Shared utilities (works in both contexts)
 export {
   splitTranscriptByPages,
-  validateWordTimings,
   calculatePageDurationFromTimings as calculateDuration
 } from './shared/wordTimingUtils';
 

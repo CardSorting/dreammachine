@@ -34,16 +34,6 @@ export {
   consoleAdapter,
 } from './logger';
 
-// Retry
-export {
-  retryWithBackoff,
-  retryExponential,
-  retryLinear,
-  retryFixed,
-  type RetryStrategy,
-  type RetryConfig,
-} from './retry';
-
 // Errors
 export {
   WordTimingError,
@@ -70,5 +60,4 @@ export {
   normalizeWordTimingsForPage,
   splitTranscriptByPages,
   calculatePageDurationFromTimings,
-  validateWordTimings, // Deprecated, but kept for backward compatibility
 } from './wordTimingUtils';

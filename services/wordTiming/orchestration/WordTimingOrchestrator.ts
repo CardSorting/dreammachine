@@ -6,7 +6,6 @@
 
 import { Story, StoryPage } from '@/types';
 import { PageSegment } from '../shared/types';
-import { extractAndSplitTranscriptAction } from '@/app/actions/wordTiming';
 import { getWordTimingsForPage } from '../client/wordTimingClient';
 import {
   transformPageSegmentToStoryPage,
@@ -15,6 +14,12 @@ import {
 } from '../shared/transformers';
 import { validateWordTimingArray } from '../shared/validation';
 import { logger, logHelpers } from '../shared/logger';
+import {
+  enqueueWordTimingJob,
+  getWordTimingJobStatus,
+  cancelWordTimingJob,
+} from './wordTimingQueueService';
+import type { WordTimingJobResult } from '@/lib/queues/types';
 
 /**
  * Options for preparing story with timings
@@ -77,42 +82,57 @@ export class WordTimingOrchestrator {
     let pageSegments: PageSegment[] | null = null;
     let usedDeepgram = false;
 
-    // Attempt to extract word timings from audio (skip in test mode)
-    if (!isTestMode) {
+    // Attempt to extract word timings from audio using queue (skip in test mode)
+    if (!isTestMode && story.audioId) {
       try {
-        logger.info('Attempting to extract word timings from audio using Deepgram...');
+        logger.info('Attempting to extract word timings from audio using Deepgram queue...');
         
-        // Check abort signal before making API call
+        // Check abort signal before enqueueing
         if (abortSignal?.aborted) {
-          logger.warn('Word timing extraction aborted before Deepgram API call');
+          logger.warn('Word timing extraction aborted before enqueueing');
           throw new Error('Operation aborted');
         }
-        
-        const result = await extractAndSplitTranscriptAction(
-          audioBlob,
-          story,
+
+        // Enqueue word timing job
+        if (!story.id) {
+          throw new Error('Story ID is required for word timing extraction');
+        }
+
+        const jobId = await enqueueWordTimingJob(
+          story.audioId,
+          story.id,
           audioDuration,
-          undefined, // languageCode - use default
-          abortSignal
+          story.userId || '',
+          undefined // languageCode - use default
         );
 
-        // Check if aborted during extraction
+        logger.info('Word timing job enqueued', { jobId });
+
+        // Poll for job completion
+        const queueResult = await this.waitForJobCompletion(jobId, abortSignal);
+
+        // Check if aborted during polling
         if (abortSignal?.aborted) {
-          logger.warn('Word timing extraction aborted during Deepgram API call');
+          logger.warn('Word timing extraction aborted during job polling');
+          // Cancel the job
+          try {
+            await cancelWordTimingJob(jobId);
+          } catch (cancelError) {
+            logger.warn('Failed to cancel word timing job', { jobId, error: cancelError });
+          }
           throw new Error('Operation aborted');
         }
 
-        if (result.success && result.pages && result.pages.length > 0) {
+        if (queueResult && queueResult.success && queueResult.pages && queueResult.pages.length > 0) {
           // Validate that we got meaningful word timings
-          const totalWords = result.pages.reduce(
+          const totalWords = queueResult.pages.reduce(
             (sum, page) => sum + (page.wordTimings?.length || 0),
             0
           );
 
           if (totalWords > 0) {
             // Transform response pages to PageSegment format
-            // Ensure transcript is present - it should always be from Deepgram at this point
-            pageSegments = result.pages.map((page, index) => {
+            pageSegments = queueResult.pages.map((page, index) => {
               const segment: PageSegment = {
                 transcript: page.transcript || '',
                 wordTimings: page.wordTimings.map((wt) => ({
@@ -144,7 +164,7 @@ export class WordTimingOrchestrator {
             
             usedDeepgram = true;
             logger.info(
-              `Successfully extracted word timings from Deepgram: ${totalWords} words across ${result.pages.length} pages, ${pagesWithTranscript} pages with transcript, avg confidence: ${averageConfidence.toFixed(2)}`
+              `Successfully extracted word timings from Deepgram: ${totalWords} words across ${queueResult.pages.length} pages, ${pagesWithTranscript} pages with transcript, avg confidence: ${averageConfidence.toFixed(2)}`
             );
           } else {
             logger.warn(
@@ -153,7 +173,7 @@ export class WordTimingOrchestrator {
           }
         } else {
           logger.warn(
-            `Deepgram extraction failed or returned no pages: ${result.error || 'Unknown error'}`
+            `Deepgram extraction failed or returned no pages: ${queueResult?.error || 'Unknown error'}`
           );
         }
       } catch (error) {
@@ -163,7 +183,11 @@ export class WordTimingOrchestrator {
         );
       }
     } else {
-      logger.info('Test mode: skipping Deepgram extraction');
+      if (isTestMode) {
+        logger.info('Test mode: skipping Deepgram extraction');
+      } else if (!story.audioId) {
+        logger.warn('No audioId found in story, skipping Deepgram extraction');
+      }
     }
 
     // Prepare story pages with timings
@@ -340,6 +364,63 @@ export class WordTimingOrchestrator {
       ...page,
       wordTimings: estimatedTimings,
       transcript,
+    };
+  }
+
+  /**
+   * Wait for word timing job completion
+   * Polls the queue until job is complete, failed, or aborted
+   * 
+   * @param jobId - Job ID to wait for
+   * @param abortSignal - Optional abort signal to cancel polling
+   * @returns Job result or null if aborted/failed
+   */
+  private async waitForJobCompletion(
+    jobId: string,
+    abortSignal?: AbortSignal
+  ): Promise<WordTimingJobResult | null> {
+    const POLL_INTERVAL_MS = 500; // Poll every 500ms
+    const MAX_WAIT_MS = 10 * 60 * 1000; // Maximum 10 minutes
+    const startTime = Date.now();
+
+    while (Date.now() - startTime < MAX_WAIT_MS) {
+      // Check abort signal
+      if (abortSignal?.aborted) {
+        logger.warn('Job polling aborted', { jobId });
+        return null;
+      }
+
+      const status = await getWordTimingJobStatus(jobId);
+
+      if (!status) {
+        logger.warn('Job status not found', { jobId });
+        return null;
+      }
+
+      if (status.state === 'completed' && status.result) {
+        logger.info('Word timing job completed', { jobId });
+        return status.result as WordTimingJobResult;
+      }
+
+      if (status.state === 'failed') {
+        logger.error('Word timing job failed', {
+          jobId,
+          error: status.error,
+        });
+        return {
+          success: false,
+          error: status.error || 'Job failed',
+        };
+      }
+
+      // Wait before next poll
+      await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL_MS));
+    }
+
+    logger.error('Word timing job timed out', { jobId, maxWaitMs: MAX_WAIT_MS });
+    return {
+      success: false,
+      error: 'Job timed out',
     };
   }
 }

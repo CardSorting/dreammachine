@@ -1,0 +1,29 @@
+Investigation: Deepgram Queue Usage
+Finding: Deepgram does not use the centralized BullMQ and Redis queue system. It is called directly (synchronously) from server actions.
+Current Deepgram Integration Flow
+Direct API calls: Deepgram is invoked via extractWordTimingsFromAudio() in services/wordTiming/server/wordTimingExtractor.ts
+Server actions: Called through extractAndSplitTranscriptAction() in app/actions/wordTiming.ts
+Orchestrator usage: WordTimingOrchestrator.prepareStoryWithTimings() calls the action directly (no queue)
+Video export: VideoExportOrchestrator calls WordTimingOrchestrator synchronously during video export
+Queue System Status
+The centralized BullMQ/Redis queue system only includes:
+story-generation queue — for story structure generation
+image-generation queue — for image generation
+No queue exists for:
+Word timing extraction
+Deepgram transcription
+Audio processing
+Code Evidence
+// services/wordTiming/orchestration/WordTimingOrchestrator.tsconst result = await extractAndSplitTranscriptAction(  audioBlob,  story,  audioDuration,  undefined,  abortSignal);// ↑ Direct synchronous call, no queue
+// services/wordTiming/server/wordTimingExtractor.tsconst deepgram = createClient(apiKey);const response = await deepgram.listen.prerecorded.transcribeFile(  audioBuffer,  { model: 'nova-3', ... });// ↑ Direct API call, no queue
+Implications
+Deepgram calls are synchronous and block the request
+No retry mechanism via BullMQ (only custom retry logic in the extractor)
+No job tracking or progress monitoring through the queue system
+No rate limiting via queue (only client-side retry logic)
+Recommendation
+If you want to queue Deepgram processing, you would need to:
+Create a word-timing or audio-transcription queue in lib/queues/types.ts
+Add a processor in lib/queues/processors/wordTiming/
+Modify WordTimingOrchestrator to enqueue jobs instead of calling directly
+Update the video export flow to handle async queue-based processing

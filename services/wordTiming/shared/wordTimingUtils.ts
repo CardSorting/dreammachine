@@ -182,22 +182,6 @@ export function splitTranscriptByPages(
 }
 
 /**
- * Validates word timings for consistency
- * @deprecated Use validateWordTimingArray from './validation' instead
- * This function is kept for backward compatibility
- */
-export function validateWordTimings(wordTimings: WordTiming[]): {
-  valid: boolean;
-  errors: string[];
-} {
-  const result = validateWordTimingArray(wordTimings);
-  return {
-    valid: result.valid,
-    errors: result.errors,
-  };
-}
-
-/**
  * Calculates page duration from word timings
  */
 export function calculatePageDurationFromTimings(wordTimings: WordTiming[]): number {

@@ -152,6 +152,50 @@ export const defaultImageGenerationWorkerConfig: Partial<WorkerOptions> = {
 };
 
 /**
+ * Default job options for word timing queue
+ * Word timing uses Deepgram API with medium duration (30s-5min)
+ */
+export const defaultWordTimingJobOptions: JobsOptions = {
+  // Native BullMQ retry configuration
+  attempts: 3,
+  backoff: {
+    type: 'exponential',
+    delay: 2000,
+  },
+  
+  // Remove completed jobs after 24 hours (native BullMQ cleanup)
+  removeOnComplete: CleanupPolicies.default(),
+  
+  // Remove failed jobs after 7 days (native BullMQ cleanup)
+  removeOnFail: {
+    age: 7 * 24 * 60 * 60, // 7 days in seconds
+  },
+};
+
+/**
+ * Default worker configuration for word timing
+ * Lower concurrency due to Deepgram API rate limits
+ */
+export const defaultWordTimingWorkerConfig: Partial<WorkerOptions> = {
+  // Lower concurrency for word timing (Deepgram API rate limits)
+  concurrency: 2,
+  
+  // Native BullMQ stalled job handling
+  maxStalledCount: 2,
+  stalledInterval: 30 * 1000, // Check for stalled jobs every 30 seconds
+  
+  // Lock duration (how long a job is locked while processing)
+  // Word timing can take 30s-5min, allow up to 10 minutes for safety
+  lockDuration: 10 * 60 * 1000, // 10 minutes
+  
+  // Native BullMQ cleanup options
+  removeOnComplete: CleanupPolicies.default() as WorkerOptions['removeOnComplete'],
+  removeOnFail: {
+    age: 7 * 24 * 60 * 60, // 7 days in seconds
+  } as WorkerOptions['removeOnFail'],
+};
+
+/**
  * Queue configuration registry
  * Maps queue names to their configurations using native BullMQ types
  */
@@ -162,6 +206,9 @@ export const queueConfigs: Record<string, QueueConfig> = {
   'image-generation': {
     defaultJobOptions: defaultImageGenerationJobOptions,
   },
+  'word-timing': {
+    defaultJobOptions: defaultWordTimingJobOptions,
+  },
 };
 
 /**
@@ -171,6 +218,7 @@ export const queueConfigs: Record<string, QueueConfig> = {
 export const workerConfigs: Record<string, WorkerConfig> = {
   'story-generation': defaultStoryWorkerConfig,
   'image-generation': defaultImageGenerationWorkerConfig,
+  'word-timing': defaultWordTimingWorkerConfig,
 };
 
 /**

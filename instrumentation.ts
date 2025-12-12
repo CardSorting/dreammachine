@@ -14,7 +14,7 @@ export async function register() {
   // Only run on server-side
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     try {
-      const { startImageGenerationWorker, startStoryGenerationWorker } = await import('./lib/queues/workers');
+      const { startImageGenerationWorker, startStoryGenerationWorker, startWordTimingWorker } = await import('./lib/queues/workers');
       const { startLifecycle, registerShutdownHandler } = await import('./lib/queues/lifecycle');
 
       console.log('🚀 Initializing BullMQ workers on server startup...');
@@ -25,6 +25,7 @@ export async function register() {
       // Start workers with error handling
       let imageWorker: Worker | undefined;
       let storyWorker: Worker | undefined;
+      let wordTimingWorker: Worker | undefined;
 
       try {
         imageWorker = startImageGenerationWorker();
@@ -40,8 +41,15 @@ export async function register() {
         // Continue - one worker failure shouldn't stop the app
       }
 
+      try {
+        wordTimingWorker = startWordTimingWorker();
+      } catch (error: unknown) {
+        console.error('❌ Failed to start word timing worker:', error);
+        // Continue - one worker failure shouldn't stop the app
+      }
+
       // Register shutdown handlers (only if workers were created)
-      if (imageWorker || storyWorker) {
+      if (imageWorker || storyWorker || wordTimingWorker) {
         registerShutdownHandler(async () => {
           console.log('🛑 Shutting down workers...');
           const closePromises: Promise<void>[] = [];
@@ -55,6 +63,12 @@ export async function register() {
           if (storyWorker) {
             closePromises.push(storyWorker.close().catch((err: unknown) => {
               console.error('Error closing story worker:', err);
+            }));
+          }
+          
+          if (wordTimingWorker) {
+            closePromises.push(wordTimingWorker.close().catch((err: unknown) => {
+              console.error('Error closing word timing worker:', err);
             }));
           }
           
