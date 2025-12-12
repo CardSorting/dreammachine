@@ -125,12 +125,12 @@ function constructUpstashRedisUrl(restUrl: string, restToken: string): string | 
     const hostname = urlObj.hostname;
     
     // Upstash Redis uses rediss:// (TLS) on port 6379 by default
-    // Format: rediss://:<PASSWORD>@<HOSTNAME>:<PORT>
-    // Note: REST token might work as password, but it's better to get the actual Redis password from dashboard
-    const redisUrl = `rediss://:${restToken}@${hostname}:6379`;
+    // Format: rediss://default:<PASSWORD>@<HOSTNAME>:<PORT>
+    // The REST token IS the Redis password, and Upstash uses "default" as the username
+    const redisUrl = `rediss://default:${restToken}@${hostname}:6379`;
     
     console.log(`🔧 [Redis] Constructed Upstash Redis URL from REST credentials`);
-    console.warn(`⚠️ [Redis] Using REST token as Redis password. If connection fails, get the Redis password from Upstash dashboard.`);
+    console.log(`   Format: rediss://default:***@${hostname}:6379`);
     
     return redisUrl;
   } catch (error) {
@@ -208,11 +208,17 @@ function buildRedisConfig(): RedisConfig {
   const workerConcurrency = env.QUEUE_WORKER_CONCURRENCY ?? REDIS_CONSTANTS.DEFAULT_WORKER_CONCURRENCY;
 
   // Build connection options
+  // For cloud providers like Upstash, use longer timeouts
+  const isCloudProvider = host.includes('upstash.io') || host.includes('upstash.com') || 
+                          host.includes('redislabs.com') || host.includes('redis.cloud');
+  const connectTimeout = isCloudProvider ? 30000 : REDIS_CONSTANTS.DEFAULT_CONNECT_TIMEOUT_MS; // 30s for cloud
+  const commandTimeout = isCloudProvider ? 15000 : REDIS_CONSTANTS.DEFAULT_COMMAND_TIMEOUT_MS; // 15s for cloud
+  
   const connection: RedisOptions = {
     maxRetriesPerRequest: REDIS_CONSTANTS.MAX_RETRIES_PER_REQUEST,
     enableOfflineQueue: true,
-    connectTimeout: REDIS_CONSTANTS.DEFAULT_CONNECT_TIMEOUT_MS,
-    commandTimeout: REDIS_CONSTANTS.DEFAULT_COMMAND_TIMEOUT_MS,
+    connectTimeout,
+    commandTimeout,
     retryStrategy: (times: number) => {
       const delay = Math.min(
         times * REDIS_CONSTANTS.RETRY_DELAY_MULTIPLIER,

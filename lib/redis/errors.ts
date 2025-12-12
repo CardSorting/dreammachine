@@ -89,12 +89,19 @@ export function getTroubleshootingTip(
     return `Check if Redis server is running and accessible at ${config?.host || 'localhost'}:${config?.port || 6379}`;
   }
 
-  if (errorCode === 'etimedout') {
+  if (errorCode === 'etimedout' || errorMessage.includes('timed out') || errorMessage.includes('timeout')) {
+    // Check if it's an Upstash connection
+    if (config?.host?.includes('upstash.io') || config?.host?.includes('upstash.com')) {
+      return 'Connection timeout to Upstash. This often means the REST token is not the same as the Redis password. Get the Redis connection URL from Upstash dashboard (Redis tab, not REST API tab) and use it as REDIS_URL.';
+    }
     return 'Connection timeout - check network connectivity and firewall settings';
   }
 
-  if (errorMessage.includes('noauth') || errorMessage.includes('authentication')) {
-    return 'Authentication failed - check REDIS_PASSWORD environment variable';
+  if (errorMessage.includes('noauth') || errorMessage.includes('authentication') || errorMessage.includes('invalid password')) {
+    if (config?.host?.includes('upstash.io') || config?.host?.includes('upstash.com')) {
+      return 'Authentication failed with Upstash. The REST token is NOT the same as the Redis password. Get the Redis connection URL from https://console.upstash.com → Your Database → Redis tab (not REST API) and use it as REDIS_URL.';
+    }
+    return 'Authentication failed - check REDIS_PASSWORD environment variable or REDIS_URL password';
   }
 
   // SSL/TLS errors
