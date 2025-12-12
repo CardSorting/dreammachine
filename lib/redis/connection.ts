@@ -63,10 +63,14 @@ class RedisConnectionManager {
 
     // Use URL if provided (for cloud providers like Upstash, Redis Cloud)
     if (redisConfig.url) {
+      // Log connection details for debugging (without sensitive data)
+      const urlForLogging = redisConfig.url.replace(/:[^:@]+@/, ':****@'); // Mask password
+      console.log(`🔌 Connecting to Redis via URL: ${urlForLogging.split('@')[1] || urlForLogging}`);
       return new Redis(redisConfig.url, options);
     }
 
     // Use individual connection parameters
+    console.log(`🔌 Connecting to Redis: ${redisConfig.host}:${redisConfig.port} (TLS: ${redisConfig.tls ? 'enabled' : 'disabled'})`);
     return new Redis(options);
   }
 
@@ -348,9 +352,13 @@ export function getRedisConnectionForBullMQ(): Redis {
   
   // Use URL if provided (for cloud providers like Upstash, Redis Cloud)
   if (redisConfig.url) {
+    // Log connection details for debugging (without sensitive data)
+    const urlForLogging = redisConfig.url.replace(/:[^:@]+@/, ':****@'); // Mask password
+    console.log(`🔌 [BullMQ] Connecting to Redis via URL: ${urlForLogging.split('@')[1] || urlForLogging}`);
     return new Redis(redisConfig.url, options);
   }
 
   // Use individual connection parameters
+  console.log(`🔌 [BullMQ] Connecting to Redis: ${redisConfig.host}:${redisConfig.port} (TLS: ${redisConfig.tls ? 'enabled' : 'disabled'})`);
   return new Redis(options);
 }

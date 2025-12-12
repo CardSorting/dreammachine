@@ -114,7 +114,16 @@ function buildRedisConfig(): RedisConfig {
   const tlsFromUrl = parsedUrl?.tls ?? false;
   const tlsFromEnv = env.REDIS_TLS_ENABLED ?? false;
   // If URL is provided, use TLS from URL. Otherwise, use env var.
-  const tls = url ? tlsFromUrl : tlsFromEnv;
+  let tls = url ? tlsFromUrl : tlsFromEnv;
+  
+  // Safety check: localhost Redis typically doesn't use SSL
+  // If someone accidentally enabled TLS for localhost, disable it
+  const isLocalhost = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+  if (isLocalhost && tls && !url) {
+    // Only override if not using URL (URL scheme takes precedence)
+    console.warn(`⚠️ TLS disabled for localhost Redis connection. Local Redis typically doesn't use SSL.`);
+    tls = false;
+  }
 
   const workerConcurrency = env.QUEUE_WORKER_CONCURRENCY ?? REDIS_CONSTANTS.DEFAULT_WORKER_CONCURRENCY;
 
@@ -156,11 +165,19 @@ export const redisConfig: RedisConfig = buildRedisConfig();
  * Handles URL-based and parameter-based connections with proper TLS handling
  */
 export function createRedisOptions(): RedisOptions {
+  // Start with connection options (timeouts, retry strategy, etc.)
+  // These are the base RedisOptions that don't conflict with URL parsing
   const options: RedisOptions = {
-    ...redisConfig.connection,
+    maxRetriesPerRequest: redisConfig.connection.maxRetriesPerRequest,
+    enableOfflineQueue: redisConfig.connection.enableOfflineQueue,
+    connectTimeout: redisConfig.connection.connectTimeout,
+    commandTimeout: redisConfig.connection.commandTimeout,
+    retryStrategy: redisConfig.connection.retryStrategy,
+    reconnectOnError: redisConfig.connection.reconnectOnError,
   };
 
   // If using URL, handle TLS from URL
+  // When using a URL, don't pass host/port/password in options - they're in the URL
   if (redisConfig.url) {
     const urlHasTls = isTlsUrl(redisConfig.url);
     
@@ -169,6 +186,7 @@ export function createRedisOptions(): RedisOptions {
     if (urlHasTls) {
       options.tls = createTlsConfig();
     }
+    // Explicitly don't set host/port/password when using URL - let ioredis parse from URL
 
     return options;
   }
@@ -178,7 +196,7 @@ export function createRedisOptions(): RedisOptions {
     options.tls = createTlsConfig();
   }
 
-  // Add connection parameters
+  // Add connection parameters (only when not using URL)
   options.host = redisConfig.host;
   options.port = redisConfig.port;
   if (redisConfig.password) {

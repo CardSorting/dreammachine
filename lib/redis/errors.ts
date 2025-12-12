@@ -97,5 +97,13 @@ export function getTroubleshootingTip(
     return 'Authentication failed - check REDIS_PASSWORD environment variable';
   }
 
+  // SSL/TLS errors
+  if (errorCode === 'err_ssl_packet_length_too_long' || errorMessage.includes('ssl') || errorMessage.includes('tls')) {
+    if (config?.host === 'localhost' || config?.host === '127.0.0.1') {
+      return 'SSL error detected. Local Redis typically doesn\'t use SSL. Check if REDIS_TLS_ENABLED is set incorrectly, or if REDIS_URL uses rediss:// when it should use redis://';
+    }
+    return 'SSL/TLS configuration mismatch. If using REDIS_URL, ensure it uses rediss:// for SSL or redis:// for non-SSL. If using individual params, check REDIS_TLS_ENABLED setting.';
+  }
+
   return undefined;
 }
