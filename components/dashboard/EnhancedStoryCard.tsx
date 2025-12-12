@@ -203,10 +203,17 @@ export const EnhancedStoryCard: React.FC<EnhancedStoryCardProps> = ({
             )}
           </div>
 
-          {/* Date Info - Note: timestamps not currently in Story type */}
-          {/* <div className="text-xs text-stone-400">
-            Updated {formatDate(story.updated_at as any)}
-          </div> */}
+          {/* Date Info */}
+          {story.updatedAt && (
+            <div className="text-xs text-stone-400">
+              Updated {formatDate(story.updatedAt)}
+            </div>
+          )}
+          {!story.updatedAt && story.createdAt && (
+            <div className="text-xs text-stone-400">
+              Created {formatDate(story.createdAt)}
+            </div>
+          )}
         </div>
       </div>
     </div>

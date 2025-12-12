@@ -58,6 +58,8 @@ export async function getUserStories(): Promise<Story[]> {
       videoDuration: story.video_duration,
       videoViews: story.video_views,
       userId: story.user_id,
+      createdAt: story.created_at,
+      updatedAt: story.updated_at,
     } as Story;
   });
 }
@@ -110,6 +112,8 @@ export async function getStoryById(storyId: string): Promise<Story | null> {
     videoDuration: story.video_duration,
     videoViews: story.video_views,
     userId: story.user_id,
+    createdAt: story.created_at,
+    updatedAt: story.updated_at,
   } as Story;
 }
 

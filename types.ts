@@ -53,6 +53,9 @@ export interface Story {
   hasVideo?: boolean; // Flag indicating video exists
   videoDuration?: number; // Video duration in seconds
   videoViews?: number; // Video-specific view count
+  // Timestamps
+  createdAt?: string; // Story creation timestamp
+  updatedAt?: string; // Story last update timestamp
 }
 
 export enum AppState {

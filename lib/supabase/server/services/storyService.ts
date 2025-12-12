@@ -40,6 +40,8 @@ export async function getUserStories(options: StoryQueryOptions = {}): Promise<S
       videoDuration: story.video_duration,
       videoViews: story.video_views,
       userId: story.user_id,
+      createdAt: story.created_at,
+      updatedAt: story.updated_at,
     } as Story;
   });
 }
@@ -75,6 +77,8 @@ export async function getStoryById(storyId: string, allowPublic: boolean = false
     videoDuration: storyData.story.video_duration,
     videoViews: storyData.story.video_views,
     userId: storyData.story.user_id,
+    createdAt: storyData.story.created_at,
+    updatedAt: storyData.story.updated_at,
   } as Story;
 }
 
@@ -184,6 +188,8 @@ export async function getPublicStories(options: StoryQueryOptions = {}): Promise
       userId: story.user_id,
       creatorName: story.creator_name,
       creatorAvatar: story.creator_avatar,
+      createdAt: story.created_at,
+      updatedAt: story.updated_at,
     } as Story;
   });
 }
@@ -236,6 +242,8 @@ export async function getDraftStories(options: StoryQueryOptions = {}): Promise<
       videoDuration: story.video_duration,
       videoViews: story.video_views,
       userId: story.user_id,
+      createdAt: story.created_at,
+      updatedAt: story.updated_at,
     } as Story;
   });
 }
