@@ -63,12 +63,49 @@ class LifecycleManager {
 
     // Handle uncaught exceptions and unhandled rejections
     process.on('uncaughtException', (error) => {
-      console.error('Uncaught exception:', error);
+      // Filter out common non-fatal connection errors
+      // These occur when clients disconnect (navigate away, close tab, etc.)
+      const errorCode = (error as NodeJS.ErrnoException)?.code;
+      const errorMessage = error?.message?.toLowerCase() || '';
+      
+      // Ignore connection reset errors (common in web apps)
+      if (
+        errorCode === 'ECONNRESET' ||
+        errorMessage.includes('aborted') ||
+        errorMessage.includes('econnreset') ||
+        (errorCode === 'ECONNABORTED' && errorMessage.includes('aborted'))
+      ) {
+        // These are expected when clients disconnect - log at debug level only
+        if (process.env.NODE_ENV === 'development') {
+          console.debug('Client connection reset (expected):', error.message);
+        }
+        return;
+      }
+
+      // Log actual uncaught exceptions
+      console.error('⨯ Uncaught exception:', error);
       // Don't exit immediately - allow graceful shutdown
     });
 
     process.on('unhandledRejection', (reason, promise) => {
-      console.error('Unhandled rejection:', reason);
+      // Filter out connection-related rejections
+      const reasonStr = String(reason);
+      const reasonCode = (reason as NodeJS.ErrnoException)?.code;
+      
+      // Ignore connection reset rejections
+      if (
+        reasonCode === 'ECONNRESET' ||
+        reasonStr.toLowerCase().includes('aborted') ||
+        reasonStr.toLowerCase().includes('econnreset')
+      ) {
+        if (process.env.NODE_ENV === 'development') {
+          console.debug('Client connection reset rejection (expected):', reasonStr);
+        }
+        return;
+      }
+
+      // Log actual unhandled rejections
+      console.error('⨯ Unhandled rejection:', reason);
       // Don't exit immediately - allow graceful shutdown
     });
   }
