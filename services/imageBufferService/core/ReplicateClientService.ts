@@ -22,16 +22,19 @@ export function getReplicateClient(): Replicate {
   if (!replicateClient) {
     const apiToken = process.env.NEXT_PUBLIC_REPLICATE_API_TOKEN || process.env.REPLICATE_API_TOKEN;
     if (!apiToken) {
+      console.error('[Replicate] API token not found in environment variables');
       throw new Error(
         "Replicate API token not found. Please set NEXT_PUBLIC_REPLICATE_API_TOKEN (or REPLICATE_API_TOKEN) environment variable."
       );
     }
     
+    console.log(`[Replicate] Initializing client with token: ${apiToken.substring(0, 10)}...${apiToken.substring(apiToken.length - 4)}`);
     replicateClient = new Replicate({ 
       auth: apiToken,
       // Replicate SDK handles HTTP/2 and connection pooling internally
       // By reusing the instance, we benefit from connection reuse
     });
+    console.log('[Replicate] Client initialized successfully');
   }
   
   return replicateClient;
