@@ -14,6 +14,8 @@ import { createServerImageService } from '../../../../services/image-generation/
 import { UnifiedImageGenerationOrchestrator } from '../../../../services/image-generation/core/UnifiedImageGenerationOrchestrator';
 import { QueueProgressReporter } from '../../../../services/shared/progress/QueueProgressReporter';
 import { extractErrorMessage } from '../../../../services/shared/errors/VideoGenerationErrors';
+import { uploadImageFromUrl } from '../../../../services/storage/storyStorage';
+import { isReplicateUrl } from '../../../../utils/imageUtils';
 import type { Job } from 'bullmq';
 
 /**
@@ -69,9 +71,30 @@ export class ImageGenerationOrchestrator {
       );
 
       if (result.success && result.imageUrl) {
+        let finalImageUrl = result.imageUrl;
+        
+        // If the generated URL is a Replicate URL, upload it to Supabase for permanence
+        if (isReplicateUrl(result.imageUrl) && jobData.userId && storyId) {
+          try {
+            console.log(`[ImageGeneration] Uploading Replicate URL to Supabase for story ${storyId}, page ${pageIndex}`);
+            const pageId = `page-${pageIndex}`;
+            finalImageUrl = await uploadImageFromUrl(
+              result.imageUrl,
+              storyId,
+              pageId,
+              jobData.userId
+            );
+            console.log(`[ImageGeneration] Image uploaded to Supabase: ${finalImageUrl.substring(0, 50)}...`);
+          } catch (uploadError) {
+            // Log but don't fail - Supabase upload is optional, Replicate URL still works
+            console.warn(`[ImageGeneration] Failed to upload to Supabase (using Replicate URL):`, uploadError);
+            // Continue with Replicate URL
+          }
+        }
+        
         return {
           success: true,
-          imageUrl: result.imageUrl,
+          imageUrl: finalImageUrl,
           imageBase64: result.imageBase64,
           pageIndex,
         };
