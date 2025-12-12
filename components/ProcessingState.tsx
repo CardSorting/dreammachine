@@ -77,6 +77,52 @@ function formatTimeEstimate(seconds: number | null, confidence: string): string 
 }
 
 /**
+ * Get playful loading messages based on stage and progress
+ */
+function getPlayfulMessage(stage: VideoGenerationStage, progress: number): string {
+  const messages: Record<VideoGenerationStage, string[]> = {
+    [VideoGenerationStage.AUDIO_ANALYSIS]: [
+      '🎧 Listening carefully to your story...',
+      '🎙️ Capturing every word you said...',
+      '👂 The AI is all ears...',
+      '📝 Transcribing your thoughts...',
+      '🎵 Tuning into your narrative...',
+    ],
+    [VideoGenerationStage.IMAGE_GENERATION]: [
+      '🎨 Painting beautiful illustrations...',
+      '🖼️ Creating stunning visuals...',
+      '✨ Bringing your story to life...',
+      '🌈 Crafting colorful scenes...',
+      '🎭 Designing your visual narrative...',
+      '🖌️ The artist is at work...',
+      '📸 Capturing the perfect moments...',
+    ],
+    [VideoGenerationStage.VIDEO_RENDERING]: [
+      '🎬 Assembling your masterpiece...',
+      '🎥 Putting it all together...',
+      '✨ Adding the final touches...',
+      '🎞️ Weaving your story into video...',
+      '🎪 Almost ready to dazzle...',
+      '🎯 Polishing every frame...',
+    ],
+    [VideoGenerationStage.COMPLETE]: [
+      '🎉 Your story is ready!',
+      '✨ All done!',
+      '🌟 Complete!',
+    ],
+    [VideoGenerationStage.ERROR]: [
+      '😔 Something went wrong...',
+    ],
+  };
+
+  const stageMessages = messages[stage] || ['Working on it...'];
+  
+  // Use progress to cycle through messages for variety
+  const messageIndex = Math.floor((progress / 100) * stageMessages.length);
+  return stageMessages[Math.min(messageIndex, stageMessages.length - 1)];
+}
+
+/**
  * Processing State Component
  */
 export const ProcessingState: React.FC<ProcessingStateProps> = ({ status, progress = 0 }) => {
@@ -90,6 +136,7 @@ export const ProcessingState: React.FC<ProcessingStateProps> = ({ status, progre
   
   // Track if we should show "Just a moment" message
   const [showStallMessage, setShowStallMessage] = useState(false);
+  const [playfulMessage, setPlayfulMessage] = useState('');
   
   useEffect(() => {
     if (isStalled) {
@@ -100,34 +147,19 @@ export const ProcessingState: React.FC<ProcessingStateProps> = ({ status, progre
     }
   }, [isStalled]);
   
-  // Get all stages for display
-  const allStages: VideoGenerationStage[] = [
-    VideoGenerationStage.AUDIO_ANALYSIS,
-    VideoGenerationStage.IMAGE_GENERATION,
-    VideoGenerationStage.VIDEO_RENDERING,
-  ];
-  
-  const getStageStatus = (stage: VideoGenerationStage): 'completed' | 'active' | 'pending' => {
-    if (stage === detectedStage) {
-      return 'active';
-    }
-    
-    const stageMeta = getStageMetadata(stage);
-    // Use actual progress (not interpolated) for stage completion detection (more accurate)
-    if (progress >= stageMeta.progressRange.max) {
-      return 'completed';
-    }
-    
-    return 'pending';
-  };
+  // Update playful message based on stage and progress
+  useEffect(() => {
+    const message = getPlayfulMessage(detectedStage, interpolatedProgress);
+    setPlayfulMessage(message);
+  }, [detectedStage, interpolatedProgress]);
   
   return (
     <div className="flex flex-col items-center justify-center py-20 animate-fade-in">
       {/* Main Progress Display */}
       <div className="w-full max-w-md mb-8">
-        {/* Stage Progress Bar */}
-        <div className="relative w-full h-2 bg-stone-200 rounded-full overflow-hidden mb-6">
-          {/* Overall progress fill */}
+        {/* Progress Bar */}
+        <div className="relative w-full h-3 bg-stone-200 rounded-full overflow-hidden mb-8">
+          {/* Progress fill */}
           <div
             className="absolute inset-y-0 left-0 bg-gradient-to-r from-indigo-500 to-indigo-600 rounded-full transition-all duration-300 ease-out"
             style={{ width: `${interpolatedProgress}%` }}
@@ -135,106 +167,32 @@ export const ProcessingState: React.FC<ProcessingStateProps> = ({ status, progre
             {/* Shimmer effect */}
             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-shimmer" />
           </div>
-          
-          {/* Stage markers */}
-          {allStages.map((stage, index) => {
-            const stageMeta = getStageMetadata(stage);
-            const position = stageMeta.progressRange.max;
-            const status = getStageStatus(stage);
-            
-            return (
-              <div
-                key={stage}
-                className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full border-2 border-white transition-all duration-300"
-                style={{
-                  left: `${position}%`,
-                  transform: 'translate(-50%, -50%)',
-                  backgroundColor: status === 'completed' ? 'rgb(34, 197, 94)' : status === 'active' ? 'rgb(99, 102, 241)' : 'rgb(231, 229, 228)',
-                }}
-              />
-            );
-          })}
-        </div>
-        
-        {/* Active Stage Display */}
-        <div className="text-center mb-4">
-          <div className={`inline-flex items-center gap-3 px-4 py-3 rounded-lg ${colorClasses.bg} ${colorClasses.border} border-2 animate-pulse-subtle`}>
-            <div className={colorClasses.text}>
-              <StageIcon iconName={stageMetadata.iconName} />
-            </div>
-            <div className="text-left">
-              <h3 className="text-lg font-serif font-bold text-stone-800">{stageMetadata.name}</h3>
-              <p className="text-sm text-stone-600">{stageMetadata.description}</p>
-            </div>
-          </div>
         </div>
         
         {/* Progress Percentage */}
-        <div className="text-center mb-2">
-          <span className="text-3xl font-serif font-bold text-indigo-600">
+        <div className="text-center mb-4">
+          <span className="text-4xl font-serif font-bold text-indigo-600">
             {Math.round(interpolatedProgress)}%
           </span>
         </div>
         
-        {/* Time Estimate */}
+        {/* Playful Loading Message */}
         <div className="text-center mb-4">
-          <p className="text-sm text-stone-500">
+          <p className="text-lg text-stone-700 font-medium animate-fade-in">
             {showStallMessage ? (
-              <span className="italic">Just a moment...</span>
+              <span className="italic">Just a moment, we're still working on it... ⏳</span>
             ) : (
-              formatTimeEstimate(estimatedTimeRemaining, confidence)
+              playfulMessage || 'Working on it...'
             )}
           </p>
         </div>
-      </div>
-      
-      {/* Stage List */}
-      <div className="w-full max-w-md space-y-2">
-        {allStages.map((stage) => {
-          const stageMeta = getStageMetadata(stage);
-          const stageStatus = getStageStatus(stage);
-          const isActive = stageStatus === 'active';
-          const isCompleted = stageStatus === 'completed';
-          
-          return (
-            <div
-              key={stage}
-              className={`flex items-center gap-3 px-4 py-2 rounded-lg transition-all duration-300 ${
-                isActive
-                  ? `${colorClasses.bg} ${colorClasses.border} border-2`
-                  : isCompleted
-                  ? 'bg-green-50 border-2 border-green-200'
-                  : 'bg-stone-50 border border-stone-200 opacity-50'
-              }`}
-            >
-              <div
-                className={`transition-all duration-300 ${
-                  isActive ? colorClasses.text : isCompleted ? 'text-green-600' : 'text-stone-400'
-                }`}
-              >
-                {isCompleted ? (
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                ) : (
-                  <StageIcon iconName={stageMeta.iconName} className="w-5 h-5" />
-                )}
-              </div>
-              <div className="flex-1">
-                <p
-                  className={`text-sm font-medium transition-all duration-300 ${
-                    isActive ? 'text-stone-800' : isCompleted ? 'text-green-700' : 'text-stone-500'
-                  }`}
-                >
-                  {stageMeta.name}
-                </p>
-              </div>
-              {isActive && (
-                <div className="w-2 h-2 bg-indigo-600 rounded-full animate-pulse" />
-              )}
-            </div>
-          );
-        })}
+        
+        {/* Time Estimate */}
+        <div className="text-center">
+          <p className="text-sm text-stone-500">
+            {formatTimeEstimate(estimatedTimeRemaining, confidence)}
+          </p>
+        </div>
       </div>
     </div>
   );
