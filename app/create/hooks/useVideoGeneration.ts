@@ -92,8 +92,9 @@ export const useVideoGeneration = (initialState: AppState = AppState.INPUT) => {
         return;
       }
 
-      // Set initial processing state
-      setProcessing(LOADING_MESSAGES.AUDIO, INITIAL_PROGRESS);
+      // Set initial processing state with optimistic progress
+      // This provides immediate feedback before first real update
+      setProcessing(LOADING_MESSAGES.AUDIO, 5); // Start at 5% for immediate feedback
       setAppState(AppState.GENERATING_VIDEO);
 
       try {

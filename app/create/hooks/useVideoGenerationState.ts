@@ -6,12 +6,15 @@
 import { useState, useCallback, useMemo } from 'react';
 import { AppState } from '@/types';
 import { VideoGenerationResult } from '@/services/video-generation';
+import { VideoGenerationStage } from '@/services/video-generation/progress/VideoGenerationProgressReporter';
+import { detectStage } from '../utils/stageDetection';
 
 interface VideoGenerationState {
   appState: AppState;
   videoResult: VideoGenerationResult | null;
   loadingStatus: string;
   loadingProgress: number;
+  stage: VideoGenerationStage | null;
   error: string | null;
 }
 
@@ -20,6 +23,7 @@ const initialState: VideoGenerationState = {
   videoResult: null,
   loadingStatus: '',
   loadingProgress: 0,
+  stage: null,
   error: null,
 };
 
@@ -41,21 +45,32 @@ export function useVideoGenerationState(
   }, []);
 
   const setProcessing = useCallback((status: string, progress: number = 0) => {
+    // Use optimistic initial progress if progress is 0
+    const initialProgress = progress === 0 ? 5 : progress;
+    const stage = detectStage(initialProgress, status);
+    
     setState((prev) => ({
       ...prev,
       appState: AppState.GENERATING_VIDEO,
       loadingStatus: status,
-      loadingProgress: progress,
+      loadingProgress: initialProgress,
+      stage,
       error: null,
     }));
   }, []);
 
   const setProgress = useCallback((progress: number, message?: string) => {
-    setState((prev) => ({
-      ...prev,
-      loadingProgress: progress,
-      loadingStatus: message || prev.loadingStatus,
-    }));
+    setState((prev) => {
+      const status = message || prev.loadingStatus;
+      const stage = detectStage(progress, status);
+      
+      return {
+        ...prev,
+        loadingProgress: progress,
+        loadingStatus: status,
+        stage,
+      };
+    });
   }, []);
 
   const setVideoReady = useCallback((videoResult: VideoGenerationResult) => {
@@ -65,6 +80,7 @@ export function useVideoGenerationState(
       videoResult,
       loadingStatus: '',
       loadingProgress: 100,
+      stage: VideoGenerationStage.COMPLETE,
       error: null,
     }));
   }, []);
@@ -83,6 +99,7 @@ export function useVideoGenerationState(
       videoResult: null,
       loadingStatus: '',
       loadingProgress: 0,
+      stage: null,
       error: null,
     });
   }, []);
@@ -92,6 +109,7 @@ export function useVideoGenerationState(
     state.videoResult,
     state.loadingStatus,
     state.loadingProgress,
+    state.stage,
     state.error,
   ]);
 

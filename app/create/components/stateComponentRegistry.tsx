@@ -11,6 +11,7 @@ import { ApiSelectionModal } from '@/components/ApiSelectionModal';
 import { InputSection } from '@/components/InputSection';
 import { VideoPreview } from '@/components/VideoPreview';
 import { LoadingState } from '@/components/LoadingState';
+import { ProcessingState } from '@/components/ProcessingState';
 import { CreatePageErrorState } from './CreatePageErrorState';
 import { ANIMATION_CLASSES } from '../constants';
 import type { StoryGenerationHandler } from '../types';
@@ -50,15 +51,15 @@ export const STATE_COMPONENT_REGISTRY: Record<AppState, StateComponentRenderer> 
   ),
 
   [AppState.PROCESSING_TEXT]: ({ loadingStatus, loadingProgress }) => (
-    <LoadingState status={loadingStatus} progress={loadingProgress} />
+    <ProcessingState status={loadingStatus} progress={loadingProgress} />
   ),
 
   [AppState.PROCESSING_IMAGES]: ({ loadingStatus, loadingProgress }) => (
-    <LoadingState status={loadingStatus} progress={loadingProgress} />
+    <ProcessingState status={loadingStatus} progress={loadingProgress} />
   ),
 
   [AppState.GENERATING_VIDEO]: ({ loadingStatus, loadingProgress }) => (
-    <LoadingState status={loadingStatus} progress={loadingProgress} />
+    <ProcessingState status={loadingStatus} progress={loadingProgress} />
   ),
 
   [AppState.VIDEO_READY]: ({ videoResult, onResetVideo }) => {
