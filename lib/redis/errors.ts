@@ -102,7 +102,11 @@ export function getTroubleshootingTip(
     if (config?.host === 'localhost' || config?.host === '127.0.0.1') {
       return 'SSL error detected. Local Redis typically doesn\'t use SSL. Check if REDIS_TLS_ENABLED is set incorrectly, or if REDIS_URL uses rediss:// when it should use redis://';
     }
-    return 'SSL/TLS configuration mismatch. If using REDIS_URL, ensure it uses rediss:// for SSL or redis:// for non-SSL. If using individual params, check REDIS_TLS_ENABLED setting.';
+    // More specific message for TLS errors
+    const fixMessage = 'Your REDIS_URL uses rediss:// (TLS) but the server doesn\'t support TLS on this port. ' +
+      'Change REDIS_URL in your .env.local file from rediss:// to redis:// (remove one \'s\'). ' +
+      'Example: redis://default:password@host:port';
+    return `SSL/TLS configuration mismatch: ${fixMessage}`;
   }
 
   return undefined;

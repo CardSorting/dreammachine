@@ -89,4 +89,6 @@ export interface RedisEnv {
   REDIS_PASSWORD?: string;
   REDIS_TLS_ENABLED?: boolean;
   QUEUE_WORKER_CONCURRENCY?: number;
+  UPSTASH_REDIS_REST_URL?: string;
+  UPSTASH_REDIS_REST_TOKEN?: string;
 }

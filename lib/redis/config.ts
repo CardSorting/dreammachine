@@ -21,6 +21,9 @@ const redisEnvSchema = z.object({
     .string()
     .optional()
     .transform((val) => val ? parseInt(val, 10) : undefined),
+  // Upstash-specific credentials (REST API)
+  UPSTASH_REDIS_REST_URL: z.string().optional(),
+  UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
 });
 
 /**
@@ -45,6 +48,8 @@ function getRedisEnv(): RedisEnv {
     REDIS_PASSWORD: process.env.REDIS_PASSWORD,
     REDIS_TLS_ENABLED: process.env.REDIS_TLS_ENABLED,
     QUEUE_WORKER_CONCURRENCY: process.env.QUEUE_WORKER_CONCURRENCY,
+    UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
+    UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
   };
 
   const result = redisEnvSchema.safeParse(env);
@@ -68,6 +73,8 @@ function getRedisEnv(): RedisEnv {
         REDIS_PASSWORD: undefined,
         REDIS_TLS_ENABLED: false,
         QUEUE_WORKER_CONCURRENCY: REDIS_CONSTANTS.DEFAULT_WORKER_CONCURRENCY,
+        UPSTASH_REDIS_REST_URL: undefined,
+        UPSTASH_REDIS_REST_TOKEN: undefined,
       };
       return cachedEnv;
     }
@@ -98,20 +105,79 @@ function getParsedRedisUrl(): ParsedRedisUrl | null {
 /**
  * Build Redis configuration from environment variables
  */
+/**
+ * Construct Redis connection URL from Upstash REST credentials
+ * Note: The REST token might not be the same as the Redis password.
+ * If this doesn't work, get the Redis connection URL directly from Upstash dashboard.
+ */
+function constructUpstashRedisUrl(restUrl: string, restToken: string): string | null {
+  try {
+    // Extract hostname from REST URL (e.g., https://modern-phoenix-11807.upstash.io)
+    const urlObj = new URL(restUrl);
+    const hostname = urlObj.hostname;
+    
+    // Upstash Redis uses rediss:// (TLS) on port 6379 by default
+    // Format: rediss://:<PASSWORD>@<HOSTNAME>:<PORT>
+    // Note: REST token might work as password, but it's better to get the actual Redis password from dashboard
+    const redisUrl = `rediss://:${restToken}@${hostname}:6379`;
+    
+    console.log(`🔧 [Redis] Constructed Upstash Redis URL from REST credentials`);
+    console.warn(`⚠️ [Redis] Using REST token as Redis password. If connection fails, get the Redis password from Upstash dashboard.`);
+    
+    return redisUrl;
+  } catch (error) {
+    console.error('❌ [Redis] Failed to construct Upstash Redis URL:', error);
+    return null;
+  }
+}
+
 function buildRedisConfig(): RedisConfig {
   const env = getRedisEnv();
-  const parsedUrl = getParsedRedisUrl();
-
+  let url = env.REDIS_URL;
+  
+  // If REDIS_URL is not provided but Upstash credentials are, construct the URL
+  if (!url && env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN) {
+    const constructedUrl = constructUpstashRedisUrl(env.UPSTASH_REDIS_REST_URL, env.UPSTASH_REDIS_REST_TOKEN);
+    if (constructedUrl) {
+      url = constructedUrl;
+      console.log(`✅ [Redis] Using Upstash Redis connection (constructed from REST credentials)`);
+    }
+  }
+  
+  // Auto-fix: Some Redis Labs instances on standard ports (like 11499) don't support TLS
+  // even if the URL uses rediss://. If we detect rediss:// for a Redis Labs instance
+  // on a standard port, automatically convert to redis://
+  if (url && url.startsWith('rediss://')) {
+    // Parse temporarily to check the host and port
+    const tempParsed = parseRedisUrl(url);
+    const tempHost = tempParsed.host;
+    const tempPort = tempParsed.port;
+    
+    // Check if it's a Redis Labs instance on a port that typically doesn't support TLS
+    if (tempHost.includes('redislabs.com') && (tempPort === 11499 || (tempPort >= 10000 && tempPort < 20000))) {
+      console.warn(`⚠️ [Redis] Auto-converting rediss:// to redis:// for Redis Labs instance on port ${tempPort}`);
+      console.warn(`   This port typically doesn't support TLS. If you need TLS, use a different port.`);
+      url = url.replace(/^rediss:\/\//, 'redis://');
+      // Clear the cached parsed URL so it gets re-parsed with the corrected URL
+      cachedParsedUrl = null;
+    }
+  }
+  
+  // Now get the parsed URL (will use cache if available, or parse the corrected URL)
+  const parsedUrl = url ? parseRedisUrl(url) : getParsedRedisUrl();
+  
   // Determine connection parameters
-  const url = env.REDIS_URL;
   const host = parsedUrl?.host ?? env.REDIS_HOST ?? REDIS_CONSTANTS.DEFAULT_HOST;
   const port = parsedUrl?.port ?? env.REDIS_PORT ?? REDIS_CONSTANTS.DEFAULT_PORT;
   const password = parsedUrl?.password ?? env.REDIS_PASSWORD;
   
+  // Re-parse URL if it was modified (use the corrected URL)
+  const finalParsedUrl = parsedUrl;
+  
   // Determine TLS: prioritize URL scheme (rediss://) over env var
   // If URL has rediss://, use TLS. If URL has redis://, don't use TLS.
   // Only use env var if no URL is provided or URL doesn't specify TLS
-  const tlsFromUrl = parsedUrl?.tls ?? false;
+  const tlsFromUrl = finalParsedUrl?.tls ?? false;
   const tlsFromEnv = env.REDIS_TLS_ENABLED ?? false;
   // If URL is provided, use TLS from URL. Otherwise, use env var.
   // Trust the URL scheme - if user provides redis://, respect it
@@ -179,14 +245,35 @@ export function createRedisOptions(): RedisOptions {
 
   // If using URL, handle TLS from URL
   // When using a URL, don't pass host/port/password in options - they're in the URL
+  // URL scheme is the source of truth - redis:// means no TLS, rediss:// means TLS
   if (redisConfig.url) {
     const urlHasTls = isTlsUrl(redisConfig.url);
+    const parsedUrl = new URL(redisConfig.url);
+    const hostname = parsedUrl.hostname;
     
-    // Add TLS config if:
-    // 1. URL explicitly uses TLS (rediss://)
-    // 2. OR redisConfig.tls is true (which may be set for cloud providers that require TLS)
-    if (urlHasTls || redisConfig.tls) {
+    // Log the detected URL scheme for debugging
+    const urlScheme = urlHasTls ? 'rediss://' : 'redis://';
+    console.log(`🔍 [Redis] Detected URL scheme: ${urlScheme} for host: ${hostname}`);
+    
+    // Special handling: Some Redis Labs instances on standard ports don't support TLS
+    // even if the URL uses rediss://. If we detect rediss:// but the user's redis-cli
+    // works with redis://, we should warn and suggest using redis:// instead.
+    // For now, we'll respect the URL scheme but log a warning if it's rediss://
+    // and it's a Redis Labs instance that might not support TLS.
+    if (urlHasTls && hostname.includes('redislabs.com')) {
+      console.warn(`⚠️ [Redis] URL uses rediss:// but this Redis Labs instance may not support TLS on this port.`);
+      console.warn(`   If you get TLS errors, change REDIS_URL to use redis:// instead of rediss://`);
+    }
+    
+    // Only add TLS config if URL explicitly uses TLS (rediss://)
+    // Don't check redisConfig.tls when using URL - the URL scheme is authoritative
+    if (urlHasTls) {
       options.tls = createTlsConfig();
+      console.log(`🔒 [Redis] Using TLS (URL uses rediss://)`);
+    } else {
+      // Explicitly ensure TLS is not used when URL uses redis://
+      // Don't set options.tls at all - let ioredis respect the URL scheme
+      console.log(`🔓 [Redis] Not using TLS (URL uses redis://)`);
     }
     // Explicitly don't set host/port/password when using URL - let ioredis parse from URL
 
