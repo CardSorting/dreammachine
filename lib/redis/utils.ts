@@ -37,6 +37,33 @@ export function isTlsUrl(url: string): boolean {
 }
 
 /**
+ * Check if the host is a known cloud Redis provider that requires TLS
+ * These providers typically require TLS even if the URL uses redis://
+ * 
+ * @param host - Redis hostname
+ * @returns True if host is a known cloud provider requiring TLS
+ */
+export function isCloudProviderRequiringTls(host: string): boolean {
+  if (!host) return false;
+  
+  const cloudProviders = [
+    'redislabs.com',
+    'cloud.redislabs.com',
+    'redis.cloud',
+    'upstash.io',
+    'upstash.com',
+    'aws.amazon.com',
+    'azure.com',
+    'cache.amazonaws.com',
+    'cache.windows.net',
+    'gcp.cloud',
+    'googleapis.com',
+  ];
+  
+  return cloudProviders.some(provider => host.includes(provider));
+}
+
+/**
  * Create TLS configuration object
  * 
  * @param rejectUnauthorized - Whether to reject unauthorized certificates (default: false)

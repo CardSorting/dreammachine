@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { RedisOptions } from 'ioredis';
 import type { RedisConfig, RedisEnv, ParsedRedisUrl } from './types';
 import { REDIS_CONSTANTS } from './constants';
-import { parseRedisUrl, isTlsUrl, createTlsConfig } from './utils';
+import { parseRedisUrl, isTlsUrl, createTlsConfig, isCloudProviderRequiringTls } from './utils';
 import { shouldReconnectOnError } from './errors';
 
 /**
@@ -116,6 +116,13 @@ function buildRedisConfig(): RedisConfig {
   // If URL is provided, use TLS from URL. Otherwise, use env var.
   let tls = url ? tlsFromUrl : tlsFromEnv;
   
+  // Special handling for cloud providers: they often require TLS even with redis:// URLs
+  // Check if this is a known cloud provider that requires TLS
+  if (url && !tlsFromUrl && isCloudProviderRequiringTls(host)) {
+    console.log(`🔒 Detected cloud Redis provider (${host}), enabling TLS even though URL uses redis://`);
+    tls = true;
+  }
+  
   // Safety check: localhost Redis typically doesn't use SSL
   // If someone accidentally enabled TLS for localhost, disable it
   const isLocalhost = host === 'localhost' || host === '127.0.0.1' || host === '::1';
@@ -181,9 +188,10 @@ export function createRedisOptions(): RedisOptions {
   if (redisConfig.url) {
     const urlHasTls = isTlsUrl(redisConfig.url);
     
-    // Only add TLS config if URL uses TLS (rediss://)
-    // Don't add TLS config if URL is redis:// even if tls flag is set
-    if (urlHasTls) {
+    // Add TLS config if:
+    // 1. URL explicitly uses TLS (rediss://)
+    // 2. OR redisConfig.tls is true (which may be set for cloud providers that require TLS)
+    if (urlHasTls || redisConfig.tls) {
       options.tls = createTlsConfig();
     }
     // Explicitly don't set host/port/password when using URL - let ioredis parse from URL

@@ -38,6 +38,7 @@ export type {
 export {
   parseRedisUrl,
   isTlsUrl,
+  isCloudProviderRequiringTls,
   createTlsConfig,
   getErrorCode,
   getErrorMessage,
