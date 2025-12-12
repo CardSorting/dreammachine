@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { VerticalFeed } from '@/components/feed/VerticalFeed';
 import { LoadingState } from '@/components/LoadingState';
 import { 
@@ -23,15 +23,12 @@ export default function FeedPage() {
   const [hasMore, setHasMore] = useState(true);
   const [page, setPage] = useState(0);
   const limit = 10;
+  const isLoadingRef = useRef(false);
 
-  useEffect(() => {
-    if (!authLoading) {
-      loadStories(0, true);
-    }
-  }, [activeTab, authLoading]);
-
-  const loadStories = async (pageNum: number, reset: boolean = false) => {
-    if (isLoading || isLoadingMore) return;
+  const loadStories = useCallback(async (pageNum: number, reset: boolean = false) => {
+    // Prevent concurrent loads using ref
+    if (isLoadingRef.current) return;
+    isLoadingRef.current = true;
 
     if (reset) {
       setIsLoading(true);
@@ -105,8 +102,15 @@ export default function FeedPage() {
     } finally {
       setIsLoading(false);
       setIsLoadingMore(false);
+      isLoadingRef.current = false;
     }
-  };
+  }, [activeTab, user, limit]);
+
+  useEffect(() => {
+    if (!authLoading) {
+      loadStories(0, true);
+    }
+  }, [activeTab, authLoading, loadStories]);
 
   const handleLoadMore = () => {
     if (hasMore && !isLoadingMore) {

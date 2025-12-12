@@ -26,8 +26,20 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+  // Reset currentIndex when stories change or become empty
+  useEffect(() => {
+    if (stories.length === 0) {
+      setCurrentIndex(0);
+    } else if (currentIndex >= stories.length) {
+      setCurrentIndex(0);
+    }
+  }, [stories.length, currentIndex]);
+
   // Handle scroll to snap to stories
   useEffect(() => {
+    // Don't set up scroll handlers if there are no stories
+    if (stories.length === 0) return;
+    
     const container = containerRef.current;
     if (!container) return;
 
@@ -43,6 +55,8 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
         
         // Find the closest story card
         const cards = container.querySelectorAll('[data-story-index]');
+        if (cards.length === 0) return;
+        
         let closestIndex = 0;
         let closestDistance = Infinity;
 
@@ -56,7 +70,7 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
           }
         });
 
-        if (closestIndex !== currentIndex) {
+        if (closestIndex !== currentIndex && closestIndex < stories.length) {
           setCurrentIndex(closestIndex);
           if (onStoryChange && stories[closestIndex]) {
             onStoryChange(stories[closestIndex].id!);
@@ -76,6 +90,8 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
 
   // Load more when near the end
   useEffect(() => {
+    // Don't set up scroll handlers if there are no stories
+    if (stories.length === 0) return;
     if (!hasMore || isLoading || !onLoadMore) return;
 
     const container = containerRef.current;
@@ -91,20 +107,28 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
 
     container.addEventListener('scroll', handleScroll);
     return () => container.removeEventListener('scroll', handleScroll);
-  }, [hasMore, isLoading, onLoadMore]);
+  }, [hasMore, isLoading, onLoadMore, stories.length]);
 
   // Snap to current story on index change
   useEffect(() => {
+    // Don't try to snap if there are no stories
+    if (stories.length === 0) return;
     if (isScrolling) return;
 
     const container = containerRef.current;
     if (!container) return;
 
+    // Ensure currentIndex is valid
+    if (currentIndex >= stories.length) {
+      setCurrentIndex(0);
+      return;
+    }
+
     const currentCard = container.querySelector(`[data-story-index="${currentIndex}"]`) as HTMLElement;
     if (currentCard) {
       currentCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-  }, [currentIndex, isScrolling]);
+  }, [currentIndex, isScrolling, stories.length]);
 
   const handleNext = () => {
     if (currentIndex < stories.length - 1) {
