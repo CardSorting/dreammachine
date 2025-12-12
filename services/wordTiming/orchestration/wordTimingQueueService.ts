@@ -1,14 +1,17 @@
 /**
  * Word Timing Queue Service
- * Encapsulates queue operations for word timing jobs
+ * Client-side wrapper for word timing queue operations
+ * Uses server actions to avoid importing Node.js-only modules in client code
  */
 
-import type { WordTimingJobData, WordTimingJobResult, JobStatusResponse } from '@/lib/queues/types';
+import type { WordTimingJobResult, JobStatusResponse } from '@/lib/queues/types';
 import type { CancelResult } from '@/lib/queues/repository/interfaces';
-import { QUEUE_NAMES } from '@/lib/queues/types';
-import { enqueue, getStatus, cancel } from '@/lib/queues/queueService';
 import type { JobsOptions } from 'bullmq';
-import { randomUUID } from 'crypto';
+import {
+  enqueueWordTimingJobAction,
+  getWordTimingJobStatusAction,
+  cancelWordTimingJobAction,
+} from '@/app/actions/wordTiming';
 
 /**
  * Enqueue word timing job
@@ -29,23 +32,14 @@ export async function enqueueWordTimingJob(
   languageCode?: string,
   options?: Partial<JobsOptions>
 ): Promise<string> {
-  const jobId = options?.jobId || randomUUID();
-
-  const jobData: WordTimingJobData = {
-    userId,
-    jobId,
+  return enqueueWordTimingJobAction(
     audioId,
     storyId,
     audioDuration,
+    userId,
     languageCode,
-  };
-
-  const jobOptions: Partial<JobsOptions> = {
-    ...options,
-    jobId,
-  };
-
-  return enqueue<WordTimingJobData, WordTimingJobResult>(QUEUE_NAMES.WORD_TIMING, jobData, jobOptions);
+    options
+  );
 }
 
 /**
@@ -57,7 +51,7 @@ export async function enqueueWordTimingJob(
 export async function getWordTimingJobStatus(
   jobId: string
 ): Promise<JobStatusResponse<WordTimingJobResult> | null> {
-  return getStatus<WordTimingJobResult>(QUEUE_NAMES.WORD_TIMING, jobId);
+  return getWordTimingJobStatusAction(jobId);
 }
 
 /**
@@ -69,6 +63,6 @@ export async function getWordTimingJobStatus(
 export async function cancelWordTimingJob(
   jobId: string
 ): Promise<CancelResult> {
-  return cancel(QUEUE_NAMES.WORD_TIMING, jobId);
+  return cancelWordTimingJobAction(jobId);
 }
 

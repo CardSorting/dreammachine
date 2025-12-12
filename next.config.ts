@@ -52,6 +52,7 @@ const nextConfig: NextConfig = {
         tls: false,
         dns: false,
         child_process: false,
+        worker_threads: false,
         crypto: false,
         stream: false,
         url: false,
