@@ -193,6 +193,8 @@ export default function FeedPage() {
           onLoadMore={handleLoadMore}
           hasMore={hasMore}
           isLoading={isLoadingMore}
+          activeTab={activeTab}
+          isAuthenticated={!!user}
           onStoryChange={(storyId) => {
             // Could track story views here
           }}
