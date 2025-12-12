@@ -51,6 +51,14 @@ function getRedisEnv(): RedisEnv {
     UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
     UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
   };
+  
+  // Debug logging (only log presence, not values for security)
+  if (env.UPSTASH_REDIS_REST_URL) {
+    console.log(`🔍 [Redis] Detected UPSTASH_REDIS_REST_URL environment variable`);
+  }
+  if (env.UPSTASH_REDIS_REST_TOKEN) {
+    console.log(`🔍 [Redis] Detected UPSTASH_REDIS_REST_TOKEN environment variable`);
+  }
 
   const result = redisEnvSchema.safeParse(env);
 
@@ -61,9 +69,9 @@ function getRedisEnv(): RedisEnv {
     throw new Error(`Invalid Redis environment variables:\n${errors}`);
   }
 
-  // Ensure either REDIS_URL or REDIS_HOST is provided
+  // Ensure either REDIS_URL, REDIS_HOST, or Upstash credentials are provided
   // During build time (when env vars might not be set), provide defaults
-  if (!result.data.REDIS_URL && !result.data.REDIS_HOST) {
+  if (!result.data.REDIS_URL && !result.data.REDIS_HOST && !result.data.UPSTASH_REDIS_REST_URL) {
     if (typeof window === 'undefined') {
       // Provide safe defaults for build time
       cachedEnv = {
@@ -78,7 +86,7 @@ function getRedisEnv(): RedisEnv {
       };
       return cachedEnv;
     }
-    throw new Error('Either REDIS_URL or REDIS_HOST must be provided');
+    throw new Error('Either REDIS_URL, REDIS_HOST, or UPSTASH_REDIS_REST_URL must be provided');
   }
 
   cachedEnv = result.data;
@@ -137,11 +145,16 @@ function buildRedisConfig(): RedisConfig {
   
   // If REDIS_URL is not provided but Upstash credentials are, construct the URL
   if (!url && env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN) {
+    console.log(`🔧 [Redis] Detected Upstash REST credentials, constructing Redis connection URL...`);
     const constructedUrl = constructUpstashRedisUrl(env.UPSTASH_REDIS_REST_URL, env.UPSTASH_REDIS_REST_TOKEN);
     if (constructedUrl) {
       url = constructedUrl;
       console.log(`✅ [Redis] Using Upstash Redis connection (constructed from REST credentials)`);
+    } else {
+      console.error(`❌ [Redis] Failed to construct Upstash Redis URL. Please use REDIS_URL directly.`);
     }
+  } else if (!url && !env.UPSTASH_REDIS_REST_URL) {
+    console.log(`ℹ️ [Redis] No REDIS_URL or Upstash credentials found, using default localhost connection`);
   }
   
   // Auto-fix: Some Redis Labs instances on standard ports (like 11499) don't support TLS
