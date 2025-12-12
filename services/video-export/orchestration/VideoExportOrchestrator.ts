@@ -97,7 +97,8 @@ export class VideoExportOrchestrator {
         story,
         audioBlob,
         audioDuration,
-        context.isTestMode
+        context.isTestMode,
+        signal // Pass abort signal to ensure execution can be cancelled
       );
 
       progressManager.set(8);
@@ -298,7 +299,8 @@ export class VideoExportOrchestrator {
     story: Story,
     audioBlob: Blob,
     audioDuration: number,
-    isTestMode: boolean
+    isTestMode: boolean,
+    signal?: AbortSignal
   ): Promise<Story> {
     const result = await wordTimingOrchestrator.prepareStoryWithTimings(
       story,
@@ -309,6 +311,7 @@ export class VideoExportOrchestrator {
         preferExistingTranscript: false, // Always prioritize Deepgram transcript when available
         fallbackToNarration: false, // Never fall back to narration when Deepgram data exists
         isTestMode,
+        abortSignal: signal, // Pass abort signal to ensure execution can be cancelled
       }
     );
 

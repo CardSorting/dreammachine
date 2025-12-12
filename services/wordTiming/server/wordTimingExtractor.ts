@@ -52,6 +52,37 @@ function validateApiKey(apiKey: string): boolean {
 
 
 /**
+ * Default timeout for Deepgram API calls (in milliseconds)
+ * Based on audio size: ~1 minute per MB, minimum 30s, maximum 5 minutes
+ */
+function calculateTimeout(audioSizeBytes: number): number {
+  const sizeMB = audioSizeBytes / (1024 * 1024);
+  const baseTimeout = 30000; // 30 seconds minimum
+  const perMBTimeout = 60000; // 1 minute per MB
+  const maxTimeout = 300000; // 5 minutes maximum
+  
+  const calculatedTimeout = baseTimeout + (sizeMB * perMBTimeout);
+  return Math.min(Math.max(calculatedTimeout, baseTimeout), maxTimeout);
+}
+
+/**
+ * Maximum audio size we'll attempt to transcribe (100 MB)
+ * Larger files may cause timeouts or API errors
+ */
+const MAX_AUDIO_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
+
+/**
+ * Creates a timeout promise that rejects after specified milliseconds
+ */
+function createTimeoutPromise(timeoutMs: number): Promise<never> {
+  return new Promise((_, reject) => {
+    setTimeout(() => {
+      reject(new Error(`Deepgram transcription timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+  });
+}
+
+/**
  * Extracts word-level timings and transcript from audio using Deepgram Speech-to-Text API.
  * This provides accurate word-level timestamps and the actual spoken words.
  * 
@@ -59,11 +90,13 @@ function validateApiKey(apiKey: string): boolean {
  * 
  * @param audioBlob - The audio file as a Blob
  * @param languageCode - Language code (default: 'en-US')
+ * @param abortSignal - Optional abort signal to cancel the operation
  * @returns Transcript and word timings with absolute timestamps, or null if extraction fails
  */
 export async function extractWordTimingsFromAudio(
   audioBlob: Blob,
-  languageCode: string = 'en-US'
+  languageCode: string = 'en-US',
+  abortSignal?: AbortSignal
 ): Promise<AudioTranscriptionResult | null> {
   // Check if Deepgram API key is available
   const apiKey = process.env.DEEPGRAM_API_KEY;
@@ -82,6 +115,18 @@ export async function extractWordTimingsFromAudio(
   // Validate audio blob
   if (!audioBlob || audioBlob.size === 0) {
     logger.warn('Invalid audio blob: empty or null. Cannot extract transcript.');
+    return null;
+  }
+
+  // Check if operation was aborted
+  if (abortSignal?.aborted) {
+    logger.warn('Operation aborted before transcription started.');
+    return null;
+  }
+
+  // Validate audio size - reject files that are too large
+  if (audioBlob.size > MAX_AUDIO_SIZE_BYTES) {
+    logger.warn(`Audio file too large: ${(audioBlob.size / (1024 * 1024)).toFixed(2)} MB. Maximum allowed: ${MAX_AUDIO_SIZE_BYTES / (1024 * 1024)} MB.`);
     return null;
   }
 
@@ -105,48 +150,113 @@ export async function extractWordTimingsFromAudio(
     // Normalize language code
     const normalizedLang = normalizeLanguageCode(languageCode);
 
+    // Calculate timeout based on audio size
+    const timeoutMs = calculateTimeout(audioBlob.size);
+    
     logger.info('Starting transcription...', {
       audioSize: `${(audioBlob.size / 1024).toFixed(2)} KB`,
       language: normalizedLang,
-      model: 'nova-3'
+      model: 'nova-3',
+      timeout: `${(timeoutMs / 1000).toFixed(0)}s`
     });
 
-    // Transcribe with Deepgram with retry logic
+    // Transcribe with Deepgram with retry logic and timeout
     // Using Nova-3 model for best cost/performance ratio ($0.0043/min)
-    const { result, error } = await retryWithBackoff(
-      async () => {
-        const response = await deepgram.listen.prerecorded.transcribeFile(
-          audioBuffer,
+    let result: any = null;
+    let error: any = null;
+    
+    try {
+      // Create a promise that wraps the Deepgram call with timeout and abort support
+      const transcriptionPromise = (async () => {
+        // Check abort signal before starting
+        if (abortSignal?.aborted) {
+          throw new Error('Operation aborted');
+        }
+
+        // Use retryWithBackoff but wrap it to handle the result/error pattern
+        const retryPromise = retryWithBackoff(
+          async () => {
+            // Check abort signal before each attempt
+            if (abortSignal?.aborted) {
+              throw new Error('Operation aborted');
+            }
+
+            const response = await deepgram.listen.prerecorded.transcribeFile(
+              audioBuffer,
+              {
+                model: 'nova-3', // Latest model with best cost/performance ratio ($0.0043/min)
+                language: normalizedLang,
+                punctuate: true,
+                diarize: false,
+                utterances: false, // We want word-level, not utterance-level
+                smart_format: true,
+                // Enable word timestamps (default behavior in Deepgram)
+              }
+            );
+            return response;
+          },
           {
-            model: 'nova-3', // Latest model with best cost/performance ratio ($0.0043/min)
-            language: normalizedLang,
-            punctuate: true,
-            diarize: false,
-            utterances: false, // We want word-level, not utterance-level
-            smart_format: true,
-            // Enable word timestamps (default behavior in Deepgram)
+            maxRetries: 2,
+            baseDelay: 1000,
+            shouldRetry: (err: Error) => {
+              // Don't retry on abort or timeout
+              if (err.message.includes('aborted') || err.message.includes('timeout')) {
+                return false;
+              }
+              // Retry on network errors, rate limits, and server errors
+              const errorMsg = err.message.toLowerCase();
+              return errorMsg.includes('network') || 
+                     errorMsg.includes('rate limit') || 
+                     errorMsg.includes('server error') ||
+                     errorMsg.includes('econnreset') ||
+                     errorMsg.includes('etimedout');
+            },
+            onRetry: (attempt, err, delay) => {
+              logger.warn(`Deepgram request failed, retrying (attempt ${attempt}/2)...`, {
+                error: err.message,
+                delay: `${delay}ms`
+              });
+            },
           }
         );
-        return response;
-      },
-      {
-        maxRetries: 2,
-        baseDelay: 1000,
-        onRetry: (attempt, error, delay) => {
-          logger.warn(`Deepgram request failed, retrying (attempt ${attempt}/2)...`, {
-            error: error.message,
-            delay: `${delay}ms`
-          });
-        },
+
+        // Race against timeout
+        return await Promise.race([
+          retryPromise,
+          createTimeoutPromise(timeoutMs)
+        ]);
+      })();
+
+      result = await transcriptionPromise;
+    } catch (err: any) {
+      error = err;
+      
+      // Check if it was a timeout
+      if (err.message && err.message.includes('timeout')) {
+        logger.error('Deepgram transcription timed out:', {
+          timeout: `${(timeoutMs / 1000).toFixed(0)}s`,
+          audioSize: `${(audioBlob.size / 1024).toFixed(2)} KB`
+        });
+      } else if (err.message && err.message.includes('aborted')) {
+        logger.warn('Deepgram transcription was aborted');
+      } else {
+        logger.error('Deepgram transcription error:', {
+          message: err.message,
+          error: JSON.stringify(err, null, 2)
+        });
       }
-    );
+    }
+
+    // Check if operation was aborted during execution
+    if (abortSignal?.aborted) {
+      logger.warn('Operation aborted during transcription.');
+      return null;
+    }
 
     if (error) {
-      logger.error('Transcription error:', {
-        message: error.message,
-        error: JSON.stringify(error, null, 2)
-      });
-      throw new Error(`Deepgram API error: ${error.message || JSON.stringify(error)}`);
+      // Don't throw - return null to allow graceful fallback
+      // The error has already been logged above
+      return null;
     }
 
     if (!result || !result.results) {

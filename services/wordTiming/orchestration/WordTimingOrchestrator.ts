@@ -24,6 +24,7 @@ export interface PrepareStoryOptions {
   preferExistingTranscript?: boolean;
   fallbackToNarration?: boolean;
   isTestMode?: boolean;
+  abortSignal?: AbortSignal;
 }
 
 /**
@@ -63,7 +64,15 @@ export class WordTimingOrchestrator {
       preferExistingTranscript = true,
       fallbackToNarration = true,
       isTestMode = false,
+      abortSignal,
     } = options;
+
+    // Check if already aborted
+    if (abortSignal?.aborted) {
+      logger.warn('Word timing preparation aborted before starting');
+      // Return story with estimated timings as fallback
+      return this.createFallbackResult(story, audioDuration);
+    }
 
     let pageSegments: PageSegment[] | null = null;
     let usedDeepgram = false;
@@ -72,11 +81,26 @@ export class WordTimingOrchestrator {
     if (!isTestMode) {
       try {
         logger.info('Attempting to extract word timings from audio using Deepgram...');
+        
+        // Check abort signal before making API call
+        if (abortSignal?.aborted) {
+          logger.warn('Word timing extraction aborted before Deepgram API call');
+          throw new Error('Operation aborted');
+        }
+        
         const result = await extractAndSplitTranscriptAction(
           audioBlob,
           story,
-          audioDuration
+          audioDuration,
+          undefined, // languageCode - use default
+          abortSignal
         );
+
+        // Check if aborted during extraction
+        if (abortSignal?.aborted) {
+          logger.warn('Word timing extraction aborted during Deepgram API call');
+          throw new Error('Operation aborted');
+        }
 
         if (result.success && result.pages && result.pages.length > 0) {
           // Validate that we got meaningful word timings
@@ -247,6 +271,40 @@ export class WordTimingOrchestrator {
     return {
       story: storyWithTimings,
       source: usedDeepgram ? 'deepgram' : 'estimated',
+      totalWords,
+      pagesWithTimings,
+      totalPages: storyWithTimings.pages.length,
+    };
+  }
+
+  /**
+   * Creates a fallback result when Deepgram extraction fails or is aborted
+   * Ensures we always return a valid result
+   */
+  private createFallbackResult(story: Story, audioDuration: number): PrepareStoryResult {
+    logger.info('Creating fallback result with estimated timings');
+    
+    const storyWithTimings = { ...story };
+    storyWithTimings.pages = story.pages.map((page, index) => {
+      return this.createPageWithEstimatedTimings(
+        page,
+        index,
+        story.pages,
+        audioDuration
+      );
+    });
+
+    const totalWords = storyWithTimings.pages.reduce(
+      (sum, page) => sum + (page.wordTimings?.length || 0),
+      0
+    );
+    const pagesWithTimings = storyWithTimings.pages.filter(
+      (page) => page.wordTimings && page.wordTimings.length > 0
+    ).length;
+
+    return {
+      story: storyWithTimings,
+      source: 'estimated',
       totalWords,
       pagesWithTimings,
       totalPages: storyWithTimings.pages.length,

@@ -32,7 +32,8 @@ import { logger, logHelpers } from './wordTiming/logger';
  */
 export async function extractWordTimingsAction(
   audioBlob: Blob,
-  languageCode: string = DEFAULT_LANGUAGE_CODE
+  languageCode: string = DEFAULT_LANGUAGE_CODE,
+  abortSignal?: AbortSignal
 ): Promise<ExtractWordTimingsResult> {
   // Input validation
   const audioValidationError = validateAudioBlob(audioBlob);
@@ -40,8 +41,13 @@ export async function extractWordTimingsAction(
     return createExtractWordTimingsError(audioValidationError);
   }
 
+  // Check if already aborted
+  if (abortSignal?.aborted) {
+    return createExtractWordTimingsError('Operation aborted');
+  }
+
   try {
-    const result = await extractWordTimingsFromAudio(audioBlob, languageCode);
+    const result = await extractWordTimingsFromAudio(audioBlob, languageCode, abortSignal);
     
     // Early return for empty results
     if (!validateExtractionResult(result)) {
@@ -69,7 +75,8 @@ export async function extractAndSplitTranscriptAction(
   audioBlob: Blob,
   story: Story,
   audioDuration: number,
-  languageCode: string = DEFAULT_LANGUAGE_CODE
+  languageCode: string = DEFAULT_LANGUAGE_CODE,
+  abortSignal?: AbortSignal
 ): Promise<ExtractAndSplitResult> {
   // Input validation
   const audioValidationError = validateAudioBlob(audioBlob);
@@ -95,7 +102,17 @@ export async function extractAndSplitTranscriptAction(
       languageCode
     );
 
-    const result = await extractWordTimingsFromAudio(audioBlob, languageCode);
+    // Check if aborted before starting
+    if (abortSignal?.aborted) {
+      return createExtractAndSplitError('Operation aborted');
+    }
+
+    const result = await extractWordTimingsFromAudio(audioBlob, languageCode, abortSignal);
+    
+    // Check if aborted during extraction
+    if (abortSignal?.aborted) {
+      return createExtractAndSplitError('Operation aborted during extraction');
+    }
     
     // Early return for empty results
     if (!validateExtractionResult(result)) {
