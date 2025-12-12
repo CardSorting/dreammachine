@@ -7,7 +7,7 @@ if (typeof window !== 'undefined') {
 import Redis from 'ioredis';
 import type { RedisConnectionState, ConnectionHealth } from './types';
 import { REDIS_CONSTANTS } from './constants';
-import { redisConfig, createRedisOptions } from './config';
+import { redisConfig, createRedisOptions, createRedisOptionsForBullMQ } from './config';
 import { setupConnectionEventHandlers } from './events';
 
 /**
@@ -336,4 +336,21 @@ export async function waitForRedisReady(timeoutMs?: number): Promise<void> {
  */
 export function resetRedisConnection(): void {
   connectionManager.reset();
+}
+
+/**
+ * Get a Redis connection configured for BullMQ
+ * BullMQ requires maxRetriesPerRequest to be null
+ * This creates a separate connection instance for BullMQ use
+ */
+export function getRedisConnectionForBullMQ(): Redis {
+  const options = createRedisOptionsForBullMQ();
+  
+  // Use URL if provided (for cloud providers like Upstash, Redis Cloud)
+  if (redisConfig.url) {
+    return new Redis(redisConfig.url, options);
+  }
+
+  // Use individual connection parameters
+  return new Redis(options);
 }

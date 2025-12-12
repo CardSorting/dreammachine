@@ -13,6 +13,7 @@
 // Connection management (server-only)
 export {
   getRedisConnection,
+  getRedisConnectionForBullMQ,
   isRedisConnected,
   healthCheck,
   closeRedisConnection,

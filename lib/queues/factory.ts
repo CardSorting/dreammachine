@@ -6,7 +6,7 @@ if (typeof window !== 'undefined') {
 
 import { Queue } from 'bullmq';
 import type { JobsOptions } from 'bullmq';
-import { getRedisConnection } from '../redis/server';
+import { getRedisConnectionForBullMQ } from '../redis/server';
 import { getQueueConfig, type QueueConfig } from './config';
 import { getQueueRegistry } from './core/QueueRegistry';
 
@@ -45,7 +45,7 @@ class QueueFactory {
 
     // Get configuration for this queue
     const config = getQueueConfig(queueName);
-    const redisConnection = getRedisConnection();
+    const redisConnection = getRedisConnectionForBullMQ();
 
     // Merge default options with overrides (native BullMQ JobsOptions)
     const jobOptions: JobsOptions = {

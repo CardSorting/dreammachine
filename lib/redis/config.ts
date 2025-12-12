@@ -108,10 +108,13 @@ function buildRedisConfig(): RedisConfig {
   const port = parsedUrl?.port ?? env.REDIS_PORT ?? REDIS_CONSTANTS.DEFAULT_PORT;
   const password = parsedUrl?.password ?? env.REDIS_PASSWORD;
   
-  // Determine TLS: from URL (rediss://) or from env var
+  // Determine TLS: prioritize URL scheme (rediss://) over env var
+  // If URL has rediss://, use TLS. If URL has redis://, don't use TLS.
+  // Only use env var if no URL is provided or URL doesn't specify TLS
   const tlsFromUrl = parsedUrl?.tls ?? false;
   const tlsFromEnv = env.REDIS_TLS_ENABLED ?? false;
-  const tls = tlsFromUrl || tlsFromEnv;
+  // If URL is provided, use TLS from URL. Otherwise, use env var.
+  const tls = url ? tlsFromUrl : tlsFromEnv;
 
   const workerConcurrency = env.QUEUE_WORKER_CONCURRENCY ?? REDIS_CONSTANTS.DEFAULT_WORKER_CONCURRENCY;
 
@@ -160,9 +163,10 @@ export function createRedisOptions(): RedisOptions {
   // If using URL, handle TLS from URL
   if (redisConfig.url) {
     const urlHasTls = isTlsUrl(redisConfig.url);
-    const needsTlsConfig = redisConfig.tls && !urlHasTls;
-
-    if (needsTlsConfig) {
+    
+    // Only add TLS config if URL uses TLS (rediss://)
+    // Don't add TLS config if URL is redis:// even if tls flag is set
+    if (urlHasTls) {
       options.tls = createTlsConfig();
     }
 
@@ -182,6 +186,22 @@ export function createRedisOptions(): RedisOptions {
   }
 
   return options;
+}
+
+/**
+ * Create Redis connection options for BullMQ
+ * BullMQ requires maxRetriesPerRequest to be null
+ * This creates a separate connection configuration for BullMQ use
+ */
+export function createRedisOptionsForBullMQ(): RedisOptions {
+  // Get base options from createRedisOptions
+  const baseOptions = createRedisOptions();
+  
+  // BullMQ requires maxRetriesPerRequest to be null
+  return {
+    ...baseOptions,
+    maxRetriesPerRequest: null,
+  };
 }
 
 /**

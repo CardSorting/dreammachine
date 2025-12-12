@@ -1,6 +1,6 @@
 import { Worker } from 'bullmq';
 import type { Processor, WorkerOptions } from 'bullmq';
-import { getRedisConnection } from '../redis/server';
+import { getRedisConnectionForBullMQ } from '../redis/server';
 import { getWorkerConfig, workerConfigToOptions, type WorkerConfig } from './config';
 
 /**
@@ -40,7 +40,7 @@ class WorkerFactory {
 
     // Get configuration for this worker
     const config = getWorkerConfig(queueName);
-    const redisConnection = getRedisConnection();
+    const redisConnection = getRedisConnectionForBullMQ();
 
     // Convert config to BullMQ options
     const workerOptions: WorkerOptions = {
