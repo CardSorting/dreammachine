@@ -174,6 +174,9 @@ export async function extractWordTimingsFromAudio(
 
     // Extract word timings
     // Deepgram provides words array with start, end, word, and confidence
+    const LOW_CONFIDENCE_THRESHOLD = 0.5; // Log words with confidence below this
+    let lowConfidenceCount = 0;
+    
     if (alternative.words && alternative.words.length > 0) {
       for (const wordInfo of alternative.words) {
         // Validate word timing data
@@ -183,13 +186,19 @@ export async function extractWordTimingsFromAudio(
         
         const startTime = wordInfo.start ?? 0;
         const endTime = wordInfo.end ?? 0;
+        const confidence = wordInfo.confidence ?? 1.0;
+        
+        // Track low-confidence words for logging
+        if (confidence < LOW_CONFIDENCE_THRESHOLD) {
+          lowConfidenceCount++;
+        }
         
         // Create word timing object
         const wordTiming: WordTiming = {
           word: wordInfo.word.trim(),
           startTime: startTime,
           endTime: endTime,
-          confidence: wordInfo.confidence ?? 1.0,
+          confidence: confidence,
         };
         
         // Validate timing values using shared validation
@@ -201,11 +210,39 @@ export async function extractWordTimingsFromAudio(
         
         words.push(wordTiming);
       }
+      
+      // Log low-confidence words if any
+      if (lowConfidenceCount > 0) {
+        logger.warn(`Found ${lowConfidenceCount} words with low confidence (<${LOW_CONFIDENCE_THRESHOLD})`);
+      }
     }
 
     if (words.length === 0) {
       logger.warn('No word timings extracted. Audio may be empty or contain no speech.');
       return null;
+    }
+
+    // Validate transcript consistency: ensure transcript matches word timings
+    // Deepgram's transcript may have punctuation/capitalization, so we compare normalized versions
+    const wordsFromTimings = words.map(w => w.word).join(' ').toLowerCase().trim();
+    const transcriptNormalized = fullTranscript.toLowerCase().trim();
+    
+    // Check if transcript is reasonably consistent with word timings
+    // Allow some differences due to punctuation, capitalization, etc.
+    const transcriptWords = transcriptNormalized.split(/\s+/).filter(w => w.length > 0);
+    const timingWords = wordsFromTimings.split(/\s+/).filter(w => w.length > 0);
+    
+    if (transcriptWords.length > 0 && timingWords.length > 0) {
+      const wordCountDiff = Math.abs(transcriptWords.length - timingWords.length);
+      const maxExpectedDiff = Math.max(1, Math.floor(timingWords.length * 0.1)); // Allow 10% difference
+      
+      if (wordCountDiff > maxExpectedDiff) {
+        logger.warn('Transcript word count differs significantly from word timings:', {
+          transcriptWords: transcriptWords.length,
+          timingWords: timingWords.length,
+          difference: wordCountDiff
+        });
+      }
     }
 
     // Log successful extraction
@@ -214,7 +251,11 @@ export async function extractWordTimingsFromAudio(
       transcriptLength: fullTranscript.length,
       duration: words.length > 0 ? `${words[words.length - 1].endTime.toFixed(2)}s` : '0s',
       firstWord: words[0]?.word,
-      lastWord: words[words.length - 1]?.word
+      lastWord: words[words.length - 1]?.word,
+      lowConfidenceWords: lowConfidenceCount > 0 ? lowConfidenceCount : undefined,
+      averageConfidence: words.length > 0 
+        ? (words.reduce((sum, w) => sum + (w.confidence ?? 1.0), 0) / words.length).toFixed(2)
+        : undefined
     });
 
     return {

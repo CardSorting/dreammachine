@@ -1,0 +1,17 @@
+A client ID is used to identify a single app to Google's OAuth servers. If your app runs on multiple platforms, each will need its own client ID. See Setting up OAuth 2.0  for more information. Learn more  about OAuth client types.
+
+Application type
+Web application
+Name
+Web client 1
+The name of your OAuth 2.0 client. This name is only used to identify the client in the console and will not be shown to end users.
+The domains of the URIs you add below will be automatically added to your OAuth consent screen as authorized domains .
+
+Authorized JavaScript origins
+For use with requests from a browser
+
+Authorized redirect URIs
+For use with requests from a web server
+Note: It may take 5 minutes to a few hours for settings to take effect
+
+https://szpzgfxjsytpdqxcoame.supabase.co/auth/v1/callback

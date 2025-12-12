@@ -126,17 +126,24 @@ export function transformPageSegmentToStoryPage(
       ? page.wordTimings
       : segment.wordTimings;
 
-  // Determine transcript: prefer existing if enabled, otherwise generate from segment
+  // Determine transcript: prioritize Deepgram segment transcript when available
+  // Priority order:
+  // 1. segment.transcript (Deepgram transcript) - always use when available
+  // 2. Generate from word timings (if from Deepgram, this is correct)
+  // 3. page.transcript (only if preferExistingTranscript and no segment data)
+  // 4. page.narration (only if fallbackToNarration and no Deepgram data)
   let transcript: string;
-  if (preferExistingTranscript && page.transcript) {
-    transcript = page.transcript;
-  } else if (segment.transcript) {
+  if (segment.transcript) {
+    // Priority 1: Deepgram transcript - always use when available
     transcript = segment.transcript;
   } else if (wordTimings.length > 0) {
-    // Generate from word timings
+    // Priority 2: Generate from word timings (correct if word timings are from Deepgram)
     transcript = generateTranscriptFromWordTimings(wordTimings);
+  } else if (preferExistingTranscript && page.transcript) {
+    // Priority 3: Only use existing page transcript if no segment data and option is enabled
+    transcript = page.transcript;
   } else if (fallbackToNarration && page.narration) {
-    // Final fallback to narration
+    // Priority 4: Only fall back to narration if no Deepgram data and option is enabled
     transcript = page.narration;
   } else {
     transcript = '';

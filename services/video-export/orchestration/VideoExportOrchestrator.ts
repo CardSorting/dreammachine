@@ -306,8 +306,8 @@ export class VideoExportOrchestrator {
       audioDuration,
       {
         preferExistingTimings: true,
-        preferExistingTranscript: true,
-        fallbackToNarration: true,
+        preferExistingTranscript: false, // Always prioritize Deepgram transcript when available
+        fallbackToNarration: false, // Never fall back to narration when Deepgram data exists
         isTestMode,
       }
     );

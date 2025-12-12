@@ -87,18 +87,40 @@ export class WordTimingOrchestrator {
 
           if (totalWords > 0) {
             // Transform response pages to PageSegment format
-            pageSegments = result.pages.map((page) => ({
-              transcript: page.transcript || '',
-              wordTimings: page.wordTimings.map((wt) => ({
-                word: wt.word,
-                startTime: wt.startTime,
-                endTime: wt.endTime,
-                confidence: wt.confidence,
-              })),
-            }));
+            // Ensure transcript is present - it should always be from Deepgram at this point
+            pageSegments = result.pages.map((page, index) => {
+              const segment: PageSegment = {
+                transcript: page.transcript || '',
+                wordTimings: page.wordTimings.map((wt) => ({
+                  word: wt.word,
+                  startTime: wt.startTime,
+                  endTime: wt.endTime,
+                  confidence: wt.confidence,
+                })),
+              };
+              
+              // Validate that transcript exists and matches word timings
+              if (!segment.transcript || segment.transcript.trim().length === 0) {
+                // Generate from word timings if missing (shouldn't happen with Deepgram)
+                if (segment.wordTimings.length > 0) {
+                  segment.transcript = generateTranscriptFromWordTimings(segment.wordTimings);
+                  logger.warn(`Page ${index} had missing transcript, generated from word timings`);
+                }
+              }
+              
+              return segment;
+            });
+            
+            // Calculate statistics
+            const pagesWithTranscript = pageSegments.filter(seg => seg.transcript.trim().length > 0).length;
+            const allWordTimings = pageSegments.flatMap(seg => seg.wordTimings);
+            const averageConfidence = allWordTimings.length > 0
+              ? allWordTimings.reduce((sum, wt) => sum + (wt.confidence ?? 1.0), 0) / allWordTimings.length
+              : 0;
+            
             usedDeepgram = true;
             logger.info(
-              `Successfully extracted word timings from Deepgram: ${totalWords} words across ${result.pages.length} pages`
+              `Successfully extracted word timings from Deepgram: ${totalWords} words across ${result.pages.length} pages, ${pagesWithTranscript} pages with transcript, avg confidence: ${averageConfidence.toFixed(2)}`
             );
           } else {
             logger.warn(
@@ -125,6 +147,8 @@ export class WordTimingOrchestrator {
 
     if (pageSegments && pageSegments.length > 0) {
       // Use extracted word timings from audio
+      // When Deepgram extraction succeeded, always prioritize Deepgram transcript
+      // Override options to ensure Deepgram transcript is used, not existing page transcript or narration
       storyWithTimings.pages = story.pages.map((page, index) => {
         const segment = pageSegments![index];
 
@@ -143,10 +167,11 @@ export class WordTimingOrchestrator {
         }
 
         // Transform segment to story page
+        // When Deepgram data exists, always use it - never prefer existing transcript or fall back to narration
         return transformPageSegmentToStoryPage(page, segment, {
           preferExistingTimings,
-          preferExistingTranscript,
-          fallbackToNarration,
+          preferExistingTranscript: false, // Deepgram transcript takes priority
+          fallbackToNarration: false, // Never use narration when Deepgram data exists
         });
       });
     } else {

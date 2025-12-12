@@ -103,10 +103,40 @@ export function splitTranscriptByPages(
       .map(({ timing }) => timing);
 
     // Extract transcript segment for this page
+    // Generate from Deepgram's word timings - this ensures we use the actual transcribed words
+    // Deepgram's word timings contain the exact words spoken, which is what we need for karaoke
+    // The full transcript may have punctuation/capitalization, but for karaoke we need word-level accuracy
     const pageTranscript = pageWordTimings
       .map(timing => timing.word)
       .filter(word => word && word.trim().length > 0)
       .join(' ');
+    
+    // Validate that the generated transcript is reasonable
+    // If we have the full transcript, we can optionally validate consistency
+    if (fullTranscription.transcript && fullTranscription.transcript.trim().length > 0 && pageTranscript.length > 0) {
+      const fullTranscriptWords = fullTranscription.transcript.toLowerCase().split(/\s+/).filter(w => w.length > 0);
+      const pageTranscriptWords = pageTranscript.toLowerCase().split(/\s+/).filter(w => w.length > 0);
+      
+      // Warn if word count differs significantly from expected proportion
+      // This helps detect potential splitting issues
+      if (pageTranscriptWords.length > 0 && fullTranscriptWords.length > 0 && audioDuration > 0) {
+        const pageDuration = nextPageStartTime - pageStartTime;
+        const pageProportion = pageDuration / audioDuration;
+        const expectedWordsInPage = Math.ceil(fullTranscriptWords.length * pageProportion);
+        const wordCountDiff = Math.abs(pageTranscriptWords.length - expectedWordsInPage);
+        
+        // Allow 30% variance due to speech rate variations
+        if (wordCountDiff > Math.max(3, expectedWordsInPage * 0.3)) {
+          logger.warn(`Page ${i} transcript word count may be inconsistent:`, {
+            pageWords: pageTranscriptWords.length,
+            expectedWords: expectedWordsInPage,
+            difference: wordCountDiff,
+            pageTimeRange: `${pageStartTime.toFixed(2)}s - ${nextPageStartTime.toFixed(2)}s`,
+            pageProportion: `${(pageProportion * 100).toFixed(1)}%`
+          });
+        }
+      }
+    }
 
     // Normalize timings relative to page start using shared utility
     const normalizedTimings = normalizeWordTimingsForPage(pageWordTimings, pageStartTime);
