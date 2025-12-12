@@ -62,6 +62,50 @@ export async function getStories(options: StoryQueryOptions = {}): Promise<Story
 }
 
 /**
+ * Get all draft stories (is_public = false) for the authenticated user
+ * 
+ * @param options - Query options
+ * @param options.limit - Maximum number of stories to return
+ * @param options.offset - Number of stories to skip
+ * @param options.orderBy - Field to order by (default: 'created_at')
+ * @param options.orderDirection - Order direction (default: 'desc')
+ * @returns Array of draft stories
+ * @throws {DatabaseError} If query fails
+ * 
+ * @example
+ * ```ts
+ * const drafts = await getDraftStories({ limit: 10, offset: 0 });
+ * ```
+ */
+export async function getDraftStories(options: StoryQueryOptions = {}): Promise<StoryRow[]> {
+  const supabase = await createClient();
+  const userId = await requireServerUserId();
+
+  const {
+    limit = 20,
+    offset = 0,
+    orderBy = 'created_at',
+    orderDirection = 'desc',
+  } = options;
+
+  const query = supabase
+    .from('stories')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('is_public', false)
+    .order(orderBy, { ascending: orderDirection === 'asc' })
+    .range(offset, offset + limit - 1);
+
+  const { data, error } = await query;
+
+  if (error) {
+    throw handleDatabaseError(error);
+  }
+
+  return data || [];
+}
+
+/**
  * Get a single story by ID
  * 
  * @param storyId - Story ID

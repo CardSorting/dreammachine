@@ -208,6 +208,39 @@ export async function toggleStoryVisibility(storyId: string, isPublic: boolean):
 }
 
 /**
+ * Get all draft stories for the authenticated user
+ * 
+ * @param options - Query options
+ * @returns Array of draft stories
+ */
+export async function getDraftStories(options: StoryQueryOptions = {}): Promise<Story[]> {
+  const drafts = await storyQueries.getDraftStories(options);
+  
+  // Videos don't have pages - return stories with empty pages array
+  return drafts.map((story) => {
+    return {
+      id: story.id,
+      title: story.title,
+      pages: [], // Videos don't have pages
+      styleId: story.style_id,
+      audioId: story.audio_id,
+      isPublic: story.is_public,
+      viewCount: story.view_count,
+      likeCount: story.like_count,
+      commentCount: story.comment_count,
+      bookmarkCount: story.bookmark_count,
+      videoUrl: story.video_url,
+      videoThumbnailUrl: story.video_thumbnail_url,
+      videoDescription: story.video_description,
+      hasVideo: story.has_video,
+      videoDuration: story.video_duration,
+      videoViews: story.video_views,
+      userId: story.user_id,
+    } as Story;
+  });
+}
+
+/**
  * Update story video information
  * 
  * @param storyId - Story ID

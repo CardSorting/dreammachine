@@ -89,6 +89,15 @@ export async function getUserStoriesAction(): Promise<{ stories: Story[]; error:
   }
 }
 
+export async function getUserDraftsAction(): Promise<{ stories: Story[]; error: string | null }> {
+  try {
+    const stories = await storyService.getDraftStories();
+    return { stories, error: null };
+  } catch (error: unknown) {
+    return { stories: [], error: getErrorMessage(error) };
+  }
+}
+
 export async function getPublicStoriesAction(limit: number = 20, offset: number = 0): Promise<{ stories: Story[]; error: string | null }> {
   try {
     const stories = await storyService.getPublicStories({ limit, offset });
