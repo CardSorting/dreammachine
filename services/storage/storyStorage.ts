@@ -23,11 +23,61 @@ const ALLOWED_AUDIO_TYPES = ['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/ogg'
 const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
 
 /**
+ * Retry configuration for uploads
+ */
+const UPLOAD_RETRY_CONFIG = {
+  maxRetries: 3,
+  retryDelay: 1000, // 1 second
+  retryableStatusCodes: [408, 429, 500, 502, 503, 504],
+};
+
+/**
+ * Helper function to retry an operation with exponential backoff
+ */
+async function retryWithBackoff<T>(
+  operation: () => Promise<T>,
+  maxRetries: number = UPLOAD_RETRY_CONFIG.maxRetries,
+  delay: number = UPLOAD_RETRY_CONFIG.retryDelay
+): Promise<T> {
+  let lastError: Error;
+  
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await operation();
+    } catch (error: any) {
+      lastError = error;
+      
+      // Check if error is retryable
+      const statusCode = error?.statusCode || error?.status || (error as any)?.code;
+      const isRetryable = 
+        attempt < maxRetries &&
+        (UPLOAD_RETRY_CONFIG.retryableStatusCodes.includes(statusCode) ||
+         error?.message?.includes('network') ||
+         error?.message?.includes('timeout'));
+      
+      if (!isRetryable) {
+        throw error;
+      }
+      
+      // Exponential backoff: delay * 2^attempt
+      const backoffDelay = delay * Math.pow(2, attempt);
+      await new Promise(resolve => setTimeout(resolve, backoffDelay));
+    }
+  }
+  
+  throw lastError!;
+}
+
+/**
  * Upload audio file to Supabase Storage
  * 
  * @param file - Audio file to upload
  * @param storyId - Story ID
  * @param userId - User ID (must match authenticated user)
+ * @param options - Upload options
+ * @param options.upsert - Whether to overwrite existing file (default: true)
+ * @param options.contentType - Override content type (default: file.type)
+ * @param options.fileExtension - Override file extension (default: from file.name)
  * @returns Public URL of the uploaded audio file
  * @throws {StorageError} If upload fails
  * @throws {ValidationError} If file validation fails
@@ -40,8 +90,15 @@ const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp
 export async function uploadAudio(
   file: File,
   storyId: string,
-  userId: string
+  userId: string,
+  options: {
+    upsert?: boolean;
+    contentType?: string;
+    fileExtension?: string;
+  } = {}
 ): Promise<string> {
+  const { upsert = true, contentType, fileExtension } = options;
+
   // Validate file
   if (file.size > MAX_AUDIO_SIZE) {
     throw new ValidationError(
@@ -51,11 +108,12 @@ export async function uploadAudio(
     );
   }
 
-  if (!ALLOWED_AUDIO_TYPES.includes(file.type)) {
+  const fileType = contentType || file.type;
+  if (!ALLOWED_AUDIO_TYPES.includes(fileType)) {
     throw new ValidationError(
       `Invalid audio type. Allowed types: ${ALLOWED_AUDIO_TYPES.join(', ')}`,
       'file.type',
-      file.type
+      fileType
     );
   }
 
@@ -72,31 +130,158 @@ export async function uploadAudio(
     throw new StorageError('Unauthorized: User does not match', 401);
   }
 
-  const fileExt = file.name.split('.').pop() || 'mp3';
+  // Determine file extension
+  const fileExt = fileExtension || file.name.split('.').pop() || 'mp3';
   const fileName = `${userId}/${storyId}/audio.${fileExt}`;
-  const filePath = `${supabaseConfig.storage.audio}/${fileName}`;
+  // Note: filePath should NOT include bucket name, only the path within the bucket
+  const filePath = fileName;
 
-  const { error: uploadError } = await supabase.storage
-    .from(supabaseConfig.storage.audio)
-    .upload(filePath, file, {
-      cacheControl: '3600',
-      upsert: false,
-      contentType: file.type,
-    });
+  // Upload with retry logic
+  const uploadOperation = async () => {
+    const { error: uploadError, data } = await supabase.storage
+      .from(supabaseConfig.storage.audio)
+      .upload(filePath, file, {
+        cacheControl: '31536000', // 1 year - audio files rarely change
+        upsert,
+        contentType: fileType,
+      });
 
-  if (uploadError) {
-    throw new StorageError(
-      `Failed to upload audio: ${uploadError.message}`,
-      (uploadError as any).statusCode,
-      uploadError
+    if (uploadError) {
+      // Check if error is due to file already existing (when upsert is false)
+      if (!upsert && uploadError.message?.includes('already exists')) {
+        // File exists, get the existing URL
+        const {
+          data: { publicUrl },
+        } = supabase.storage
+          .from(supabaseConfig.storage.audio)
+          .getPublicUrl(filePath);
+        return publicUrl;
+      }
+
+      throw new StorageError(
+        `Failed to upload audio: ${uploadError.message}`,
+        (uploadError as any).statusCode || 500,
+        uploadError
+      );
+    }
+
+    // Get public URL
+    const {
+      data: { publicUrl },
+    } = supabase.storage
+      .from(supabaseConfig.storage.audio)
+      .getPublicUrl(filePath);
+
+    return publicUrl;
+  };
+
+  return retryWithBackoff(uploadOperation);
+}
+
+/**
+ * Upload audio from Blob to Supabase Storage
+ * 
+ * @param blob - Audio blob to upload
+ * @param storyId - Story ID
+ * @param userId - User ID (must match authenticated user)
+ * @param options - Upload options
+ * @param options.upsert - Whether to overwrite existing file (default: true)
+ * @param options.contentType - Audio MIME type (default: 'audio/mpeg')
+ * @param options.fileExtension - File extension (default: 'mp3')
+ * @returns Public URL of the uploaded audio file
+ * @throws {StorageError} If upload fails
+ * @throws {ValidationError} If validation fails
+ * 
+ * @example
+ * ```ts
+ * const audioUrl = await uploadAudioFromBlob(blob, storyId, userId);
+ * ```
+ */
+export async function uploadAudioFromBlob(
+  blob: Blob,
+  storyId: string,
+  userId: string,
+  options: {
+    upsert?: boolean;
+    contentType?: string;
+    fileExtension?: string;
+  } = {}
+): Promise<string> {
+  const { upsert = true, contentType = 'audio/mpeg', fileExtension = 'mp3' } = options;
+
+  // Validate blob
+  if (blob.size > MAX_AUDIO_SIZE) {
+    throw new ValidationError(
+      `Audio blob exceeds maximum size of ${MAX_AUDIO_SIZE / 1024 / 1024}MB`,
+      'blob.size',
+      blob.size
     );
   }
 
-  const {
-    data: { publicUrl },
-  } = supabase.storage.from(supabaseConfig.storage.audio).getPublicUrl(filePath);
+  if (!ALLOWED_AUDIO_TYPES.includes(contentType)) {
+    throw new ValidationError(
+      `Invalid audio type. Allowed types: ${ALLOWED_AUDIO_TYPES.join(', ')}`,
+      'contentType',
+      contentType
+    );
+  }
 
-  return publicUrl;
+  // Validate inputs
+  if (!storyId || !userId) {
+    throw new ValidationError('Story ID and User ID are required');
+  }
+
+  const supabase = await createClient();
+
+  // Verify user is authenticated and matches userId
+  const authenticatedUserId = await requireServerUserId();
+  if (authenticatedUserId !== userId) {
+    throw new StorageError('Unauthorized: User does not match', 401);
+  }
+
+  const fileName = `${userId}/${storyId}/audio.${fileExtension}`;
+  const filePath = fileName;
+
+  // Upload with retry logic
+  const uploadOperation = async () => {
+    const { error: uploadError } = await supabase.storage
+      .from(supabaseConfig.storage.audio)
+      .upload(filePath, blob, {
+        cacheControl: '31536000', // 1 year
+        upsert,
+        contentType,
+      });
+
+    if (uploadError) {
+      // Check if error is due to file already existing (when upsert is false)
+      if (!upsert && uploadError.message?.includes('already exists')) {
+        // File exists, get the existing URL
+        const {
+          data: { publicUrl },
+        } = supabase.storage
+          .from(supabaseConfig.storage.audio)
+          .getPublicUrl(filePath);
+        return publicUrl;
+      }
+
+      throw new StorageError(
+        `Failed to upload audio blob: ${uploadError.message}`,
+        (uploadError as any).statusCode || 500,
+        uploadError
+      );
+    }
+
+    // Get public URL
+    const {
+      data: { publicUrl },
+    } = supabase.storage
+      .from(supabaseConfig.storage.audio)
+      .getPublicUrl(filePath);
+
+    return publicUrl;
+  };
+
+  return retryWithBackoff(uploadOperation);
 }
 
 /**
@@ -300,6 +485,8 @@ export async function uploadImage(
  * 
  * @param userId - User ID
  * @param storyId - Story ID
+ * @param options - Options for retrieval
+ * @param options.fileExtension - Specific file extension to look for (default: tries common extensions)
  * @returns Public URL of the audio file, or null if not found
  * @throws {StorageError} If operation fails
  * 
@@ -310,7 +497,10 @@ export async function uploadImage(
  */
 export async function getAudioUrl(
   userId: string,
-  storyId: string
+  storyId: string,
+  options: {
+    fileExtension?: string;
+  } = {}
 ): Promise<string | null> {
   if (!userId || !storyId) {
     throw new ValidationError('User ID and Story ID are required');
@@ -324,22 +514,78 @@ export async function getAudioUrl(
     throw new StorageError('Unauthorized: User does not match', 401);
   }
 
+  const { fileExtension } = options;
+
+  // If specific extension is provided, try direct path first (more efficient)
+  if (fileExtension) {
+    const fileName = `${userId}/${storyId}/audio.${fileExtension}`;
+    const filePath = fileName;
+
+    // Check if file exists by trying to get its metadata
+    const { data: fileData, error: fileError } = await supabase.storage
+      .from(supabaseConfig.storage.audio)
+      .list(`${userId}/${storyId}`, {
+        limit: 1,
+        search: `audio.${fileExtension}`,
+      });
+
+    if (!fileError && fileData && fileData.length > 0) {
+      const {
+        data: { publicUrl },
+      } = supabase.storage
+        .from(supabaseConfig.storage.audio)
+        .getPublicUrl(filePath);
+      return publicUrl;
+    }
+  }
+
+  // Try common audio extensions in order of preference
+  const commonExtensions = fileExtension 
+    ? [fileExtension] 
+    : ['mp3', 'wav', 'ogg', 'webm', 'mpeg'];
+
+  for (const ext of commonExtensions) {
+    const fileName = `${userId}/${storyId}/audio.${ext}`;
+    const filePath = fileName;
+
+    // Check if file exists
+    const { data: fileData, error: fileError } = await supabase.storage
+      .from(supabaseConfig.storage.audio)
+      .list(`${userId}/${storyId}`, {
+        limit: 1,
+        search: `audio.${ext}`,
+      });
+
+    if (!fileError && fileData && fileData.length > 0) {
+      const {
+        data: { publicUrl },
+      } = supabase.storage
+        .from(supabaseConfig.storage.audio)
+        .getPublicUrl(filePath);
+      return publicUrl;
+    }
+  }
+
+  // Fallback: list all files in the directory (less efficient but comprehensive)
   const { data, error } = await supabase.storage
     .from(supabaseConfig.storage.audio)
     .list(`${userId}/${storyId}`, {
-      limit: 1,
-      search: 'audio',
+      limit: 10,
     });
 
   if (error) {
-    throw new StorageError(
-      `Failed to list audio files: ${error.message}`,
-      (error as any).statusCode,
-      error
-    );
+    // If listing fails, it might mean the directory doesn't exist
+    // Return null instead of throwing (more graceful)
+    return null;
   }
 
   if (!data || data.length === 0) {
+    return null;
+  }
+
+  // Find any audio file (starts with 'audio.')
+  const audioFile = data.find(file => file.name.startsWith('audio.'));
+  if (!audioFile) {
     return null;
   }
 
@@ -347,7 +593,7 @@ export async function getAudioUrl(
     data: { publicUrl },
   } = supabase.storage
     .from(supabaseConfig.storage.audio)
-    .getPublicUrl(`${userId}/${storyId}/${data[0].name}`);
+    .getPublicUrl(`${userId}/${storyId}/${audioFile.name}`);
 
   return publicUrl;
 }

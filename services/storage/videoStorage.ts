@@ -65,12 +65,13 @@ export async function uploadVideo(
   }
 
   const fileName = `${userId}/${storyId}/video.mp4`;
-  const filePath = `${supabaseConfig.storage.videos}/${fileName}`;
+  // Note: filePath should NOT include bucket name, only the path within the bucket
+  const filePath = fileName;
 
   const { error: uploadError } = await supabase.storage
     .from(supabaseConfig.storage.videos)
     .upload(filePath, blob, {
-      cacheControl: '3600',
+      cacheControl: '31536000', // 1 year - videos rarely change
       upsert: true,
       contentType: 'video/mp4',
     });

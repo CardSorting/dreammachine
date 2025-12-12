@@ -33,6 +33,14 @@ export const useAudioSync = (
     const load = async () => {
       if (story.audioId) {
         try {
+          // Check if audioId is a URL (Supabase Storage)
+          if (story.audioId.startsWith('http://') || story.audioId.startsWith('https://')) {
+            // It's already a URL, use it directly
+            setAudioUrl(story.audioId);
+            return;
+          }
+
+          // Otherwise, it's an IndexedDB key - try to load from IndexedDB
           const blob = await getAudio(story.audioId);
           if (blob) {
             url = URL.createObjectURL(blob);
