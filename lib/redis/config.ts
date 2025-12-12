@@ -114,14 +114,8 @@ function buildRedisConfig(): RedisConfig {
   const tlsFromUrl = parsedUrl?.tls ?? false;
   const tlsFromEnv = env.REDIS_TLS_ENABLED ?? false;
   // If URL is provided, use TLS from URL. Otherwise, use env var.
+  // Trust the URL scheme - if user provides redis://, respect it
   let tls = url ? tlsFromUrl : tlsFromEnv;
-  
-  // Special handling for cloud providers: they often require TLS even with redis:// URLs
-  // Check if this is a known cloud provider that requires TLS
-  if (url && !tlsFromUrl && isCloudProviderRequiringTls(host)) {
-    console.log(`🔒 Detected cloud Redis provider (${host}), enabling TLS even though URL uses redis://`);
-    tls = true;
-  }
   
   // Safety check: localhost Redis typically doesn't use SSL
   // If someone accidentally enabled TLS for localhost, disable it
