@@ -163,8 +163,27 @@ export function isBase64Image(imageData: string | null | undefined): boolean {
 }
 
 /**
+ * Check if a URL is a Replicate delivery URL that should be uploaded to Supabase
+ * Replicate URLs are temporary and should be uploaded to permanent storage
+ * 
+ * @param url - URL to check (must be a non-empty string)
+ * @returns True if the URL is a Replicate delivery URL
+ */
+export function isReplicateUrl(url: string | null | undefined): url is string {
+  if (!url || typeof url !== 'string') {
+    return false;
+  }
+  return url.includes('replicate.delivery') || url.includes('replicate.com');
+}
+
+/**
  * Checks if image data needs to be uploaded to storage
- * (i.e., it's base64 and not already a URL)
+ * Returns true for:
+ * - Base64 data (needs upload)
+ * - Replicate URLs (should be uploaded to Supabase for permanence)
+ * Returns false for:
+ * - Supabase storage URLs (already uploaded)
+ * - Other permanent URLs
  * 
  * @param imageData - Image data to check
  * @returns True if the image needs to be uploaded
@@ -172,12 +191,29 @@ export function isBase64Image(imageData: string | null | undefined): boolean {
  * @example
  * ```ts
  * needsImageUpload('data:image/png;base64,...') // true
- * needsImageUpload('https://example.com/image.png') // false
+ * needsImageUpload('https://replicate.delivery/...') // true (Replicate URL)
+ * needsImageUpload('https://[project].supabase.co/storage/...') // false (already in Supabase)
+ * needsImageUpload('https://example.com/image.png') // false (external URL)
  * needsImageUpload(null) // false
  * ```
  */
 export function needsImageUpload(imageData: string | null | undefined): boolean {
-  return !!(imageData && !isImageUrl(imageData));
+  if (!imageData) {
+    return false;
+  }
+  
+  // Base64 data always needs upload
+  if (!isImageUrl(imageData)) {
+    return true;
+  }
+  
+  // Replicate URLs should be uploaded to Supabase for permanence
+  if (isReplicateUrl(imageData)) {
+    return true;
+  }
+  
+  // Already a permanent URL (Supabase or other), no upload needed
+  return false;
 }
 
 /**

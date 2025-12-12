@@ -3,8 +3,8 @@
  * Handles image upload and processing for story pages
  */
 
-import { uploadImage } from '@/services/storage/storyStorage';
-import { needsImageUpload } from '@/utils/imageUtils';
+import { uploadImage, uploadImageFromUrl } from '@/services/storage/storyStorage';
+import { needsImageUpload, isReplicateUrl } from '@/utils/imageUtils';
 import type { Story, StoryPage } from '@/types';
 
 /**
@@ -52,6 +52,7 @@ export class StoryImageService {
 
   /**
    * Upload a single page image
+   * Handles both base64 data and Replicate URLs
    */
   private async uploadPageImage(
     page: StoryPage,
@@ -61,12 +62,22 @@ export class StoryImageService {
       updatePageImage: (storyId: string, pageNumber: number, imageUrl: string) => Promise<void>;
     }
   ): Promise<void> {
-    if (!page.imageData) {
+    const imageData = page.imageData;
+    if (!imageData) {
       return;
     }
 
     const pageId = `page-${page.pageNumber}`;
-    const imageUrl = await uploadImage(page.imageData, storyId, pageId, userId);
+    let imageUrl: string;
+
+    // Check if it's a Replicate URL (needs download and upload)
+    if (isReplicateUrl(imageData)) {
+      console.log(`[StoryImageService] Uploading Replicate URL to Supabase for page ${page.pageNumber}`);
+      imageUrl = await uploadImageFromUrl(imageData, storyId, pageId, userId);
+    } else {
+      // Base64 data - upload directly
+      imageUrl = await uploadImage(imageData, storyId, pageId, userId);
+    }
 
     // Update database
     await repository.updatePageImage(storyId, page.pageNumber, imageUrl);

@@ -100,6 +100,108 @@ export async function uploadAudio(
 }
 
 /**
+ * Upload image URL to Supabase Storage
+ * Downloads the image from the URL and uploads it to Supabase
+ * 
+ * @param imageUrl - URL of the image to download and upload
+ * @param storyId - Story ID
+ * @param pageId - Page ID
+ * @param userId - User ID (must match authenticated user)
+ * @returns Public URL of the uploaded image
+ * @throws {StorageError} If upload fails
+ * @throws {ValidationError} If validation fails
+ * 
+ * @example
+ * ```ts
+ * const supabaseUrl = await uploadImageFromUrl('https://replicate.delivery/...', storyId, pageId, userId);
+ * ```
+ */
+export async function uploadImageFromUrl(
+  imageUrl: string,
+  storyId: string,
+  pageId: string,
+  userId: string
+): Promise<string> {
+  // Validate inputs
+  if (!imageUrl || !storyId || !pageId || !userId) {
+    throw new ValidationError('All parameters are required');
+  }
+
+  // Validate URL format
+  if (!imageUrl.startsWith('http://') && !imageUrl.startsWith('https://')) {
+    throw new ValidationError('Invalid image URL format');
+  }
+
+  // Download image from URL
+  console.log(`[Storage] Downloading image from URL: ${imageUrl.substring(0, 50)}...`);
+  const response = await fetch(imageUrl);
+  if (!response.ok) {
+    throw new StorageError(
+      `Failed to download image: ${response.statusText}`,
+      response.status
+    );
+  }
+
+  const arrayBuffer = await response.arrayBuffer();
+  const blob = new Blob([arrayBuffer], { 
+    type: response.headers.get('content-type') || 'image/jpeg' 
+  });
+
+  // Validate file size
+  if (blob.size > MAX_IMAGE_SIZE) {
+    throw new ValidationError(
+      `Image exceeds maximum size of ${MAX_IMAGE_SIZE / 1024 / 1024}MB`,
+      'image.size',
+      blob.size
+    );
+  }
+
+  const supabase = await createClient();
+
+  // Verify user is authenticated and matches userId
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user || user.id !== userId) {
+    throw new StorageError('Unauthorized: User does not match', 401);
+  }
+
+  // Determine file extension from content type
+  const contentType = blob.type || 'image/jpeg';
+  const ext = contentType.includes('png') ? 'png' : 
+              contentType.includes('webp') ? 'webp' : 'jpg';
+
+  const fileName = `${userId}/${storyId}/${pageId}.${ext}`;
+  const filePath = `${supabaseConfig.storage.images}/${fileName}`;
+
+  console.log(`[Storage] Uploading image to Supabase: ${filePath}`);
+  const { error: uploadError } = await supabase.storage
+    .from(supabaseConfig.storage.images)
+    .upload(filePath, blob, {
+      cacheControl: '3600',
+      upsert: true,
+      contentType: blob.type,
+    });
+
+  if (uploadError) {
+    throw new StorageError(
+      `Failed to upload image: ${uploadError.message}`,
+      (uploadError as any).statusCode,
+      uploadError
+    );
+  }
+
+  const {
+    data: { publicUrl },
+  } = supabase.storage.from(supabaseConfig.storage.images).getPublicUrl(filePath);
+
+  console.log(`[Storage] Image uploaded successfully: ${publicUrl}`);
+  return publicUrl;
+}
+
+/**
  * Upload image to Supabase Storage
  * 
  * @param base64Data - Base64 encoded image data
