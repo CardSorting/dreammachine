@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import { Link } from '@/i18n/routing';
 import { UserMenu } from './auth/UserMenu';
 import { useAuth } from '../hooks/useAuth';
 import { useAuthNavigation } from '../hooks/useAuthNavigation';
@@ -11,6 +12,7 @@ import { LanguageSwitcher } from './LanguageSwitcher';
 export const Header: React.FC = () => {
   const { user } = useAuth();
   const { navigateToAuth } = useAuthNavigation();
+  const t = useTranslations('common');
 
   return (
     <nav className="w-full bg-white/80 backdrop-blur-md border-b border-stone-200 sticky top-0 z-40">
@@ -23,7 +25,7 @@ export const Header: React.FC = () => {
           <LanguageSwitcher />
           {user && (
             <Link href="/feed" className="text-sm font-medium text-stone-700 hover:text-indigo-600 transition-colors">
-              Feed
+              {t('feed')}
             </Link>
           )}
           {user ? (
@@ -32,16 +34,16 @@ export const Header: React.FC = () => {
                 href="/create" 
                 className="text-sm font-medium text-stone-700 hover:text-indigo-600 transition-colors"
               >
-                Create
+                {t('create')}
               </Link>
               <Link 
                 href={`/profile/${user.id}`} 
                 className="text-sm font-medium text-stone-700 hover:text-indigo-600 transition-colors"
               >
-                Profile
+                {t('profile')}
               </Link>
               <div className="text-xs font-medium bg-indigo-50 text-indigo-700 px-2 py-1 rounded border border-indigo-100">
-                Gemini 3 Pro Preview
+                {t('geminiPreview')}
               </div>
               <UserMenu />
             </>
@@ -52,14 +54,14 @@ export const Header: React.FC = () => {
                 onClick={() => navigateToAuth('login')}
                 className="text-sm px-4 py-2"
               >
-                Sign In
+                {t('signIn')}
               </Button>
               <Button
                 variant="primary"
                 onClick={() => navigateToAuth('signup')}
                 className="text-sm px-4 py-2"
               >
-                Get Started
+                {t('getStarted')}
               </Button>
             </>
           )}

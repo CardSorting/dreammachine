@@ -1,13 +1,18 @@
 'use client';
 
 import React from 'react';
+import { useTranslations } from 'next-intl';
 
 interface LoadingStateProps {
   status: string;
   progress?: number; // 0-100
+  message?: string; // Optional custom message
 }
 
-export const LoadingState: React.FC<LoadingStateProps> = ({ status, progress }) => {
+export const LoadingState: React.FC<LoadingStateProps> = ({ status, progress, message }) => {
+  const t = useTranslations('common');
+  const defaultMessage = message || t('processingDefault', { defaultValue: 'Processing...' });
+
   return (
     <div className="flex flex-col items-center justify-center py-20 animate-fade-in">
       <div className="relative w-24 h-24 mb-8">
@@ -20,7 +25,9 @@ export const LoadingState: React.FC<LoadingStateProps> = ({ status, progress }) 
         </div>
       </div>
       <h3 className="text-2xl font-serif text-stone-800 mb-2">{status}</h3>
-      <p className="text-stone-500 max-w-sm text-center">The AI is reading your essay and painting the illustrations...</p>
+      {defaultMessage && (
+        <p className="text-stone-500 max-w-sm text-center">{defaultMessage}</p>
+      )}
     </div>
   );
 };

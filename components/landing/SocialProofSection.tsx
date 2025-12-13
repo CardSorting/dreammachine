@@ -36,8 +36,8 @@ export const SocialProofSection: React.FC = () => {
   return (
     <SectionWrapper id="social-proof" variant="white">
       <SectionHeader
-        title="Trusted by Creators Worldwide"
-        subtitle="Join thousands of musicians, creators, and labels using Storybook Weaver"
+        title={t('title')}
+        subtitle={t('subtitle')}
       />
 
       {/* Stats */}

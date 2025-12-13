@@ -24,32 +24,32 @@
     "subtitle": "अपने संगीत को शानदार दृश्य कहानी पुस्तकों में बदलने के लिए शक्तिशाली सुविधाएं",
     "items": {
       "fastGeneration": {
-        "title": "Generate in Under 5 Minutes",
-        "description": "Create professional music videos in minutes, not months. Our AI-powered platform generates stunning videos that sync perfectly with your music—no video production skills required."
+        "title": "5 मिनट में जेनरेट करें",
+        "description": "मिनटों में, महीनों में नहीं, पेशेवर संगीत वीडियो बनाएं। हमारा AI-संचालित प्लेटफॉर्म आपके संगीत के साथ पूरी तरह से सिंक होने वाले शानदार वीडियो जेनरेट करता है—वीडियो प्रोडक्शन कौशल की आवश्यकता नहीं।"
       },
       "audioSync": {
-        "title": "Perfect Audio Synchronization",
-        "description": "Every visual element is perfectly timed with your music. The AI analyzes beats, melodies, and transitions to create an immersive experience that enhances your audio."
+        "title": "परफेक्ट ऑडियो सिंक्रनाइज़ेशन",
+        "description": "हर दृश्य तत्व आपके संगीत के साथ पूरी तरह से समयबद्ध है। AI बीट्स, मेलोडी और ट्रांज़िशन का विश्लेषण करता है ताकि एक इमर्सिव अनुभव बनाया जा सके जो आपके ऑडियो को बढ़ाता है।"
       },
       "export": {
-        "title": "Professional Video Export",
-        "description": "Download your beautifully crafted video in HD or 4K. Perfect for sharing on social media, YouTube, or showcasing your work to labels and fans."
+        "title": "पेशेवर वीडियो एक्सपोर्ट",
+        "description": "HD या 4K में अपना सुंदर रूप से तैयार किया गया वीडियो डाउनलोड करें। सोशल मीडिया, YouTube पर साझा करने या लेबल और प्रशंसकों को अपना काम दिखाने के लिए परफेक्ट।"
       },
       "styles": {
-        "title": "Multiple Visual Styles",
-        "description": "Choose from various visual styles to match your music genre and aesthetic. From abstract animations to cinematic scenes, customize how your music is visualized."
+        "title": "कई दृश्य शैलियाँ",
+        "description": "अपने संगीत शैली और सौंदर्यशास्त्र से मेल खाने के लिए विभिन्न दृश्य शैलियों में से चुनें। अमूर्त एनिमेशन से सिनेमैटिक दृश्यों तक, अपने संगीत को कैसे दृश्यमान किया जाए इसे कस्टमाइज़ करें।"
       },
       "storage": {
-        "title": "Cloud Storage & Library",
-        "description": "Every video you create is stored securely in the cloud. Access your collection from anywhere, revisit your favorite videos, and never lose a single creation."
+        "title": "क्लाउड स्टोरेज और लाइब्रेरी",
+        "description": "आपके द्वारा बनाया गया हर वीडियो क्लाउड में सुरक्षित रूप से संग्रहीत होता है। कहीं से भी अपने संग्रह तक पहुंचें, अपने पसंदीदा वीडियो को फिर से देखें, और कभी भी एक भी रचना न खोएं।"
       },
       "cost": {
-        "title": "Save Thousands on Production",
-        "description": "Skip expensive video production costs. Create professional music videos for a fraction of traditional production costs—free to use."
+        "title": "प्रोडक्शन पर हजारों बचाएं",
+        "description": "महंगे वीडियो प्रोडक्शन लागत को छोड़ दें। पारंपरिक प्रोडक्शन लागत के एक अंश के लिए पेशेवर संगीत वीडियो बनाएं—उपयोग करने के लिए मुफ्त।"
       },
       "share": {
-        "title": "Share & Discover",
-        "description": "Share your creations with the world and discover inspiring stories from other creators. Build your audience and get inspired by the community."
+        "title": "साझा करें और खोजें",
+        "description": "दुनिया के साथ अपनी रचनाएं साझा करें और अन्य रचनाकारों से प्रेरणादायक कहानियां खोजें। अपने दर्शकों का निर्माण करें और समुदाय से प्रेरित हों।"
       }
     }
   },
@@ -58,16 +58,16 @@
     "subtitle": "तीन सरल चरणों में अपना संगीत वीडियो बनाएं",
     "items": {
       "upload": {
-        "title": "Upload Your Music",
-        "description": "Upload your audio file in any format. Whether it's a full track, demo, or snippet, our platform accepts it all. Add optional context about the mood or theme to guide the visualization."
+        "title": "अपना संगीत अपलोड करें",
+        "description": "किसी भी प्रारूप में अपनी ऑडियो फ़ाइल अपलोड करें। चाहे वह पूरा ट्रैक, डेमो, या स्निपेट हो, हमारा प्लेटफॉर्म सभी को स्वीकार करता है। विज़ुअलाइज़ेशन को निर्देशित करने के लिए मूड या थीम के बारे में वैकल्पिक संदर्भ जोड़ें।"
       },
       "generate": {
-        "title": "Watch the Machine Dream",
-        "description": "Our AI analyzes your music and generates stunning visuals that sync with every beat and melody. It creates a video where each scene flows seamlessly with your sound."
+        "title": "मशीन के सपने देखें",
+        "description": "हमारा AI आपके संगीत का विश्लेषण करता है और शानदार दृश्य जेनरेट करता है जो हर बीट और मेलोडी के साथ सिंक होता है। यह एक वीडियो बनाता है जहां हर दृश्य आपकी आवाज़ के साथ निर्बाध रूप से बहता है।"
       },
       "download": {
-        "title": "Your Video Awaits",
-        "description": "Download your beautifully crafted video. Share it on social media, use it for promotion, or keep it as a unique visual representation of your music."
+        "title": "आपका वीडियो इंतजार कर रहा है",
+        "description": "अपना सुंदर रूप से तैयार किया गया वीडियो डाउनलोड करें। इसे सोशल मीडिया पर साझा करें, प्रचार के लिए उपयोग करें, या इसे अपने संगीत के अद्वितीय दृश्य प्रतिनिधित्व के रूप में रखें।"
       }
     }
   },
@@ -76,64 +76,65 @@
     "subtitle": "अपने लिए सही योजना चुनें",
     "tiers": {
       "free": {
-        "name": "Free",
+        "name": "मुफ्त",
         "price": "$0",
-        "period": "forever",
-        "description": "Perfect for trying out the platform",
+        "period": "हमेशा के लिए",
+        "description": "प्लेटफॉर्म को आज़माने के लिए परफेक्ट",
         "features": [
-          "3 videos per month",
-          "Basic visual styles",
-          "Standard processing",
-          "Cloud storage",
-          "HD video export"
+          "प्रति माह 3 वीडियो",
+          "बेसिक दृश्य शैलियाँ",
+          "स्टैंडर्ड प्रोसेसिंग",
+          "क्लाउड स्टोरेज",
+          "HD वीडियो एक्सपोर्ट"
         ],
-        "cta": "Get Started",
-        "valueComparison": "vs. $500+ for traditional video production"
+        "cta": "शुरू करें",
+        "valueComparison": "बनाम पारंपरिक वीडियो प्रोडक्शन के लिए $500+"
       },
       "pro": {
-        "name": "Pro",
+        "name": "प्रो",
         "price": "$19",
-        "period": "month",
-        "description": "For musicians and creators",
+        "period": "महीना",
+        "description": "संगीतकारों और रचनाकारों के लिए",
         "features": [
-          "Unlimited videos",
-          "All visual styles",
-          "Priority processing",
-          "Advanced customization",
-          "4K video export",
-          "Priority support"
+          "असीमित वीडियो",
+          "सभी दृश्य शैलियाँ",
+          "प्राथमिकता प्रोसेसिंग",
+          "उन्नत कस्टमाइज़ेशन",
+          "4K वीडियो एक्सपोर्ट",
+          "प्राथमिकता सपोर्ट"
         ],
-        "cta": "Start Free Trial",
-        "valueComparison": "Save $500+ per video vs. traditional production"
+        "cta": "मुफ्त ट्रायल शुरू करें",
+        "valueComparison": "पारंपरिक प्रोडक्शन बनाम प्रति वीडियो $500+ बचाएं"
       },
       "enterprise": {
-        "name": "Enterprise",
-        "price": "Custom",
+        "name": "एंटरप्राइज़",
+        "price": "कस्टम",
         "period": "",
-        "description": "For labels and organizations",
+        "description": "लेबल और संगठनों के लिए",
         "features": [
-          "Everything in Pro",
-          "Custom video limits",
-          "API access for automation",
-          "Bulk processing capabilities",
-          "Dedicated account manager",
-          "Custom integrations",
-          "SLA guarantee (99.9% uptime)",
-          "White-label options"
+          "प्रो में सब कुछ",
+          "कस्टम वीडियो सीमाएं",
+          "ऑटोमेशन के लिए API एक्सेस",
+          "बल्क प्रोसेसिंग क्षमताएं",
+          "समर्पित अकाउंट मैनेजर",
+          "कस्टम इंटीग्रेशन",
+          "SLA गारंटी (99.9% अपटाइम)",
+          "व्हाइट-लेबल विकल्प"
         ],
-        "cta": "Contact Sales",
-        "valueComparison": "Scale content production for your entire roster"
+        "cta": "सेल्स से संपर्क करें",
+        "valueComparison": "अपने पूरे रोस्टर के लिए कंटेंट प्रोडक्शन स्केल करें"
       }
-    }
+    },
+    "mostPopular": "सबसे लोकप्रिय"
   },
   "cta": {
     "primary": {
-      "title": "Ready to Visualize Your Music?",
-      "description": "Join 2,000+ creators already transforming their audio into stunning videos. Get started in seconds—no credit card required, cancel anytime.",
-      "ctaPrimary": "Start Creating Free",
-      "ctaSecondary": "See How It Works",
-      "urgency": "Join creators worldwide",
-      "riskReversal": "No credit card required • Cancel anytime • Free to use"
+      "title": "अपने संगीत को विज़ुअलाइज़ करने के लिए तैयार हैं?",
+      "description": "2,000+ रचनाकारों में शामिल हों जो पहले से ही अपने ऑडियो को शानदार वीडियो में बदल रहे हैं। सेकंडों में शुरू करें—क्रेडिट कार्ड की आवश्यकता नहीं, कभी भी रद्द करें।",
+      "ctaPrimary": "मुफ्त में बनाना शुरू करें",
+      "ctaSecondary": "देखें यह कैसे काम करता है",
+      "urgency": "दुनिया भर के रचनाकारों में शामिल हों",
+      "riskReversal": "क्रेडिट कार्ड की आवश्यकता नहीं • कभी भी रद्द करें • उपयोग करने के लिए मुफ्त"
     }
   },
   "footer": {
@@ -144,127 +145,149 @@
     },
     "links": {
       "product": {
-        "features": "Features",
-        "feed": "Feed",
-        "useCases": "Use Cases"
+        "features": "फीचर्स",
+        "feed": "फ़ीड",
+        "useCases": "उपयोग के मामले"
       },
       "company": {
-        "about": "About",
-        "contact": "Contact",
-        "privacy": "Privacy Policy",
-        "terms": "Terms of Service"
+        "about": "के बारे में",
+        "contact": "संपर्क",
+        "privacy": "गोपनीयता नीति",
+        "terms": "सेवा की शर्तें"
       },
       "resources": {
-        "faq": "FAQ",
-        "documentation": "Documentation",
-        "support": "Support"
+        "faq": "अक्सर पूछे जाने वाले प्रश्न",
+        "documentation": "दस्तावेज़ीकरण",
+        "support": "सहायता"
       }
     },
     "trust": {
-      "security": "SOC 2 Compliant",
-      "uptime": "99.9% Uptime",
-      "support": "24/7 Support"
+      "security": "SOC 2 अनुपालन",
+      "uptime": "99.9% अपटाइम",
+      "support": "24/7 सपोर्ट"
     },
-    "copyright": "All rights reserved."
+    "copyright": "सभी अधिकार सुरक्षित।"
   },
   "socialProof": {
     "stats": {
-      "videosCreated": "Videos Created",
-      "activeCreators": "Active Creators",
-      "countries": "Countries"
+      "videosCreated": "बनाए गए वीडियो",
+      "activeCreators": "सक्रिय रचनाकार",
+      "countries": "देश"
     },
     "testimonials": {
       "sarah": {
         "name": "Sarah Chen",
-        "role": "Independent Musician",
-        "quote": "I created my first music video in 5 minutes. This would have cost me $2,000 with a production company. Game changer!"
+        "role": "स्वतंत्र संगीतकार",
+        "quote": "मैंने 5 मिनट में अपना पहला संगीत वीडियो बनाया। यह एक प्रोडक्शन कंपनी के साथ मुझे $2,000 खर्च करता। गेम चेंजर!"
       },
       "marcus": {
         "name": "Marcus Johnson",
-        "role": "Content Creator",
-        "quote": "My engagement rates doubled after using Storybook Weaver. The visuals sync perfectly with my audio and my audience loves it."
+        "role": "कंटेंट क्रिएटर",
+        "quote": "Storybook Weaver का उपयोग करने के बाद मेरे एंगेजमेंट रेट दोगुने हो गए। दृश्य मेरे ऑडियो के साथ पूरी तरह से सिंक होते हैं और मेरे दर्शक इसे पसंद करते हैं।"
       },
       "lisa": {
         "name": "Lisa Park",
-        "role": "Label Manager",
+        "role": "लेबल मैनेजर",
         "company": "Indie Records",
-        "quote": "We use this for all our artists now. It scales perfectly and the quality is professional. Our artists love the results."
+        "quote": "हम अब अपने सभी कलाकारों के लिए इसका उपयोग करते हैं। यह पूरी तरह से स्केल करता है और गुणवत्ता पेशेवर है। हमारे कलाकार परिणामों से प्यार करते हैं।"
       }
-    }
+    },
+    "title": "दुनिया भर के रचनाकारों द्वारा भरोसेमंद",
+    "subtitle": "Storybook Weaver का उपयोग करने वाले हजारों संगीतकारों, रचनाकारों और लेबलों में शामिल हों"
   },
   "useCases": {
-    "title": "Perfect for Every Creator",
-    "subtitle": "Whether you're a musician, content creator, or label, we've got you covered",
+    "title": "हर रचनाकार के लिए परफेक्ट",
+    "subtitle": "चाहे आप संगीतकार, कंटेंट क्रिएटर, या लेबल हों, हमने आपको कवर किया है",
     "items": {
       "musicians": {
-        "title": "Promote Your Latest Track",
-        "description": "Create professional music videos to promote your releases on social media, YouTube, and streaming platforms.",
+        "title": "अपने नवीनतम ट्रैक को प्रमोट करें",
+        "description": "सोशल मीडिया, YouTube, और स्ट्रीमिंग प्लेटफॉर्म पर अपने रिलीज़ को प्रमोट करने के लिए पेशेवर संगीत वीडियो बनाएं।",
         "benefits": [
-          "Stand out from the crowd",
-          "Save thousands on production costs",
-          "Share instantly on all platforms"
+          "भीड़ से अलग खड़े हों",
+          "प्रोडक्शन लागत पर हजारों बचाएं",
+          "सभी प्लेटफॉर्म पर तुरंत साझा करें"
         ]
       },
       "creators": {
-        "title": "Engage Your Audience",
-        "description": "Create viral-ready visual content that syncs perfectly with your audio. Boost engagement and grow your following.",
+        "title": "अपने दर्शकों को संलग्न करें",
+        "description": "वायरल-तैयार दृश्य कंटेंट बनाएं जो आपके ऑडियो के साथ पूरी तरह से सिंक हो। एंगेजमेंट बढ़ाएं और अपने फॉलोअर्स को बढ़ाएं।",
         "benefits": [
-          "Increase engagement rates",
-          "Create unique, shareable content",
-          "No video editing skills needed"
+          "एंगेजमेंट रेट बढ़ाएं",
+          "अद्वितीय, साझा करने योग्य कंटेंट बनाएं",
+          "वीडियो एडिटिंग कौशल की आवश्यकता नहीं"
         ]
       },
       "labels": {
-        "title": "Scale Content Production",
-        "description": "Generate professional visual content for your entire roster. API access and bulk processing for maximum efficiency.",
+        "title": "कंटेंट प्रोडक्शन स्केल करें",
+        "description": "अपने पूरे रोस्टर के लिए पेशेवर दृश्य कंटेंट जेनरेट करें। अधिकतम दक्षता के लिए API एक्सेस और बल्क प्रोसेसिंग।",
         "benefits": [
-          "Scale content for multiple artists",
-          "API access for automation",
-          "Dedicated support and SLA"
+          "कई कलाकारों के लिए कंटेंट स्केल करें",
+          "ऑटोमेशन के लिए API एक्सेस",
+          "समर्पित सपोर्ट और SLA"
         ]
       }
     }
   },
   "faq": {
-    "title": "Frequently Asked Questions",
-    "subtitle": "Everything you need to know about Storybook Weaver",
+    "title": "अक्सर पूछे जाने वाले प्रश्न",
+    "subtitle": "Storybook Weaver के बारे में आपको जो कुछ जानना है",
     "items": {
       "generationTime": {
-        "question": "How long does it take to create a video?",
-        "answer": "Most videos are generated in under 5 minutes. Processing time depends on the length of your audio file, but typically ranges from 2-10 minutes."
+        "question": "वीडियो बनाने में कितना समय लगता है?",
+        "answer": "अधिकांश वीडियो 5 मिनट से कम में जेनरेट होते हैं। प्रोसेसिंग समय आपकी ऑडियो फ़ाइल की लंबाई पर निर्भर करता है, लेकिन आमतौर पर 2-10 मिनट तक होता है।"
       },
       "audioFormats": {
-        "question": "What audio formats do you support?",
-        "answer": "We support all common audio formats including MP3, WAV, M4A, FLAC, and more. Upload any audio file up to 10 minutes in length."
+        "question": "आप कौन से ऑडियो प्रारूप सपोर्ट करते हैं?",
+        "answer": "हम सभी सामान्य ऑडियो प्रारूपों का समर्थन करते हैं जिसमें MP3, WAV, M4A, FLAC और अधिक शामिल हैं। 10 मिनट तक की कोई भी ऑडियो फ़ाइल अपलोड करें।"
       },
       "skills": {
-        "question": "Do I need video production skills?",
-        "answer": "Not at all! Our AI handles everything. Just upload your music, choose a style, and let our platform create your visual storybook automatically."
+        "question": "क्या मुझे वीडियो प्रोडक्शन कौशल की आवश्यकता है?",
+        "answer": "बिल्कुल नहीं! हमारा AI सब कुछ संभालता है। बस अपना संगीत अपलोड करें, एक शैली चुनें, और हमारा प्लेटफॉर्म आपकी दृश्य कहानी पुस्तक को स्वचालित रूप से बनाएगा।"
       },
       "commercial": {
-        "question": "Can I use the videos commercially?",
-        "answer": "Yes! All videos created on our platform can be used for commercial purposes, including social media, YouTube, and promotional materials."
+        "question": "क्या मैं वीडियो का व्यावसायिक रूप से उपयोग कर सकता हूं?",
+        "answer": "हाँ! हमारे प्लेटफॉर्म पर बनाए गए सभी वीडियो का उपयोग व्यावसायिक उद्देश्यों के लिए किया जा सकता है, जिसमें सोशल मीडिया, YouTube, और प्रचार सामग्री शामिल है।"
       },
       "limits": {
-        "question": "Is there a limit on how many videos I can create?",
-        "answer": "No! Our platform is free to use with generous rate limits to ensure fair usage. Create as many videos as you need."
+        "question": "मैं कितने वीडियो बना सकता हूं इसकी कोई सीमा है?",
+        "answer": "नहीं! हमारा प्लेटफॉर्म निष्पक्ष उपयोग सुनिश्चित करने के लिए उदार दर सीमाओं के साथ उपयोग करने के लिए मुफ्त है। जितने वीडियो चाहें बनाएं।"
       },
       "security": {
-        "question": "Is my music secure and private?",
-        "answer": "Absolutely. We use enterprise-grade security and encryption. Your audio files are processed securely and never shared with third parties."
+        "question": "क्या मेरा संगीत सुरक्षित और निजी है?",
+        "answer": "बिल्कुल। हम एंटरप्राइज़-ग्रेड सुरक्षा और एन्क्रिप्शन का उपयोग करते हैं। आपकी ऑडियो फ़ाइलें सुरक्षित रूप से प्रोसेस होती हैं और कभी भी तीसरे पक्ष के साथ साझा नहीं की जाती हैं।"
       },
       "customization": {
-        "question": "Can I customize the visual style?",
-        "answer": "Yes! You can choose from multiple visual styles and customize colors, themes, and visual elements to match your brand."
+        "question": "क्या मैं दृश्य शैली को कस्टमाइज़ कर सकता हूं?",
+        "answer": "हाँ! आप कई दृश्य शैलियों में से चुन सकते हैं और अपने ब्रांड से मेल खाने के लिए रंग, थीम और दृश्य तत्वों को कस्टमाइज़ कर सकते हैं।"
       },
       "quality": {
-        "question": "What video quality do I get?",
-        "answer": "All videos are exported in high quality. You can download your videos in HD (1080p) format."
+        "question": "मुझे कौन सी वीडियो गुणवत्ता मिलती है?",
+        "answer": "सभी वीडियो उच्च गुणवत्ता में एक्सपोर्ट होते हैं। आप अपने वीडियो को HD (1080p) प्रारूप में डाउनलोड कर सकते हैं।"
       }
     }
   },
   "common": {
-    "language": "Language",
-    "getStarted": "Get Started"
+    "language": "भाषा",
+    "getStarted": "शुरू करें",
+    "signIn": "साइन इन",
+    "feed": "फ़ीड",
+    "create": "बनाएं",
+    "profile": "प्रोफ़ाइल",
+    "geminiPreview": "Gemini 3 Pro पूर्वावलोकन",
+    "loading": "लोड हो रहा है...",
+    "redirecting": "पुनर्निर्देशित कर रहे हैं...",
+    "error": "त्रुटि",
+    "retry": "पुनः प्रयास करें",
+    "close": "बंद करें",
+    "processingDefault": "प्रसंस्करण..."
+  },
+  "featuredStories": {
+    "title": "विशेष कहानियां",
+    "subtitle": "हमारे समुदाय द्वारा बनाए गए अद्भुत दृश्य कहानी पुस्तकें खोजें",
+    "viewAll": "सभी कहानियां देखें",
+    "emptyState": {
+      "message": "अभी तक कोई विशेष कहानियां नहीं हैं। साझा करने वाले पहले व्यक्ति बनें!",
+      "cta": "अपनी कहानी बनाएं"
+    }
   }
 }

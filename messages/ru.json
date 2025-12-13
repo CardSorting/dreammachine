@@ -24,32 +24,32 @@
     "subtitle": "Мощные функции для превращения вашей музыки в потрясающие визуальные книги историй",
     "items": {
       "fastGeneration": {
-        "title": "Generate in Under 5 Minutes",
-        "description": "Create professional music videos in minutes, not months. Our AI-powered platform generates stunning videos that sync perfectly with your music—no video production skills required."
+        "title": "Генерация менее чем за 5 минут",
+        "description": "Создавайте профессиональные музыкальные видео за минуты, а не месяцы. Наша платформа на базе ИИ генерирует потрясающие видео, которые идеально синхронизируются с вашей музыкой—навыки видеопроизводства не требуются."
       },
       "audioSync": {
-        "title": "Perfect Audio Synchronization",
-        "description": "Every visual element is perfectly timed with your music. The AI analyzes beats, melodies, and transitions to create an immersive experience that enhances your audio."
+        "title": "Идеальная синхронизация аудио",
+        "description": "Каждый визуальный элемент идеально синхронизирован с вашей музыкой. ИИ анализирует биты, мелодии и переходы, чтобы создать захватывающий опыт, который улучшает ваше аудио."
       },
       "export": {
-        "title": "Professional Video Export",
-        "description": "Download your beautifully crafted video in HD or 4K. Perfect for sharing on social media, YouTube, or showcasing your work to labels and fans."
+        "title": "Профессиональный экспорт видео",
+        "description": "Скачайте ваше красиво созданное видео в HD или 4K. Идеально для sharing в социальных сетях, YouTube или демонстрации вашей работы лейблам и фанатам."
       },
       "styles": {
-        "title": "Multiple Visual Styles",
-        "description": "Choose from various visual styles to match your music genre and aesthetic. From abstract animations to cinematic scenes, customize how your music is visualized."
+        "title": "Множество визуальных стилей",
+        "description": "Выберите из различных визуальных стилей, чтобы соответствовать вашему музыкальному жанру и эстетике. От абстрактных анимаций до кинематографических сцен, настройте, как ваша музыка визуализируется."
       },
       "storage": {
-        "title": "Cloud Storage & Library",
-        "description": "Every video you create is stored securely in the cloud. Access your collection from anywhere, revisit your favorite videos, and never lose a single creation."
+        "title": "Облачное хранилище и библиотека",
+        "description": "Каждое созданное вами видео безопасно хранится в облаке. Доступ к вашей коллекции из любого места, пересмотрите ваши любимые видео и никогда не потеряйте ни одно творение."
       },
       "cost": {
-        "title": "Save Thousands on Production",
-        "description": "Skip expensive video production costs. Create professional music videos for a fraction of traditional production costs—free to use."
+        "title": "Сэкономьте тысячи на производстве",
+        "description": "Пропустите дорогие затраты на видеопроизводство. Создавайте профессиональные музыкальные видео за долю от традиционных затрат на производство—бесплатно для использования."
       },
       "share": {
-        "title": "Share & Discover",
-        "description": "Share your creations with the world and discover inspiring stories from other creators. Build your audience and get inspired by the community."
+        "title": "Поделитесь и откройте",
+        "description": "Поделитесь своими творениями с миром и откройте вдохновляющие истории от других создателей. Создайте свою аудиторию и вдохновитесь сообществом."
       }
     }
   },
@@ -58,16 +58,16 @@
     "subtitle": "Создайте ваше музыкальное видео в три простых шага",
     "items": {
       "upload": {
-        "title": "Upload Your Music",
-        "description": "Upload your audio file in any format. Whether it's a full track, demo, or snippet, our platform accepts it all. Add optional context about the mood or theme to guide the visualization."
+        "title": "Загрузите вашу музыку",
+        "description": "Загрузите ваш аудиофайл в любом формате. Будь то полный трек, демо или фрагмент, наша платформа принимает все. Добавьте опциональный контекст о настроении или теме, чтобы направлять визуализацию."
       },
       "generate": {
-        "title": "Watch the Machine Dream",
-        "description": "Our AI analyzes your music and generates stunning visuals that sync with every beat and melody. It creates a video where each scene flows seamlessly with your sound."
+        "title": "Наблюдайте, как машина мечтает",
+        "description": "Наш ИИ анализирует вашу музыку и генерирует потрясающие визуальные эффекты, которые синхронизируются с каждым битом и мелодией. Он создает видео, где каждая сцена плавно перетекает с вашим звуком."
       },
       "download": {
-        "title": "Your Video Awaits",
-        "description": "Download your beautifully crafted video. Share it on social media, use it for promotion, or keep it as a unique visual representation of your music."
+        "title": "Ваше видео ждет",
+        "description": "Скачайте ваше красиво созданное видео. Поделитесь им в социальных сетях, используйте для продвижения или сохраните как уникальное визуальное представление вашей музыки."
       }
     }
   },
@@ -76,64 +76,65 @@
     "subtitle": "Выберите план, который подходит вам",
     "tiers": {
       "free": {
-        "name": "Free",
+        "name": "Бесплатный",
         "price": "$0",
-        "period": "forever",
-        "description": "Perfect for trying out the platform",
+        "period": "навсегда",
+        "description": "Идеально для ознакомления с платформой",
         "features": [
-          "3 videos per month",
-          "Basic visual styles",
-          "Standard processing",
-          "Cloud storage",
-          "HD video export"
+          "3 видео в месяц",
+          "Базовые визуальные стили",
+          "Стандартная обработка",
+          "Облачное хранилище",
+          "Экспорт видео HD"
         ],
-        "cta": "Get Started",
-        "valueComparison": "vs. $500+ for traditional video production"
+        "cta": "Начать",
+        "valueComparison": "против $500+ за традиционное видеопроизводство"
       },
       "pro": {
-        "name": "Pro",
+        "name": "Профессиональный",
         "price": "$19",
-        "period": "month",
-        "description": "For musicians and creators",
+        "period": "в месяц",
+        "description": "Для музыкантов и создателей",
         "features": [
-          "Unlimited videos",
-          "All visual styles",
-          "Priority processing",
-          "Advanced customization",
-          "4K video export",
-          "Priority support"
+          "Неограниченные видео",
+          "Все визуальные стили",
+          "Приоритетная обработка",
+          "Расширенная настройка",
+          "Экспорт видео 4K",
+          "Приоритетная поддержка"
         ],
-        "cta": "Start Free Trial",
-        "valueComparison": "Save $500+ per video vs. traditional production"
+        "cta": "Начать бесплатный пробный период",
+        "valueComparison": "Сэкономьте $500+ за видео против традиционного производства"
       },
       "enterprise": {
-        "name": "Enterprise",
-        "price": "Custom",
+        "name": "Корпоративный",
+        "price": "Индивидуально",
         "period": "",
-        "description": "For labels and organizations",
+        "description": "Для лейблов и организаций",
         "features": [
-          "Everything in Pro",
-          "Custom video limits",
-          "API access for automation",
-          "Bulk processing capabilities",
-          "Dedicated account manager",
-          "Custom integrations",
-          "SLA guarantee (99.9% uptime)",
-          "White-label options"
+          "Все из Профессионального",
+          "Индивидуальные лимиты видео",
+          "Доступ к API для автоматизации",
+          "Возможности массовой обработки",
+          "Выделенный менеджер аккаунта",
+          "Индивидуальные интеграции",
+          "Гарантия SLA (99.9% времени работы)",
+          "Опции белой этикетки"
         ],
-        "cta": "Contact Sales",
-        "valueComparison": "Scale content production for your entire roster"
+        "cta": "Связаться с отделом продаж",
+        "valueComparison": "Масштабируйте производство контента для всего вашего состава"
       }
-    }
+    },
+    "mostPopular": "Самый Популярный"
   },
   "cta": {
     "primary": {
-      "title": "Ready to Visualize Your Music?",
-      "description": "Join 2,000+ creators already transforming their audio into stunning videos. Get started in seconds—no credit card required, cancel anytime.",
-      "ctaPrimary": "Start Creating Free",
-      "ctaSecondary": "See How It Works",
-      "urgency": "Join creators worldwide",
-      "riskReversal": "No credit card required • Cancel anytime • Free to use"
+      "title": "Готовы визуализировать вашу музыку?",
+      "description": "Присоединяйтесь к более чем 2,000 создателей, которые уже превращают свой аудио в потрясающие видео. Начните за секунды—кредитная карта не требуется, отмените в любое время.",
+      "ctaPrimary": "Начать создавать бесплатно",
+      "ctaSecondary": "Узнать как это работает",
+      "urgency": "Присоединяйтесь к создателям по всему миру",
+      "riskReversal": "Кредитная карта не требуется • Отмените в любое время • Бесплатно для использования"
     }
   },
   "footer": {
@@ -144,127 +145,149 @@
     },
     "links": {
       "product": {
-        "features": "Features",
-        "feed": "Feed",
-        "useCases": "Use Cases"
+        "features": "Функции",
+        "feed": "Лента",
+        "useCases": "Примеры использования"
       },
       "company": {
-        "about": "About",
-        "contact": "Contact",
-        "privacy": "Privacy Policy",
-        "terms": "Terms of Service"
+        "about": "О нас",
+        "contact": "Контакты",
+        "privacy": "Политика конфиденциальности",
+        "terms": "Условия обслуживания"
       },
       "resources": {
-        "faq": "FAQ",
-        "documentation": "Documentation",
-        "support": "Support"
+        "faq": "Часто задаваемые вопросы",
+        "documentation": "Документация",
+        "support": "Поддержка"
       }
     },
     "trust": {
-      "security": "SOC 2 Compliant",
-      "uptime": "99.9% Uptime",
-      "support": "24/7 Support"
+      "security": "Соответствие SOC 2",
+      "uptime": "99.9% Время работы",
+      "support": "Поддержка 24/7"
     },
-    "copyright": "All rights reserved."
+    "copyright": "Все права защищены."
   },
   "socialProof": {
     "stats": {
-      "videosCreated": "Videos Created",
-      "activeCreators": "Active Creators",
-      "countries": "Countries"
+      "videosCreated": "Созданных видео",
+      "activeCreators": "Активных создателей",
+      "countries": "Стран"
     },
     "testimonials": {
       "sarah": {
         "name": "Sarah Chen",
-        "role": "Independent Musician",
-        "quote": "I created my first music video in 5 minutes. This would have cost me $2,000 with a production company. Game changer!"
+        "role": "Независимый музыкант",
+        "quote": "Я создала свое первое музыкальное видео за 5 минут. Это стоило бы мне $2,000 с продюсерской компанией. Изменение правил игры!"
       },
       "marcus": {
         "name": "Marcus Johnson",
-        "role": "Content Creator",
-        "quote": "My engagement rates doubled after using Storybook Weaver. The visuals sync perfectly with my audio and my audience loves it."
+        "role": "Создатель контента",
+        "quote": "Мои показатели вовлеченности удвоились после использования Storybook Weaver. Визуальные эффекты идеально синхронизируются с моим аудио, и моя аудитория это любит."
       },
       "lisa": {
         "name": "Lisa Park",
-        "role": "Label Manager",
+        "role": "Менеджер лейбла",
         "company": "Indie Records",
-        "quote": "We use this for all our artists now. It scales perfectly and the quality is professional. Our artists love the results."
+        "quote": "Мы используем это для всех наших артистов сейчас. Это идеально масштабируется, и качество профессиональное. Наши артисты любят результаты."
       }
-    }
+    },
+    "title": "Доверяют создатели по всему миру",
+    "subtitle": "Присоединяйтесь к тысячам музыкантов, создателей и лейблов, использующих Storybook Weaver"
   },
   "useCases": {
-    "title": "Perfect for Every Creator",
-    "subtitle": "Whether you're a musician, content creator, or label, we've got you covered",
+    "title": "Идеально для каждого создателя",
+    "subtitle": "Будь вы музыкантом, создателем контента или лейблом, мы вас покроем",
     "items": {
       "musicians": {
-        "title": "Promote Your Latest Track",
-        "description": "Create professional music videos to promote your releases on social media, YouTube, and streaming platforms.",
+        "title": "Продвигайте ваш последний трек",
+        "description": "Создавайте профессиональные музыкальные видео для продвижения ваших релизов в социальных сетях, YouTube и стриминговых платформах.",
         "benefits": [
-          "Stand out from the crowd",
-          "Save thousands on production costs",
-          "Share instantly on all platforms"
+          "Выделитесь из толпы",
+          "Сэкономьте тысячи на затратах на производство",
+          "Делитесь мгновенно на всех платформах"
         ]
       },
       "creators": {
-        "title": "Engage Your Audience",
-        "description": "Create viral-ready visual content that syncs perfectly with your audio. Boost engagement and grow your following.",
+        "title": "Вовлекайте вашу аудиторию",
+        "description": "Создавайте вирусный визуальный контент, который идеально синхронизируется с вашим аудио. Повысьте вовлеченность и увеличьте вашу аудиторию.",
         "benefits": [
-          "Increase engagement rates",
-          "Create unique, shareable content",
-          "No video editing skills needed"
+          "Увеличьте показатели вовлеченности",
+          "Создавайте уникальный, деликатный контент",
+          "Навыки редактирования видео не требуются"
         ]
       },
       "labels": {
-        "title": "Scale Content Production",
-        "description": "Generate professional visual content for your entire roster. API access and bulk processing for maximum efficiency.",
+        "title": "Масштабируйте производство контента",
+        "description": "Генерируйте профессиональный визуальный контент для всего вашего состава. Доступ к API и массовая обработка для максимальной эффективности.",
         "benefits": [
-          "Scale content for multiple artists",
-          "API access for automation",
-          "Dedicated support and SLA"
+          "Масштабируйте контент для нескольких артистов",
+          "Доступ к API для автоматизации",
+          "Выделенная поддержка и SLA"
         ]
       }
     }
   },
   "faq": {
-    "title": "Frequently Asked Questions",
-    "subtitle": "Everything you need to know about Storybook Weaver",
+    "title": "Часто задаваемые вопросы",
+    "subtitle": "Все, что вам нужно знать о Storybook Weaver",
     "items": {
       "generationTime": {
-        "question": "How long does it take to create a video?",
-        "answer": "Most videos are generated in under 5 minutes. Processing time depends on the length of your audio file, but typically ranges from 2-10 minutes."
+        "question": "Сколько времени занимает создание видео?",
+        "answer": "Большинство видео генерируются менее чем за 5 минут. Время обработки зависит от длины вашего аудиофайла, но обычно составляет от 2 до 10 минут."
       },
       "audioFormats": {
-        "question": "What audio formats do you support?",
-        "answer": "We support all common audio formats including MP3, WAV, M4A, FLAC, and more. Upload any audio file up to 10 minutes in length."
+        "question": "Какие аудиоформаты вы поддерживаете?",
+        "answer": "Мы поддерживаем все распространенные аудиоформаты, включая MP3, WAV, M4A, FLAC и другие. Загрузите любой аудиофайл длиной до 10 минут."
       },
       "skills": {
-        "question": "Do I need video production skills?",
-        "answer": "Not at all! Our AI handles everything. Just upload your music, choose a style, and let our platform create your visual storybook automatically."
+        "question": "Нужны ли мне навыки видеопроизводства?",
+        "answer": "Совсем нет! Наш ИИ обрабатывает все. Просто загрузите вашу музыку, выберите стиль, и пусть наша платформа автоматически создаст вашу визуальную книгу историй."
       },
       "commercial": {
-        "question": "Can I use the videos commercially?",
-        "answer": "Yes! All videos created on our platform can be used for commercial purposes, including social media, YouTube, and promotional materials."
+        "question": "Могу ли я использовать видео в коммерческих целях?",
+        "answer": "Да! Все видео, созданные на нашей платформе, могут использоваться в коммерческих целях, включая социальные сети, YouTube и рекламные материалы."
       },
       "limits": {
-        "question": "Is there a limit on how many videos I can create?",
-        "answer": "No! Our platform is free to use with generous rate limits to ensure fair usage. Create as many videos as you need."
+        "question": "Есть ли ограничение на количество видео, которые я могу создать?",
+        "answer": "Нет! Наша платформа бесплатна для использования с щедрыми лимитами скорости, чтобы обеспечить справедливое использование. Создавайте столько видео, сколько вам нужно."
       },
       "security": {
-        "question": "Is my music secure and private?",
-        "answer": "Absolutely. We use enterprise-grade security and encryption. Your audio files are processed securely and never shared with third parties."
+        "question": "Безопасна и приватна ли моя музыка?",
+        "answer": "Абсолютно. Мы используем безопасность и шифрование корпоративного уровня. Ваши аудиофайлы обрабатываются безопасно и никогда не передаются третьим лицам."
       },
       "customization": {
-        "question": "Can I customize the visual style?",
-        "answer": "Yes! You can choose from multiple visual styles and customize colors, themes, and visual elements to match your brand."
+        "question": "Могу ли я настроить визуальный стиль?",
+        "answer": "Да! Вы можете выбрать из множества визуальных стилей и настроить цвета, темы и визуальные элементы, чтобы соответствовать вашему бренду."
       },
       "quality": {
-        "question": "What video quality do I get?",
-        "answer": "All videos are exported in high quality. You can download your videos in HD (1080p) format."
+        "question": "Какое качество видео я получу?",
+        "answer": "Все видео экспортируются в высоком качестве. Вы можете скачать ваши видео в формате HD (1080p)."
       }
     }
   },
   "common": {
-    "language": "Language",
-    "getStarted": "Get Started"
+    "language": "Язык",
+    "getStarted": "Начать",
+    "signIn": "Войти",
+    "feed": "Лента",
+    "create": "Создать",
+    "profile": "Профиль",
+    "geminiPreview": "Предпросмотр Gemini 3 Pro",
+    "loading": "Загрузка...",
+    "redirecting": "Перенаправление...",
+    "error": "Ошибка",
+    "retry": "Повторить",
+    "close": "Закрыть",
+    "processingDefault": "Обработка..."
+  },
+  "featuredStories": {
+    "title": "Рекомендуемые Истории",
+    "subtitle": "Откройте для себя удивительные визуальные книги историй, созданные нашим сообществом",
+    "viewAll": "Просмотреть Все Истории",
+    "emptyState": {
+      "message": "Пока нет рекомендуемых историй. Станьте первым, кто поделится!",
+      "cta": "Создайте Вашу Историю"
+    }
   }
 }

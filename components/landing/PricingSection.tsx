@@ -86,7 +86,7 @@ export const PricingSection: React.FC = () => {
             {tier.popular && (
               <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
                 <span className="bg-indigo-600 text-white px-4 py-1 rounded-full text-sm font-semibold">
-                  Most Popular
+                  {t('mostPopular')}
                 </span>
               </div>
             )}

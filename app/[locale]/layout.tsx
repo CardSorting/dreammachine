@@ -7,6 +7,9 @@ export function generateStaticParams() {
   return locales.map((locale) => ({ locale }));
 }
 
+// RTL languages
+const rtlLocales = ['ar', 'he', 'fa', 'ur'];
+
 export default async function LocaleLayout({
   children,
   params,
@@ -28,9 +31,14 @@ export default async function LocaleLayout({
   // side is the easiest way to get started
   const messages = await getMessages();
 
+  // Determine if RTL
+  const isRTL = rtlLocales.includes(locale);
+
   return (
     <NextIntlClientProvider messages={messages}>
-      {children}
+      <div dir={isRTL ? 'rtl' : 'ltr'} lang={locale}>
+        {children}
+      </div>
     </NextIntlClientProvider>
   );
 }

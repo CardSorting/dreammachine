@@ -24,32 +24,32 @@
     "subtitle": "음악을 멋진 비주얼 스토리북으로 변환하는 강력한 기능",
     "items": {
       "fastGeneration": {
-        "title": "Generate in Under 5 Minutes",
-        "description": "Create professional music videos in minutes, not months. Our AI-powered platform generates stunning videos that sync perfectly with your music—no video production skills required."
+        "title": "5분 이내 생성",
+        "description": "몇 달이 아닌 몇 분 만에 전문 음악 비디오를 만드세요. AI 기반 플랫폼이 음악과 완벽하게 동기화되는 멋진 비디오를 생성합니다—비디오 제작 기술이 필요 없습니다."
       },
       "audioSync": {
-        "title": "Perfect Audio Synchronization",
-        "description": "Every visual element is perfectly timed with your music. The AI analyzes beats, melodies, and transitions to create an immersive experience that enhances your audio."
+        "title": "완벽한 오디오 동기화",
+        "description": "모든 시각적 요소가 음악과 완벽하게 동기화됩니다. AI가 비트, 멜로디, 전환을 분석하여 오디오를 향상시키는 몰입형 경험을 만듭니다."
       },
       "export": {
-        "title": "Professional Video Export",
-        "description": "Download your beautifully crafted video in HD or 4K. Perfect for sharing on social media, YouTube, or showcasing your work to labels and fans."
+        "title": "전문 비디오 내보내기",
+        "description": "HD 또는 4K로 제작된 비디오를 다운로드하세요. 소셜 미디어, YouTube에서 공유하거나 레이블과 팬에게 작품을 선보이기에 완벽합니다."
       },
       "styles": {
-        "title": "Multiple Visual Styles",
-        "description": "Choose from various visual styles to match your music genre and aesthetic. From abstract animations to cinematic scenes, customize how your music is visualized."
+        "title": "다양한 비주얼 스타일",
+        "description": "음악 장르와 미학에 맞는 다양한 비주얼 스타일을 선택하세요. 추상 애니메이션부터 영화적 장면까지, 음악 시각화 방식을 커스터마이징하세요."
       },
       "storage": {
-        "title": "Cloud Storage & Library",
-        "description": "Every video you create is stored securely in the cloud. Access your collection from anywhere, revisit your favorite videos, and never lose a single creation."
+        "title": "클라우드 스토리지 및 라이브러리",
+        "description": "만든 모든 비디오가 클라우드에 안전하게 저장됩니다. 어디서나 컬렉션에 액세스하고, 좋아하는 비디오를 다시 보고, 단 하나의 작품도 잃지 않습니다."
       },
       "cost": {
-        "title": "Save Thousands on Production",
-        "description": "Skip expensive video production costs. Create professional music videos for a fraction of traditional production costs—free to use."
+        "title": "제작 비용 수천 달러 절약",
+        "description": "비싼 비디오 제작 비용을 건너뛰세요. 전통적인 제작 비용의 일부로 전문 음악 비디오를 만드세요—무료로 사용 가능합니다."
       },
       "share": {
-        "title": "Share & Discover",
-        "description": "Share your creations with the world and discover inspiring stories from other creators. Build your audience and get inspired by the community."
+        "title": "공유 및 발견",
+        "description": "작품을 세상과 공유하고 다른 크리에이터의 영감을 주는 스토리를 발견하세요. 관객을 구축하고 커뮤니티에서 영감을 얻으세요."
       }
     }
   },
@@ -58,16 +58,16 @@
     "subtitle": "세 가지 간단한 단계로 음악 비디오 만들기",
     "items": {
       "upload": {
-        "title": "Upload Your Music",
-        "description": "Upload your audio file in any format. Whether it's a full track, demo, or snippet, our platform accepts it all. Add optional context about the mood or theme to guide the visualization."
+        "title": "음악 업로드",
+        "description": "모든 형식으로 오디오 파일을 업로드하세요. 전체 트랙, 데모 또는 스니펫이든 플랫폼이 모두 수락합니다. 시각화를 안내하기 위해 분위기나 테마에 대한 선택적 컨텍스트를 추가하세요."
       },
       "generate": {
-        "title": "Watch the Machine Dream",
-        "description": "Our AI analyzes your music and generates stunning visuals that sync with every beat and melody. It creates a video where each scene flows seamlessly with your sound."
+        "title": "기계의 꿈 지켜보기",
+        "description": "AI가 음악을 분석하고 모든 비트와 멜로디와 동기화되는 멋진 비주얼을 생성합니다. 각 장면이 사운드와 완벽하게 흐르는 비디오를 만듭니다."
       },
       "download": {
-        "title": "Your Video Awaits",
-        "description": "Download your beautifully crafted video. Share it on social media, use it for promotion, or keep it as a unique visual representation of your music."
+        "title": "비디오가 준비되었습니다",
+        "description": "제작된 비디오를 다운로드하세요. 소셜 미디어에서 공유하거나, 프로모션에 사용하거나, 음악의 독특한 시각적 표현으로 보관하세요."
       }
     }
   },
@@ -76,64 +76,65 @@
     "subtitle": "당신에게 맞는 플랜 선택",
     "tiers": {
       "free": {
-        "name": "Free",
+        "name": "무료",
         "price": "$0",
-        "period": "forever",
-        "description": "Perfect for trying out the platform",
+        "period": "영구",
+        "description": "플랫폼을 시도하기에 완벽합니다",
         "features": [
-          "3 videos per month",
-          "Basic visual styles",
-          "Standard processing",
-          "Cloud storage",
-          "HD video export"
+          "월 3개 비디오",
+          "기본 비주얼 스타일",
+          "표준 처리",
+          "클라우드 스토리지",
+          "HD 비디오 내보내기"
         ],
-        "cta": "Get Started",
-        "valueComparison": "vs. $500+ for traditional video production"
+        "cta": "시작하기",
+        "valueComparison": "전통적인 비디오 제작 대비 $500+"
       },
       "pro": {
-        "name": "Pro",
+        "name": "프로",
         "price": "$19",
-        "period": "month",
-        "description": "For musicians and creators",
+        "period": "월",
+        "description": "음악가와 크리에이터용",
         "features": [
-          "Unlimited videos",
-          "All visual styles",
-          "Priority processing",
-          "Advanced customization",
-          "4K video export",
-          "Priority support"
+          "무제한 비디오",
+          "모든 비주얼 스타일",
+          "우선 처리",
+          "고급 커스터마이징",
+          "4K 비디오 내보내기",
+          "우선 지원"
         ],
-        "cta": "Start Free Trial",
-        "valueComparison": "Save $500+ per video vs. traditional production"
+        "cta": "무료 체험 시작",
+        "valueComparison": "전통적인 제작 대비 비디오당 $500+ 절약"
       },
       "enterprise": {
-        "name": "Enterprise",
-        "price": "Custom",
+        "name": "엔터프라이즈",
+        "price": "맞춤형",
         "period": "",
-        "description": "For labels and organizations",
+        "description": "레이블 및 조직용",
         "features": [
-          "Everything in Pro",
-          "Custom video limits",
-          "API access for automation",
-          "Bulk processing capabilities",
-          "Dedicated account manager",
-          "Custom integrations",
-          "SLA guarantee (99.9% uptime)",
-          "White-label options"
+          "프로의 모든 기능",
+          "맞춤형 비디오 제한",
+          "자동화를 위한 API 액세스",
+          "대량 처리 기능",
+          "전담 계정 관리자",
+          "맞춤형 통합",
+          "SLA 보장 (99.9% 가동 시간)",
+          "화이트라벨 옵션"
         ],
-        "cta": "Contact Sales",
-        "valueComparison": "Scale content production for your entire roster"
+        "cta": "영업팀에 문의",
+        "valueComparison": "전체 로스터를 위한 콘텐츠 제작 확장"
       }
-    }
+    },
+    "mostPopular": "가장 인기"
   },
   "cta": {
     "primary": {
-      "title": "Ready to Visualize Your Music?",
-      "description": "Join 2,000+ creators already transforming their audio into stunning videos. Get started in seconds—no credit card required, cancel anytime.",
-      "ctaPrimary": "Start Creating Free",
-      "ctaSecondary": "See How It Works",
-      "urgency": "Join creators worldwide",
-      "riskReversal": "No credit card required • Cancel anytime • Free to use"
+      "title": "음악을 시각화할 준비가 되셨나요?",
+      "description": "이미 오디오를 멋진 비디오로 변환하고 있는 2,000명 이상의 크리에이터에 합류하세요. 몇 초 만에 시작하세요—신용카드 불필요, 언제든지 취소 가능합니다.",
+      "ctaPrimary": "무료로 시작하기",
+      "ctaSecondary": "작동 방식 보기",
+      "urgency": "전 세계 크리에이터에 합류하세요",
+      "riskReversal": "신용카드 불필요 • 언제든지 취소 • 무료 사용"
     }
   },
   "footer": {
@@ -144,127 +145,149 @@
     },
     "links": {
       "product": {
-        "features": "Features",
-        "feed": "Feed",
-        "useCases": "Use Cases"
+        "features": "기능",
+        "feed": "피드",
+        "useCases": "사용 사례"
       },
       "company": {
-        "about": "About",
-        "contact": "Contact",
-        "privacy": "Privacy Policy",
-        "terms": "Terms of Service"
+        "about": "소개",
+        "contact": "연락처",
+        "privacy": "개인정보 보호정책",
+        "terms": "서비스 약관"
       },
       "resources": {
-        "faq": "FAQ",
-        "documentation": "Documentation",
-        "support": "Support"
+        "faq": "자주 묻는 질문",
+        "documentation": "문서",
+        "support": "지원"
       }
     },
     "trust": {
-      "security": "SOC 2 Compliant",
-      "uptime": "99.9% Uptime",
-      "support": "24/7 Support"
+      "security": "SOC 2 준수",
+      "uptime": "99.9% 가동 시간",
+      "support": "24/7 지원"
     },
-    "copyright": "All rights reserved."
+    "copyright": "모든 권리 보유."
   },
   "socialProof": {
     "stats": {
-      "videosCreated": "Videos Created",
-      "activeCreators": "Active Creators",
-      "countries": "Countries"
+      "videosCreated": "제작된 비디오",
+      "activeCreators": "활성 크리에이터",
+      "countries": "국가"
     },
     "testimonials": {
       "sarah": {
         "name": "Sarah Chen",
-        "role": "Independent Musician",
-        "quote": "I created my first music video in 5 minutes. This would have cost me $2,000 with a production company. Game changer!"
+        "role": "독립 음악가",
+        "quote": "5분 만에 첫 음악 비디오를 만들었습니다. 제작사에 맡겼다면 $2,000가 들었을 것입니다. 게임 체인저입니다!"
       },
       "marcus": {
         "name": "Marcus Johnson",
-        "role": "Content Creator",
-        "quote": "My engagement rates doubled after using Storybook Weaver. The visuals sync perfectly with my audio and my audience loves it."
+        "role": "콘텐츠 크리에이터",
+        "quote": "Storybook Weaver를 사용한 후 참여율이 두 배가 되었습니다. 비주얼이 오디오와 완벽하게 동기화되고 관객이 좋아합니다."
       },
       "lisa": {
         "name": "Lisa Park",
-        "role": "Label Manager",
+        "role": "레이블 매니저",
         "company": "Indie Records",
-        "quote": "We use this for all our artists now. It scales perfectly and the quality is professional. Our artists love the results."
+        "quote": "이제 모든 아티스트에게 이것을 사용합니다. 완벽하게 확장되고 품질이 전문적입니다. 아티스트들이 결과를 좋아합니다."
       }
-    }
+    },
+    "title": "전 세계 크리에이터가 신뢰합니다",
+    "subtitle": "Storybook Weaver를 사용하는 수천 명의 음악가, 크리에이터 및 레이블에 합류하세요"
   },
   "useCases": {
-    "title": "Perfect for Every Creator",
-    "subtitle": "Whether you're a musician, content creator, or label, we've got you covered",
+    "title": "모든 크리에이터에게 완벽합니다",
+    "subtitle": "음악가, 콘텐츠 크리에이터 또는 레이블이든 상관없이 모든 것을 제공합니다",
     "items": {
       "musicians": {
-        "title": "Promote Your Latest Track",
-        "description": "Create professional music videos to promote your releases on social media, YouTube, and streaming platforms.",
+        "title": "최신 트랙 홍보",
+        "description": "소셜 미디어, YouTube 및 스트리밍 플랫폼에서 릴리스를 홍보하기 위한 전문 음악 비디오를 만드세요.",
         "benefits": [
-          "Stand out from the crowd",
-          "Save thousands on production costs",
-          "Share instantly on all platforms"
+          "군중 속에서 돋보이기",
+          "제작 비용 수천 달러 절약",
+          "모든 플랫폼에서 즉시 공유"
         ]
       },
       "creators": {
-        "title": "Engage Your Audience",
-        "description": "Create viral-ready visual content that syncs perfectly with your audio. Boost engagement and grow your following.",
+        "title": "관객 참여 유도",
+        "description": "오디오와 완벽하게 동기화되는 바이럴 준비가 된 비주얼 콘텐츠를 만드세요. 참여도를 높이고 팔로워를 늘리세요.",
         "benefits": [
-          "Increase engagement rates",
-          "Create unique, shareable content",
-          "No video editing skills needed"
+          "참여율 증가",
+          "독특하고 공유 가능한 콘텐츠 만들기",
+          "비디오 편집 기술 불필요"
         ]
       },
       "labels": {
-        "title": "Scale Content Production",
-        "description": "Generate professional visual content for your entire roster. API access and bulk processing for maximum efficiency.",
+        "title": "콘텐츠 제작 확장",
+        "description": "전체 로스터를 위한 전문 비주얼 콘텐츠를 생성하세요. 최대 효율을 위한 API 액세스 및 대량 처리.",
         "benefits": [
-          "Scale content for multiple artists",
-          "API access for automation",
-          "Dedicated support and SLA"
+          "여러 아티스트를 위한 콘텐츠 확장",
+          "자동화를 위한 API 액세스",
+          "전담 지원 및 SLA"
         ]
       }
     }
   },
   "faq": {
-    "title": "Frequently Asked Questions",
-    "subtitle": "Everything you need to know about Storybook Weaver",
+    "title": "자주 묻는 질문",
+    "subtitle": "Storybook Weaver에 대해 알아야 할 모든 것",
     "items": {
       "generationTime": {
-        "question": "How long does it take to create a video?",
-        "answer": "Most videos are generated in under 5 minutes. Processing time depends on the length of your audio file, but typically ranges from 2-10 minutes."
+        "question": "비디오를 만드는 데 얼마나 걸리나요?",
+        "answer": "대부분의 비디오는 5분 이내에 생성됩니다. 처리 시간은 오디오 파일 길이에 따라 다르지만 일반적으로 2-10분입니다."
       },
       "audioFormats": {
-        "question": "What audio formats do you support?",
-        "answer": "We support all common audio formats including MP3, WAV, M4A, FLAC, and more. Upload any audio file up to 10 minutes in length."
+        "question": "어떤 오디오 형식을 지원하나요?",
+        "answer": "MP3, WAV, M4A, FLAC 등 모든 일반적인 오디오 형식을 지원합니다. 최대 10분 길이의 모든 오디오 파일을 업로드하세요."
       },
       "skills": {
-        "question": "Do I need video production skills?",
-        "answer": "Not at all! Our AI handles everything. Just upload your music, choose a style, and let our platform create your visual storybook automatically."
+        "question": "비디오 제작 기술이 필요하나요?",
+        "answer": "전혀 필요 없습니다! AI가 모든 것을 처리합니다. 음악을 업로드하고 스타일을 선택하면 플랫폼이 자동으로 비주얼 스토리북을 만듭니다."
       },
       "commercial": {
-        "question": "Can I use the videos commercially?",
-        "answer": "Yes! All videos created on our platform can be used for commercial purposes, including social media, YouTube, and promotional materials."
+        "question": "비디오를 상업적으로 사용할 수 있나요?",
+        "answer": "네! 플랫폼에서 만든 모든 비디오는 소셜 미디어, YouTube 및 프로모션 자료를 포함하여 상업적 목적으로 사용할 수 있습니다."
       },
       "limits": {
-        "question": "Is there a limit on how many videos I can create?",
-        "answer": "No! Our platform is free to use with generous rate limits to ensure fair usage. Create as many videos as you need."
+        "question": "만들 수 있는 비디오 수에 제한이 있나요?",
+        "answer": "없습니다! 플랫폼은 공정한 사용을 보장하기 위해 관대한 속도 제한과 함께 무료로 사용할 수 있습니다. 필요한 만큼 비디오를 만드세요."
       },
       "security": {
-        "question": "Is my music secure and private?",
-        "answer": "Absolutely. We use enterprise-grade security and encryption. Your audio files are processed securely and never shared with third parties."
+        "question": "내 음악이 안전하고 비공개인가요?",
+        "answer": "절대적으로 안전합니다. 엔터프라이즈급 보안 및 암호화를 사용합니다. 오디오 파일은 안전하게 처리되며 제3자와 공유되지 않습니다."
       },
       "customization": {
-        "question": "Can I customize the visual style?",
-        "answer": "Yes! You can choose from multiple visual styles and customize colors, themes, and visual elements to match your brand."
+        "question": "비주얼 스타일을 커스터마이징할 수 있나요?",
+        "answer": "네! 여러 비주얼 스타일 중에서 선택하고 브랜드에 맞게 색상, 테마 및 시각적 요소를 커스터마이징할 수 있습니다."
       },
       "quality": {
-        "question": "What video quality do I get?",
-        "answer": "All videos are exported in high quality. You can download your videos in HD (1080p) format."
+        "question": "어떤 비디오 품질을 받나요?",
+        "answer": "모든 비디오는 고품질로 내보내집니다. HD (1080p) 형식으로 비디오를 다운로드할 수 있습니다."
       }
     }
   },
   "common": {
-    "language": "Language",
-    "getStarted": "Get Started"
+    "language": "언어",
+    "getStarted": "시작하기",
+    "signIn": "로그인",
+    "feed": "피드",
+    "create": "만들기",
+    "profile": "프로필",
+    "geminiPreview": "Gemini 3 Pro 미리보기",
+    "loading": "로딩 중...",
+    "redirecting": "리디렉션 중...",
+    "error": "오류",
+    "retry": "다시 시도",
+    "close": "닫기",
+    "processingDefault": "처리 중..."
+  },
+  "featuredStories": {
+    "title": "추천 스토리",
+    "subtitle": "우리 커뮤니티가 만든 놀라운 비주얼 스토리북을 발견하세요",
+    "viewAll": "모든 스토리 보기",
+    "emptyState": {
+      "message": "아직 추천 스토리가 없습니다. 첫 번째로 공유하세요!",
+      "cta": "스토리 만들기"
+    }
   }
 }

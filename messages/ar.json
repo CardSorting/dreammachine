@@ -24,32 +24,32 @@
     "subtitle": "ميزات قوية لتحويل موسيقاك إلى كتب قصص بصرية مذهلة",
     "items": {
       "fastGeneration": {
-        "title": "Generate in Under 5 Minutes",
-        "description": "Create professional music videos in minutes, not months. Our AI-powered platform generates stunning videos that sync perfectly with your music—no video production skills required."
+        "title": "إنشاء في أقل من 5 دقائق",
+        "description": "أنشئ مقاطع فيديو موسيقية احترافية في دقائق وليس أشهر. منصتنا المدعومة بالذكاء الاصطناعي تولد مقاطع فيديو مذهلة تتزامن بشكل مثالي مع موسيقاك—لا حاجة لمهارات إنتاج الفيديو."
       },
       "audioSync": {
-        "title": "Perfect Audio Synchronization",
-        "description": "Every visual element is perfectly timed with your music. The AI analyzes beats, melodies, and transitions to create an immersive experience that enhances your audio."
+        "title": "تزامن صوتي مثالي",
+        "description": "كل عنصر بصري متزامن بشكل مثالي مع موسيقاك. يحلل الذكاء الاصطناعي الإيقاعات واللحن والانتقالات لإنشاء تجربة غامرة تعزز صوتك."
       },
       "export": {
-        "title": "Professional Video Export",
-        "description": "Download your beautifully crafted video in HD or 4K. Perfect for sharing on social media, YouTube, or showcasing your work to labels and fans."
+        "title": "تصدير فيديو احترافي",
+        "description": "حمّل فيديوك المصنوع بشكل جميل بدقة HD أو 4K. مثالي للمشاركة على وسائل التواصل الاجتماعي أو YouTube أو عرض عملك للعلامات التجارية والمعجبين."
       },
       "styles": {
-        "title": "Multiple Visual Styles",
-        "description": "Choose from various visual styles to match your music genre and aesthetic. From abstract animations to cinematic scenes, customize how your music is visualized."
+        "title": "أنماط بصرية متعددة",
+        "description": "اختر من بين أنماط بصرية متنوعة لتتناسب مع نوع موسيقاك وجمالياتها. من الرسوم المتحركة المجردة إلى المشاهد السينمائية، خصص كيفية تصور موسيقاك."
       },
       "storage": {
-        "title": "Cloud Storage & Library",
-        "description": "Every video you create is stored securely in the cloud. Access your collection from anywhere, revisit your favorite videos, and never lose a single creation."
+        "title": "التخزين السحابي والمكتبة",
+        "description": "كل فيديو تنشئه يتم تخزينه بأمان في السحابة. الوصول إلى مجموعتك من أي مكان، وأعد زيارة مقاطع الفيديو المفضلة لديك، ولا تفقد أي إبداع."
       },
       "cost": {
-        "title": "Save Thousands on Production",
-        "description": "Skip expensive video production costs. Create professional music videos for a fraction of traditional production costs—free to use."
+        "title": "وفر آلاف الدولارات على الإنتاج",
+        "description": "تخطى تكاليف إنتاج الفيديو الباهظة. أنشئ مقاطع فيديو موسيقية احترافية مقابل جزء بسيط من تكاليف الإنتاج التقليدية—مجاني للاستخدام."
       },
       "share": {
-        "title": "Share & Discover",
-        "description": "Share your creations with the world and discover inspiring stories from other creators. Build your audience and get inspired by the community."
+        "title": "شارك واكتشف",
+        "description": "شارك إبداعاتك مع العالم واكتشف قصصًا ملهمة من منشئين آخرين. ابني جمهورك واستلهم من المجتمع."
       }
     }
   },
@@ -58,16 +58,16 @@
     "subtitle": "أنشئ مقطع الفيديو الموسيقي الخاص بك في ثلاث خطوات بسيطة",
     "items": {
       "upload": {
-        "title": "Upload Your Music",
-        "description": "Upload your audio file in any format. Whether it's a full track, demo, or snippet, our platform accepts it all. Add optional context about the mood or theme to guide the visualization."
+        "title": "حمّل موسيقاك",
+        "description": "حمّل ملفك الصوتي بأي تنسيق. سواء كان مسارًا كاملاً أو تجريبيًا أو مقتطفًا، منصتنا تقبل كل ذلك. أضف سياقًا اختياريًا حول المزاج أو الموضوع لتوجيه التصور."
       },
       "generate": {
-        "title": "Watch the Machine Dream",
-        "description": "Our AI analyzes your music and generates stunning visuals that sync with every beat and melody. It creates a video where each scene flows seamlessly with your sound."
+        "title": "شاهد الآلة تحلم",
+        "description": "يحلل ذكاؤنا الاصطناعي موسيقاك ويولد صورًا مذهلة تتزامن مع كل إيقاع ولحن. ينشئ فيديو حيث يتدفق كل مشهد بسلاسة مع صوتك."
       },
       "download": {
-        "title": "Your Video Awaits",
-        "description": "Download your beautifully crafted video. Share it on social media, use it for promotion, or keep it as a unique visual representation of your music."
+        "title": "فيديوك في انتظارك",
+        "description": "حمّل فيديوك المصنوع بشكل جميل. شاركه على وسائل التواصل الاجتماعي، أو استخدمه للترويج، أو احتفظ به كتمثيل بصري فريد لموسيقاك."
       }
     }
   },
@@ -76,64 +76,65 @@
     "subtitle": "اختر الخطة المناسبة لك",
     "tiers": {
       "free": {
-        "name": "Free",
+        "name": "مجاني",
         "price": "$0",
-        "period": "forever",
-        "description": "Perfect for trying out the platform",
+        "period": "للأبد",
+        "description": "مثالي لتجربة المنصة",
         "features": [
-          "3 videos per month",
-          "Basic visual styles",
-          "Standard processing",
-          "Cloud storage",
-          "HD video export"
+          "3 مقاطع فيديو شهريًا",
+          "أنماط بصرية أساسية",
+          "معالجة قياسية",
+          "تخزين سحابي",
+          "تصدير فيديو HD"
         ],
-        "cta": "Get Started",
-        "valueComparison": "vs. $500+ for traditional video production"
+        "cta": "ابدأ الآن",
+        "valueComparison": "مقابل $500+ لإنتاج الفيديو التقليدي"
       },
       "pro": {
-        "name": "Pro",
+        "name": "احترافي",
         "price": "$19",
-        "period": "month",
-        "description": "For musicians and creators",
+        "period": "شهريًا",
+        "description": "للموسيقيين والمنشئين",
         "features": [
-          "Unlimited videos",
-          "All visual styles",
-          "Priority processing",
-          "Advanced customization",
-          "4K video export",
-          "Priority support"
+          "مقاطع فيديو غير محدودة",
+          "جميع الأنماط البصرية",
+          "معالجة أولوية",
+          "تخصيص متقدم",
+          "تصدير فيديو 4K",
+          "دعم أولوية"
         ],
-        "cta": "Start Free Trial",
-        "valueComparison": "Save $500+ per video vs. traditional production"
+        "cta": "ابدأ التجربة المجانية",
+        "valueComparison": "وفر $500+ لكل فيديو مقابل الإنتاج التقليدي"
       },
       "enterprise": {
-        "name": "Enterprise",
-        "price": "Custom",
+        "name": "المؤسسات",
+        "price": "مخصص",
         "period": "",
-        "description": "For labels and organizations",
+        "description": "للعلامات التجارية والمنظمات",
         "features": [
-          "Everything in Pro",
-          "Custom video limits",
-          "API access for automation",
-          "Bulk processing capabilities",
-          "Dedicated account manager",
-          "Custom integrations",
-          "SLA guarantee (99.9% uptime)",
-          "White-label options"
+          "كل ما في النسخة الاحترافية",
+          "حدود فيديو مخصصة",
+          "وصول API للأتمتة",
+          "قدرات المعالجة المجمعة",
+          "مدير حساب مخصص",
+          "تكاملات مخصصة",
+          "ضمان SLA (99.9% وقت تشغيل)",
+          "خيارات العلامة البيضاء"
         ],
-        "cta": "Contact Sales",
-        "valueComparison": "Scale content production for your entire roster"
+        "cta": "اتصل بالمبيعات",
+        "valueComparison": "وسّع إنتاج المحتوى لجميع فنانيك"
       }
-    }
+    },
+    "mostPopular": "الأكثر شعبية"
   },
   "cta": {
     "primary": {
-      "title": "Ready to Visualize Your Music?",
-      "description": "Join 2,000+ creators already transforming their audio into stunning videos. Get started in seconds—no credit card required, cancel anytime.",
-      "ctaPrimary": "Start Creating Free",
-      "ctaSecondary": "See How It Works",
-      "urgency": "Join creators worldwide",
-      "riskReversal": "No credit card required • Cancel anytime • Free to use"
+      "title": "هل أنت مستعد لتصور موسيقاك؟",
+      "description": "انضم إلى أكثر من 2,000 منشئ يحولون بالفعل صوتهم إلى مقاطع فيديو مذهلة. ابدأ في ثوانٍ—لا حاجة لبطاقة ائتمان، ألغِ في أي وقت.",
+      "ctaPrimary": "ابدأ الإنشاء مجانًا",
+      "ctaSecondary": "شاهد كيف يعمل",
+      "urgency": "انضم إلى المنشئين في جميع أنحاء العالم",
+      "riskReversal": "لا حاجة لبطاقة ائتمان • ألغِ في أي وقت • مجاني للاستخدام"
     }
   },
   "footer": {
@@ -144,127 +145,149 @@
     },
     "links": {
       "product": {
-        "features": "Features",
-        "feed": "Feed",
-        "useCases": "Use Cases"
+        "features": "الميزات",
+        "feed": "الخلاصة",
+        "useCases": "حالات الاستخدام"
       },
       "company": {
-        "about": "About",
-        "contact": "Contact",
-        "privacy": "Privacy Policy",
-        "terms": "Terms of Service"
+        "about": "حول",
+        "contact": "اتصل",
+        "privacy": "سياسة الخصوصية",
+        "terms": "شروط الخدمة"
       },
       "resources": {
-        "faq": "FAQ",
-        "documentation": "Documentation",
-        "support": "Support"
+        "faq": "الأسئلة الشائعة",
+        "documentation": "التوثيق",
+        "support": "الدعم"
       }
     },
     "trust": {
-      "security": "SOC 2 Compliant",
-      "uptime": "99.9% Uptime",
-      "support": "24/7 Support"
+      "security": "متوافق مع SOC 2",
+      "uptime": "99.9% وقت تشغيل",
+      "support": "دعم على مدار الساعة"
     },
-    "copyright": "All rights reserved."
+    "copyright": "جميع الحقوق محفوظة."
   },
   "socialProof": {
     "stats": {
-      "videosCreated": "Videos Created",
-      "activeCreators": "Active Creators",
-      "countries": "Countries"
+      "videosCreated": "مقاطع فيديو تم إنشاؤها",
+      "activeCreators": "منشئون نشطون",
+      "countries": "دول"
     },
     "testimonials": {
       "sarah": {
         "name": "Sarah Chen",
-        "role": "Independent Musician",
-        "quote": "I created my first music video in 5 minutes. This would have cost me $2,000 with a production company. Game changer!"
+        "role": "موسيقية مستقلة",
+        "quote": "أنشأت أول فيديو موسيقي لي في 5 دقائق. كان هذا سيكلفني $2,000 مع شركة إنتاج. تغيير جذري!"
       },
       "marcus": {
         "name": "Marcus Johnson",
-        "role": "Content Creator",
-        "quote": "My engagement rates doubled after using Storybook Weaver. The visuals sync perfectly with my audio and my audience loves it."
+        "role": "منشئ محتوى",
+        "quote": "تضاعفت معدلات التفاعل لدي بعد استخدام Storybook Weaver. الصور تتزامن بشكل مثالي مع صوتي وجمهوري يحبها."
       },
       "lisa": {
         "name": "Lisa Park",
-        "role": "Label Manager",
+        "role": "مديرة علامة تجارية",
         "company": "Indie Records",
-        "quote": "We use this for all our artists now. It scales perfectly and the quality is professional. Our artists love the results."
+        "quote": "نستخدم هذا الآن لجميع فنانينا. يتوسع بشكل مثالي والجودة احترافية. فنانونا يحبون النتائج."
       }
-    }
+    },
+    "title": "موثوق به من قبل المنشئين في جميع أنحاء العالم",
+    "subtitle": "انضم إلى آلاف الموسيقيين والمنشئين والعلامات التجارية الذين يستخدمون Storybook Weaver"
   },
   "useCases": {
-    "title": "Perfect for Every Creator",
-    "subtitle": "Whether you're a musician, content creator, or label, we've got you covered",
+    "title": "مثالي لكل منشئ",
+    "subtitle": "سواء كنت موسيقيًا أو منشئ محتوى أو علامة تجارية، نحن نغطيك",
     "items": {
       "musicians": {
-        "title": "Promote Your Latest Track",
-        "description": "Create professional music videos to promote your releases on social media, YouTube, and streaming platforms.",
+        "title": "روّج لأحدث أغانيك",
+        "description": "أنشئ مقاطع فيديو موسيقية احترافية للترويج لإصداراتك على وسائل التواصل الاجتماعي وYouTube ومنصات البث.",
         "benefits": [
-          "Stand out from the crowd",
-          "Save thousands on production costs",
-          "Share instantly on all platforms"
+          "تميز عن الحشد",
+          "وفر آلاف الدولارات على تكاليف الإنتاج",
+          "شارك فورًا على جميع المنصات"
         ]
       },
       "creators": {
-        "title": "Engage Your Audience",
-        "description": "Create viral-ready visual content that syncs perfectly with your audio. Boost engagement and grow your following.",
+        "title": "اجذب جمهورك",
+        "description": "أنشئ محتوى بصريًا جاهزًا للانتشار يتزامن بشكل مثالي مع صوتك. عزز التفاعل وزد متابعيك.",
         "benefits": [
-          "Increase engagement rates",
-          "Create unique, shareable content",
-          "No video editing skills needed"
+          "زيادة معدلات التفاعل",
+          "أنشئ محتوى فريدًا قابلًا للمشاركة",
+          "لا حاجة لمهارات تحرير الفيديو"
         ]
       },
       "labels": {
-        "title": "Scale Content Production",
-        "description": "Generate professional visual content for your entire roster. API access and bulk processing for maximum efficiency.",
+        "title": "وسّع إنتاج المحتوى",
+        "description": "ولّد محتوى بصريًا احترافيًا لجميع فنانيك. وصول API والمعالجة المجمعة لأقصى كفاءة.",
         "benefits": [
-          "Scale content for multiple artists",
-          "API access for automation",
-          "Dedicated support and SLA"
+          "وسّع المحتوى لعدة فنانين",
+          "وصول API للأتمتة",
+          "دعم مخصص وSLA"
         ]
       }
     }
   },
   "faq": {
-    "title": "Frequently Asked Questions",
-    "subtitle": "Everything you need to know about Storybook Weaver",
+    "title": "الأسئلة الشائعة",
+    "subtitle": "كل ما تحتاج لمعرفته عن Storybook Weaver",
     "items": {
       "generationTime": {
-        "question": "How long does it take to create a video?",
-        "answer": "Most videos are generated in under 5 minutes. Processing time depends on the length of your audio file, but typically ranges from 2-10 minutes."
+        "question": "كم من الوقت يستغرق إنشاء فيديو؟",
+        "answer": "يتم إنشاء معظم مقاطع الفيديو في أقل من 5 دقائق. يعتمد وقت المعالجة على طول ملفك الصوتي، ولكنه يتراوح عادةً من 2-10 دقائق."
       },
       "audioFormats": {
-        "question": "What audio formats do you support?",
-        "answer": "We support all common audio formats including MP3, WAV, M4A, FLAC, and more. Upload any audio file up to 10 minutes in length."
+        "question": "ما هي تنسيقات الصوت التي تدعمونها؟",
+        "answer": "ندعم جميع تنسيقات الصوت الشائعة بما في ذلك MP3 وWAV وM4A وFLAC والمزيد. حمّل أي ملف صوتي يصل طوله إلى 10 دقائق."
       },
       "skills": {
-        "question": "Do I need video production skills?",
-        "answer": "Not at all! Our AI handles everything. Just upload your music, choose a style, and let our platform create your visual storybook automatically."
+        "question": "هل أحتاج لمهارات إنتاج الفيديو؟",
+        "answer": "إطلاقًا! ذكاؤنا الاصطناعي يتولى كل شيء. فقط حمّل موسيقاك، اختر نمطًا، ودع منصتنا تنشئ كتاب قصصك البصري تلقائيًا."
       },
       "commercial": {
-        "question": "Can I use the videos commercially?",
-        "answer": "Yes! All videos created on our platform can be used for commercial purposes, including social media, YouTube, and promotional materials."
+        "question": "هل يمكنني استخدام مقاطع الفيديو تجاريًا؟",
+        "answer": "نعم! يمكن استخدام جميع مقاطع الفيديو التي تم إنشاؤها على منصتنا لأغراض تجارية، بما في ذلك وسائل التواصل الاجتماعي وYouTube والمواد الترويجية."
       },
       "limits": {
-        "question": "Is there a limit on how many videos I can create?",
-        "answer": "No! Our platform is free to use with generous rate limits to ensure fair usage. Create as many videos as you need."
+        "question": "هل هناك حد لعدد مقاطع الفيديو التي يمكنني إنشاؤها؟",
+        "answer": "لا! منصتنا مجانية للاستخدام مع حدود معدل سخية لضمان الاستخدام العادل. أنشئ أكبر عدد من مقاطع الفيديو التي تحتاجها."
       },
       "security": {
-        "question": "Is my music secure and private?",
-        "answer": "Absolutely. We use enterprise-grade security and encryption. Your audio files are processed securely and never shared with third parties."
+        "question": "هل موسيقاي آمنة وخاصة؟",
+        "answer": "بالتأكيد. نستخدم أمانًا وتشفيرًا على مستوى المؤسسات. يتم معالجة ملفاتك الصوتية بأمان ولا يتم مشاركتها مطلقًا مع أطراف ثالثة."
       },
       "customization": {
-        "question": "Can I customize the visual style?",
-        "answer": "Yes! You can choose from multiple visual styles and customize colors, themes, and visual elements to match your brand."
+        "question": "هل يمكنني تخصيص النمط البصري؟",
+        "answer": "نعم! يمكنك الاختيار من بين أنماط بصرية متعددة وتخصيص الألوان والمواضيع والعناصر البصرية لتتناسب مع علامتك التجارية."
       },
       "quality": {
-        "question": "What video quality do I get?",
-        "answer": "All videos are exported in high quality. You can download your videos in HD (1080p) format."
+        "question": "ما جودة الفيديو التي أحصل عليها؟",
+        "answer": "يتم تصدير جميع مقاطع الفيديو بجودة عالية. يمكنك تنزيل مقاطع الفيديو الخاصة بك بتنسيق HD (1080p)."
       }
     }
   },
   "common": {
-    "language": "Language",
-    "getStarted": "Get Started"
+    "language": "اللغة",
+    "getStarted": "ابدأ الآن",
+    "signIn": "تسجيل الدخول",
+    "feed": "الخلاصة",
+    "create": "إنشاء",
+    "profile": "الملف الشخصي",
+    "geminiPreview": "معاينة Gemini 3 Pro",
+    "loading": "جاري التحميل...",
+    "redirecting": "إعادة التوجيه...",
+    "error": "خطأ",
+    "retry": "إعادة المحاولة",
+    "close": "إغلاق",
+    "processingDefault": "جاري المعالجة..."
+  },
+  "featuredStories": {
+    "title": "القصص المميزة",
+    "subtitle": "اكتشف كتب القصص البصرية المذهلة التي أنشأها مجتمعنا",
+    "viewAll": "عرض جميع القصص",
+    "emptyState": {
+      "message": "لا توجد قصص مميزة بعد. كن أول من يشارك!",
+      "cta": "أنشئ قصتك"
+    }
   }
 }

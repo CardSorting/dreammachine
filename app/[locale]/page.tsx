@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, Suspense } from 'react';
+import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import { useRouter } from '@/i18n/routing';
 import { useAuth } from '../../hooks/useAuth';
@@ -14,6 +15,7 @@ import { getAuthenticatedRedirect } from '../../lib/supabase/auth/utils/routePro
  * Must be wrapped in Suspense boundary per Next.js 16 requirements
  */
 function HomeContent() {
+  const t = useTranslations('common');
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -31,7 +33,7 @@ function HomeContent() {
   if (authLoading) {
     return (
       <div className="h-screen flex items-center justify-center bg-stone-50">
-        <LoadingState status="Loading..." />
+        <LoadingState status={t('loading')} />
       </div>
     );
   }
@@ -49,7 +51,7 @@ function HomeContent() {
   // Show loading while redirecting authenticated users
   return (
     <div className="h-screen flex items-center justify-center bg-stone-50">
-      <LoadingState status="Redirecting..." />
+      <LoadingState status={t('redirecting')} />
     </div>
   );
 }
@@ -63,11 +65,13 @@ function HomeContent() {
  * for useSearchParams()
  */
 export default function Home() {
+  const t = useTranslations('common');
+  
   return (
     <Suspense
       fallback={
         <div className="h-screen flex items-center justify-center bg-stone-50">
-          <LoadingState status="Loading..." />
+          <LoadingState status={t('loading')} />
         </div>
       }
     >

@@ -72,6 +72,7 @@
   "pricing": {
     "title": "Simple, Transparent Pricing",
     "subtitle": "Choose the plan that's right for you",
+    "mostPopular": "Most Popular",
     "tiers": {
       "free": {
         "name": "Free",
@@ -166,6 +167,8 @@
     "copyright": "All rights reserved."
   },
   "socialProof": {
+    "title": "Trusted by Creators Worldwide",
+    "subtitle": "Join thousands of musicians, creators, and labels using Storybook Weaver",
     "stats": {
       "videosCreated": "Videos Created",
       "activeCreators": "Active Creators",
@@ -263,7 +266,27 @@
   },
   "common": {
     "language": "Language",
-    "getStarted": "Get Started"
+    "getStarted": "Get Started",
+    "signIn": "Sign In",
+    "feed": "Feed",
+    "create": "Create",
+    "profile": "Profile",
+    "geminiPreview": "Gemini 3 Pro Preview",
+    "loading": "Loading...",
+    "redirecting": "Redirecting...",
+    "error": "Error",
+    "retry": "Retry",
+    "close": "Close",
+    "processingDefault": "Processing..."
+  },
+  "featuredStories": {
+    "title": "Featured Stories",
+    "subtitle": "Discover amazing visual storybooks created by our community",
+    "viewAll": "View All Stories",
+    "emptyState": {
+      "message": "No featured stories yet. Be the first to share!",
+      "cta": "Create Your Story"
+    }
   }
 }
 

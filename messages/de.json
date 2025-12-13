@@ -14,7 +14,9 @@
         "activeCreators": "Aktive Kreative",
         "storiesShared": "Geteilte Geschichten"
       },
-      "technologies": ["Angetrieben von Google Gemini 3 Pro"]
+      "technologies": [
+        "Angetrieben von Google Gemini 3 Pro"
+      ]
     }
   },
   "features": {
@@ -122,7 +124,8 @@
         "cta": "Vertrieb Kontaktieren",
         "valueComparison": "Skalieren Sie die Content-Produktion für Ihr gesamtes Roster"
       }
-    }
+    },
+    "mostPopular": "Beliebteste"
   },
   "cta": {
     "primary": {
@@ -188,7 +191,9 @@
         "company": "Indie Records",
         "quote": "Wir verwenden dies jetzt für alle unsere Künstler. Es skaliert perfekt und die Qualität ist professionell. Unsere Künstler lieben die Ergebnisse."
       }
-    }
+    },
+    "title": "Vertraut von Kreativen Weltweit",
+    "subtitle": "Schließen Sie sich Tausenden von Musikern, Kreativen und Labels an, die Storybook Weaver verwenden"
   },
   "useCases": {
     "title": "Perfekt für Jeden Kreativen",
@@ -263,7 +268,26 @@
   },
   "common": {
     "language": "Sprache",
-    "getStarted": "Loslegen"
+    "getStarted": "Loslegen",
+    "signIn": "Anmelden",
+    "feed": "Feed",
+    "create": "Erstellen",
+    "profile": "Profil",
+    "geminiPreview": "Gemini 3 Pro Vorschau",
+    "loading": "Laden...",
+    "redirecting": "Weiterleitung...",
+    "error": "Fehler",
+    "retry": "Wiederholen",
+    "close": "Schließen",
+    "processingDefault": "Verarbeitung..."
+  },
+  "featuredStories": {
+    "title": "Ausgewählte Geschichten",
+    "subtitle": "Entdecken Sie erstaunliche visuelle Geschichtenbücher, die von unserer Community erstellt wurden",
+    "viewAll": "Alle Geschichten Anzeigen",
+    "emptyState": {
+      "message": "Noch keine ausgewählten Geschichten. Seien Sie der Erste, der teilt!",
+      "cta": "Erstellen Sie Ihre Geschichte"
+    }
   }
 }
-

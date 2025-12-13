@@ -24,32 +24,32 @@
     "subtitle": "强大的功能，将您的音乐转化为令人惊叹的视觉故事书",
     "items": {
       "fastGeneration": {
-        "title": "Generate in Under 5 Minutes",
-        "description": "Create professional music videos in minutes, not months. Our AI-powered platform generates stunning videos that sync perfectly with your music—no video production skills required."
+        "title": "5分钟内生成",
+        "description": "在几分钟内创建专业音乐视频，而不是几个月。我们由AI驱动的平台生成与您的音乐完美同步的精彩视频——无需视频制作技能。"
       },
       "audioSync": {
-        "title": "Perfect Audio Synchronization",
-        "description": "Every visual element is perfectly timed with your music. The AI analyzes beats, melodies, and transitions to create an immersive experience that enhances your audio."
+        "title": "完美的音频同步",
+        "description": "每个视觉元素都与您的音乐完美同步。AI分析节拍、旋律和过渡，创造增强您音频的沉浸式体验。"
       },
       "export": {
-        "title": "Professional Video Export",
-        "description": "Download your beautifully crafted video in HD or 4K. Perfect for sharing on social media, YouTube, or showcasing your work to labels and fans."
+        "title": "专业视频导出",
+        "description": "以HD或4K格式下载您精心制作的视频。非常适合在社交媒体、YouTube上分享，或向唱片公司和粉丝展示您的作品。"
       },
       "styles": {
-        "title": "Multiple Visual Styles",
-        "description": "Choose from various visual styles to match your music genre and aesthetic. From abstract animations to cinematic scenes, customize how your music is visualized."
+        "title": "多种视觉风格",
+        "description": "从各种视觉风格中选择，以匹配您的音乐类型和美学。从抽象动画到电影场景，自定义您的音乐可视化方式。"
       },
       "storage": {
-        "title": "Cloud Storage & Library",
-        "description": "Every video you create is stored securely in the cloud. Access your collection from anywhere, revisit your favorite videos, and never lose a single creation."
+        "title": "云存储和库",
+        "description": "您创建的每个视频都安全地存储在云端。从任何地方访问您的收藏，重新观看您喜欢的视频，永远不会丢失任何创作。"
       },
       "cost": {
-        "title": "Save Thousands on Production",
-        "description": "Skip expensive video production costs. Create professional music videos for a fraction of traditional production costs—free to use."
+        "title": "节省数千制作成本",
+        "description": "跳过昂贵的视频制作成本。以传统制作成本的一小部分创建专业音乐视频——免费使用。"
       },
       "share": {
-        "title": "Share & Discover",
-        "description": "Share your creations with the world and discover inspiring stories from other creators. Build your audience and get inspired by the community."
+        "title": "分享与发现",
+        "description": "与世界分享您的创作，并发现其他创作者的鼓舞人心的故事。建立您的受众，从社区中获得灵感。"
       }
     }
   },
@@ -58,16 +58,16 @@
     "subtitle": "三个简单步骤创建您的音乐视频",
     "items": {
       "upload": {
-        "title": "Upload Your Music",
-        "description": "Upload your audio file in any format. Whether it's a full track, demo, or snippet, our platform accepts it all. Add optional context about the mood or theme to guide the visualization."
+        "title": "上传您的音乐",
+        "description": "以任何格式上传您的音频文件。无论是完整曲目、演示或片段，我们的平台都接受。添加可选的情绪或主题上下文以指导可视化。"
       },
       "generate": {
-        "title": "Watch the Machine Dream",
-        "description": "Our AI analyzes your music and generates stunning visuals that sync with every beat and melody. It creates a video where each scene flows seamlessly with your sound."
+        "title": "观看机器创作",
+        "description": "我们的AI分析您的音乐并生成与每个节拍和旋律同步的精彩视觉效果。它创建一个视频，其中每个场景都与您的声音无缝流动。"
       },
       "download": {
-        "title": "Your Video Awaits",
-        "description": "Download your beautifully crafted video. Share it on social media, use it for promotion, or keep it as a unique visual representation of your music."
+        "title": "您的视频已就绪",
+        "description": "下载您精心制作的视频。在社交媒体上分享，用于推广，或将其作为您音乐的独特视觉表现保存。"
       }
     }
   },
@@ -76,64 +76,65 @@
     "subtitle": "选择适合您的计划",
     "tiers": {
       "free": {
-        "name": "Free",
+        "name": "免费",
         "price": "$0",
-        "period": "forever",
-        "description": "Perfect for trying out the platform",
+        "period": "永久",
+        "description": "非常适合试用平台",
         "features": [
-          "3 videos per month",
-          "Basic visual styles",
-          "Standard processing",
-          "Cloud storage",
-          "HD video export"
+          "每月3个视频",
+          "基础视觉风格",
+          "标准处理",
+          "云存储",
+          "HD视频导出"
         ],
-        "cta": "Get Started",
-        "valueComparison": "vs. $500+ for traditional video production"
+        "cta": "开始使用",
+        "valueComparison": "相比传统视频制作$500+"
       },
       "pro": {
-        "name": "Pro",
+        "name": "专业版",
         "price": "$19",
-        "period": "month",
-        "description": "For musicians and creators",
+        "period": "月",
+        "description": "适合音乐家和创作者",
         "features": [
-          "Unlimited videos",
-          "All visual styles",
-          "Priority processing",
-          "Advanced customization",
-          "4K video export",
-          "Priority support"
+          "无限视频",
+          "所有视觉风格",
+          "优先处理",
+          "高级自定义",
+          "4K视频导出",
+          "优先支持"
         ],
-        "cta": "Start Free Trial",
-        "valueComparison": "Save $500+ per video vs. traditional production"
+        "cta": "开始免费试用",
+        "valueComparison": "相比传统制作每个视频节省$500+"
       },
       "enterprise": {
-        "name": "Enterprise",
-        "price": "Custom",
+        "name": "企业版",
+        "price": "定制",
         "period": "",
-        "description": "For labels and organizations",
+        "description": "适合唱片公司和组织",
         "features": [
-          "Everything in Pro",
-          "Custom video limits",
-          "API access for automation",
-          "Bulk processing capabilities",
-          "Dedicated account manager",
-          "Custom integrations",
-          "SLA guarantee (99.9% uptime)",
-          "White-label options"
+          "专业版的所有功能",
+          "定制视频限制",
+          "API访问以实现自动化",
+          "批量处理能力",
+          "专属客户经理",
+          "定制集成",
+          "SLA保证（99.9%正常运行时间）",
+          "白标选项"
         ],
-        "cta": "Contact Sales",
-        "valueComparison": "Scale content production for your entire roster"
+        "cta": "联系销售",
+        "valueComparison": "为您的整个团队扩展内容制作"
       }
-    }
+    },
+    "mostPopular": "最受欢迎"
   },
   "cta": {
     "primary": {
-      "title": "Ready to Visualize Your Music?",
-      "description": "Join 2,000+ creators already transforming their audio into stunning videos. Get started in seconds—no credit card required, cancel anytime.",
-      "ctaPrimary": "Start Creating Free",
-      "ctaSecondary": "See How It Works",
-      "urgency": "Join creators worldwide",
-      "riskReversal": "No credit card required • Cancel anytime • Free to use"
+      "title": "准备好可视化您的音乐了吗？",
+      "description": "加入2,000+已经将音频转化为精彩视频的创作者。几秒钟内开始——无需信用卡，随时取消。",
+      "ctaPrimary": "免费开始创作",
+      "ctaSecondary": "查看工作原理",
+      "urgency": "加入全球创作者",
+      "riskReversal": "无需信用卡 • 随时取消 • 免费使用"
     }
   },
   "footer": {
@@ -144,127 +145,149 @@
     },
     "links": {
       "product": {
-        "features": "Features",
-        "feed": "Feed",
-        "useCases": "Use Cases"
+        "features": "功能",
+        "feed": "动态",
+        "useCases": "使用案例"
       },
       "company": {
-        "about": "About",
-        "contact": "Contact",
-        "privacy": "Privacy Policy",
-        "terms": "Terms of Service"
+        "about": "关于",
+        "contact": "联系",
+        "privacy": "隐私政策",
+        "terms": "服务条款"
       },
       "resources": {
-        "faq": "FAQ",
-        "documentation": "Documentation",
-        "support": "Support"
+        "faq": "常见问题",
+        "documentation": "文档",
+        "support": "支持"
       }
     },
     "trust": {
-      "security": "SOC 2 Compliant",
-      "uptime": "99.9% Uptime",
-      "support": "24/7 Support"
+      "security": "SOC 2合规",
+      "uptime": "99.9%正常运行时间",
+      "support": "24/7支持"
     },
-    "copyright": "All rights reserved."
+    "copyright": "保留所有权利。"
   },
   "socialProof": {
     "stats": {
-      "videosCreated": "Videos Created",
-      "activeCreators": "Active Creators",
-      "countries": "Countries"
+      "videosCreated": "已创建视频",
+      "activeCreators": "活跃创作者",
+      "countries": "国家"
     },
     "testimonials": {
       "sarah": {
         "name": "Sarah Chen",
-        "role": "Independent Musician",
-        "quote": "I created my first music video in 5 minutes. This would have cost me $2,000 with a production company. Game changer!"
+        "role": "独立音乐家",
+        "quote": "我在5分钟内创建了我的第一个音乐视频。如果找制作公司，这会花费我$2,000。改变游戏规则！"
       },
       "marcus": {
         "name": "Marcus Johnson",
-        "role": "Content Creator",
-        "quote": "My engagement rates doubled after using Storybook Weaver. The visuals sync perfectly with my audio and my audience loves it."
+        "role": "内容创作者",
+        "quote": "使用Storybook Weaver后，我的参与度翻倍。视觉效果与我的音频完美同步，我的观众很喜欢。"
       },
       "lisa": {
         "name": "Lisa Park",
-        "role": "Label Manager",
+        "role": "唱片公司经理",
         "company": "Indie Records",
-        "quote": "We use this for all our artists now. It scales perfectly and the quality is professional. Our artists love the results."
+        "quote": "我们现在为所有艺术家使用这个。它完美扩展，质量专业。我们的艺术家喜欢这些结果。"
       }
-    }
+    },
+    "title": "受到全球创作者信赖",
+    "subtitle": "加入数千名使用 Storybook Weaver 的音乐家、创作者和唱片公司"
   },
   "useCases": {
-    "title": "Perfect for Every Creator",
-    "subtitle": "Whether you're a musician, content creator, or label, we've got you covered",
+    "title": "适合每位创作者",
+    "subtitle": "无论您是音乐家、内容创作者还是唱片公司，我们都能满足您的需求",
     "items": {
       "musicians": {
-        "title": "Promote Your Latest Track",
-        "description": "Create professional music videos to promote your releases on social media, YouTube, and streaming platforms.",
+        "title": "推广您的最新曲目",
+        "description": "创建专业音乐视频，在社交媒体、YouTube和流媒体平台上推广您的发布。",
         "benefits": [
-          "Stand out from the crowd",
-          "Save thousands on production costs",
-          "Share instantly on all platforms"
+          "脱颖而出",
+          "节省数千制作成本",
+          "在所有平台上即时分享"
         ]
       },
       "creators": {
-        "title": "Engage Your Audience",
-        "description": "Create viral-ready visual content that syncs perfectly with your audio. Boost engagement and grow your following.",
+        "title": "吸引您的受众",
+        "description": "创建与您的音频完美同步的病毒式视觉内容。提高参与度并增长您的粉丝。",
         "benefits": [
-          "Increase engagement rates",
-          "Create unique, shareable content",
-          "No video editing skills needed"
+          "提高参与率",
+          "创建独特、可分享的内容",
+          "无需视频编辑技能"
         ]
       },
       "labels": {
-        "title": "Scale Content Production",
-        "description": "Generate professional visual content for your entire roster. API access and bulk processing for maximum efficiency.",
+        "title": "扩展内容制作",
+        "description": "为您的整个团队生成专业视觉内容。API访问和批量处理以实现最大效率。",
         "benefits": [
-          "Scale content for multiple artists",
-          "API access for automation",
-          "Dedicated support and SLA"
+          "为多位艺术家扩展内容",
+          "API访问以实现自动化",
+          "专属支持和SLA"
         ]
       }
     }
   },
   "faq": {
-    "title": "Frequently Asked Questions",
-    "subtitle": "Everything you need to know about Storybook Weaver",
+    "title": "常见问题",
+    "subtitle": "关于Storybook Weaver您需要了解的一切",
     "items": {
       "generationTime": {
-        "question": "How long does it take to create a video?",
-        "answer": "Most videos are generated in under 5 minutes. Processing time depends on the length of your audio file, but typically ranges from 2-10 minutes."
+        "question": "创建视频需要多长时间？",
+        "answer": "大多数视频在5分钟内生成。处理时间取决于您的音频文件长度，但通常在2-10分钟之间。"
       },
       "audioFormats": {
-        "question": "What audio formats do you support?",
-        "answer": "We support all common audio formats including MP3, WAV, M4A, FLAC, and more. Upload any audio file up to 10 minutes in length."
+        "question": "您支持哪些音频格式？",
+        "answer": "我们支持所有常见音频格式，包括MP3、WAV、M4A、FLAC等。上传任何长度不超过10分钟的音频文件。"
       },
       "skills": {
-        "question": "Do I need video production skills?",
-        "answer": "Not at all! Our AI handles everything. Just upload your music, choose a style, and let our platform create your visual storybook automatically."
+        "question": "我需要视频制作技能吗？",
+        "answer": "完全不需要！我们的AI处理一切。只需上传您的音乐，选择样式，让我们的平台自动创建您的视觉故事书。"
       },
       "commercial": {
-        "question": "Can I use the videos commercially?",
-        "answer": "Yes! All videos created on our platform can be used for commercial purposes, including social media, YouTube, and promotional materials."
+        "question": "我可以将视频用于商业用途吗？",
+        "answer": "可以！在我们平台上创建的所有视频都可以用于商业目的，包括社交媒体、YouTube和宣传材料。"
       },
       "limits": {
-        "question": "Is there a limit on how many videos I can create?",
-        "answer": "No! Our platform is free to use with generous rate limits to ensure fair usage. Create as many videos as you need."
+        "question": "我可以创建多少个视频有限制吗？",
+        "answer": "没有！我们的平台免费使用，有宽松的速率限制以确保公平使用。根据需要创建任意数量的视频。"
       },
       "security": {
-        "question": "Is my music secure and private?",
-        "answer": "Absolutely. We use enterprise-grade security and encryption. Your audio files are processed securely and never shared with third parties."
+        "question": "我的音乐安全私密吗？",
+        "answer": "绝对安全。我们使用企业级安全和加密。您的音频文件安全处理，绝不与第三方共享。"
       },
       "customization": {
-        "question": "Can I customize the visual style?",
-        "answer": "Yes! You can choose from multiple visual styles and customize colors, themes, and visual elements to match your brand."
+        "question": "我可以自定义视觉风格吗？",
+        "answer": "可以！您可以从多种视觉风格中选择，并自定义颜色、主题和视觉元素以匹配您的品牌。"
       },
       "quality": {
-        "question": "What video quality do I get?",
-        "answer": "All videos are exported in high quality. You can download your videos in HD (1080p) format."
+        "question": "我能获得什么视频质量？",
+        "answer": "所有视频都以高质量导出。您可以以HD（1080p）格式下载您的视频。"
       }
     }
   },
   "common": {
-    "language": "Language",
-    "getStarted": "Get Started"
+    "language": "语言",
+    "getStarted": "开始使用",
+    "signIn": "登录",
+    "feed": "动态",
+    "create": "创建",
+    "profile": "个人资料",
+    "geminiPreview": "Gemini 3 Pro 预览",
+    "loading": "加载中...",
+    "redirecting": "重定向中...",
+    "error": "错误",
+    "retry": "重试",
+    "close": "关闭",
+    "processingDefault": "处理中..."
+  },
+  "featuredStories": {
+    "title": "精选故事",
+    "subtitle": "发现我们社区创作的精彩视觉故事书",
+    "viewAll": "查看所有故事",
+    "emptyState": {
+      "message": "还没有精选故事。成为第一个分享的人！",
+      "cta": "创建您的故事"
+    }
   }
 }

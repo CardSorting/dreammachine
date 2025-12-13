@@ -20,251 +20,274 @@
     }
   },
   "features": {
-    "title": "Everything You Need",
-    "subtitle": "Powerful features to transform your music into stunning visual storybooks",
+    "title": "必要なすべて",
+    "subtitle": "音楽を美しいビジュアルストーリーブックに変える強力な機能",
     "items": {
       "fastGeneration": {
-        "title": "Generate in Under 5 Minutes",
-        "description": "Create professional music videos in minutes, not months. Our AI-powered platform generates stunning videos that sync perfectly with your music—no video production skills required."
+        "title": "5分以内に生成",
+        "description": "数ヶ月ではなく、数分でプロフェッショナルなミュージックビデオを作成。AI搭載のプラットフォームが、音楽と完璧に同期する美しい動画を生成します—動画制作スキルは不要です。"
       },
       "audioSync": {
-        "title": "Perfect Audio Synchronization",
-        "description": "Every visual element is perfectly timed with your music. The AI analyzes beats, melodies, and transitions to create an immersive experience that enhances your audio."
+        "title": "完璧なオーディオ同期",
+        "description": "すべてのビジュアル要素が音楽と完璧に同期します。AIがビート、メロディー、トランジションを分析し、オーディオを強化する没入感のある体験を作り出します。"
       },
       "export": {
-        "title": "Professional Video Export",
-        "description": "Download your beautifully crafted video in HD or 4K. Perfect for sharing on social media, YouTube, or showcasing your work to labels and fans."
+        "title": "プロフェッショナルな動画エクスポート",
+        "description": "HDまたは4Kで美しく制作された動画をダウンロード。ソーシャルメディアやYouTubeでの共有、レーベルやファンへの作品紹介に最適です。"
       },
       "styles": {
-        "title": "Multiple Visual Styles",
-        "description": "Choose from various visual styles to match your music genre and aesthetic. From abstract animations to cinematic scenes, customize how your music is visualized."
+        "title": "複数のビジュアルスタイル",
+        "description": "音楽ジャンルや美学に合わせて、さまざまなビジュアルスタイルから選択。抽象的なアニメーションから映画的なシーンまで、音楽の視覚化方法をカスタマイズできます。"
       },
       "storage": {
-        "title": "Cloud Storage & Library",
-        "description": "Every video you create is stored securely in the cloud. Access your collection from anywhere, revisit your favorite videos, and never lose a single creation."
+        "title": "クラウドストレージとライブラリ",
+        "description": "作成したすべての動画がクラウドに安全に保存されます。どこからでもコレクションにアクセスし、お気に入りの動画を再視聴し、作品を失うことはありません。"
       },
       "cost": {
-        "title": "Save Thousands on Production",
-        "description": "Skip expensive video production costs. Create professional music videos for a fraction of traditional production costs—free to use."
+        "title": "制作費を数千ドル節約",
+        "description": "高額な動画制作費をスキップ。従来の制作費の一部でプロフェッショナルなミュージックビデオを作成—無料で使用できます。"
       },
       "share": {
-        "title": "Share & Discover",
-        "description": "Share your creations with the world and discover inspiring stories from other creators. Build your audience and get inspired by the community."
+        "title": "共有と発見",
+        "description": "作品を世界と共有し、他のクリエイターからのインスピレーションあふれるストーリーを発見。オーディエンスを構築し、コミュニティからインスピレーションを得ましょう。"
       }
     }
   },
   "steps": {
-    "title": "How It Works",
-    "subtitle": "Create your music video in three simple steps",
+    "title": "使い方",
+    "subtitle": "3つの簡単なステップでミュージックビデオを作成",
     "items": {
       "upload": {
-        "title": "Upload Your Music",
-        "description": "Upload your audio file in any format. Whether it's a full track, demo, or snippet, our platform accepts it all. Add optional context about the mood or theme to guide the visualization."
+        "title": "音楽をアップロード",
+        "description": "任意の形式でオーディオファイルをアップロード。フルトラック、デモ、スニペットのいずれでも、プラットフォームはすべて受け付けます。視覚化をガイドするために、ムードやテーマに関するオプションのコンテキストを追加できます。"
       },
       "generate": {
-        "title": "Watch the Machine Dream",
-        "description": "Our AI analyzes your music and generates stunning visuals that sync with every beat and melody. It creates a video where each scene flows seamlessly with your sound."
+        "title": "機械の夢を見る",
+        "description": "AIが音楽を分析し、すべてのビートとメロディーと同期する美しいビジュアルを生成します。各シーンが音とシームレスに流れる動画を作成します。"
       },
       "download": {
-        "title": "Your Video Awaits",
-        "description": "Download your beautifully crafted video. Share it on social media, use it for promotion, or keep it as a unique visual representation of your music."
+        "title": "動画がお待ちしています",
+        "description": "美しく制作された動画をダウンロード。ソーシャルメディアで共有したり、プロモーションに使用したり、音楽の独自の視覚表現として保存したりできます。"
       }
     }
   },
   "pricing": {
-    "title": "Simple, Transparent Pricing",
-    "subtitle": "Choose the plan that's right for you",
+    "title": "シンプルで透明な価格設定",
+    "subtitle": "あなたに合ったプランを選択",
     "tiers": {
       "free": {
-        "name": "Free",
+        "name": "無料",
         "price": "$0",
-        "period": "forever",
-        "description": "Perfect for trying out the platform",
+        "period": "永久",
+        "description": "プラットフォームを試すのに最適",
         "features": [
-          "3 videos per month",
-          "Basic visual styles",
-          "Standard processing",
-          "Cloud storage",
-          "HD video export"
+          "月3本の動画",
+          "基本ビジュアルスタイル",
+          "標準処理",
+          "クラウドストレージ",
+          "HD動画エクスポート"
         ],
-        "cta": "Get Started",
-        "valueComparison": "vs. $500+ for traditional video production"
+        "cta": "始める",
+        "valueComparison": "従来の動画制作の$500+と比較"
       },
       "pro": {
-        "name": "Pro",
+        "name": "プロ",
         "price": "$19",
-        "period": "month",
-        "description": "For musicians and creators",
+        "period": "月",
+        "description": "ミュージシャンとクリエイター向け",
         "features": [
-          "Unlimited videos",
-          "All visual styles",
-          "Priority processing",
-          "Advanced customization",
-          "4K video export",
-          "Priority support"
+          "無制限の動画",
+          "すべてのビジュアルスタイル",
+          "優先処理",
+          "高度なカスタマイズ",
+          "4K動画エクスポート",
+          "優先サポート"
         ],
-        "cta": "Start Free Trial",
-        "valueComparison": "Save $500+ per video vs. traditional production"
+        "cta": "無料トライアルを開始",
+        "valueComparison": "従来の制作と比較して動画あたり$500+節約"
       },
       "enterprise": {
-        "name": "Enterprise",
-        "price": "Custom",
+        "name": "エンタープライズ",
+        "price": "カスタム",
         "period": "",
-        "description": "For labels and organizations",
+        "description": "レーベルと組織向け",
         "features": [
-          "Everything in Pro",
-          "Custom video limits",
-          "API access for automation",
-          "Bulk processing capabilities",
-          "Dedicated account manager",
-          "Custom integrations",
-          "SLA guarantee (99.9% uptime)",
-          "White-label options"
+          "プロのすべての機能",
+          "カスタム動画制限",
+          "自動化のためのAPIアクセス",
+          "一括処理機能",
+          "専任アカウントマネージャー",
+          "カスタム統合",
+          "SLA保証（99.9%稼働時間）",
+          "ホワイトラベルオプション"
         ],
-        "cta": "Contact Sales",
-        "valueComparison": "Scale content production for your entire roster"
+        "cta": "営業に問い合わせ",
+        "valueComparison": "全体のロスター向けのコンテンツ制作を拡張"
       }
-    }
+    },
+    "mostPopular": "最も人気"
   },
   "cta": {
     "primary": {
-      "title": "Ready to Visualize Your Music?",
-      "description": "Join 2,000+ creators already transforming their audio into stunning videos. Get started in seconds—no credit card required, cancel anytime.",
-      "ctaPrimary": "Start Creating Free",
-      "ctaSecondary": "See How It Works",
-      "urgency": "Join creators worldwide",
-      "riskReversal": "No credit card required • Cancel anytime • Free to use"
+      "title": "音楽を視覚化する準備はできていますか？",
+      "description": "すでにオーディオを美しい動画に変えている2,000人以上のクリエイターに参加。数秒で始められます—クレジットカード不要、いつでもキャンセル可能。",
+      "ctaPrimary": "無料で作成を開始",
+      "ctaSecondary": "使い方を見る",
+      "urgency": "世界中のクリエイターに参加",
+      "riskReversal": "クレジットカード不要 • いつでもキャンセル可能 • 無料で使用"
     }
   },
   "footer": {
     "brand": {
       "name": "DreamBees Art",
-      "description": "Transform your music into stunning videos powered by AI.",
-      "technologies": "Powered by Google Gemini 3 Pro & Nano Banana Pro"
+      "description": "AIを活用して音楽を美しい動画に変えます。",
+      "technologies": "Google Gemini 3 Pro & Nano Banana Pro 搭載"
     },
     "links": {
       "product": {
-        "features": "Features",
-        "feed": "Feed",
-        "useCases": "Use Cases"
+        "features": "機能",
+        "feed": "フィード",
+        "useCases": "使用例"
       },
       "company": {
-        "about": "About",
-        "contact": "Contact",
-        "privacy": "Privacy Policy",
-        "terms": "Terms of Service"
+        "about": "について",
+        "contact": "お問い合わせ",
+        "privacy": "プライバシーポリシー",
+        "terms": "利用規約"
       },
       "resources": {
-        "faq": "FAQ",
-        "documentation": "Documentation",
-        "support": "Support"
+        "faq": "よくある質問",
+        "documentation": "ドキュメント",
+        "support": "サポート"
       }
     },
     "trust": {
-      "security": "SOC 2 Compliant",
-      "uptime": "99.9% Uptime",
-      "support": "24/7 Support"
+      "security": "SOC 2準拠",
+      "uptime": "99.9%稼働時間",
+      "support": "24/7サポート"
     },
-    "copyright": "All rights reserved."
+    "copyright": "全著作権所有。"
   },
   "socialProof": {
     "stats": {
-      "videosCreated": "Videos Created",
-      "activeCreators": "Active Creators",
-      "countries": "Countries"
+      "videosCreated": "作成された動画",
+      "activeCreators": "アクティブなクリエイター",
+      "countries": "国"
     },
     "testimonials": {
       "sarah": {
         "name": "Sarah Chen",
-        "role": "Independent Musician",
-        "quote": "I created my first music video in 5 minutes. This would have cost me $2,000 with a production company. Game changer!"
+        "role": "インディペンデントミュージシャン",
+        "quote": "5分で最初のミュージックビデオを作成しました。制作会社に依頼していたら$2,000かかっていたでしょう。ゲームチェンジャーです！"
       },
       "marcus": {
         "name": "Marcus Johnson",
-        "role": "Content Creator",
-        "quote": "My engagement rates doubled after using Storybook Weaver. The visuals sync perfectly with my audio and my audience loves it."
+        "role": "コンテンツクリエイター",
+        "quote": "Storybook Weaverを使用した後、エンゲージメント率が2倍になりました。ビジュアルがオーディオと完璧に同期し、オーディエンスが気に入っています。"
       },
       "lisa": {
         "name": "Lisa Park",
-        "role": "Label Manager",
+        "role": "レーベルマネージャー",
         "company": "Indie Records",
-        "quote": "We use this for all our artists now. It scales perfectly and the quality is professional. Our artists love the results."
+        "quote": "今ではすべてのアーティストにこれを使用しています。完璧にスケールし、品質はプロフェッショナルです。アーティストは結果を気に入っています。"
       }
-    }
+    },
+    "title": "世界中のクリエイターに信頼されています",
+    "subtitle": "Storybook Weaverを使用している何千人ものミュージシャン、クリエイター、レーベルに参加してください"
   },
   "useCases": {
-    "title": "Perfect for Every Creator",
-    "subtitle": "Whether you're a musician, content creator, or label, we've got you covered",
+    "title": "すべてのクリエイターに最適",
+    "subtitle": "ミュージシャン、コンテンツクリエイター、レーベルのいずれでも、すべてカバーしています",
     "items": {
       "musicians": {
-        "title": "Promote Your Latest Track",
-        "description": "Create professional music videos to promote your releases on social media, YouTube, and streaming platforms.",
+        "title": "最新トラックをプロモート",
+        "description": "ソーシャルメディア、YouTube、ストリーミングプラットフォームでリリースをプロモートするためのプロフェッショナルなミュージックビデオを作成。",
         "benefits": [
-          "Stand out from the crowd",
-          "Save thousands on production costs",
-          "Share instantly on all platforms"
+          "群衆から際立つ",
+          "制作費を数千ドル節約",
+          "すべてのプラットフォームで即座に共有"
         ]
       },
       "creators": {
-        "title": "Engage Your Audience",
-        "description": "Create viral-ready visual content that syncs perfectly with your audio. Boost engagement and grow your following.",
+        "title": "オーディエンスを引き付ける",
+        "description": "オーディオと完璧に同期するバイラル対応のビジュアルコンテンツを作成。エンゲージメントを高め、フォロワーを増やしましょう。",
         "benefits": [
-          "Increase engagement rates",
-          "Create unique, shareable content",
-          "No video editing skills needed"
+          "エンゲージメント率を向上",
+          "ユニークで共有可能なコンテンツを作成",
+          "動画編集スキル不要"
         ]
       },
       "labels": {
-        "title": "Scale Content Production",
-        "description": "Generate professional visual content for your entire roster. API access and bulk processing for maximum efficiency.",
+        "title": "コンテンツ制作を拡張",
+        "description": "全体のロスター向けにプロフェッショナルなビジュアルコンテンツを生成。最大効率のためのAPIアクセスと一括処理。",
         "benefits": [
-          "Scale content for multiple artists",
-          "API access for automation",
-          "Dedicated support and SLA"
+          "複数のアーティスト向けにコンテンツを拡張",
+          "自動化のためのAPIアクセス",
+          "専任サポートとSLA"
         ]
       }
     }
   },
   "faq": {
-    "title": "Frequently Asked Questions",
-    "subtitle": "Everything you need to know about Storybook Weaver",
+    "title": "よくある質問",
+    "subtitle": "Storybook Weaverについて知っておくべきすべて",
     "items": {
       "generationTime": {
-        "question": "How long does it take to create a video?",
-        "answer": "Most videos are generated in under 5 minutes. Processing time depends on the length of your audio file, but typically ranges from 2-10 minutes."
+        "question": "動画の作成にはどのくらい時間がかかりますか？",
+        "answer": "ほとんどの動画は5分以内に生成されます。処理時間はオーディオファイルの長さによって異なりますが、通常2〜10分の範囲です。"
       },
       "audioFormats": {
-        "question": "What audio formats do you support?",
-        "answer": "We support all common audio formats including MP3, WAV, M4A, FLAC, and more. Upload any audio file up to 10 minutes in length."
+        "question": "どのようなオーディオ形式をサポートしていますか？",
+        "answer": "MP3、WAV、M4A、FLACなど、すべての一般的なオーディオ形式をサポートしています。最大10分の任意のオーディオファイルをアップロードできます。"
       },
       "skills": {
-        "question": "Do I need video production skills?",
-        "answer": "Not at all! Our AI handles everything. Just upload your music, choose a style, and let our platform create your visual storybook automatically."
+        "question": "動画制作スキルは必要ですか？",
+        "answer": "まったく必要ありません！AIがすべてを処理します。音楽をアップロードし、スタイルを選択するだけで、プラットフォームが自動的にビジュアルストーリーブックを作成します。"
       },
       "commercial": {
-        "question": "Can I use the videos commercially?",
-        "answer": "Yes! All videos created on our platform can be used for commercial purposes, including social media, YouTube, and promotional materials."
+        "question": "動画を商用利用できますか？",
+        "answer": "はい！プラットフォームで作成されたすべての動画は、ソーシャルメディア、YouTube、プロモーション資料を含む商用目的で使用できます。"
       },
       "limits": {
-        "question": "Is there a limit on how many videos I can create?",
-        "answer": "No! Our platform is free to use with generous rate limits to ensure fair usage. Create as many videos as you need."
+        "question": "作成できる動画の数に制限はありますか？",
+        "answer": "ありません！プラットフォームは公平な使用を確保するために寛大なレート制限付きで無料で使用できます。必要なだけ動画を作成してください。"
       },
       "security": {
-        "question": "Is my music secure and private?",
-        "answer": "Absolutely. We use enterprise-grade security and encryption. Your audio files are processed securely and never shared with third parties."
+        "question": "音楽は安全でプライベートですか？",
+        "answer": "絶対に安全です。エンタープライズレベルのセキュリティと暗号化を使用しています。オーディオファイルは安全に処理され、第三者と共有されることはありません。"
       },
       "customization": {
-        "question": "Can I customize the visual style?",
-        "answer": "Yes! You can choose from multiple visual styles and customize colors, themes, and visual elements to match your brand."
+        "question": "ビジュアルスタイルをカスタマイズできますか？",
+        "answer": "はい！複数のビジュアルスタイルから選択し、ブランドに合わせて色、テーマ、ビジュアル要素をカスタマイズできます。"
       },
       "quality": {
-        "question": "What video quality do I get?",
-        "answer": "All videos are exported in high quality. You can download your videos in HD (1080p) format."
+        "question": "どのような動画品質が得られますか？",
+        "answer": "すべての動画は高品質でエクスポートされます。動画をHD（1080p）形式でダウンロードできます。"
       }
     }
   },
   "common": {
-    "language": "Language",
-    "getStarted": "Get Started"
+    "language": "言語",
+    "getStarted": "始める",
+    "signIn": "サインイン",
+    "feed": "フィード",
+    "create": "作成",
+    "profile": "プロフィール",
+    "geminiPreview": "Gemini 3 Pro プレビュー",
+    "loading": "読み込み中...",
+    "redirecting": "リダイレクト中...",
+    "error": "エラー",
+    "retry": "再試行",
+    "close": "閉じる",
+    "processingDefault": "処理中..."
+  },
+  "featuredStories": {
+    "title": "注目のストーリー",
+    "subtitle": "コミュニティが作成した素晴らしいビジュアルストーリーブックを発見",
+    "viewAll": "すべてのストーリーを見る",
+    "emptyState": {
+      "message": "まだ注目のストーリーはありません。最初に共有してください！",
+      "cta": "ストーリーを作成"
+    }
   }
 }
