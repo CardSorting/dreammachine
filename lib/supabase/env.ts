@@ -23,9 +23,19 @@ const supabaseEnvSchema = z.object({
 
 /**
  * Validated environment variables
- * Throws error if validation fails
+ * Throws error if validation fails (unless SKIP_ENV_VALIDATION is set)
+ * 
+ * During build time, validation is skipped to allow Next.js to complete
+ * the build without requiring all environment variables. Validation will
+ * happen at runtime when the application starts.
  */
 export function getSupabaseEnv() {
+  // Skip validation during build time or when explicitly requested
+  const skipValidation = 
+    process.env.SKIP_ENV_VALIDATION === '1' || 
+    process.env.NEXT_PHASE === 'phase-production-build' ||
+    process.env.CI === 'true';
+
   const env = {
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
@@ -33,6 +43,17 @@ export function getSupabaseEnv() {
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
   };
+
+  // During build, return placeholder values if env vars are missing
+  if (skipValidation) {
+    return {
+      NEXT_PUBLIC_SUPABASE_URL: env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co',
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '',
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || '',
+      SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY || '',
+      NEXT_PUBLIC_SITE_URL: env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
+    };
+  }
 
   const result = supabaseEnvSchema.safeParse(env);
 
@@ -81,33 +102,32 @@ export function getSupabaseServiceRoleKey(): string {
 
 /**
  * Get the site URL for OAuth redirects
- * Falls back to localhost:3000 in development
+ * Falls back to localhost:3000 in development and during build
  */
 export function getSiteUrl(): string {
-  // During build time (when env vars might not be set), provide a placeholder
-  // This allows Next.js to complete the build without requiring all env vars
-  if (!process.env.NEXT_PUBLIC_SITE_URL && typeof window === 'undefined') {
-    // Check if we're likely in a build context by trying to get env
-    // If env validation would fail, provide a safe default for build
-    try {
-      const env = getSupabaseEnv();
-      if (env.NEXT_PUBLIC_SITE_URL) {
-        return env.NEXT_PUBLIC_SITE_URL;
-      }
-    } catch {
-      // If validation fails (likely during build), provide default
-      return 'http://localhost:3000';
-    }
+  // Skip validation during build time or when explicitly requested
+  const skipValidation = 
+    process.env.SKIP_ENV_VALIDATION === '1' || 
+    process.env.NEXT_PHASE === 'phase-production-build' ||
+    process.env.CI === 'true';
+
+  // During build, always return a safe default
+  if (skipValidation) {
+    return process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
   }
   
+  // At runtime, validate and get the actual value
   const env = getSupabaseEnv();
   if (env.NEXT_PUBLIC_SITE_URL) {
     return env.NEXT_PUBLIC_SITE_URL;
   }
+  
   // Default to localhost in development
   if (process.env.NODE_ENV === 'development') {
     return 'http://localhost:3000';
   }
+  
+  // In production runtime, this should be set
   throw new Error('NEXT_PUBLIC_SITE_URL must be set in production');
 }
 

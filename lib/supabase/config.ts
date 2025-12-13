@@ -3,18 +3,27 @@ import { getSupabaseUrl, getSupabaseApiKey, getSupabaseServiceRoleKey, getSiteUr
 /**
  * Centralized Supabase configuration
  * All configuration values are validated through env.ts
+ * 
+ * Uses getters to defer evaluation until access, preventing build-time errors
+ * when environment variables aren't available during Next.js build phase.
  */
 export const supabaseConfig = {
   /**
    * Supabase project URL
+   * Evaluated lazily to prevent build-time errors
    */
-  url: getSupabaseUrl(),
+  get url() {
+    return getSupabaseUrl();
+  },
 
   /**
    * Public API key (anon or publishable)
    * Use this for client-side and server-side operations with RLS
+   * Evaluated lazily to prevent build-time errors
    */
-  anonKey: getSupabaseApiKey(),
+  get anonKey() {
+    return getSupabaseApiKey();
+  },
 
   /**
    * Service role key (server-side only)
@@ -30,8 +39,11 @@ export const supabaseConfig = {
 
   /**
    * Site URL for OAuth redirects
+   * Evaluated lazily to prevent build-time errors
    */
-  siteUrl: getSiteUrl(),
+  get siteUrl() {
+    return getSiteUrl();
+  },
 
   /**
    * Storage bucket names
@@ -52,20 +64,32 @@ export const supabaseConfig = {
      */
     poolSize: 10,
   },
-} as const;
+};
 
 /**
  * Validate configuration at module load time
  * This ensures all required environment variables are present
+ * 
+ * Note: Validation is skipped during build time when SKIP_ENV_VALIDATION=1
+ * is set. This allows Next.js to complete the build without requiring
+ * all environment variables, which are provided at runtime.
  */
 try {
-  // Access config to trigger validation
-  void supabaseConfig.url;
-  void supabaseConfig.anonKey;
+  // Skip validation during build time
+  const skipValidation = 
+    process.env.SKIP_ENV_VALIDATION === '1' || 
+    process.env.NEXT_PHASE === 'phase-production-build';
+  
+  if (!skipValidation) {
+    // Access config to trigger validation
+    void supabaseConfig.url;
+    void supabaseConfig.anonKey;
+  }
 } catch (error) {
   if (error instanceof Error) {
     console.error('❌ Supabase configuration error:', error.message);
-    if (process.env.NODE_ENV === 'production') {
+    // Only throw in production if not skipping validation
+    if (process.env.NODE_ENV === 'production' && process.env.SKIP_ENV_VALIDATION !== '1') {
       throw error;
     }
   }
