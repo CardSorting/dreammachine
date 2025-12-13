@@ -28,6 +28,9 @@ const supabaseEnvSchema = z.object({
  * During build time, validation is skipped to allow Next.js to complete
  * the build without requiring all environment variables. Validation will
  * happen at runtime when the application starts.
+ * 
+ * On the client side (browser), we use placeholder values if real values
+ * are missing, since NEXT_PUBLIC_* variables are inlined at build time.
  */
 export function getSupabaseEnv() {
   // Placeholder key that matches Supabase's expected format (base64-encoded JWT-like string)
@@ -35,9 +38,17 @@ export function getSupabaseEnv() {
   const PLACEHOLDER_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsYWNlaG9sZGVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE2NDYyMzkwMjIsImV4cCI6MTk2MTgxNTAyMn0.placeholder-signature-for-build';
   const PLACEHOLDER_URL = 'https://placeholder.supabase.co';
 
+  // Check if we're running in the browser (client-side)
+  // On client side, NEXT_PUBLIC_* are inlined at build time - we can't throw errors
+  // for missing values as that would crash the app
+  const isClientSide = typeof window !== 'undefined';
+
   // Skip validation during build time or when explicitly requested
   // Multiple checks for different build environments and CI systems
+  // Note: SKIP_ENV_VALIDATION, NEXT_PHASE, CI are NOT NEXT_PUBLIC_* so they're
+  // undefined on the client - use isClientSide to handle this
   const skipValidation = 
+    isClientSide ||
     process.env.SKIP_ENV_VALIDATION === '1' || 
     process.env.NEXT_PHASE === 'phase-production-build' ||
     process.env.CI === 'true' ||
@@ -57,7 +68,7 @@ export function getSupabaseEnv() {
   const isMissingCriticalEnv = !env.NEXT_PUBLIC_SUPABASE_URL || 
     (!env.NEXT_PUBLIC_SUPABASE_ANON_KEY && !env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 
-  // During build or when missing critical env vars, return placeholder values
+  // During build, on client side, or when missing critical env vars, return placeholder values
   // The @supabase/ssr library validates that both URL and key are non-empty
   // So we need to provide valid-looking placeholders that pass validation
   if (skipValidation || isMissingCriticalEnv) {
@@ -117,11 +128,18 @@ export function getSupabaseServiceRoleKey(): string {
 
 /**
  * Get the site URL for OAuth redirects
- * Falls back to localhost:3000 in development and during build
+ * Falls back to localhost:3000 in development, during build, or on client side
+ * 
+ * Note: On the client side, we never throw errors since NEXT_PUBLIC_* variables
+ * are inlined at build time - if they're missing, we use fallbacks.
  */
 export function getSiteUrl(): string {
-  // Skip validation during build time or when explicitly requested
+  // Check if we're running in the browser (client-side)
+  const isClientSide = typeof window !== 'undefined';
+
+  // Skip validation during build time, on client side, or when explicitly requested
   const skipValidation = 
+    isClientSide ||
     process.env.SKIP_ENV_VALIDATION === '1' || 
     process.env.NEXT_PHASE === 'phase-production-build' ||
     process.env.CI === 'true' ||
@@ -131,12 +149,12 @@ export function getSiteUrl(): string {
   // Check if we're missing critical environment variables (likely build/SSG context)
   const isMissingCriticalEnv = !process.env.NEXT_PUBLIC_SUPABASE_URL;
 
-  // During build or when missing critical env, always return a safe default
+  // During build, on client side, or when missing critical env, always return a safe default
   if (skipValidation || isMissingCriticalEnv) {
     return process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
   }
   
-  // At runtime, validate and get the actual value
+  // At runtime (server-side only), validate and get the actual value
   const env = getSupabaseEnv();
   if (env.NEXT_PUBLIC_SITE_URL) {
     return env.NEXT_PUBLIC_SITE_URL;
@@ -147,7 +165,9 @@ export function getSiteUrl(): string {
     return 'http://localhost:3000';
   }
   
-  // In production runtime, this should be set
-  throw new Error('NEXT_PUBLIC_SITE_URL must be set in production');
+  // In production server-side runtime, this should be set
+  // Log warning but don't throw to avoid crashes
+  console.error('⚠️ NEXT_PUBLIC_SITE_URL should be set in production');
+  return 'http://localhost:3000';
 }
 

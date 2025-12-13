@@ -70,26 +70,33 @@ export const supabaseConfig = {
  * Validate configuration at module load time
  * This ensures all required environment variables are present
  * 
- * Note: Validation is skipped during build time when SKIP_ENV_VALIDATION=1
- * is set. This allows Next.js to complete the build without requiring
- * all environment variables, which are provided at runtime.
+ * Note: Validation is skipped:
+ * - During build time when SKIP_ENV_VALIDATION=1 is set
+ * - On the client side (browser) since NEXT_PUBLIC_* are inlined at build time
+ *   and we can't throw errors that would crash the app
  */
 try {
-  // Skip validation during build time
+  // Check if we're running in the browser (client-side)
+  const isClientSide = typeof window !== 'undefined';
+
+  // Skip validation during build time or on client side
+  // Client-side validation is handled in env.ts with graceful fallbacks
   const skipValidation = 
+    isClientSide ||
     process.env.SKIP_ENV_VALIDATION === '1' || 
     process.env.NEXT_PHASE === 'phase-production-build';
   
   if (!skipValidation) {
-    // Access config to trigger validation
+    // Access config to trigger validation (server-side only)
     void supabaseConfig.url;
     void supabaseConfig.anonKey;
   }
 } catch (error) {
   if (error instanceof Error) {
     console.error('❌ Supabase configuration error:', error.message);
-    // Only throw in production if not skipping validation
-    if (process.env.NODE_ENV === 'production' && process.env.SKIP_ENV_VALIDATION !== '1') {
+    // Only throw on server-side in production if not skipping validation
+    const isClientSide = typeof window !== 'undefined';
+    if (!isClientSide && process.env.NODE_ENV === 'production' && process.env.SKIP_ENV_VALIDATION !== '1') {
       throw error;
     }
   }

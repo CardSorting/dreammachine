@@ -10,8 +10,19 @@ primary_region = 'sjc'
   # Explicitly specify Dockerfile (optional, but ensures correct builder)
   dockerfile = "Dockerfile"
   
-  # Build arguments (passed to Dockerfile)
-  # These will be set from Fly secrets during build via deploy script
+  # IMPORTANT: Build arguments for NEXT_PUBLIC_* variables
+  # These MUST be provided at build time because Next.js inlines them into the client JS.
+  # 
+  # Option 1: Use the deploy.sh script which reads from .env.local
+  #   ./deploy.sh deploy
+  # 
+  # Option 2: Pass build args directly with flyctl:
+  #   flyctl deploy \
+  #     --build-arg NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co \
+  #     --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key \
+  #     --build-arg NEXT_PUBLIC_SITE_URL=https://your-app.fly.dev
+  #
+  # Empty values here are placeholders - the real values come from build args
   [build.args]
     NEXT_PUBLIC_SUPABASE_URL = ""
     NEXT_PUBLIC_SUPABASE_ANON_KEY = ""
