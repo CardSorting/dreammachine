@@ -15,6 +15,9 @@ The Supabase integration follows industry best practices with:
 - **Shared Utilities**: Common type conversion and utilities shared between client and server
 - **Runtime Guards**: Automatic detection and prevention of client/server code mixing
 - **Strict Separation**: Clear boundaries between client and server code
+- **Dependency Injection**: Optional client parameters for better testability and flexibility
+
+> 📖 **See [DECOUPLING_IMPROVEMENTS.md](./DECOUPLING_IMPROVEMENTS.md) for details on recent decoupling improvements.**
 
 ## File Structure
 

@@ -29,6 +29,7 @@ import type {
   StoryPageInsert,
   StoryQueryOptions,
   StoryWithPagesResult,
+  TypedSupabaseClient,
 } from '../../shared/types';
 
 /**
@@ -39,6 +40,7 @@ import type {
  * @param options.offset - Number of stories to skip
  * @param options.orderBy - Field to order by (default: 'created_at')
  * @param options.orderDirection - Order direction (default: 'desc')
+ * @param client - Optional Supabase client instance (for dependency injection/testing)
  * @returns Array of stories with their page counts
  * @throws {DatabaseError} If query fails
  * 
@@ -47,8 +49,11 @@ import type {
  * const stories = await getStories({ limit: 10, offset: 0 });
  * ```
  */
-export async function getStories(options: StoryQueryOptions = {}): Promise<StoryRow[]> {
-  const supabase = await createClient();
+export async function getStories(
+  options: StoryQueryOptions = {},
+  client?: TypedSupabaseClient
+): Promise<StoryRow[]> {
+  const supabase = client ?? await createClient();
   const userId = await requireServerUserId();
   return getStoriesOperation(supabase, userId, options);
 }
@@ -61,6 +66,7 @@ export async function getStories(options: StoryQueryOptions = {}): Promise<Story
  * @param options.offset - Number of stories to skip
  * @param options.orderBy - Field to order by (default: 'created_at')
  * @param options.orderDirection - Order direction (default: 'desc')
+ * @param client - Optional Supabase client instance (for dependency injection/testing)
  * @returns Array of draft stories
  * @throws {DatabaseError} If query fails
  * 
@@ -69,8 +75,11 @@ export async function getStories(options: StoryQueryOptions = {}): Promise<Story
  * const drafts = await getDraftStories({ limit: 10, offset: 0 });
  * ```
  */
-export async function getDraftStories(options: StoryQueryOptions = {}): Promise<StoryRow[]> {
-  const supabase = await createClient();
+export async function getDraftStories(
+  options: StoryQueryOptions = {},
+  client?: TypedSupabaseClient
+): Promise<StoryRow[]> {
+  const supabase = client ?? await createClient();
   const userId = await requireServerUserId();
   return getDraftStoriesOperation(supabase, userId, options);
 }
@@ -80,6 +89,7 @@ export async function getDraftStories(options: StoryQueryOptions = {}): Promise<
  * 
  * @param storyId - Story ID
  * @param allowPublic - If true, allows fetching public stories without auth
+ * @param client - Optional Supabase client instance (for dependency injection/testing)
  * @returns Story with all pages, or null if not found
  * @throws {DatabaseError} If query fails
  * 
@@ -88,8 +98,12 @@ export async function getDraftStories(options: StoryQueryOptions = {}): Promise<
  * const story = await getStoryById(storyId);
  * ```
  */
-export async function getStoryById(storyId: string, allowPublic: boolean = false): Promise<StoryWithPagesResult | null> {
-  const supabase = await createClient();
+export async function getStoryById(
+  storyId: string,
+  allowPublic: boolean = false,
+  client?: TypedSupabaseClient
+): Promise<StoryWithPagesResult | null> {
+  const supabase = client ?? await createClient();
   
   if (allowPublic) {
     // For public access, don't require user ID
@@ -105,6 +119,7 @@ export async function getStoryById(storyId: string, allowPublic: boolean = false
  * Create a new story
  * 
  * @param storyData - Story data to insert
+ * @param client - Optional Supabase client instance (for dependency injection/testing)
  * @returns Created story
  * @throws {DatabaseError} If creation fails
  * 
@@ -117,9 +132,10 @@ export async function getStoryById(storyId: string, allowPublic: boolean = false
  * ```
  */
 export async function createStory(
-  storyData: Omit<StoryInsert, 'user_id' | 'created_at' | 'updated_at'>
+  storyData: Omit<StoryInsert, 'user_id' | 'created_at' | 'updated_at'>,
+  client?: TypedSupabaseClient
 ): Promise<StoryRow> {
-  const supabase = await createClient();
+  const supabase = client ?? await createClient();
   const userId = await requireServerUserId();
   return createStoryOperation(supabase, storyData, userId);
 }
@@ -129,6 +145,7 @@ export async function createStory(
  * 
  * @param storyId - Story ID
  * @param updates - Story updates
+ * @param client - Optional Supabase client instance (for dependency injection/testing)
  * @returns Updated story
  * @throws {DatabaseError} If update fails
  * @throws {NotFoundError} If story not found
@@ -140,9 +157,10 @@ export async function createStory(
  */
 export async function updateStory(
   storyId: string,
-  updates: StoryUpdate
+  updates: StoryUpdate,
+  client?: TypedSupabaseClient
 ): Promise<StoryRow> {
-  const supabase = await createClient();
+  const supabase = client ?? await createClient();
   const userId = await requireServerUserId();
   
   try {
@@ -159,6 +177,7 @@ export async function updateStory(
  * Delete a story
  * 
  * @param storyId - Story ID
+ * @param client - Optional Supabase client instance (for dependency injection/testing)
  * @throws {DatabaseError} If deletion fails
  * @throws {NotFoundError} If story not found
  * 
@@ -167,8 +186,11 @@ export async function updateStory(
  * await deleteStory(storyId);
  * ```
  */
-export async function deleteStory(storyId: string): Promise<void> {
-  const supabase = await createClient();
+export async function deleteStory(
+  storyId: string,
+  client?: TypedSupabaseClient
+): Promise<void> {
+  const supabase = client ?? await createClient();
   const userId = await requireServerUserId();
   return deleteStoryOperation(supabase, storyId, userId);
 }
@@ -225,6 +247,7 @@ export async function updateStoryPageImage(
  * Get public stories for feed
  * 
  * @param options - Query options
+ * @param client - Optional Supabase client instance (for dependency injection/testing)
  * @returns Array of public stories with creator info
  * @throws {DatabaseError} If query fails
  * 
@@ -233,8 +256,11 @@ export async function updateStoryPageImage(
  * const stories = await getPublicStories({ limit: 20, offset: 0 });
  * ```
  */
-export async function getPublicStories(options: StoryQueryOptions = {}): Promise<Array<StoryRow & { creator_name: string | null; creator_avatar: string | null }>> {
-  const supabase = await createClient();
+export async function getPublicStories(
+  options: StoryQueryOptions = {},
+  client?: TypedSupabaseClient
+): Promise<Array<StoryRow & { creator_name: string | null; creator_avatar: string | null }>> {
+  const supabase = client ?? await createClient();
   return getPublicStoriesOperation(supabase, options);
 }
 
@@ -242,6 +268,7 @@ export async function getPublicStories(options: StoryQueryOptions = {}): Promise
  * Increment view count for a public story
  * 
  * @param storyId - Story ID
+ * @param client - Optional Supabase client instance (for dependency injection/testing)
  * @throws {DatabaseError} If update fails
  * 
  * @example
@@ -249,8 +276,11 @@ export async function getPublicStories(options: StoryQueryOptions = {}): Promise
  * await incrementStoryViews(storyId);
  * ```
  */
-export async function incrementStoryViews(storyId: string): Promise<void> {
-  const supabase = await createClient();
+export async function incrementStoryViews(
+  storyId: string,
+  client?: TypedSupabaseClient
+): Promise<void> {
+  const supabase = client ?? await createClient();
   return incrementStoryViewsOperation(supabase, storyId);
 }
 
@@ -259,6 +289,7 @@ export async function incrementStoryViews(storyId: string): Promise<void> {
  * 
  * @param storyId - Story ID
  * @param isPublic - Whether to make story public
+ * @param client - Optional Supabase client instance (for dependency injection/testing)
  * @returns Updated story
  * @throws {DatabaseError} If update fails
  * @throws {NotFoundError} If story not found
@@ -270,9 +301,10 @@ export async function incrementStoryViews(storyId: string): Promise<void> {
  */
 export async function toggleStoryVisibility(
   storyId: string,
-  isPublic: boolean
+  isPublic: boolean,
+  client?: TypedSupabaseClient
 ): Promise<StoryRow> {
-  const supabase = await createClient();
+  const supabase = client ?? await createClient();
   const userId = await requireServerUserId();
   
   try {

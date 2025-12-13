@@ -6,6 +6,9 @@
 
 import type { Database } from '../types';
 
+// Re-export client interface types
+export type { TypedSupabaseClient, SupabaseClientFactory, ClientContext } from './client';
+
 /**
  * Database row types
  */

@@ -24,6 +24,7 @@ import type {
   StoryRow,
   StoryQueryOptions,
   StoryWithPagesResult,
+  TypedSupabaseClient,
 } from '../../shared/types';
 
 /**
@@ -34,6 +35,7 @@ import type {
  * @param options.offset - Number of stories to skip
  * @param options.orderBy - Field to order by (default: 'created_at')
  * @param options.orderDirection - Order direction (default: 'desc')
+ * @param client - Optional Supabase client instance (for dependency injection/testing)
  * @returns Array of stories
  * @throws {DatabaseError} If query fails
  * 
@@ -42,8 +44,11 @@ import type {
  * const stories = await getStories({ limit: 10, offset: 0 });
  * ```
  */
-export async function getStories(options: StoryQueryOptions = {}): Promise<StoryRow[]> {
-  const supabase = createClient();
+export async function getStories(
+  options: StoryQueryOptions = {},
+  client?: TypedSupabaseClient
+): Promise<StoryRow[]> {
+  const supabase = client ?? createClient();
   const { user, error: authError } = await getClientUser();
   
   if (authError || !user) {
@@ -57,6 +62,7 @@ export async function getStories(options: StoryQueryOptions = {}): Promise<Story
  * Get a single story by ID (read-only)
  * 
  * @param storyId - Story ID
+ * @param client - Optional Supabase client instance (for dependency injection/testing)
  * @returns Story with all pages, or null if not found
  * @throws {DatabaseError} If query fails
  * 
@@ -65,8 +71,11 @@ export async function getStories(options: StoryQueryOptions = {}): Promise<Story
  * const story = await getStoryById(storyId);
  * ```
  */
-export async function getStoryById(storyId: string): Promise<StoryWithPagesResult | null> {
-  const supabase = createClient();
+export async function getStoryById(
+  storyId: string,
+  client?: TypedSupabaseClient
+): Promise<StoryWithPagesResult | null> {
+  const supabase = client ?? createClient();
   const { user, error: authError } = await getClientUser();
   
   if (authError || !user) {

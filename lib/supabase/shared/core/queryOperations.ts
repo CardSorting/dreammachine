@@ -6,14 +6,18 @@
  * 
  * These are pure functions that work with any Supabase client instance,
  * eliminating code duplication between client and server queries.
+ * 
+ * ⚠️ IMPORTANT: This module must NOT import any client or server-specific code.
+ * It only uses shared types and utilities to maintain proper decoupling.
  */
 
-import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Database } from '../../types';
+import type { TypedSupabaseClient } from '../types';
 import type { StoryRow, StoryQueryOptions, StoryWithPagesResult } from '../types';
 import { handleDatabaseError } from '../../errors';
+import { preventClientServerMixing } from '../guards';
 
-type TypedSupabaseClient = SupabaseClient<Database>;
+// Ensure this shared module doesn't accidentally import client/server code
+preventClientServerMixing('shared/core/queryOperations');
 
 /**
  * Get all stories for a user (shared implementation)

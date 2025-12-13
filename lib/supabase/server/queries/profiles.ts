@@ -5,7 +5,7 @@
  * All queries use the server Supabase client and respect Row Level Security (RLS) policies.
  */
 
-import { createClient } from '@/lib/supabase/server';
+import { createClient } from '../../server';
 import { getServerUser, requireServerUserId } from '../../auth/server';
 import { DatabaseError, NotFoundError, handleDatabaseError } from '../../errors';
 import type { Database } from '../../types';

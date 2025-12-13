@@ -6,14 +6,19 @@
  * 
  * These are pure functions that work with any Supabase client instance,
  * eliminating code duplication between client and server services.
+ * 
+ * ⚠️ IMPORTANT: This module must NOT import any client or server-specific code.
+ * It only uses shared types and utilities to maintain proper decoupling.
  */
 
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { TypedSupabaseClient } from '../types';
 import type { Database } from '../../types';
 import type { Profile } from '../../auth/types';
 import { handleDatabaseError, DatabaseError, NotFoundError, isPostgrestError } from '../../errors';
+import { preventClientServerMixing } from '../guards';
 
-type TypedSupabaseClient = SupabaseClient<Database>;
+// Ensure this shared module doesn't accidentally import client/server code
+preventClientServerMixing('shared/core/profileOperations');
 type ProfileUpdate = Database['public']['Tables']['profiles']['Update'];
 
 /**
