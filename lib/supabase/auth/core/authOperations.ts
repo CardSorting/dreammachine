@@ -6,6 +6,9 @@
  * 
  * These are pure functions that work with any Supabase client instance,
  * eliminating code duplication between client and server services.
+ * 
+ * ⚠️ IMPORTANT: This module must NOT import any client or server-specific code.
+ * It only uses shared types and utilities to maintain proper decoupling.
  */
 
 import type { 
@@ -15,6 +18,10 @@ import type {
   SupabaseClient 
 } from '@supabase/supabase-js';
 import type { AuthResult, OAuthProvider } from '../types';
+import { preventClientServerMixing } from '../../shared/guards';
+
+// Ensure this shared module doesn't accidentally import client/server code
+preventClientServerMixing('auth/core/authOperations');
 
 /**
  * Shared error normalization for consistent error handling
