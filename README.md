@@ -37,6 +37,24 @@ View your app in AI Studio: https://ai.studio/apps/drive/1fUVhE0sYVgJFHY94qlRHu0
 2. Start the production server:
    `npm start`
 
+## Deploy to Fly.io
+
+For deployment to Fly.io (persistent, always-on machines):
+
+```bash
+# Install flyctl
+brew install flyctl  # macOS
+# or: curl -L https://fly.io/install.sh | sh
+
+# Login to Fly.io
+flyctl auth login
+
+# Deploy (first time setup + deploy)
+./deploy.sh
+```
+
+See [FLY_DEPLOYMENT.md](./FLY_DEPLOYMENT.md) for detailed deployment instructions.
+
 ## Technology Stack
 
 - **Next.js 16** - React framework with App Router

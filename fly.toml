@@ -1,0 +1,58 @@
+# Fly.io Configuration for Storybook Weaver
+# See https://fly.io/docs/reference/configuration/ for information about how to use this file.
+
+app = 'storybook-weaver'
+primary_region = 'sjc'
+
+# Build configuration - uses the Dockerfile
+[build]
+
+# Environment variables (non-sensitive)
+[env]
+  PORT = '3000'
+  NODE_ENV = 'production'
+  NEXT_TELEMETRY_DISABLED = '1'
+  HOSTNAME = '0.0.0.0'
+
+# HTTP service configuration
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = 'suspend'
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ['app']
+
+  # Concurrency settings
+  [http_service.concurrency]
+    type = 'requests'
+    hard_limit = 250
+    soft_limit = 200
+
+  # Health checks
+  [http_service.checks]
+    [http_service.checks.health]
+      grace_period = '30s'
+      interval = '15s'
+      method = 'GET'
+      path = '/api/health'
+      port = 3000
+      timeout = '10s'
+
+# Machine configuration
+[[vm]]
+  memory = '2gb'
+  cpu_kind = 'shared'
+  cpus = 2
+
+# Persistent storage (optional - for caching)
+# Uncomment if you need persistent storage
+# [[mounts]]
+#   source = 'storybook_data'
+#   destination = '/app/data'
+
+# Statics configuration (served by Fly's edge)
+[[statics]]
+  guest_path = '/app/public'
+  url_prefix = '/public'
+

@@ -3,9 +3,9 @@ import { healthCheck } from '@/lib/redis/connection';
 import { checkQueueHealth } from '@/lib/queues/monitoring';
 
 /**
- * Health check endpoint for Cloud Run
+ * Health check endpoint for Fly.io
  * Returns 200 if the service is healthy, 503 if unhealthy
- * Used by Cloud Run for readiness and liveness probes
+ * Used by Fly.io for health checks and readiness probes
  */
 export async function GET() {
   const startTime = Date.now();
