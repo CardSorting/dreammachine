@@ -29,6 +29,8 @@ const nextConfig: NextConfig = {
       '@tanstack/react-query',
       'next-intl',
     ],
+    // Disable build-time optimizations that might cause stalls
+    optimizeCss: false, // Disable CSS optimization during build to prevent stalls
   },
   
   // Enable compression for better performance

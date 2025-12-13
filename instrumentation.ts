@@ -11,7 +11,13 @@
 import type { Worker } from 'bullmq';
 
 export async function register() {
-  // Only run on server-side
+  // Only run on server-side, not during build
+  // Skip if we're in build phase to prevent any blocking operations
+  if (process.env.NEXT_PHASE === 'phase-production-build') {
+    return;
+  }
+  
+  // Only run on server-side runtime
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     try {
       const { startImageGenerationWorker, startStoryGenerationWorker, startWordTimingWorker } = await import('./lib/queues/workers');

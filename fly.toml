@@ -19,9 +19,10 @@ primary_region = 'sjc'
     NEXT_PUBLIC_SITE_URL = ""
   
   # Build machine configuration for faster builds
+  # Increased resources to prevent stalls
   [build.machine]
-    memory = "4gb"
-    cpus = 2
+    memory = "6gb"
+    cpus = 4
 
 # Environment variables (non-sensitive)
 [env]
