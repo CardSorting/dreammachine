@@ -1,20 +1,76 @@
 'use client';
 
 import React from 'react';
+import { useTranslations } from 'next-intl';
 import { Button } from '../Button';
 import { SectionHeader } from './SectionHeader';
 import { SectionWrapper } from './SectionWrapper';
 import { useLandingPageContext } from '../../contexts/LandingPageContext';
-import { pricingTiers } from '../../data/landing/content';
 
 export const PricingSection: React.FC = () => {
   const { handleGetStarted } = useLandingPageContext();
+  const t = useTranslations('pricing');
+
+  const pricingTiers = [
+    {
+      name: t('tiers.free.name'),
+      price: t('tiers.free.price'),
+      period: t('tiers.free.period'),
+      description: t('tiers.free.description'),
+      features: [
+        t('tiers.free.features.0'),
+        t('tiers.free.features.1'),
+        t('tiers.free.features.2'),
+        t('tiers.free.features.3'),
+        t('tiers.free.features.4'),
+      ],
+      cta: t('tiers.free.cta'),
+      popular: false,
+      valueComparison: t('tiers.free.valueComparison'),
+    },
+    {
+      name: t('tiers.pro.name'),
+      price: t('tiers.pro.price'),
+      period: t('tiers.pro.period'),
+      description: t('tiers.pro.description'),
+      features: [
+        t('tiers.pro.features.0'),
+        t('tiers.pro.features.1'),
+        t('tiers.pro.features.2'),
+        t('tiers.pro.features.3'),
+        t('tiers.pro.features.4'),
+        t('tiers.pro.features.5'),
+      ],
+      cta: t('tiers.pro.cta'),
+      popular: true,
+      valueComparison: t('tiers.pro.valueComparison'),
+    },
+    {
+      name: t('tiers.enterprise.name'),
+      price: t('tiers.enterprise.price'),
+      period: t('tiers.enterprise.period'),
+      description: t('tiers.enterprise.description'),
+      features: [
+        t('tiers.enterprise.features.0'),
+        t('tiers.enterprise.features.1'),
+        t('tiers.enterprise.features.2'),
+        t('tiers.enterprise.features.3'),
+        t('tiers.enterprise.features.4'),
+        t('tiers.enterprise.features.5'),
+        t('tiers.enterprise.features.6'),
+        t('tiers.enterprise.features.7'),
+      ],
+      cta: t('tiers.enterprise.cta'),
+      popular: false,
+      valueComparison: t('tiers.enterprise.valueComparison'),
+    },
+  ];
 
   return (
     <SectionWrapper id="pricing" variant="white">
       <SectionHeader
-        title="Simple, Transparent Pricing"
-        subtitle="Choose the plan that works best for you"
+        title={t('title')}
+        subtitle={t('subtitle')}
       />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
@@ -85,23 +141,6 @@ export const PricingSection: React.FC = () => {
             </Button>
           </div>
         ))}
-      </div>
-
-      <div className="mt-12 text-center">
-        <div className="bg-indigo-50 rounded-xl p-6 mb-6 max-w-2xl mx-auto">
-          <p className="text-stone-900 font-semibold mb-2">
-            💰 Save $500+ per video vs. traditional production
-          </p>
-          <p className="text-stone-600 text-sm">
-            Professional music videos typically cost $500-$5,000. With Storybook Weaver, create unlimited videos starting at just $19/month.
-          </p>
-        </div>
-        <p className="text-stone-600 mb-4">
-          All plans include a 14-day free trial. No credit card required.
-        </p>
-        <p className="text-sm text-stone-500">
-          Questions? <a href="#faq" className="text-indigo-600 hover:text-indigo-700 underline">View FAQ</a> or <a href="#contact" className="text-indigo-600 hover:text-indigo-700 underline">Contact us</a>
-        </p>
       </div>
     </SectionWrapper>
   );

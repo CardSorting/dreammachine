@@ -6,6 +6,7 @@ import { UserMenu } from './auth/UserMenu';
 import { useAuth } from '../hooks/useAuth';
 import { useAuthNavigation } from '../hooks/useAuthNavigation';
 import { Button } from './Button';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 export const Header: React.FC = () => {
   const { user } = useAuth();
@@ -19,6 +20,7 @@ export const Header: React.FC = () => {
           <span className="font-serif font-bold text-xl tracking-tight text-stone-800">DreamBees Art</span>
         </Link>
         <div className="flex items-center gap-4">
+          <LanguageSwitcher />
           {user && (
             <Link href="/feed" className="text-sm font-medium text-stone-700 hover:text-indigo-600 transition-colors">
               Feed

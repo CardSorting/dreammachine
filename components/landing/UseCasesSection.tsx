@@ -1,9 +1,9 @@
 'use client';
 
 import React from 'react';
+import { useTranslations } from 'next-intl';
 import { SectionWrapper } from './SectionWrapper';
 import { SectionHeader } from './SectionHeader';
-import { useCases } from '../../data/landing/content';
 
 const segmentIcons = {
   musicians: (
@@ -30,11 +30,46 @@ const segmentColors = {
 };
 
 export const UseCasesSection: React.FC = () => {
+  const t = useTranslations('useCases');
+
+  const useCases = [
+    {
+      segment: 'musicians' as const,
+      title: t('items.musicians.title'),
+      description: t('items.musicians.description'),
+      benefits: [
+        t('items.musicians.benefits.0'),
+        t('items.musicians.benefits.1'),
+        t('items.musicians.benefits.2'),
+      ],
+    },
+    {
+      segment: 'creators' as const,
+      title: t('items.creators.title'),
+      description: t('items.creators.description'),
+      benefits: [
+        t('items.creators.benefits.0'),
+        t('items.creators.benefits.1'),
+        t('items.creators.benefits.2'),
+      ],
+    },
+    {
+      segment: 'labels' as const,
+      title: t('items.labels.title'),
+      description: t('items.labels.description'),
+      benefits: [
+        t('items.labels.benefits.0'),
+        t('items.labels.benefits.1'),
+        t('items.labels.benefits.2'),
+      ],
+    },
+  ];
+
   return (
     <SectionWrapper id="use-cases" variant="stone">
       <SectionHeader
-        title="Perfect for Every Creator"
-        subtitle="Whether you're a musician, content creator, or label, we have the perfect solution"
+        title={t('title')}
+        subtitle={t('subtitle')}
       />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8">

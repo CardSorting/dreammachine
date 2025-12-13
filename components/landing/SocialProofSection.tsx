@@ -1,11 +1,38 @@
 'use client';
 
 import React from 'react';
+import { useTranslations } from 'next-intl';
 import { SectionWrapper } from './SectionWrapper';
 import { SectionHeader } from './SectionHeader';
-import { socialProof } from '../../data/landing/content';
 
 export const SocialProofSection: React.FC = () => {
+  const t = useTranslations('socialProof');
+
+  const stats = [
+    { value: '10,000+', label: t('stats.videosCreated') },
+    { value: '2,000+', label: t('stats.activeCreators') },
+    { value: '50+', label: t('stats.countries') },
+  ];
+
+  const testimonials = [
+    {
+      name: t('testimonials.sarah.name'),
+      role: t('testimonials.sarah.role'),
+      quote: t('testimonials.sarah.quote'),
+    },
+    {
+      name: t('testimonials.marcus.name'),
+      role: t('testimonials.marcus.role'),
+      quote: t('testimonials.marcus.quote'),
+    },
+    {
+      name: t('testimonials.lisa.name'),
+      role: t('testimonials.lisa.role'),
+      company: t('testimonials.lisa.company'),
+      quote: t('testimonials.lisa.quote'),
+    },
+  ];
+
   return (
     <SectionWrapper id="social-proof" variant="white">
       <SectionHeader
@@ -15,7 +42,7 @@ export const SocialProofSection: React.FC = () => {
 
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-16">
-        {socialProof.stats.map((stat, index) => (
+        {stats.map((stat, index) => (
           <div key={index} className="text-center">
             <div className="text-4xl md:text-5xl font-bold text-indigo-600 mb-2">
               {stat.value}
@@ -27,7 +54,7 @@ export const SocialProofSection: React.FC = () => {
 
       {/* Testimonials */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-        {socialProof.testimonials.map((testimonial, index) => (
+        {testimonials.map((testimonial, index) => (
           <div
             key={index}
             className="bg-stone-50 rounded-2xl p-6 border border-stone-200 hover:shadow-lg transition-shadow"

@@ -33,7 +33,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${crimsonPro.variable} ${lato.variable}`}>
+    <html className={`${crimsonPro.variable} ${lato.variable}`} suppressHydrationWarning>
       <body className="font-sans">
         <QueryProvider>
           <AuthProvider>{children}</AuthProvider>

@@ -1,0 +1,269 @@
+{
+  "hero": {
+    "headline": {
+      "primary": "Verwandeln Sie Ihre Musik In",
+      "highlight": "Atemberaubende Visuelle Geschichten"
+    },
+    "subheadline": "Erstellen Sie professionelle Musikvideos in Minuten mit KI. Perfekt für Musiker, Kreative und Labels. Keine Videoproduktionskenntnisse erforderlich.",
+    "ctaPrimary": "Kostenlos Loslegen",
+    "ctaSecondary": "So Funktioniert's",
+    "trustIndicators": {
+      "label": "Vertraut von Kreativen weltweit",
+      "stats": {
+        "videosCreated": "Erstellte Videos",
+        "activeCreators": "Aktive Kreative",
+        "storiesShared": "Geteilte Geschichten"
+      },
+      "technologies": ["Angetrieben von Google Gemini 3 Pro"]
+    }
+  },
+  "features": {
+    "title": "Alles Was Sie Brauchen",
+    "subtitle": "Leistungsstarke Funktionen, um Ihre Musik in atemberaubende visuelle Geschichtenbücher zu verwandeln",
+    "items": {
+      "fastGeneration": {
+        "title": "Generierung in Unter 5 Minuten",
+        "description": "Erstellen Sie professionelle Musikvideos in Minuten, nicht Monaten. Unsere KI-gestützte Plattform generiert atemberaubende Videos, die perfekt mit Ihrer Musik synchronisiert sind – keine Videoproduktionskenntnisse erforderlich."
+      },
+      "audioSync": {
+        "title": "Perfekte Audio-Synchronisation",
+        "description": "Jedes visuelle Element ist perfekt mit Ihrer Musik synchronisiert. Die KI analysiert Beats, Melodien und Übergänge, um ein immersives Erlebnis zu schaffen, das Ihr Audio verbessert."
+      },
+      "export": {
+        "title": "Professioneller Video-Export",
+        "description": "Laden Sie Ihr wunderschön gestaltetes Video in HD oder 4K herunter. Perfekt zum Teilen in sozialen Medien, auf YouTube oder zur Präsentation Ihrer Arbeit für Labels und Fans."
+      },
+      "styles": {
+        "title": "Mehrere Visuelle Stile",
+        "description": "Wählen Sie aus verschiedenen visuellen Stilen, die zu Ihrem Musikgenre und Ihrer Ästhetik passen. Von abstrakten Animationen bis hin zu kinematischen Szenen, passen Sie an, wie Ihre Musik visualisiert wird."
+      },
+      "storage": {
+        "title": "Cloud-Speicher & Bibliothek",
+        "description": "Jedes Video, das Sie erstellen, wird sicher in der Cloud gespeichert. Greifen Sie von überall auf Ihre Sammlung zu, besuchen Sie Ihre Lieblingsvideos erneut und verlieren Sie nie eine einzige Kreation."
+      },
+      "cost": {
+        "title": "Sparen Sie Tausende bei der Produktion",
+        "description": "Überspringen Sie teure Videoproduktionskosten. Erstellen Sie professionelle Musikvideos für einen Bruchteil der traditionellen Produktionskosten – kostenlos zu nutzen."
+      },
+      "share": {
+        "title": "Teilen & Entdecken",
+        "description": "Teilen Sie Ihre Kreationen mit der Welt und entdecken Sie inspirierende Geschichten von anderen Kreativen. Bauen Sie Ihr Publikum auf und lassen Sie sich von der Community inspirieren."
+      }
+    }
+  },
+  "steps": {
+    "title": "So Funktioniert's",
+    "subtitle": "Erstellen Sie Ihr Musikvideo in drei einfachen Schritten",
+    "items": {
+      "upload": {
+        "title": "Laden Sie Ihre Musik Hoch",
+        "description": "Laden Sie Ihre Audiodatei in jedem Format hoch. Ob es sich um einen vollständigen Track, eine Demo oder einen Ausschnitt handelt, unsere Plattform akzeptiert alles. Fügen Sie optionalen Kontext über die Stimmung oder das Thema hinzu, um die Visualisierung zu leiten."
+      },
+      "generate": {
+        "title": "Beobachten Sie die Maschine Träumen",
+        "description": "Unsere KI analysiert Ihre Musik und generiert atemberaubende Visuals, die mit jedem Beat und jeder Melodie synchronisiert sind. Sie erstellt ein Video, in dem jede Szene nahtlos mit Ihrem Sound fließt."
+      },
+      "download": {
+        "title": "Ihr Video Erwartet Sie",
+        "description": "Laden Sie Ihr wunderschön gestaltetes Video herunter. Teilen Sie es in sozialen Medien, verwenden Sie es zur Promotion oder behalten Sie es als einzigartige visuelle Darstellung Ihrer Musik."
+      }
+    }
+  },
+  "pricing": {
+    "title": "Einfache, Transparente Preise",
+    "subtitle": "Wählen Sie den Plan, der zu Ihnen passt",
+    "tiers": {
+      "free": {
+        "name": "Kostenlos",
+        "price": "0€",
+        "period": "für immer",
+        "description": "Perfekt zum Ausprobieren der Plattform",
+        "features": [
+          "3 Videos pro Monat",
+          "Grundlegende visuelle Stile",
+          "Standard-Verarbeitung",
+          "Cloud-Speicher",
+          "HD-Video-Export"
+        ],
+        "cta": "Loslegen",
+        "valueComparison": "vs. 500€+ für traditionelle Videoproduktion"
+      },
+      "pro": {
+        "name": "Pro",
+        "price": "19€",
+        "period": "Monat",
+        "description": "Für Musiker und Kreative",
+        "features": [
+          "Unbegrenzte Videos",
+          "Alle visuellen Stile",
+          "Prioritäts-Verarbeitung",
+          "Erweiterte Anpassung",
+          "4K-Video-Export",
+          "Prioritäts-Support"
+        ],
+        "cta": "Kostenlose Testversion Starten",
+        "valueComparison": "Sparen Sie 500€+ pro Video vs. traditionelle Produktion"
+      },
+      "enterprise": {
+        "name": "Enterprise",
+        "price": "Individuell",
+        "period": "",
+        "description": "Für Labels und Organisationen",
+        "features": [
+          "Alles aus Pro",
+          "Individuelle Video-Limits",
+          "API-Zugang für Automatisierung",
+          "Massenverarbeitungs-Fähigkeiten",
+          "Dedizierter Account-Manager",
+          "Individuelle Integrationen",
+          "SLA-Garantie (99.9% Verfügbarkeit)",
+          "White-Label-Optionen"
+        ],
+        "cta": "Vertrieb Kontaktieren",
+        "valueComparison": "Skalieren Sie die Content-Produktion für Ihr gesamtes Roster"
+      }
+    }
+  },
+  "cta": {
+    "primary": {
+      "title": "Bereit, Ihre Musik zu Visualisieren?",
+      "description": "Schließen Sie sich über 2.000 Kreativen an, die bereits ihr Audio in atemberaubende Videos verwandeln. Starten Sie in Sekunden – keine Kreditkarte erforderlich, jederzeit kündbar.",
+      "ctaPrimary": "Kostenlos Loslegen",
+      "ctaSecondary": "So Funktioniert's",
+      "urgency": "Schließen Sie sich Kreativen weltweit an",
+      "riskReversal": "Keine Kreditkarte erforderlich • Jederzeit kündbar • Kostenlos zu nutzen"
+    }
+  },
+  "footer": {
+    "brand": {
+      "name": "DreamBees Art",
+      "description": "Verwandeln Sie Ihre Musik in atemberaubende Videos, angetrieben von KI.",
+      "technologies": "Angetrieben von Google Gemini 3 Pro & Nano Banana Pro"
+    },
+    "links": {
+      "product": {
+        "features": "Funktionen",
+        "feed": "Feed",
+        "useCases": "Anwendungsfälle"
+      },
+      "company": {
+        "about": "Über Uns",
+        "contact": "Kontakt",
+        "privacy": "Datenschutzrichtlinie",
+        "terms": "Nutzungsbedingungen"
+      },
+      "resources": {
+        "faq": "FAQ",
+        "documentation": "Dokumentation",
+        "support": "Support"
+      }
+    },
+    "trust": {
+      "security": "SOC 2 Konform",
+      "uptime": "99.9% Verfügbarkeit",
+      "support": "24/7 Support"
+    },
+    "copyright": "Alle Rechte vorbehalten."
+  },
+  "socialProof": {
+    "stats": {
+      "videosCreated": "Erstellte Videos",
+      "activeCreators": "Aktive Kreative",
+      "countries": "Länder"
+    },
+    "testimonials": {
+      "sarah": {
+        "name": "Sarah Chen",
+        "role": "Unabhängige Musikerin",
+        "quote": "Ich habe mein erstes Musikvideo in 5 Minuten erstellt. Das hätte mich 2.000€ bei einer Produktionsfirma gekostet. Spielveränderer!"
+      },
+      "marcus": {
+        "name": "Marcus Johnson",
+        "role": "Content Creator",
+        "quote": "Meine Engagement-Raten haben sich nach der Verwendung von Storybook Weaver verdoppelt. Die Visuals synchronisieren sich perfekt mit meinem Audio und mein Publikum liebt es."
+      },
+      "lisa": {
+        "name": "Lisa Park",
+        "role": "Label-Managerin",
+        "company": "Indie Records",
+        "quote": "Wir verwenden dies jetzt für alle unsere Künstler. Es skaliert perfekt und die Qualität ist professionell. Unsere Künstler lieben die Ergebnisse."
+      }
+    }
+  },
+  "useCases": {
+    "title": "Perfekt für Jeden Kreativen",
+    "subtitle": "Ob Sie Musiker, Content Creator oder Label sind, wir haben Sie abgedeckt",
+    "items": {
+      "musicians": {
+        "title": "Bewerben Sie Ihren Neuesten Track",
+        "description": "Erstellen Sie professionelle Musikvideos, um Ihre Veröffentlichungen in sozialen Medien, auf YouTube und Streaming-Plattformen zu bewerben.",
+        "benefits": [
+          "Heben Sie sich von der Masse ab",
+          "Sparen Sie Tausende bei Produktionskosten",
+          "Teilen Sie sofort auf allen Plattformen"
+        ]
+      },
+      "creators": {
+        "title": "Engagieren Sie Ihr Publikum",
+        "description": "Erstellen Sie viral-taugliche visuelle Inhalte, die perfekt mit Ihrem Audio synchronisiert sind. Steigern Sie das Engagement und wachsen Sie Ihre Follower-Basis.",
+        "benefits": [
+          "Erhöhen Sie Engagement-Raten",
+          "Erstellen Sie einzigartige, teilbare Inhalte",
+          "Keine Videobearbeitungskenntnisse erforderlich"
+        ]
+      },
+      "labels": {
+        "title": "Skalieren Sie die Content-Produktion",
+        "description": "Generieren Sie professionelle visuelle Inhalte für Ihr gesamtes Roster. API-Zugang und Massenverarbeitung für maximale Effizienz.",
+        "benefits": [
+          "Skalieren Sie Inhalte für mehrere Künstler",
+          "API-Zugang für Automatisierung",
+          "Dedizierter Support und SLA"
+        ]
+      }
+    }
+  },
+  "faq": {
+    "title": "Häufig Gestellte Fragen",
+    "subtitle": "Alles, was Sie über Storybook Weaver wissen müssen",
+    "items": {
+      "generationTime": {
+        "question": "Wie lange dauert es, ein Video zu erstellen?",
+        "answer": "Die meisten Videos werden in unter 5 Minuten generiert. Die Verarbeitungszeit hängt von der Länge Ihrer Audiodatei ab, liegt aber typischerweise zwischen 2-10 Minuten."
+      },
+      "audioFormats": {
+        "question": "Welche Audioformate unterstützen Sie?",
+        "answer": "Wir unterstützen alle gängigen Audioformate, einschließlich MP3, WAV, M4A, FLAC und mehr. Laden Sie jede Audiodatei bis zu 10 Minuten Länge hoch."
+      },
+      "skills": {
+        "question": "Benötige ich Videoproduktionskenntnisse?",
+        "answer": "Überhaupt nicht! Unsere KI erledigt alles. Laden Sie einfach Ihre Musik hoch, wählen Sie einen Stil und lassen Sie unsere Plattform Ihr visuelles Geschichtenbuch automatisch erstellen."
+      },
+      "commercial": {
+        "question": "Kann ich die Videos kommerziell nutzen?",
+        "answer": "Ja! Alle auf unserer Plattform erstellten Videos können für kommerzielle Zwecke verwendet werden, einschließlich sozialer Medien, YouTube und Werbematerialien."
+      },
+      "limits": {
+        "question": "Gibt es eine Begrenzung, wie viele Videos ich erstellen kann?",
+        "answer": "Nein! Unsere Plattform ist kostenlos mit großzügigen Ratenlimits, um faire Nutzung zu gewährleisten. Erstellen Sie so viele Videos, wie Sie benötigen."
+      },
+      "security": {
+        "question": "Ist meine Musik sicher und privat?",
+        "answer": "Absolut. Wir verwenden Sicherheit und Verschlüsselung auf Unternehmensebene. Ihre Audiodateien werden sicher verarbeitet und niemals an Dritte weitergegeben."
+      },
+      "customization": {
+        "question": "Kann ich den visuellen Stil anpassen?",
+        "answer": "Ja! Sie können aus mehreren visuellen Stilen wählen und Farben, Themen und visuelle Elemente anpassen, um zu Ihrer Marke zu passen."
+      },
+      "quality": {
+        "question": "Welche Videoqualität erhalte ich?",
+        "answer": "Alle Videos werden in hoher Qualität exportiert. Sie können Ihre Videos im HD-Format (1080p) herunterladen."
+      }
+    }
+  },
+  "common": {
+    "language": "Sprache",
+    "getStarted": "Loslegen"
+  }
+}
+

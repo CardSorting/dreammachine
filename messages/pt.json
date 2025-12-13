@@ -1,0 +1,268 @@
+{
+  "hero": {
+    "headline": {
+      "primary": "Transforme Sua Música Em",
+      "highlight": "Histórias Visuais Impressionantes"
+    },
+    "subheadline": "Crie vídeos musicais profissionais em minutos com IA. Perfeito para músicos, criadores e gravadoras. Nenhuma habilidade de produção de vídeo necessária.",
+    "ctaPrimary": "Começar Grátis",
+    "ctaSecondary": "Ver Como Funciona",
+    "trustIndicators": {
+      "label": "Confiado por criadores em todo o mundo",
+      "stats": {
+        "videosCreated": "Vídeos Criados",
+        "activeCreators": "Criadores Ativos",
+        "storiesShared": "Histórias Compartilhadas"
+      },
+      "technologies": ["Alimentado por Google Gemini 3 Pro"]
+    }
+  },
+  "features": {
+    "title": "Tudo Que Você Precisa",
+    "subtitle": "Recursos poderosos para transformar sua música em impressionantes livros de histórias visuais",
+    "items": {
+      "fastGeneration": {
+        "title": "Geração em Menos de 5 Minutos",
+        "description": "Crie vídeos musicais profissionais em minutos, não meses. Nossa plataforma alimentada por IA gera vídeos impressionantes que sincronizam perfeitamente com sua música, sem habilidades de produção de vídeo necessárias."
+      },
+      "audioSync": {
+        "title": "Sincronização de Áudio Perfeita",
+        "description": "Cada elemento visual está perfeitamente sincronizado com sua música. A IA analisa batidas, melodias e transições para criar uma experiência imersiva que melhora seu áudio."
+      },
+      "export": {
+        "title": "Exportação de Vídeo Profissional",
+        "description": "Baixe seu vídeo lindamente criado em HD ou 4K. Perfeito para compartilhar nas redes sociais, YouTube ou mostrar seu trabalho para gravadoras e fãs."
+      },
+      "styles": {
+        "title": "Múltiplos Estilos Visuais",
+        "description": "Escolha entre vários estilos visuais para corresponder ao gênero e estética da sua música. De animações abstratas a cenas cinematográficas, personalize como sua música é visualizada."
+      },
+      "storage": {
+        "title": "Armazenamento em Nuvem e Biblioteca",
+        "description": "Cada vídeo que você cria é armazenado com segurança na nuvem. Acesse sua coleção de qualquer lugar, revisite seus vídeos favoritos e nunca perca uma única criação."
+      },
+      "cost": {
+        "title": "Economize Milhares na Produção",
+        "description": "Pule os custos caros de produção de vídeo. Crie vídeos musicais profissionais por uma fração do custo de produção tradicional, gratuito para usar."
+      },
+      "share": {
+        "title": "Compartilhar e Descobrir",
+        "description": "Compartilhe suas criações com o mundo e descubra histórias inspiradoras de outros criadores. Construa seu público e inspire-se com a comunidade."
+      }
+    }
+  },
+  "steps": {
+    "title": "Como Funciona",
+    "subtitle": "Crie seu vídeo musical em três passos simples",
+    "items": {
+      "upload": {
+        "title": "Envie Sua Música",
+        "description": "Envie seu arquivo de áudio em qualquer formato. Seja uma faixa completa, demo ou trecho, nossa plataforma aceita tudo. Adicione contexto opcional sobre o humor ou tema para guiar a visualização."
+      },
+      "generate": {
+        "title": "Assista a Máquina Sonhar",
+        "description": "Nossa IA analisa sua música e gera visuais impressionantes que sincronizam com cada batida e melodia. Cria um vídeo onde cada cena flui perfeitamente com seu som."
+      },
+      "download": {
+        "title": "Seu Vídeo Te Espera",
+        "description": "Baixe seu vídeo lindamente criado. Compartilhe nas redes sociais, use para promoção ou mantenha como uma representação visual única da sua música."
+      }
+    }
+  },
+  "pricing": {
+    "title": "Preços Simples e Transparentes",
+    "subtitle": "Escolha o plano certo para você",
+    "tiers": {
+      "free": {
+        "name": "Grátis",
+        "price": "R$0",
+        "period": "para sempre",
+        "description": "Perfeito para experimentar a plataforma",
+        "features": [
+          "3 vídeos por mês",
+          "Estilos visuais básicos",
+          "Processamento padrão",
+          "Armazenamento em nuvem",
+          "Exportação de vídeo HD"
+        ],
+        "cta": "Começar",
+        "valueComparison": "vs. R$500+ para produção de vídeo tradicional"
+      },
+      "pro": {
+        "name": "Pro",
+        "price": "R$19",
+        "period": "mês",
+        "description": "Para músicos e criadores",
+        "features": [
+          "Vídeos ilimitados",
+          "Todos os estilos visuais",
+          "Processamento prioritário",
+          "Personalização avançada",
+          "Exportação de vídeo 4K",
+          "Suporte prioritário"
+        ],
+        "cta": "Iniciar Teste Grátis",
+        "valueComparison": "Economize R$500+ por vídeo vs. produção tradicional"
+      },
+      "enterprise": {
+        "name": "Empresarial",
+        "price": "Personalizado",
+        "period": "",
+        "description": "Para gravadoras e organizações",
+        "features": [
+          "Tudo no Pro",
+          "Limites de vídeo personalizados",
+          "Acesso à API para automação",
+          "Capacidades de processamento em massa",
+          "Gerente de conta dedicado",
+          "Integrações personalizadas",
+          "Garantia SLA (99.9% de tempo de atividade)",
+          "Opções de marca branca"
+        ],
+        "cta": "Falar com Vendas",
+        "valueComparison": "Escale a produção de conteúdo para todo seu catálogo"
+      }
+    }
+  },
+  "cta": {
+    "primary": {
+      "title": "Pronto para Visualizar Sua Música?",
+      "description": "Junte-se a mais de 2.000 criadores que já estão transformando seu áudio em vídeos impressionantes. Comece em segundos, sem cartão de crédito necessário, cancele a qualquer momento.",
+      "ctaPrimary": "Começar Grátis",
+      "ctaSecondary": "Ver Como Funciona",
+      "urgency": "Junte-se a criadores em todo o mundo",
+      "riskReversal": "Sem cartão de crédito necessário • Cancele a qualquer momento • Grátis para usar"
+    }
+  },
+  "footer": {
+    "brand": {
+      "name": "DreamBees Art",
+      "description": "Transforme sua música em vídeos impressionantes alimentados por IA.",
+      "technologies": "Alimentado por Google Gemini 3 Pro & Nano Banana Pro"
+    },
+    "links": {
+      "product": {
+        "features": "Recursos",
+        "feed": "Feed",
+        "useCases": "Casos de Uso"
+      },
+      "company": {
+        "about": "Sobre",
+        "contact": "Contato",
+        "privacy": "Política de Privacidade",
+        "terms": "Termos de Serviço"
+      },
+      "resources": {
+        "faq": "FAQ",
+        "documentation": "Documentação",
+        "support": "Suporte"
+      }
+    },
+    "trust": {
+      "security": "Conformidade SOC 2",
+      "uptime": "99.9% de Tempo de Atividade",
+      "support": "Suporte 24/7"
+    },
+    "copyright": "Todos os direitos reservados."
+  },
+  "socialProof": {
+    "stats": {
+      "videosCreated": "Vídeos Criados",
+      "activeCreators": "Criadores Ativos",
+      "countries": "Países"
+    },
+    "testimonials": {
+      "sarah": {
+        "name": "Sarah Chen",
+        "role": "Músico Independente",
+        "quote": "Criei meu primeiro vídeo musical em 5 minutos. Isso me custaria R$2.000 com uma empresa de produção. Mudança de jogo!"
+      },
+      "marcus": {
+        "name": "Marcus Johnson",
+        "role": "Criador de Conteúdo",
+        "quote": "Minhas taxas de engajamento dobraram após usar Storybook Weaver. Os visuais sincronizam perfeitamente com meu áudio e meu público adora."
+      },
+      "lisa": {
+        "name": "Lisa Park",
+        "role": "Gerente de Gravadora",
+        "company": "Indie Records",
+        "quote": "Usamos isso para todos os nossos artistas agora. Escala perfeitamente e a qualidade é profissional. Nossos artistas amam os resultados."
+      }
+    }
+  },
+  "useCases": {
+    "title": "Perfeito para Cada Criador",
+    "subtitle": "Seja você músico, criador de conteúdo ou gravadora, temos você coberto",
+    "items": {
+      "musicians": {
+        "title": "Promova Seu Último Track",
+        "description": "Crie vídeos musicais profissionais para promover seus lançamentos nas redes sociais, YouTube e plataformas de streaming.",
+        "benefits": [
+          "Destaque-se da multidão",
+          "Economize milhares em custos de produção",
+          "Compartilhe instantaneamente em todas as plataformas"
+        ]
+      },
+      "creators": {
+        "title": "Envolva Seu Público",
+        "description": "Crie conteúdo visual pronto para viralizar que sincroniza perfeitamente com seu áudio. Aumente o engajamento e cresça seus seguidores.",
+        "benefits": [
+          "Aumente as taxas de engajamento",
+          "Crie conteúdo único e compartilhável",
+          "Nenhuma habilidade de edição de vídeo necessária"
+        ]
+      },
+      "labels": {
+        "title": "Escale a Produção de Conteúdo",
+        "description": "Gere conteúdo visual profissional para todo seu catálogo. Acesso à API e processamento em massa para máxima eficiência.",
+        "benefits": [
+          "Escale conteúdo para vários artistas",
+          "Acesso à API para automação",
+          "Suporte dedicado e SLA"
+        ]
+      }
+    }
+  },
+  "faq": {
+    "title": "Perguntas Frequentes",
+    "subtitle": "Tudo que você precisa saber sobre Storybook Weaver",
+    "items": {
+      "generationTime": {
+        "question": "Quanto tempo leva para criar um vídeo?",
+        "answer": "A maioria dos vídeos é gerada em menos de 5 minutos. O tempo de processamento depende do comprimento do seu arquivo de áudio, mas normalmente varia entre 2-10 minutos."
+      },
+      "audioFormats": {
+        "question": "Quais formatos de áudio você suporta?",
+        "answer": "Suportamos todos os formatos de áudio comuns, incluindo MP3, WAV, M4A, FLAC e mais. Envie qualquer arquivo de áudio com até 10 minutos de duração."
+      },
+      "skills": {
+        "question": "Preciso de habilidades de produção de vídeo?",
+        "answer": "De forma alguma! Nossa IA cuida de tudo. Basta enviar sua música, escolher um estilo e deixar nossa plataforma criar seu livro de histórias visuais automaticamente."
+      },
+      "commercial": {
+        "question": "Posso usar os vídeos comercialmente?",
+        "answer": "Sim! Todos os vídeos criados em nossa plataforma podem ser usados para fins comerciais, incluindo redes sociais, YouTube e materiais promocionais."
+      },
+      "limits": {
+        "question": "Há um limite em quantos vídeos posso criar?",
+        "answer": "Não! Nossa plataforma é gratuita com limites generosos para garantir uso justo. Crie quantos vídeos precisar."
+      },
+      "security": {
+        "question": "Minha música está segura e privada?",
+        "answer": "Absolutamente. Usamos segurança e criptografia de nível empresarial. Seus arquivos de áudio são processados com segurança e nunca compartilhados com terceiros."
+      },
+      "customization": {
+        "question": "Posso personalizar o estilo visual?",
+        "answer": "Sim! Você pode escolher entre vários estilos visuais e personalizar cores, temas e elementos visuais para corresponder à sua marca."
+      },
+      "quality": {
+        "question": "Que qualidade de vídeo eu recebo?",
+        "answer": "Todos os vídeos são exportados em alta qualidade. Você pode baixar seus vídeos em formato HD (1080p)."
+      }
+    }
+  },
+  "common": {
+    "language": "Idioma",
+    "getStarted": "Começar"
+  }
+}

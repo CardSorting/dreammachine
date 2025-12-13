@@ -1,13 +1,20 @@
 'use client';
 
 import React from 'react';
+import { useTranslations } from 'next-intl';
 import { Button } from '../Button';
 import { SectionWrapper } from './SectionWrapper';
 import { useLandingPageContext } from '../../contexts/LandingPageContext';
-import { heroContent } from '../../data/landing/content';
 
 export const HeroSection: React.FC = () => {
   const { handleGetStarted, scrollToSection } = useLandingPageContext();
+  const t = useTranslations('hero');
+
+  const stats = [
+    { value: '10K+', label: t('trustIndicators.stats.videosCreated') },
+    { value: '2K+', label: t('trustIndicators.stats.activeCreators') },
+    { value: '5K+', label: t('trustIndicators.stats.storiesShared') },
+  ];
 
   return (
     <SectionWrapper variant="default" className="relative overflow-hidden">
@@ -33,16 +40,16 @@ export const HeroSection: React.FC = () => {
 
         {/* Headline */}
         <h1 className="text-4xl md:text-6xl lg:text-7xl font-serif font-bold text-stone-900 mb-6 leading-tight tracking-tight">
-          {heroContent.headline.primary}
+          {t('headline.primary')}
           <br />
           <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-purple-600">
-            {heroContent.headline.highlight}
+            {t('headline.highlight')}
           </span>
         </h1>
 
         {/* Subheadline */}
         <p className="text-xl md:text-2xl text-stone-600 mb-12 max-w-2xl mx-auto leading-relaxed font-light">
-          {heroContent.subheadline}
+          {t('subheadline')}
         </p>
 
         {/* CTAs */}
@@ -52,22 +59,22 @@ export const HeroSection: React.FC = () => {
             variant="primary"
             className="text-lg px-8 py-4 w-full sm:w-auto"
           >
-            {heroContent.ctaPrimary}
+            {t('ctaPrimary')}
           </Button>
           <Button
             variant="outline"
             className="text-lg px-8 py-4 w-full sm:w-auto"
             onClick={() => scrollToSection('features')}
           >
-            {heroContent.ctaSecondary}
+            {t('ctaSecondary')}
           </Button>
         </div>
 
         {/* Trust indicators */}
         <div className="mt-12 pt-8 border-t border-stone-200">
-          <p className="text-sm text-stone-500 mb-4">{heroContent.trustIndicators.label}</p>
+          <p className="text-sm text-stone-500 mb-4">{t('trustIndicators.label')}</p>
           <div className="flex flex-wrap justify-center items-center gap-8 mb-4">
-            {heroContent.trustIndicators.stats?.map((stat, index) => (
+            {stats.map((stat, index) => (
               <div key={index} className="text-center">
                 <div className="text-2xl font-bold text-indigo-600">{stat.value}</div>
                 <div className="text-sm text-stone-600">{stat.label}</div>
@@ -75,14 +82,7 @@ export const HeroSection: React.FC = () => {
             ))}
           </div>
           <div className="flex flex-wrap justify-center items-center gap-6 text-stone-600">
-            {heroContent.trustIndicators.technologies.map((tech, index) => (
-              <React.Fragment key={tech}>
-                <span className="text-sm font-semibold">{tech}</span>
-                {index < heroContent.trustIndicators.technologies.length - 1 && (
-                  <span className="text-stone-300">•</span>
-                )}
-              </React.Fragment>
-            ))}
+            <span className="text-sm font-semibold">{t('trustIndicators.technologies.0')}</span>
           </div>
         </div>
       </div>

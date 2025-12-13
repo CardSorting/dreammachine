@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { SectionWrapper } from './SectionWrapper';
 import { SectionHeader } from './SectionHeader';
-import { faqs } from '../../data/landing/content';
 
 interface FAQItemProps {
   question: string;
@@ -44,26 +44,38 @@ const FAQItem: React.FC<FAQItemProps> = ({ question, answer, isOpen, onToggle })
 };
 
 export const FAQSection: React.FC = () => {
+  const t = useTranslations('faq');
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   const handleToggle = (index: number) => {
     setOpenIndex(openIndex === index ? null : index);
   };
 
+  const faqKeys = [
+    'generationTime',
+    'audioFormats',
+    'skills',
+    'commercial',
+    'limits',
+    'security',
+    'customization',
+    'quality',
+  ];
+
   return (
     <SectionWrapper id="faq" variant="white">
       <SectionHeader
-        title="Frequently Asked Questions"
-        subtitle="Everything you need to know about Storybook Weaver"
+        title={t('title')}
+        subtitle={t('subtitle')}
       />
 
       <div className="max-w-3xl mx-auto">
         <div className="bg-white rounded-2xl border-2 border-stone-200 shadow-lg overflow-hidden">
-          {faqs.map((faq, index) => (
+          {faqKeys.map((key, index) => (
             <FAQItem
-              key={index}
-              question={faq.question}
-              answer={faq.answer}
+              key={key}
+              question={t(`items.${key}.question`)}
+              answer={t(`items.${key}.answer`)}
               isOpen={openIndex === index}
               onToggle={() => handleToggle(index)}
             />

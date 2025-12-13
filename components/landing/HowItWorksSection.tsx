@@ -1,17 +1,52 @@
 'use client';
 
 import React from 'react';
+import { useTranslations } from 'next-intl';
 import { SectionHeader } from './SectionHeader';
 import { SectionWrapper } from './SectionWrapper';
 import { StepCard } from './StepCard';
-import { steps } from '../../data/landing/content';
 
 export const HowItWorksSection: React.FC = () => {
+  const t = useTranslations('steps');
+
+  const steps = [
+    {
+      number: '1',
+      title: t('items.upload.title'),
+      description: t('items.upload.description'),
+      icon: (
+        <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+        </svg>
+      ),
+    },
+    {
+      number: '2',
+      title: t('items.generate.title'),
+      description: t('items.generate.description'),
+      icon: (
+        <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+        </svg>
+      ),
+    },
+    {
+      number: '3',
+      title: t('items.download.title'),
+      description: t('items.download.description'),
+      icon: (
+        <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+        </svg>
+      ),
+    },
+  ];
+
   return (
-    <SectionWrapper variant="stone">
+    <SectionWrapper id="how-it-works" variant="stone">
       <SectionHeader
-        title="How It Works"
-        subtitle="Transform your music into visual storybooks in three simple steps"
+        title={t('title')}
+        subtitle={t('subtitle')}
       />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-12">

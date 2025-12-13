@@ -1,0 +1,270 @@
+{
+  "hero": {
+    "headline": {
+      "primary": "音楽を",
+      "highlight": "美しいビジュアルストーリーに"
+    },
+    "subheadline": "AIで数分でプロフェッショナルなミュージックビデオを作成。ミュージシャン、クリエイター、レーベルに最適。動画制作スキルは不要です。",
+    "ctaPrimary": "無料で始める",
+    "ctaSecondary": "使い方を見る",
+    "trustIndicators": {
+      "label": "世界中のクリエイターに信頼されています",
+      "stats": {
+        "videosCreated": "作成された動画",
+        "activeCreators": "アクティブなクリエイター",
+        "storiesShared": "共有されたストーリー"
+      },
+      "technologies": [
+        "Google Gemini 3 Pro 搭載"
+      ]
+    }
+  },
+  "features": {
+    "title": "Everything You Need",
+    "subtitle": "Powerful features to transform your music into stunning visual storybooks",
+    "items": {
+      "fastGeneration": {
+        "title": "Generate in Under 5 Minutes",
+        "description": "Create professional music videos in minutes, not months. Our AI-powered platform generates stunning videos that sync perfectly with your music—no video production skills required."
+      },
+      "audioSync": {
+        "title": "Perfect Audio Synchronization",
+        "description": "Every visual element is perfectly timed with your music. The AI analyzes beats, melodies, and transitions to create an immersive experience that enhances your audio."
+      },
+      "export": {
+        "title": "Professional Video Export",
+        "description": "Download your beautifully crafted video in HD or 4K. Perfect for sharing on social media, YouTube, or showcasing your work to labels and fans."
+      },
+      "styles": {
+        "title": "Multiple Visual Styles",
+        "description": "Choose from various visual styles to match your music genre and aesthetic. From abstract animations to cinematic scenes, customize how your music is visualized."
+      },
+      "storage": {
+        "title": "Cloud Storage & Library",
+        "description": "Every video you create is stored securely in the cloud. Access your collection from anywhere, revisit your favorite videos, and never lose a single creation."
+      },
+      "cost": {
+        "title": "Save Thousands on Production",
+        "description": "Skip expensive video production costs. Create professional music videos for a fraction of traditional production costs—free to use."
+      },
+      "share": {
+        "title": "Share & Discover",
+        "description": "Share your creations with the world and discover inspiring stories from other creators. Build your audience and get inspired by the community."
+      }
+    }
+  },
+  "steps": {
+    "title": "How It Works",
+    "subtitle": "Create your music video in three simple steps",
+    "items": {
+      "upload": {
+        "title": "Upload Your Music",
+        "description": "Upload your audio file in any format. Whether it's a full track, demo, or snippet, our platform accepts it all. Add optional context about the mood or theme to guide the visualization."
+      },
+      "generate": {
+        "title": "Watch the Machine Dream",
+        "description": "Our AI analyzes your music and generates stunning visuals that sync with every beat and melody. It creates a video where each scene flows seamlessly with your sound."
+      },
+      "download": {
+        "title": "Your Video Awaits",
+        "description": "Download your beautifully crafted video. Share it on social media, use it for promotion, or keep it as a unique visual representation of your music."
+      }
+    }
+  },
+  "pricing": {
+    "title": "Simple, Transparent Pricing",
+    "subtitle": "Choose the plan that's right for you",
+    "tiers": {
+      "free": {
+        "name": "Free",
+        "price": "$0",
+        "period": "forever",
+        "description": "Perfect for trying out the platform",
+        "features": [
+          "3 videos per month",
+          "Basic visual styles",
+          "Standard processing",
+          "Cloud storage",
+          "HD video export"
+        ],
+        "cta": "Get Started",
+        "valueComparison": "vs. $500+ for traditional video production"
+      },
+      "pro": {
+        "name": "Pro",
+        "price": "$19",
+        "period": "month",
+        "description": "For musicians and creators",
+        "features": [
+          "Unlimited videos",
+          "All visual styles",
+          "Priority processing",
+          "Advanced customization",
+          "4K video export",
+          "Priority support"
+        ],
+        "cta": "Start Free Trial",
+        "valueComparison": "Save $500+ per video vs. traditional production"
+      },
+      "enterprise": {
+        "name": "Enterprise",
+        "price": "Custom",
+        "period": "",
+        "description": "For labels and organizations",
+        "features": [
+          "Everything in Pro",
+          "Custom video limits",
+          "API access for automation",
+          "Bulk processing capabilities",
+          "Dedicated account manager",
+          "Custom integrations",
+          "SLA guarantee (99.9% uptime)",
+          "White-label options"
+        ],
+        "cta": "Contact Sales",
+        "valueComparison": "Scale content production for your entire roster"
+      }
+    }
+  },
+  "cta": {
+    "primary": {
+      "title": "Ready to Visualize Your Music?",
+      "description": "Join 2,000+ creators already transforming their audio into stunning videos. Get started in seconds—no credit card required, cancel anytime.",
+      "ctaPrimary": "Start Creating Free",
+      "ctaSecondary": "See How It Works",
+      "urgency": "Join creators worldwide",
+      "riskReversal": "No credit card required • Cancel anytime • Free to use"
+    }
+  },
+  "footer": {
+    "brand": {
+      "name": "DreamBees Art",
+      "description": "Transform your music into stunning videos powered by AI.",
+      "technologies": "Powered by Google Gemini 3 Pro & Nano Banana Pro"
+    },
+    "links": {
+      "product": {
+        "features": "Features",
+        "feed": "Feed",
+        "useCases": "Use Cases"
+      },
+      "company": {
+        "about": "About",
+        "contact": "Contact",
+        "privacy": "Privacy Policy",
+        "terms": "Terms of Service"
+      },
+      "resources": {
+        "faq": "FAQ",
+        "documentation": "Documentation",
+        "support": "Support"
+      }
+    },
+    "trust": {
+      "security": "SOC 2 Compliant",
+      "uptime": "99.9% Uptime",
+      "support": "24/7 Support"
+    },
+    "copyright": "All rights reserved."
+  },
+  "socialProof": {
+    "stats": {
+      "videosCreated": "Videos Created",
+      "activeCreators": "Active Creators",
+      "countries": "Countries"
+    },
+    "testimonials": {
+      "sarah": {
+        "name": "Sarah Chen",
+        "role": "Independent Musician",
+        "quote": "I created my first music video in 5 minutes. This would have cost me $2,000 with a production company. Game changer!"
+      },
+      "marcus": {
+        "name": "Marcus Johnson",
+        "role": "Content Creator",
+        "quote": "My engagement rates doubled after using Storybook Weaver. The visuals sync perfectly with my audio and my audience loves it."
+      },
+      "lisa": {
+        "name": "Lisa Park",
+        "role": "Label Manager",
+        "company": "Indie Records",
+        "quote": "We use this for all our artists now. It scales perfectly and the quality is professional. Our artists love the results."
+      }
+    }
+  },
+  "useCases": {
+    "title": "Perfect for Every Creator",
+    "subtitle": "Whether you're a musician, content creator, or label, we've got you covered",
+    "items": {
+      "musicians": {
+        "title": "Promote Your Latest Track",
+        "description": "Create professional music videos to promote your releases on social media, YouTube, and streaming platforms.",
+        "benefits": [
+          "Stand out from the crowd",
+          "Save thousands on production costs",
+          "Share instantly on all platforms"
+        ]
+      },
+      "creators": {
+        "title": "Engage Your Audience",
+        "description": "Create viral-ready visual content that syncs perfectly with your audio. Boost engagement and grow your following.",
+        "benefits": [
+          "Increase engagement rates",
+          "Create unique, shareable content",
+          "No video editing skills needed"
+        ]
+      },
+      "labels": {
+        "title": "Scale Content Production",
+        "description": "Generate professional visual content for your entire roster. API access and bulk processing for maximum efficiency.",
+        "benefits": [
+          "Scale content for multiple artists",
+          "API access for automation",
+          "Dedicated support and SLA"
+        ]
+      }
+    }
+  },
+  "faq": {
+    "title": "Frequently Asked Questions",
+    "subtitle": "Everything you need to know about Storybook Weaver",
+    "items": {
+      "generationTime": {
+        "question": "How long does it take to create a video?",
+        "answer": "Most videos are generated in under 5 minutes. Processing time depends on the length of your audio file, but typically ranges from 2-10 minutes."
+      },
+      "audioFormats": {
+        "question": "What audio formats do you support?",
+        "answer": "We support all common audio formats including MP3, WAV, M4A, FLAC, and more. Upload any audio file up to 10 minutes in length."
+      },
+      "skills": {
+        "question": "Do I need video production skills?",
+        "answer": "Not at all! Our AI handles everything. Just upload your music, choose a style, and let our platform create your visual storybook automatically."
+      },
+      "commercial": {
+        "question": "Can I use the videos commercially?",
+        "answer": "Yes! All videos created on our platform can be used for commercial purposes, including social media, YouTube, and promotional materials."
+      },
+      "limits": {
+        "question": "Is there a limit on how many videos I can create?",
+        "answer": "No! Our platform is free to use with generous rate limits to ensure fair usage. Create as many videos as you need."
+      },
+      "security": {
+        "question": "Is my music secure and private?",
+        "answer": "Absolutely. We use enterprise-grade security and encryption. Your audio files are processed securely and never shared with third parties."
+      },
+      "customization": {
+        "question": "Can I customize the visual style?",
+        "answer": "Yes! You can choose from multiple visual styles and customize colors, themes, and visual elements to match your brand."
+      },
+      "quality": {
+        "question": "What video quality do I get?",
+        "answer": "All videos are exported in high quality. You can download your videos in HD (1080p) format."
+      }
+    }
+  },
+  "common": {
+    "language": "Language",
+    "getStarted": "Get Started"
+  }
+}

@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useEffect, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useAuth } from '../hooks/useAuth';
-import { LoadingState } from '../components/LoadingState';
-import { Header } from '../components/Header';
-import { LandingPage } from '../components/landing/LandingPage';
-import { getAuthenticatedRedirect } from '../lib/supabase/auth/utils/routeProtection';
+import { useSearchParams } from 'next/navigation';
+import { useRouter } from '@/i18n/routing';
+import { useAuth } from '../../hooks/useAuth';
+import { LoadingState } from '../../components/LoadingState';
+import { Header } from '../../components/Header';
+import { LandingPage } from '../../components/landing/LandingPage';
+import { getAuthenticatedRedirect } from '../../lib/supabase/auth/utils/routeProtection';
 
 /**
  * Home content component that uses useSearchParams
@@ -74,3 +75,4 @@ export default function Home() {
     </Suspense>
   );
 }
+
