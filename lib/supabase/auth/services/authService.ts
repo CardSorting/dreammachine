@@ -41,8 +41,16 @@ export async function signUp(
   fullName?: string,
   client?: ReturnType<typeof createClient>
 ): Promise<AuthResult<{ user: User | null; session: import('@supabase/supabase-js').Session | null }>> {
-  const supabase = client ?? createClient();
-  return signUpOperation(supabase, email, password, fullName);
+  try {
+    const supabase = client ?? createClient();
+    return await signUpOperation(supabase, email, password, fullName);
+  } catch (error) {
+    // Handle client creation failures or other unexpected errors
+    return {
+      data: null,
+      error: normalizeAuthError(error),
+    };
+  }
 }
 
 /**
@@ -57,8 +65,16 @@ export async function signIn(
   password: string,
   client?: ReturnType<typeof createClient>
 ): Promise<AuthResult<{ user: User; session: import('@supabase/supabase-js').Session }>> {
-  const supabase = client ?? createClient();
-  return signInOperation(supabase, email, password);
+  try {
+    const supabase = client ?? createClient();
+    return await signInOperation(supabase, email, password);
+  } catch (error) {
+    // Handle client creation failures or other unexpected errors
+    return {
+      data: null,
+      error: normalizeAuthError(error),
+    };
+  }
 }
 
 /**
@@ -69,8 +85,16 @@ export async function signIn(
 export async function signOut(
   client?: ReturnType<typeof createClient>
 ): Promise<AuthResult<void>> {
-  const supabase = client ?? createClient();
-  return signOutOperation(supabase);
+  try {
+    const supabase = client ?? createClient();
+    return await signOutOperation(supabase);
+  } catch (error) {
+    // Handle client creation failures or other unexpected errors
+    return {
+      data: null,
+      error: normalizeAuthError(error),
+    };
+  }
 }
 
 /**
@@ -85,9 +109,17 @@ export async function signInWithOAuth(
   redirectTo?: string,
   client?: ReturnType<typeof createClient>
 ): Promise<AuthResult<{ url: string }>> {
-  const supabase = client ?? createClient();
-  const callbackUrl = redirectTo || `${window.location.origin}/auth/callback`;
-  return signInWithOAuthOperation(supabase, provider, callbackUrl);
+  try {
+    const supabase = client ?? createClient();
+    const callbackUrl = redirectTo || `${window.location.origin}/auth/callback`;
+    return await signInWithOAuthOperation(supabase, provider, callbackUrl);
+  } catch (error) {
+    // Handle client creation failures or other unexpected errors
+    return {
+      data: null,
+      error: normalizeAuthError(error),
+    };
+  }
 }
 
 /**
@@ -102,9 +134,17 @@ export async function resetPassword(
   redirectTo?: string,
   client?: ReturnType<typeof createClient>
 ): Promise<AuthResult<void>> {
-  const supabase = client ?? createClient();
-  const resetUrl = redirectTo || `${window.location.origin}/auth/reset-password`;
-  return resetPasswordOperation(supabase, email, resetUrl);
+  try {
+    const supabase = client ?? createClient();
+    const resetUrl = redirectTo || `${window.location.origin}/auth/reset-password`;
+    return await resetPasswordOperation(supabase, email, resetUrl);
+  } catch (error) {
+    // Handle client creation failures or other unexpected errors
+    return {
+      data: null,
+      error: normalizeAuthError(error),
+    };
+  }
 }
 
 /**
@@ -184,8 +224,16 @@ export async function updatePassword(
   newPassword: string,
   client?: ReturnType<typeof createClient>
 ): Promise<AuthResult<void>> {
-  const supabase = client ?? createClient();
-  return updatePasswordOperation(supabase, newPassword);
+  try {
+    const supabase = client ?? createClient();
+    return await updatePasswordOperation(supabase, newPassword);
+  } catch (error) {
+    // Handle client creation failures or other unexpected errors
+    return {
+      data: null,
+      error: normalizeAuthError(error),
+    };
+  }
 }
 
 /**

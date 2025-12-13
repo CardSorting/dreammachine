@@ -27,18 +27,26 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({
     setError(null);
     setIsLoading(true);
 
-    const { error } = await signUp(email, password, fullName || undefined);
+    try {
+      const { error } = await signUp(email, password, fullName || undefined);
 
-    if (error) {
-      setError(error.message);
+      if (error) {
+        setError(error.message);
+        setIsLoading(false);
+      } else {
+        setSuccess(true);
+        setIsLoading(false);
+        // Show success message and wait a bit before calling onSuccess
+        setTimeout(() => {
+          onSuccess?.();
+        }, 2000);
+      }
+    } catch (err) {
+      // Handle unexpected errors (e.g., client creation failures)
+      const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
+      setError(errorMessage);
       setIsLoading(false);
-    } else {
-      setSuccess(true);
-      setIsLoading(false);
-      // Show success message and wait a bit before calling onSuccess
-      setTimeout(() => {
-        onSuccess?.();
-      }, 2000);
+      console.error('[SignUpForm] Unexpected error:', err);
     }
   };
 
