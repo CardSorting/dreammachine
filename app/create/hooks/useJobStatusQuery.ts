@@ -5,8 +5,8 @@
 
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { JobStatusResponse } from '@/lib/queues/types';
-import { QUEUE_NAMES } from '@/lib/queues/types';
+import type { JobStatusResponse } from '@/lib/queues/client-types';
+import { QUEUE_NAMES } from '@/lib/queues/client-types';
 import { jobStatusKeys } from '../utils/queryKeys';
 import { POLLING_INTERVAL_MS } from '../constants';
 

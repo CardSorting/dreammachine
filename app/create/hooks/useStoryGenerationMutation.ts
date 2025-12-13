@@ -4,7 +4,6 @@
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { enqueueStory } from '@/lib/queues/queueService';
 import { useAuth } from '@/hooks/useAuth';
 import { saveAudioIfPresent } from '../utils/storyGenerationUtils';
 import { ERROR_MESSAGES } from '../constants';
@@ -33,27 +32,38 @@ export function useStoryGenerationMutation() {
         throw new Error(ERROR_MESSAGES.AUDIO_TYPE_MISSING);
       }
 
-      // Enqueue job using unified queue service
-      const jobId = await enqueueStory({
-        userId: user.id,
-        type: input.type === 'audio' ? 'generate-story-audio' : 'generate-story-text',
-        input: {
-          ...(input.type === 'audio' 
-            ? {
-                audioBase64: input.data,
-                mimeType: input.mimeType!,
-                context: input.context,
-                audioId,
-              }
-            : {
-                text: input.data,
-                context: input.context,
-              }
-          ),
-          styleId: input.styleId,
+      // Enqueue job using API route (server-only code must be called via API)
+      const response = await fetch('/api/story-generation/jobs', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
         },
+        body: JSON.stringify({
+          type: input.type === 'audio' ? 'generate-story-audio' : 'generate-story-text',
+          input: {
+            ...(input.type === 'audio' 
+              ? {
+                  audioBase64: input.data,
+                  mimeType: input.mimeType!,
+                  context: input.context,
+                }
+              : {
+                  text: input.data,
+                  context: input.context,
+                }
+            ),
+            styleId: input.styleId,
+          },
+          ...(audioId && { audioId }),
+        }),
       });
 
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || errorData.error || 'Failed to submit story generation job');
+      }
+
+      const { jobId } = await response.json();
       return { success: true as const, jobId: createJobId(jobId) };
     },
     // Optimistic update: immediately show loading state

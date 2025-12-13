@@ -23,21 +23,19 @@ primary_region = 'sjc'
   min_machines_running = 1
   processes = ['app']
 
-  # Concurrency settings
   [http_service.concurrency]
     type = 'requests'
     hard_limit = 250
     soft_limit = 200
 
-  # Health checks
-  [http_service.checks]
-    [http_service.checks.health]
-      grace_period = '30s'
-      interval = '15s'
-      method = 'GET'
-      path = '/api/health'
-      port = 3000
-      timeout = '10s'
+# Health checks (using correct array syntax)
+[[http_service.checks]]
+  grace_period = '30s'
+  interval = '15s'
+  method = 'GET'
+  path = '/api/health'
+  port = 3000
+  timeout = '10s'
 
 # Machine configuration
 [[vm]]
@@ -55,4 +53,3 @@ primary_region = 'sjc'
 [[statics]]
   guest_path = '/app/public'
   url_prefix = '/public'
-
