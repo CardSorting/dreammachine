@@ -20,6 +20,7 @@ import { createClient } from '../../client';
 import { getCurrentProfile } from '../../client/services/profileService';
 import type { Profile } from '../types';
 import { hasValidSession } from '../utils/sessionUtils';
+import type { ProfileOperations } from '../core/interfaces';
 
 export interface AuthState {
   user: User | null;
@@ -67,9 +68,14 @@ export function useAuthState(): AuthState {
   // Create client inside useEffect to avoid issues with SSR and ensure proper initialization
   // Store client in a ref to avoid recreating it on every render
   const clientRef = useRef<ReturnType<typeof createClient> | null>(null);
+  
+  // Profile operations - can be injected for testing
+  // Default implementation uses client service
+  const profileOpsRef = useRef<ProfileOperations | null>(null);
 
   /**
    * Load user profile with deduplication
+   * Uses injected profile operations if available, otherwise falls back to default
    */
   const loadProfile = useCallback(async (userId: string) => {
     // Prevent concurrent profile loads
@@ -92,7 +98,12 @@ export function useAuthState(): AuthState {
     }, 5000); // 5 second timeout
     
     try {
-      const profileData = await getCurrentProfile();
+      // Use injected profile operations if available, otherwise use default
+      const profileOps = profileOpsRef.current || {
+        getCurrentProfile,
+      };
+      
+      const profileData = await profileOps.getCurrentProfile();
       clearTimeout(timeoutId);
       
       if (mountedRef.current) {

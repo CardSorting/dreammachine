@@ -29,55 +29,80 @@ import { getErrorMessage } from '../../errors';
 
 /**
  * Sign up a new user with email and password
+ * 
+ * @param email - User email address
+ * @param password - User password
+ * @param fullName - Optional full name
+ * @param client - Optional Supabase client instance (for dependency injection/testing)
  */
 export async function signUp(
   email: string,
   password: string,
-  fullName?: string
+  fullName?: string,
+  client?: ReturnType<typeof createClient>
 ): Promise<AuthResult<{ user: User | null; session: import('@supabase/supabase-js').Session | null }>> {
-  const supabase = createClient();
+  const supabase = client ?? createClient();
   return signUpOperation(supabase, email, password, fullName);
 }
 
 /**
  * Sign in a user with email and password
+ * 
+ * @param email - User email address
+ * @param password - User password
+ * @param client - Optional Supabase client instance (for dependency injection/testing)
  */
 export async function signIn(
   email: string,
-  password: string
+  password: string,
+  client?: ReturnType<typeof createClient>
 ): Promise<AuthResult<{ user: User; session: import('@supabase/supabase-js').Session }>> {
-  const supabase = createClient();
+  const supabase = client ?? createClient();
   return signInOperation(supabase, email, password);
 }
 
 /**
  * Sign out the current user
+ * 
+ * @param client - Optional Supabase client instance (for dependency injection/testing)
  */
-export async function signOut(): Promise<AuthResult<void>> {
-  const supabase = createClient();
+export async function signOut(
+  client?: ReturnType<typeof createClient>
+): Promise<AuthResult<void>> {
+  const supabase = client ?? createClient();
   return signOutOperation(supabase);
 }
 
 /**
  * Sign in with OAuth provider
+ * 
+ * @param provider - OAuth provider
+ * @param redirectTo - Optional redirect URL
+ * @param client - Optional Supabase client instance (for dependency injection/testing)
  */
 export async function signInWithOAuth(
   provider: OAuthProvider,
-  redirectTo?: string
+  redirectTo?: string,
+  client?: ReturnType<typeof createClient>
 ): Promise<AuthResult<{ url: string }>> {
-  const supabase = createClient();
+  const supabase = client ?? createClient();
   const callbackUrl = redirectTo || `${window.location.origin}/auth/callback`;
   return signInWithOAuthOperation(supabase, provider, callbackUrl);
 }
 
 /**
  * Request password reset email
+ * 
+ * @param email - User email address
+ * @param redirectTo - Optional redirect URL
+ * @param client - Optional Supabase client instance (for dependency injection/testing)
  */
 export async function resetPassword(
   email: string,
-  redirectTo?: string
+  redirectTo?: string,
+  client?: ReturnType<typeof createClient>
 ): Promise<AuthResult<void>> {
-  const supabase = createClient();
+  const supabase = client ?? createClient();
   const resetUrl = redirectTo || `${window.location.origin}/auth/reset-password`;
   return resetPasswordOperation(supabase, email, resetUrl);
 }
@@ -85,10 +110,14 @@ export async function resetPassword(
 /**
  * Get the current authenticated user
  * Uses native Supabase getUser() which auto-refreshes sessions
+ * 
+ * @param client - Optional Supabase client instance (for dependency injection/testing)
  */
-export async function getCurrentUser(): Promise<UserResult> {
+export async function getCurrentUser(
+  client?: ReturnType<typeof createClient>
+): Promise<UserResult> {
   try {
-    const supabase = createClient();
+    const supabase = client ?? createClient();
     // getUser() automatically refreshes expired sessions (native Supabase)
     const { data: { user }, error } = await supabase.auth.getUser();
 
@@ -116,10 +145,14 @@ export async function getCurrentUser(): Promise<UserResult> {
  * 
  * Note: Prefer getCurrentUser() for most use cases, as it uses
  * the modern API and handles session refresh automatically.
+ * 
+ * @param client - Optional Supabase client instance (for dependency injection/testing)
  */
-export async function getCurrentSession(): Promise<SessionResult> {
+export async function getCurrentSession(
+  client?: ReturnType<typeof createClient>
+): Promise<SessionResult> {
   try {
-    const supabase = createClient();
+    const supabase = client ?? createClient();
     const { data: { session }, error } = await supabase.auth.getSession();
 
     if (error) {
@@ -143,11 +176,15 @@ export async function getCurrentSession(): Promise<SessionResult> {
 
 /**
  * Update user password
+ * 
+ * @param newPassword - New password
+ * @param client - Optional Supabase client instance (for dependency injection/testing)
  */
 export async function updatePassword(
-  newPassword: string
+  newPassword: string,
+  client?: ReturnType<typeof createClient>
 ): Promise<AuthResult<void>> {
-  const supabase = createClient();
+  const supabase = client ?? createClient();
   return updatePasswordOperation(supabase, newPassword);
 }
 
