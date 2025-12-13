@@ -37,7 +37,9 @@ COPY --link package.json package-lock.json* ./
 
 # Copy configuration files that affect build (grouped for better caching)
 COPY --link next.config.ts tsconfig.json tailwind.config.ts postcss.config.js ./
-COPY --link i18n.ts i18n/ ./
+# Copy i18n files - split into separate commands for clarity
+COPY --link i18n.ts ./
+COPY --link i18n/ ./i18n/
 COPY --link data/ ./data/
 
 # Copy source code - grouped by change frequency for optimal caching
