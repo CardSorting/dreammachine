@@ -2,12 +2,25 @@ substitutions:
   _IMAGE_NAME: 'storybook-weaver'
   _SERVICE_NAME: 'storybook-weaver'
   _REGION: 'us-central1'
+  # Build-time environment variables (NEXT_PUBLIC_* are inlined during build)
+  _NEXT_PUBLIC_SUPABASE_URL: ''
+  _NEXT_PUBLIC_SUPABASE_ANON_KEY: ''
+  _NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ''
+  _NEXT_PUBLIC_SITE_URL: ''
 
 steps:
-  # Build the container image
+  # Build the container image with build-time environment variables
   - name: 'gcr.io/cloud-builders/docker'
     args:
       - 'build'
+      - '--build-arg'
+      - 'NEXT_PUBLIC_SUPABASE_URL=${_NEXT_PUBLIC_SUPABASE_URL}'
+      - '--build-arg'
+      - 'NEXT_PUBLIC_SUPABASE_ANON_KEY=${_NEXT_PUBLIC_SUPABASE_ANON_KEY}'
+      - '--build-arg'
+      - 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${_NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}'
+      - '--build-arg'
+      - 'NEXT_PUBLIC_SITE_URL=${_NEXT_PUBLIC_SITE_URL}'
       - '-t'
       - 'gcr.io/$PROJECT_ID/${_IMAGE_NAME}:latest'
       - '.'
@@ -46,16 +59,8 @@ steps:
       - '300'
       - '--concurrency'
       - '80'
-      - '--health-check-path'
-      - '/api/health'
-      - '--health-check-interval'
-      - '10'
-      - '--health-check-timeout'
-      - '5'
-      - '--health-check-retries'
-      - '3'
       - '--set-env-vars'
-      - 'PORT=3000,NODE_ENV=production,NEXT_TELEMETRY_DISABLED=1'
+      - 'NODE_ENV=production,NEXT_TELEMETRY_DISABLED=1'
     id: 'deploy-cloud-run'
 
 images:

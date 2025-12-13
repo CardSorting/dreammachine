@@ -6,8 +6,35 @@ import { routing } from './i18n/routing';
 // Create next-intl middleware
 const intlMiddleware = createMiddleware(routing);
 
+// Non-localized routes that should bypass i18n middleware
+const NON_LOCALIZED_ROUTES = [
+  '/auth',
+  '/create',
+  '/feed',
+  '/bookmarks',
+  '/profile',
+  '/hashtags',
+  '/stories',
+  '/videos',
+];
+
+function shouldSkipIntl(pathname: string): boolean {
+  return NON_LOCALIZED_ROUTES.some(route => 
+    pathname === route || pathname.startsWith(`${route}/`)
+  );
+}
+
 export async function middleware(request: NextRequest) {
-  // First, handle i18n routing
+  const { pathname } = request.nextUrl;
+  
+  // Skip i18n middleware for non-localized routes
+  if (shouldSkipIntl(pathname)) {
+    // Just handle Supabase session for these routes
+    const sessionResponse = await updateSession(request);
+    return sessionResponse || NextResponse.next();
+  }
+
+  // First, handle i18n routing for localized routes
   const intlResponse = intlMiddleware(request);
   
   // If intl middleware redirects, return early

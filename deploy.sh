@@ -111,7 +111,23 @@ build_and_deploy() {
             exit 1
         fi
         
-        gcloud builds submit --config cloudbuild.yaml
+        # Read NEXT_PUBLIC_* variables from .env.local for build-time substitutions
+        local supabase_url=""
+        local supabase_anon_key=""
+        local supabase_publishable_key=""
+        local site_url=""
+        
+        if [ -f ".env.local" ]; then
+            supabase_url=$(grep "^NEXT_PUBLIC_SUPABASE_URL=" .env.local | cut -d '=' -f2-)
+            supabase_anon_key=$(grep "^NEXT_PUBLIC_SUPABASE_ANON_KEY=" .env.local | cut -d '=' -f2-)
+            supabase_publishable_key=$(grep "^NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=" .env.local | cut -d '=' -f2-)
+            site_url=$(grep "^NEXT_PUBLIC_SITE_URL=" .env.local | cut -d '=' -f2-)
+        fi
+        
+        # Build substitutions for Cloud Build
+        local substitutions="_NEXT_PUBLIC_SUPABASE_URL=${supabase_url},_NEXT_PUBLIC_SUPABASE_ANON_KEY=${supabase_anon_key},_NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${supabase_publishable_key},_NEXT_PUBLIC_SITE_URL=${site_url}"
+        
+        gcloud builds submit --config cloudbuild.yaml --substitutions="${substitutions}"
         print_success "Deployment completed via Cloud Build"
         
         # Update service with additional configuration

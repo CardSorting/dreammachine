@@ -12,6 +12,8 @@ const PUBLIC_ROUTES = [
   '/auth',
   '/api/auth',
   '/_next',
+  '/feed',
+  '/hashtags',
 ] as const;
 
 /**
@@ -29,6 +31,7 @@ const PROTECTED_PROFILE_ROUTES = [
 const PUBLIC_ROUTE_PATTERNS = [
   /^\/profile\/[^/]+$/, // Profile pages (e.g., /profile/user123) - excludes /profile/settings
   /^\/hashtags\/[^/]+$/, // Hashtag pages (e.g., /hashtags/art)
+  /^\/(en|es|fr|de|it|pt|ja|zh-CN|ko|ar|ru|hi)(\/.*)?$/, // All locale routes (landing pages and localized content)
 ] as const;
 
 /**
