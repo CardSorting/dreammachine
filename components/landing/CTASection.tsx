@@ -34,9 +34,9 @@ export const CTASection: React.FC = () => {
           <Button
             variant="outline"
             className="border-2 border-white text-white hover:bg-white/10 text-lg px-8 py-4"
-            onClick={() => scrollToSection('pricing')}
+            onClick={() => scrollToSection('how-it-works')}
           >
-            {ctaContent.primary.ctaSecondary}
+            See How It Works
           </Button>
         </div>
         {ctaContent.primary.riskReversal && (

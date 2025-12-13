@@ -7,7 +7,6 @@ import { FeaturedStoriesSection } from './FeaturedStoriesSection';
 import { FeaturesSection } from './FeaturesSection';
 import { UseCasesSection } from './UseCasesSection';
 import { HowItWorksSection } from './HowItWorksSection';
-import { PricingSection } from './PricingSection';
 import { FAQSection } from './FAQSection';
 import { CTASection } from './CTASection';
 import { LandingFooter } from './LandingFooter';
@@ -26,7 +25,6 @@ const LandingPageContent: React.FC = () => {
       <FeaturesSection />
       <UseCasesSection />
       <HowItWorksSection />
-      <PricingSection />
       <FAQSection />
       <CTASection />
       <LandingFooter />

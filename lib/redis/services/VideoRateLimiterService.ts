@@ -1,0 +1,300 @@
+/**
+ * Video Rate Limiter Service
+ * Provides rate limiting for completed video generation
+ * Uses Redis fixed window counter algorithm for hourly and daily limits
+ * Only tracks successfully completed videos (not attempts)
+ * 
+ * @module lib/redis/services/VideoRateLimiterService
+ * @server-only This file should NEVER be imported in client-side code
+ */
+
+// Server-only code - should only be used on the server
+// Using runtime checks instead of 'server-only' to allow SSR imports
+if (typeof window !== 'undefined') {
+  throw new Error('Video rate limiter service can only be used on the server');
+}
+
+import { getRedisConnection } from '../connection';
+
+/**
+ * Rate limit configuration
+ */
+export interface VideoRateLimitConfig {
+  hourlyLimit: number;
+  dailyLimit: number;
+}
+
+/**
+ * Rate limit check result
+ */
+export interface VideoRateLimitResult {
+  allowed: boolean;
+  exceeded: boolean;
+  hourlyCount: number;
+  dailyCount: number;
+  hourlyLimit: number;
+  dailyLimit: number;
+  nextResetHour?: number; // Timestamp when hourly limit resets
+  nextResetDay?: number;  // Timestamp when daily limit resets
+}
+
+/**
+ * Video Rate Limiter Service
+ * Handles rate limiting for completed videos using Redis fixed window counter
+ */
+export class VideoRateLimiterService {
+  private readonly config: VideoRateLimitConfig;
+
+  constructor(config?: Partial<VideoRateLimitConfig>) {
+    // Get limits from environment variables or use defaults
+    const hourlyLimit = config?.hourlyLimit ?? parseInt(
+      process.env.VIDEO_RATE_LIMIT_HOURLY || '20',
+      10
+    );
+    const dailyLimit = config?.dailyLimit ?? parseInt(
+      process.env.VIDEO_RATE_LIMIT_DAILY || '100',
+      10
+    );
+
+    this.config = {
+      hourlyLimit,
+      dailyLimit,
+    };
+  }
+
+  /**
+   * Check if user can generate another video
+   * Returns detailed result including counts and reset times
+   * 
+   * @param userId - User ID
+   * @returns Rate limit check result
+   */
+  async checkVideoLimit(userId: string): Promise<VideoRateLimitResult> {
+    try {
+      const redis = getRedisConnection();
+      
+      const now = Date.now();
+      
+      // Calculate window boundaries
+      const hourlyWindowStart = this.getHourlyWindowStart(now);
+      const dailyWindowStart = this.getDailyWindowStart(now);
+      
+      // Get current counts
+      const hourlyKey = `video:rate:limit:${userId}:hour:${hourlyWindowStart}`;
+      const dailyKey = `video:rate:limit:${userId}:day:${dailyWindowStart}`;
+      
+      const [hourlyCountStr, dailyCountStr] = await Promise.all([
+        redis.get(hourlyKey),
+        redis.get(dailyKey),
+      ]);
+      
+      const hourlyCount = hourlyCountStr ? parseInt(hourlyCountStr, 10) : 0;
+      const dailyCount = dailyCountStr ? parseInt(dailyCountStr, 10) : 0;
+      
+      // Check if limits are exceeded
+      const hourlyExceeded = hourlyCount >= this.config.hourlyLimit;
+      const dailyExceeded = dailyCount >= this.config.dailyLimit;
+      const exceeded = hourlyExceeded || dailyExceeded;
+      
+      // Calculate next reset times
+      const nextResetHour = this.getNextHourlyReset(now);
+      const nextResetDay = this.getNextDailyReset(now);
+      
+      return {
+        allowed: !exceeded,
+        exceeded,
+        hourlyCount,
+        dailyCount,
+        hourlyLimit: this.config.hourlyLimit,
+        dailyLimit: this.config.dailyLimit,
+        nextResetHour,
+        nextResetDay,
+      };
+    } catch (error) {
+      console.error('Failed to check video rate limit:', error);
+      // Fail open - allow request if Redis is unavailable
+      return {
+        allowed: true,
+        exceeded: false,
+        hourlyCount: 0,
+        dailyCount: 0,
+        hourlyLimit: this.config.hourlyLimit,
+        dailyLimit: this.config.dailyLimit,
+      };
+    }
+  }
+
+  /**
+   * Increment completed video counter for user
+   * Called when a video is successfully uploaded/completed
+   * 
+   * @param userId - User ID
+   */
+  async incrementCompletedVideo(userId: string): Promise<void> {
+    try {
+      const redis = getRedisConnection();
+      
+      const now = Date.now();
+      
+      // Calculate window boundaries
+      const hourlyWindowStart = this.getHourlyWindowStart(now);
+      const dailyWindowStart = this.getDailyWindowStart(now);
+      
+      // Increment counters
+      const hourlyKey = `video:rate:limit:${userId}:hour:${hourlyWindowStart}`;
+      const dailyKey = `video:rate:limit:${userId}:day:${dailyWindowStart}`;
+      
+      // Increment both counters atomically
+      const [hourlyCount, dailyCount] = await Promise.all([
+        redis.incr(hourlyKey),
+        redis.incr(dailyKey),
+      ]);
+      
+      // Set TTL on first increment (only needed once per window)
+      // Hourly: expires after 1 hour + buffer (1.5 hours)
+      // Daily: expires after 1 day + buffer (1.5 days)
+      const promises: Promise<unknown>[] = [];
+      
+      if (hourlyCount === 1) {
+        promises.push(redis.expire(hourlyKey, 90 * 60)); // 1.5 hours
+      }
+      
+      if (dailyCount === 1) {
+        promises.push(redis.expire(dailyKey, 36 * 60 * 60)); // 1.5 days
+      }
+      
+      if (promises.length > 0) {
+        await Promise.all(promises);
+      }
+    } catch (error) {
+      console.error('Failed to increment completed video counter:', error);
+      // Don't throw - we don't want to block video completion if counter fails
+    }
+  }
+
+  /**
+   * Get current completed video counts for user
+   * 
+   * @param userId - User ID
+   * @returns Current counts for hourly and daily windows
+   */
+  async getCompletedVideoCounts(userId: string): Promise<{ hourly: number; daily: number }> {
+    try {
+      const redis = getRedisConnection();
+      
+      const now = Date.now();
+      const hourlyWindowStart = this.getHourlyWindowStart(now);
+      const dailyWindowStart = this.getDailyWindowStart(now);
+      
+      const hourlyKey = `video:rate:limit:${userId}:hour:${hourlyWindowStart}`;
+      const dailyKey = `video:rate:limit:${userId}:day:${dailyWindowStart}`;
+      
+      const [hourlyCountStr, dailyCountStr] = await Promise.all([
+        redis.get(hourlyKey),
+        redis.get(dailyKey),
+      ]);
+      
+      return {
+        hourly: hourlyCountStr ? parseInt(hourlyCountStr, 10) : 0,
+        daily: dailyCountStr ? parseInt(dailyCountStr, 10) : 0,
+      };
+    } catch (error) {
+      console.error('Failed to get completed video counts:', error);
+      return { hourly: 0, daily: 0 };
+    }
+  }
+
+  /**
+   * Reset rate limit for user (useful for testing or admin actions)
+   * 
+   * @param userId - User ID
+   */
+  async reset(userId: string): Promise<void> {
+    try {
+      const redis = getRedisConnection();
+      
+      // Delete all rate limit keys for this user
+      const patterns = [
+        `video:rate:limit:${userId}:hour:*`,
+        `video:rate:limit:${userId}:day:*`,
+      ];
+      
+      for (const pattern of patterns) {
+        const keys = await redis.keys(pattern);
+        if (keys.length > 0) {
+          await redis.del(...keys);
+        }
+      }
+    } catch (error) {
+      console.error('Failed to reset video rate limit:', error);
+      // Don't throw - reset is optional
+    }
+  }
+
+  /**
+   * Get hourly window start timestamp
+   * Windows reset at the top of each hour (e.g., 1:00, 2:00, 3:00)
+   */
+  private getHourlyWindowStart(timestamp: number): number {
+    const date = new Date(timestamp);
+    // Set minutes, seconds, milliseconds to 0
+    date.setMinutes(0, 0, 0);
+    return Math.floor(date.getTime() / 1000); // Return as seconds
+  }
+
+  /**
+   * Get daily window start timestamp
+   * Windows reset at midnight UTC
+   */
+  private getDailyWindowStart(timestamp: number): number {
+    const date = new Date(timestamp);
+    // Set to midnight UTC
+    date.setUTCHours(0, 0, 0, 0);
+    return Math.floor(date.getTime() / 1000); // Return as seconds
+  }
+
+  /**
+   * Get next hourly reset timestamp
+   */
+  private getNextHourlyReset(timestamp: number): number {
+    const date = new Date(timestamp);
+    // Move to next hour
+    date.setHours(date.getHours() + 1);
+    date.setMinutes(0, 0, 0);
+    return date.getTime();
+  }
+
+  /**
+   * Get next daily reset timestamp (midnight UTC)
+   */
+  private getNextDailyReset(timestamp: number): number {
+    const date = new Date(timestamp);
+    // Move to next day at midnight UTC
+    date.setUTCDate(date.getUTCDate() + 1);
+    date.setUTCHours(0, 0, 0, 0);
+    return date.getTime();
+  }
+
+  /**
+   * Get current configuration
+   */
+  getConfig(): Readonly<VideoRateLimitConfig> {
+    return { ...this.config };
+  }
+}
+
+/**
+ * Get or create the video rate limiter service instance
+ * Singleton pattern for consistency
+ */
+let videoRateLimiterServiceInstance: VideoRateLimiterService | null = null;
+
+export function getVideoRateLimiterService(
+  config?: Partial<VideoRateLimitConfig>
+): VideoRateLimiterService {
+  if (!videoRateLimiterServiceInstance) {
+    videoRateLimiterServiceInstance = new VideoRateLimiterService(config);
+  }
+  return videoRateLimiterServiceInstance;
+}
+

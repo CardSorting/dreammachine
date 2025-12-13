@@ -129,7 +129,7 @@ export const features: Feature[] = [
     ),
     title: 'Save Thousands on Production',
     description:
-      'Skip expensive video production costs. Create professional music videos for a fraction of traditional production costs—starting at just $19/month.',
+      'Skip expensive video production costs. Create professional music videos for a fraction of traditional production costs—free to use.',
   },
   {
     icon: (
@@ -240,9 +240,9 @@ export const ctaContent = {
     description:
       'Join 2,000+ creators already transforming their audio into stunning videos. Get started in seconds—no credit card required, cancel anytime.',
     ctaPrimary: 'Start Creating Free',
-    ctaSecondary: 'View Pricing',
+    ctaSecondary: 'See How It Works',
     urgency: 'Join creators worldwide',
-    riskReversal: 'No credit card required • Cancel anytime • 14-day free trial',
+    riskReversal: 'No credit card required • Cancel anytime • Free to use',
   },
 };
 
@@ -256,7 +256,6 @@ export const footerContent = {
     product: [
       { label: 'Features', href: '#features' },
       { label: 'Feed', href: '/feed' },
-      { label: 'Pricing', href: '#pricing' },
       { label: 'Use Cases', href: '#use-cases' },
     ],
     company: [
@@ -361,8 +360,8 @@ export const faqs: FAQ[] = [
     answer: 'Yes! All videos created on our platform can be used for commercial purposes, including social media, YouTube, and promotional materials.',
   },
   {
-    question: 'What happens if I cancel my subscription?',
-    answer: 'You can cancel anytime. Your existing videos remain accessible, and you can continue using the free tier with 3 videos per month.',
+    question: 'Is there a limit on how many videos I can create?',
+    answer: 'No! Our platform is free to use with generous rate limits to ensure fair usage. Create as many videos as you need.',
   },
   {
     question: 'Is my music secure and private?',
@@ -370,11 +369,11 @@ export const faqs: FAQ[] = [
   },
   {
     question: 'Can I customize the visual style?',
-    answer: 'Yes! Pro and Enterprise users can choose from multiple visual styles and customize colors, themes, and visual elements to match their brand.',
+    answer: 'Yes! You can choose from multiple visual styles and customize colors, themes, and visual elements to match your brand.',
   },
   {
     question: 'What video quality do I get?',
-    answer: 'Free tier includes HD (1080p) export. Pro and Enterprise tiers include 4K (2160p) export for the highest quality results.',
+    answer: 'All videos are exported in high quality. You can download your videos in HD (1080p) format.',
   },
 ];
 

@@ -27,3 +27,10 @@ export {
   RateLimiterService,
   getRateLimiterService,
 } from './RateLimiterService';
+
+export {
+  VideoRateLimiterService,
+  getVideoRateLimiterService,
+  type VideoRateLimitConfig,
+  type VideoRateLimitResult,
+} from './VideoRateLimiterService';

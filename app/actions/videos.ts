@@ -6,6 +6,7 @@ import * as storyService from '@/lib/supabase/server/services/storyService';
 import { uploadVideo, uploadVideoThumbnail } from '@/services/storage/videoStorage';
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
+import { getVideoRateLimiterService } from '@/lib/redis/services';
 
 /**
  * Upload video and update story record.
@@ -21,6 +22,31 @@ export async function uploadStoryVideoAction(
 ): Promise<{ success: boolean; error: string | null }> {
   try {
     const userId = await requireServerUserId();
+
+    // Check rate limit before processing
+    const rateLimiter = getVideoRateLimiterService();
+    const rateLimitResult = await rateLimiter.checkVideoLimit(userId);
+    
+    if (!rateLimitResult.allowed) {
+      const exceededLimits: string[] = [];
+      if (rateLimitResult.hourlyCount >= rateLimitResult.hourlyLimit) {
+        const resetTime = rateLimitResult.nextResetHour 
+          ? new Date(rateLimitResult.nextResetHour).toLocaleTimeString()
+          : 'soon';
+        exceededLimits.push(`${rateLimitResult.hourlyLimit} per hour (resets at ${resetTime})`);
+      }
+      if (rateLimitResult.dailyCount >= rateLimitResult.dailyLimit) {
+        const resetTime = rateLimitResult.nextResetDay
+          ? new Date(rateLimitResult.nextResetDay).toLocaleDateString()
+          : 'tomorrow';
+        exceededLimits.push(`${rateLimitResult.dailyLimit} per day (resets ${resetTime})`);
+      }
+      
+      return {
+        success: false,
+        error: `Rate limit exceeded. You've reached your limit of ${exceededLimits.join(' and ')}. Please try again later.`,
+      };
+    }
 
     const videoFile = formData.get('video') as File;
     const thumbnailFile = formData.get('thumbnail') as File | null;
@@ -48,6 +74,9 @@ export async function uploadStoryVideoAction(
       hasVideo: true,
       videoDuration,
     });
+
+    // Increment completed video counter
+    await rateLimiter.incrementCompletedVideo(userId);
 
     revalidatePath('/feed');
     revalidatePath('/feed');
@@ -97,6 +126,33 @@ export async function uploadVideoAction(
 ): Promise<{ success: boolean; videoId: string | null; error: string | null }> {
   try {
     const userId = await requireServerUserId();
+    
+    // Check rate limit before processing
+    const rateLimiter = getVideoRateLimiterService();
+    const rateLimitResult = await rateLimiter.checkVideoLimit(userId);
+    
+    if (!rateLimitResult.allowed) {
+      const exceededLimits: string[] = [];
+      if (rateLimitResult.hourlyCount >= rateLimitResult.hourlyLimit) {
+        const resetTime = rateLimitResult.nextResetHour 
+          ? new Date(rateLimitResult.nextResetHour).toLocaleTimeString()
+          : 'soon';
+        exceededLimits.push(`${rateLimitResult.hourlyLimit} per hour (resets at ${resetTime})`);
+      }
+      if (rateLimitResult.dailyCount >= rateLimitResult.dailyLimit) {
+        const resetTime = rateLimitResult.nextResetDay
+          ? new Date(rateLimitResult.nextResetDay).toLocaleDateString()
+          : 'tomorrow';
+        exceededLimits.push(`${rateLimitResult.dailyLimit} per day (resets ${resetTime})`);
+      }
+      
+      return {
+        success: false,
+        videoId: null,
+        error: `Rate limit exceeded. You've reached your limit of ${exceededLimits.join(' and ')}. Please try again later.`,
+      };
+    }
+    
     const supabase = await createClient();
 
     const videoFile = formData.get('video') as File;
@@ -142,6 +198,9 @@ export async function uploadVideoAction(
     if (storyError) {
       return { success: false, videoId: null, error: getErrorMessage(storyError) };
     }
+
+    // Increment completed video counter
+    await rateLimiter.incrementCompletedVideo(userId);
 
     revalidatePath('/feed');
     revalidatePath('/feed');
