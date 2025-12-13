@@ -125,3 +125,61 @@ To test the fix locally:
 - Consider adding error tracking (e.g., Sentry) in production to monitor client-side errors
 - The placeholder detection is based on known placeholder values - if these change, update `isPlaceholderConfig()` accordingly
 
+## Latest Updates (2024)
+
+### Improved Error Handling
+
+The client creation has been made more resilient:
+
+1. **Graceful Degradation**: Instead of throwing errors that crash the app, the client now:
+   - Logs detailed error messages
+   - Attempts to use runtime environment variables as fallback
+   - Creates a client instance even with placeholder values (operations will fail, but app won't crash on load)
+
+2. **Better Error Messages**: Error messages now clearly indicate:
+   - That `NEXT_PUBLIC_*` variables must be passed as build arguments
+   - How to fix the deployment configuration
+   - What the root cause is (missing build args vs missing secrets)
+
+3. **Runtime Fallback**: The client now checks for runtime environment variables injected via `window.__NEXT_PUBLIC_SUPABASE_URL__` and `window.__NEXT_PUBLIC_SUPABASE_ANON_KEY__` as a fallback mechanism.
+
+### Deployment Checklist
+
+When deploying to Fly.io, ensure:
+
+1. ✅ **Build Arguments Are Set**: `NEXT_PUBLIC_*` variables MUST be passed as `--build-arg` during `flyctl deploy`
+   ```bash
+   flyctl deploy --build-arg NEXT_PUBLIC_SUPABASE_URL=... --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+   ```
+
+2. ✅ **Secrets Are Set**: Non-public secrets should be set via `flyctl secrets set`
+   ```bash
+   flyctl secrets set SUPABASE_SERVICE_ROLE_KEY=...
+   ```
+
+3. ✅ **Use Deployment Script**: The `deploy.sh` script automatically handles both:
+   ```bash
+   ./deploy.sh deploy
+   ```
+
+### Troubleshooting
+
+If the auth client still crashes:
+
+1. **Check Build Logs**: Verify that build args were passed:
+   ```bash
+   flyctl logs --app storybook-weaver | grep -i "NEXT_PUBLIC"
+   ```
+
+2. **Verify Secrets**: Check that secrets are set:
+   ```bash
+   flyctl secrets list --app storybook-weaver
+   ```
+
+3. **Check Client Bundle**: The client bundle should contain actual values, not placeholders. If you see placeholder values in the browser console, the build args weren't passed correctly.
+
+4. **Rebuild**: If build args weren't passed, you must rebuild:
+   ```bash
+   ./deploy.sh deploy
+   ```
+

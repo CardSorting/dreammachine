@@ -50,6 +50,27 @@ function isPlaceholderConfig(url: string, key: string): boolean {
   return url === PLACEHOLDER_URL || key === PLACEHOLDER_KEY_PREFIX || !url || !key;
 }
 
+/**
+ * Try to get runtime environment variables from window (if injected by server)
+ * This is a fallback for cases where NEXT_PUBLIC_* vars weren't set at build time
+ */
+function getRuntimeEnv(): { url?: string; key?: string } {
+  if (typeof window === 'undefined') {
+    return {};
+  }
+
+  // Check if runtime env vars are available (e.g., injected by server)
+  // This is a fallback mechanism for deployment scenarios
+  const runtimeUrl = (window as any).__NEXT_PUBLIC_SUPABASE_URL__;
+  const runtimeKey = (window as any).__NEXT_PUBLIC_SUPABASE_ANON_KEY__ || 
+                     (window as any).__NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY__;
+
+  return {
+    url: runtimeUrl,
+    key: runtimeKey,
+  };
+}
+
 export function createClient() {
   // Return existing instance if available (singleton pattern)
   if (clientInstance) {
@@ -57,23 +78,52 @@ export function createClient() {
   }
 
   // Get configuration values
-  const url = supabaseConfig.url;
-  const anonKey = supabaseConfig.anonKey;
+  let url = supabaseConfig.url;
+  let anonKey = supabaseConfig.anonKey;
+
+  // Check if we're using placeholder values (build-time fallbacks)
+  const isPlaceholder = isPlaceholderConfig(url, anonKey);
+
+  // If placeholders detected, try to get runtime values as fallback
+  if (isPlaceholder && typeof window !== 'undefined') {
+    const runtimeEnv = getRuntimeEnv();
+    if (runtimeEnv.url && runtimeEnv.key) {
+      console.warn('[Supabase Client] Using runtime environment variables as fallback');
+      url = runtimeEnv.url;
+      anonKey = runtimeEnv.key;
+    }
+  }
 
   // Validate configuration before creating client
   if (!url || !anonKey) {
     const error = new Error(
-      'Supabase configuration is missing. NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY (or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) must be set.'
+      'Supabase configuration is missing. NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY (or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) must be set as build arguments during deployment.'
     );
     console.error('[Supabase Client] Configuration error:', error.message);
-    throw new SupabaseError(
-      'Failed to create Supabase client: Missing configuration',
-      'MISSING_CONFIG',
-      error
-    );
+    console.error('[Supabase Client] This usually means NEXT_PUBLIC_* variables were not passed as build arguments during Docker build.');
+    console.error('[Supabase Client] Please ensure your deployment script passes these as --build-arg flags.');
+    
+    // Instead of throwing, create a client that will fail gracefully when used
+    // This prevents the app from crashing on initialization
+    console.warn('[Supabase Client] Creating client with invalid config - operations will fail');
+    try {
+      clientInstance = createBrowserClient<Database>(
+        url || 'https://placeholder.supabase.co',
+        anonKey || 'placeholder-key'
+      );
+      return clientInstance;
+    } catch (err) {
+      // If even placeholder client creation fails, we're in a bad state
+      console.error('[Supabase Client] Critical: Cannot create client even with placeholders');
+      throw new SupabaseError(
+        'Failed to create Supabase client: Missing configuration',
+        'MISSING_CONFIG',
+        error
+      );
+    }
   }
 
-  // Check if we're using placeholder values (build-time fallbacks)
+  // Check if we're still using placeholder values after runtime fallback
   if (isPlaceholderConfig(url, anonKey)) {
     const error = new Error(
       'Supabase configuration appears to be using placeholder values. This usually means environment variables were not set correctly during build. Please ensure NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY are set as build arguments.'
@@ -82,15 +132,14 @@ export function createClient() {
       url: url.substring(0, 30) + '...',
       keyPrefix: anonKey.substring(0, 20) + '...',
     });
+    console.error('[Supabase Client] Deployment fix: Pass NEXT_PUBLIC_* variables as --build-arg during flyctl deploy');
     
-    // In production, we should throw to prevent using invalid config
-    // In development, we might want to allow it for testing
+    // In production, log error but don't throw - create client anyway
+    // The client will fail when used, but at least the app won't crash on load
+    // This allows the error boundary to catch and display a user-friendly message
     if (process.env.NODE_ENV === 'production') {
-      throw new SupabaseError(
-        'Failed to create Supabase client: Invalid configuration (placeholder values detected)',
-        'INVALID_CONFIG',
-        error
-      );
+      console.error('[Supabase Client] Creating client with placeholder values - Supabase operations will fail');
+      console.error('[Supabase Client] This is a deployment configuration issue. Please rebuild with correct build arguments.');
     } else {
       console.warn('[Supabase Client] Using placeholder config in development mode');
     }
@@ -118,11 +167,23 @@ export function createClient() {
     return clientInstance;
   } catch (error) {
     console.error('[Supabase Client] Failed to create client:', error);
-    throw new SupabaseError(
-      'Failed to create Supabase client',
-      'CLIENT_CREATION_FAILED',
-      error
-    );
+    // Don't throw - instead create a placeholder client that will fail gracefully
+    // This prevents the app from crashing on initialization
+    console.warn('[Supabase Client] Attempting to create client with fallback values');
+    try {
+      clientInstance = createBrowserClient<Database>(
+        'https://placeholder.supabase.co',
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsYWNlaG9sZGVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE2NDYyMzkwMjIsImV4cCI6MTk2MTgxNTAyMn0.placeholder-signature-for-build'
+      );
+      return clientInstance;
+    } catch (fallbackError) {
+      // If even fallback fails, we must throw
+      throw new SupabaseError(
+        'Failed to create Supabase client',
+        'CLIENT_CREATION_FAILED',
+        error
+      );
+    }
   }
 }
 

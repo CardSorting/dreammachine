@@ -198,19 +198,32 @@ export function useAuthState(): AuthState {
           clientRef.current = createClient();
         } catch (err) {
           // If client creation fails (e.g., invalid config), log and set error state
-          if (process.env.NODE_ENV === 'development') {
-            console.error('[useAuthState] Failed to create Supabase client:', err);
-          }
+          const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+          console.error('[useAuthState] Failed to create Supabase client:', errorMessage);
+          
           if (mountedRef.current) {
             setError({
               name: 'AuthError',
-              message: 'Failed to initialize Supabase client. Please check your configuration.',
+              message: 'Failed to initialize Supabase client. This usually means NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY were not set as build arguments during deployment. Please check your deployment configuration.',
               status: 500,
             } as AuthError);
             setLoading(false);
           }
           return;
         }
+      }
+      
+      // Validate that the client was created successfully
+      if (!clientRef.current) {
+        if (mountedRef.current) {
+          setError({
+            name: 'AuthError',
+            message: 'Supabase client is not available. Please check your configuration.',
+            status: 500,
+          } as AuthError);
+          setLoading(false);
+        }
+        return;
       }
 
       const supabase = clientRef.current;
@@ -225,22 +238,40 @@ export function useAuthState(): AuthState {
 
         const { data: { user }, error: getUserError } = userResult;
 
-        // After getUser(), get the session (which may have been refreshed from cookies)
-        const sessionResult = await supabase.auth.getSession();
-        const session = sessionResult.data.session;
-
-        // Handle errors gracefully - missing sessions are expected for unauthenticated users
+        // Check for configuration errors (invalid URL or key)
         if (getUserError) {
+          const errorMessage = getUserError.message || '';
+          // Check if this is a configuration error (invalid URL, key, etc.)
+          if (errorMessage.includes('Invalid API key') || 
+              errorMessage.includes('Invalid URL') ||
+              errorMessage.includes('fetch failed') ||
+              errorMessage.includes('NetworkError')) {
+            console.error('[useAuthState] Supabase configuration error detected:', errorMessage);
+            if (mountedRef.current) {
+              setError({
+                name: 'AuthError',
+                message: 'Supabase configuration is invalid. This usually means NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY were not set correctly as build arguments during deployment.',
+                status: 500,
+              } as AuthError);
+              setLoading(false);
+            }
+            return;
+          }
+          
           // Only set error for non-missing-session errors
           // "Invalid Refresh Token" can occur when cookies are stale - this is recoverable
-          if (!getUserError.message.includes('session missing') && 
-              !getUserError.message.includes('Invalid Refresh Token') &&
-              !getUserError.message.includes('JWT')) {
+          if (!errorMessage.includes('session missing') && 
+              !errorMessage.includes('Invalid Refresh Token') &&
+              !errorMessage.includes('JWT')) {
             setError(getUserError);
           }
           setLoading(false);
           return;
         }
+
+        // After getUser(), get the session (which may have been refreshed from cookies)
+        const sessionResult = await supabase.auth.getSession();
+        const session = sessionResult.data.session;
 
         // Update state atomically - user and session together
         setUser(user ?? null);
