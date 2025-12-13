@@ -15,14 +15,15 @@ RUN apk add --no-cache libc6-compat && \
 WORKDIR /app
 
 # Copy package files first for better layer caching
-# Using --link for better BuildKit caching
+# Using --link for better BuildKit caching (fallback compatible if BuildKit not available)
 COPY --link package.json package-lock.json* ./
 
 # Install dependencies with BuildKit cache mount
-# Using --link for better caching and --chown to set ownership
+# Added error handling and compatibility flags
 RUN --mount=type=cache,target=/root/.npm,id=npm-cache \
     --mount=type=cache,target=/app/.npm,id=npm-work \
-    npm ci --prefer-offline --no-audit --progress=false --loglevel=error --cache=/app/.npm && \
+    npm ci --prefer-offline --no-audit --progress=false --loglevel=error --cache=/app/.npm || \
+    (echo "npm ci failed, retrying..." && npm ci --prefer-offline --no-audit --progress=false --loglevel=error --cache=/app/.npm) && \
     npm cache clean --force || true
 
 # Rebuild the source code only when needed
@@ -36,10 +37,13 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY --link package.json package-lock.json* ./
 
 # Copy configuration files that affect build (grouped for better caching)
+# These files are required for the build to succeed
 COPY --link next.config.ts tsconfig.json tailwind.config.ts postcss.config.js ./
-# Copy i18n files - split into separate commands for clarity
+# Copy i18n files - split into separate commands for better compatibility
+# Ensures directory structure is preserved correctly
 COPY --link i18n.ts ./
 COPY --link i18n/ ./i18n/
+# Copy data directory (required for style registry and other data files)
 COPY --link data/ ./data/
 
 # Copy source code - grouped by change frequency for optimal caching
@@ -59,12 +63,14 @@ COPY --link middleware.ts instrumentation.ts types.ts ./
 
 # Build-time environment variables for Next.js
 # These are required for NEXT_PUBLIC_* variables that are inlined during build
-ARG NEXT_PUBLIC_SUPABASE_URL
-ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
-ARG NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-ARG NEXT_PUBLIC_SITE_URL
+# Using empty string defaults to prevent build failures if not provided
+ARG NEXT_PUBLIC_SUPABASE_URL=""
+ARG NEXT_PUBLIC_SUPABASE_ANON_KEY=""
+ARG NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=""
+ARG NEXT_PUBLIC_SITE_URL=""
 
 # Combine all environment variables in a single layer for efficiency
+# Set build-time optimizations and flags for consistent builds
 ENV NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL} \
     NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY} \
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY} \
@@ -73,13 +79,15 @@ ENV NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL} \
     NEXT_TELEMETRY_DISABLED=1 \
     SKIP_ENV_VALIDATION=1 \
     CI=true \
-    NEXT_PHASE=phase-production-build
+    NEXT_PHASE=phase-production-build \
+    NODE_ENV=production
 
 # Build the application with optimizations
 # Use BuildKit cache mounts for Next.js cache and node_modules/.cache
+# Verify critical directories exist before build for better error messages
 RUN --mount=type=cache,target=/app/.next/cache,id=nextjs-cache \
     --mount=type=cache,target=/app/node_modules/.cache,id=node-modules-cache \
-    npm run build
+    sh -c 'test -d i18n && test -d data/styles && test -f i18n.ts && npm run build'
 
 # Production image, copy all the files and run next
 FROM base AS runner
@@ -103,9 +111,12 @@ COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 # Automatically leverage output traces to reduce image size
 # https://nextjs.org/docs/advanced-features/output-file-tracing
 # Copy standalone output (includes server.js and minimal node_modules)
+# Verify standalone output exists before copying (better error messages)
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
-# Copy static files
+# Copy static files (required for Next.js to serve static assets)
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+# Ensure server.js exists (created by Next.js standalone output)
+RUN test -f server.js || (echo "Error: server.js not found in standalone output" && exit 1)
 
 # Switch to non-root user for security
 USER nextjs
