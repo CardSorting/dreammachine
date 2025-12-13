@@ -21,8 +21,7 @@ type ProfileUpdate = Database['public']['Tables']['profiles']['Update'];
 /**
  * Get the current user's profile (client-side)
  * 
- * @returns Profile or null if not found
- * @throws {DatabaseError} If query fails
+ * @returns Profile or null if not found or on error
  * 
  * @example
  * ```ts
@@ -30,22 +29,30 @@ type ProfileUpdate = Database['public']['Tables']['profiles']['Update'];
  * ```
  */
 export async function getCurrentProfile(): Promise<Profile | null> {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  
-  if (!user) {
+  try {
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    
+    if (!user) {
+      return null;
+    }
+
+    return getProfileByIdOperation(supabase, user.id);
+  } catch (error) {
+    // Handle client creation failures or other errors gracefully
+    // Profile loading is non-critical - return null instead of crashing
+    if (process.env.NODE_ENV === 'development') {
+      console.error('[ProfileService] getCurrentProfile error:', error);
+    }
     return null;
   }
-
-  return getProfileByIdOperation(supabase, user.id);
 }
 
 /**
  * Get profile by user ID (client-side)
  * 
  * @param userId - User ID
- * @returns Profile or null if not found
- * @throws {DatabaseError} If query fails
+ * @returns Profile or null if not found or on error
  * 
  * @example
  * ```ts
@@ -53,8 +60,16 @@ export async function getCurrentProfile(): Promise<Profile | null> {
  * ```
  */
 export async function getProfileById(userId: string): Promise<Profile | null> {
-  const supabase = createClient();
-  return getProfileByIdOperation(supabase, userId);
+  try {
+    const supabase = createClient();
+    return getProfileByIdOperation(supabase, userId);
+  } catch (error) {
+    // Handle client creation failures gracefully
+    if (process.env.NODE_ENV === 'development') {
+      console.error('[ProfileService] getProfileById error:', error);
+    }
+    return null;
+  }
 }
 
 /**
@@ -62,7 +77,7 @@ export async function getProfileById(userId: string): Promise<Profile | null> {
  * 
  * @param updates - Profile updates
  * @returns Updated profile
- * @throws {DatabaseError} If update fails
+ * @throws {DatabaseError} If update fails or client creation fails
  * @throws {NotFoundError} If profile not found
  * 
  * @example
@@ -73,12 +88,22 @@ export async function getProfileById(userId: string): Promise<Profile | null> {
 export async function updateProfile(
   updates: ProfileUpdate
 ): Promise<Profile> {
-  const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  
-  if (!user) {
-    throw new DatabaseError('User not authenticated');
-  }
+  try {
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    
+    if (!user) {
+      throw new DatabaseError('User not authenticated');
+    }
 
-  return updateProfileOperation(supabase, user.id, updates);
+    return updateProfileOperation(supabase, user.id, updates);
+  } catch (error) {
+    // Re-throw DatabaseError as-is, wrap other errors
+    if (error instanceof DatabaseError) {
+      throw error;
+    }
+    throw new DatabaseError(
+      `Failed to update profile: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
+  }
 }

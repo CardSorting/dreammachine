@@ -22,17 +22,35 @@ type AuthMode = 'login' | 'signup' | 'reset';
  */
 function AuthContent() {
   const [mode, setMode] = useState<AuthMode>('login');
+  const [urlError, setUrlError] = useState<string | null>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, loading } = useAuth();
+  const { user, loading, error: authError } = useAuth();
 
-  // Get mode from URL params, default to 'login'
+  // Get mode and error from URL params
   useEffect(() => {
     const modeParam = searchParams.get('mode') as AuthMode;
     if (modeParam && ['login', 'signup', 'reset'].includes(modeParam)) {
       setMode(modeParam);
     }
-  }, [searchParams]);
+    
+    // Check for error in URL params (from OAuth redirects, etc.)
+    const errorParam = searchParams.get('error');
+    const errorDescParam = searchParams.get('error_description');
+    if (errorParam) {
+      // Decode and format error message
+      const errorMessage = errorDescParam 
+        ? `${decodeURIComponent(errorParam)}: ${decodeURIComponent(errorDescParam)}`
+        : decodeURIComponent(errorParam);
+      setUrlError(errorMessage);
+      
+      // Clear error from URL to prevent showing it again on refresh
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete('error');
+      params.delete('error_description');
+      router.replace(`/auth?${params.toString()}`, { scroll: false });
+    }
+  }, [searchParams, router]);
 
   // Redirect if already authenticated (only when not loading)
   useEffect(() => {
@@ -103,6 +121,30 @@ function AuthContent() {
             {mode === 'reset' && 'Reset Password'}
           </h2>
         </div>
+
+        {/* Display URL error (from OAuth redirects) or auth context error */}
+        {(urlError || authError) && (
+          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+            <div className="flex items-start gap-2">
+              <svg className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <div className="flex-1">
+                <p className="text-sm text-red-700">
+                  {urlError || authError?.message || 'An error occurred'}
+                </p>
+                {urlError && (
+                  <button
+                    onClick={() => setUrlError(null)}
+                    className="mt-1 text-xs text-red-600 hover:text-red-800 underline"
+                  >
+                    Dismiss
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {mode === 'login' && (
           <>

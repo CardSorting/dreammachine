@@ -42,8 +42,16 @@ export async function signUp(
   password: string,
   fullName?: string
 ): Promise<AuthResult<{ user: import('@supabase/supabase-js').User | null; session: import('@supabase/supabase-js').Session | null }>> {
-  const supabase = await createClient();
-  return signUpOperation(supabase, email, password, fullName);
+  try {
+    const supabase = await createClient();
+    return signUpOperation(supabase, email, password, fullName);
+  } catch (error) {
+    // Handle client creation failures (invalid config, etc.)
+    return {
+      data: null,
+      error: normalizeAuthError(error),
+    };
+  }
 }
 
 /**
@@ -53,15 +61,23 @@ export async function signIn(
   email: string,
   password: string
 ): Promise<AuthResult<{ user: import('@supabase/supabase-js').User; session: import('@supabase/supabase-js').Session }>> {
-  const supabase = await createClient();
-  const result = await signInOperation(supabase, email, password);
-  
-  // Revalidate cache on successful sign in
-  if (!result.error) {
-    revalidatePath('/', 'layout');
+  try {
+    const supabase = await createClient();
+    const result = await signInOperation(supabase, email, password);
+    
+    // Revalidate cache on successful sign in
+    if (!result.error) {
+      revalidatePath('/', 'layout');
+    }
+    
+    return result;
+  } catch (error) {
+    // Handle client creation failures (invalid config, etc.)
+    return {
+      data: null,
+      error: normalizeAuthError(error),
+    };
   }
-  
-  return result;
 }
 
 /**
@@ -69,16 +85,23 @@ export async function signIn(
  * Redirects to home page after sign out.
  */
 export async function signOut(): Promise<never> {
-  const supabase = await createClient();
-  const result = await signOutOperation(supabase);
-  
-  // Revalidate cache and redirect
-  revalidatePath('/', 'layout');
-  
-  if (result.error) {
-    // On error, still redirect but log the error
+  try {
+    const supabase = await createClient();
+    const result = await signOutOperation(supabase);
+    
+    // Revalidate cache and redirect
+    revalidatePath('/', 'layout');
+    
+    if (result.error) {
+      // On error, still redirect but log the error
+      if (process.env.NODE_ENV === 'development') {
+        console.error('[Server] Sign out error:', result.error);
+      }
+    }
+  } catch (error) {
+    // Handle client creation failures - still redirect
     if (process.env.NODE_ENV === 'development') {
-      console.error('[Server] Sign out error:', result.error);
+      console.error('[Server] Sign out client creation error:', error);
     }
   }
   
@@ -92,26 +115,33 @@ export async function signOut(): Promise<never> {
 export async function signInWithOAuth(
   provider: OAuthProvider
 ): Promise<never> {
-  const supabase = await createClient();
-  const redirectTo = `${supabaseConfig.siteUrl}/auth/callback`;
-  const result = await signInWithOAuthOperation(supabase, provider, redirectTo);
-  
-  if (result.error) {
-    // Redirect to auth page with error
-    const url = new URL('/auth', supabaseConfig.siteUrl);
-    url.searchParams.set('mode', 'login');
-    url.searchParams.set('error', getErrorMessage(result.error));
-    redirect(url.toString());
-  }
-  
-  if (result.data?.url) {
-    redirect(result.data.url);
+  try {
+    const supabase = await createClient();
+    const redirectTo = `${supabaseConfig.siteUrl}/auth/callback`;
+    const result = await signInWithOAuthOperation(supabase, provider, redirectTo);
+    
+    if (result.error) {
+      // Redirect to auth page with error
+      const url = new URL('/auth', supabaseConfig.siteUrl);
+      url.searchParams.set('mode', 'login');
+      url.searchParams.set('error', getErrorMessage(result.error));
+      redirect(url.toString());
+    }
+    
+    if (result.data?.url) {
+      redirect(result.data.url);
+    }
+  } catch (error) {
+    // Handle client creation failures
+    if (process.env.NODE_ENV === 'development') {
+      console.error('[Server] OAuth client creation error:', error);
+    }
   }
   
   // Fallback error redirect
   const url = new URL('/auth', supabaseConfig.siteUrl);
   url.searchParams.set('mode', 'login');
-  url.searchParams.set('error', 'OAuth sign in failed: no redirect URL returned');
+  url.searchParams.set('error', 'OAuth sign in failed: configuration error');
   redirect(url.toString());
 }
 
@@ -121,9 +151,17 @@ export async function signInWithOAuth(
 export async function resetPassword(
   email: string
 ): Promise<AuthResult<void>> {
-  const supabase = await createClient();
-  const redirectTo = `${supabaseConfig.siteUrl}/auth/reset-password`;
-  return resetPasswordOperation(supabase, email, redirectTo);
+  try {
+    const supabase = await createClient();
+    const redirectTo = `${supabaseConfig.siteUrl}/auth/reset-password`;
+    return resetPasswordOperation(supabase, email, redirectTo);
+  } catch (error) {
+    // Handle client creation failures (invalid config, etc.)
+    return {
+      data: null,
+      error: normalizeAuthError(error),
+    };
+  }
 }
 
 /**
@@ -135,8 +173,16 @@ export async function resetPassword(
 export async function exchangeCodeForSession(
   code: string
 ): Promise<AuthResult<void>> {
-  const supabase = await createClient();
-  return exchangeCodeForSessionOperation(supabase, code);
+  try {
+    const supabase = await createClient();
+    return exchangeCodeForSessionOperation(supabase, code);
+  } catch (error) {
+    // Handle client creation failures (invalid config, etc.)
+    return {
+      data: null,
+      error: normalizeAuthError(error),
+    };
+  }
 }
 
 /**

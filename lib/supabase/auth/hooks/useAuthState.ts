@@ -181,6 +181,7 @@ export function useAuthState(): AuthState {
   useEffect(() => {
     mountedRef.current = true;
     let isInitialized = false;
+    let subscription: { unsubscribe: () => void } | null = null;
 
     // Initialize auth state using native Supabase session management
     // getUser() automatically refreshes expired sessions and provides the user
@@ -227,6 +228,20 @@ export function useAuthState(): AuthState {
       }
 
       const supabase = clientRef.current;
+
+      // Subscribe to auth state changes AFTER client is created
+      // This fixes the race condition where subscription was set up before client existed
+      // This handles all auth events (sign in, sign out, token refresh, etc.)
+      if (!subscription) {
+        try {
+          const {
+            data: { subscription: authSubscription },
+          } = supabase.auth.onAuthStateChange(handleAuthChange);
+          subscription = authSubscription;
+        } catch (err) {
+          console.error('[useAuthState] Failed to set up auth subscription:', err);
+        }
+      }
 
       try {
         // Call getUser() first - it automatically refreshes expired sessions
@@ -293,16 +308,6 @@ export function useAuthState(): AuthState {
         }
       }
     };
-
-    // Subscribe to auth state changes only if client is available
-    // This handles all auth events (sign in, sign out, token refresh, etc.)
-    let subscription: { unsubscribe: () => void } | null = null;
-    if (clientRef.current) {
-      const {
-        data: { subscription: authSubscription },
-      } = clientRef.current.auth.onAuthStateChange(handleAuthChange);
-      subscription = authSubscription;
-    }
 
     // Initialize auth state
     initializeAuth();
