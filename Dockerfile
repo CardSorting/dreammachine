@@ -4,34 +4,10 @@ FROM node:20-alpine AS base
 # Install dependencies only when needed
 FROM base AS deps
 # Check https://github.com/nodejs/docker-node/tree/b4117f9333da4138b03a546ec926ef50a31506c3#nodealpine to understand why libc6-compat might be needed.
-# Install build dependencies for native modules
-# Note: canvas and node-webcodecs are in devDependencies (likely only for tests)
-# but npm ci installs devDependencies, so we need to support their compilation
-# - node-webcodecs requires: Python, build tools, FFmpeg, pkg-config
-# - canvas requires: Cairo, Pango, Pixman, and other graphics libraries
-RUN apk add --no-cache \
-    libc6-compat \
-    python3 \
-    make \
-    g++ \
-    git \
-    pkgconfig \
-    # FFmpeg for node-webcodecs
-    ffmpeg-dev \
-    ffmpeg-libs \
-    # Cairo/Pango/Pixman for canvas (complete set)
-    cairo-dev \
-    pango-dev \
-    pixman-dev \
-    jpeg-dev \
-    giflib-dev \
-    librsvg-dev \
-    # Additional Cairo dependencies
-    fontconfig-dev \
-    freetype-dev \
-    # Additional image format support
-    libpng-dev \
-    libjpeg-turbo-dev
+# Install minimal build dependencies (only if any packages need native compilation)
+# Note: canvas and node-webcodecs have been removed from package.json as they're unused
+# The application uses browser APIs (HTMLCanvasElement, VideoEncoder) not Node.js packages
+RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
 # Install dependencies based on the preferred package manager
@@ -59,21 +35,8 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# Install runtime libraries for native modules (if included in standalone output)
-# Note: These may not be needed if canvas/node-webcodecs are only in devDependencies
-# and not included in the production build. However, it's safer to include them.
-RUN apk add --no-cache \
-    cairo \
-    pango \
-    pixman \
-    jpeg \
-    giflib \
-    librsvg \
-    fontconfig \
-    freetype \
-    libpng \
-    libjpeg-turbo \
-    ffmpeg
+# No runtime libraries needed since we're skipping canvas/node-webcodecs
+# The application uses browser APIs, not Node.js native modules
 
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
