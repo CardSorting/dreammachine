@@ -9,6 +9,16 @@ import { AuthenticationError, SupabaseError } from './errors';
 import { createServerCookieHandler } from './auth/cookies';
 
 /**
+ * Check if the configuration values are placeholders (invalid for production)
+ */
+function isPlaceholderConfig(url: string, key: string): boolean {
+  const PLACEHOLDER_URL = 'https://placeholder.supabase.co';
+  const PLACEHOLDER_KEY_PREFIX = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsYWNlaG9sZGVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE2NDYyMzkwMjIsImV4cCI6MTk2MTgxNTAyMn0.placeholder-signature-for-build';
+  
+  return url === PLACEHOLDER_URL || key === PLACEHOLDER_KEY_PREFIX || !url || !key;
+}
+
+/**
  * Create a Supabase server client with cookie-based session management
  * 
  * This function creates a new client instance per request to ensure
@@ -31,15 +41,56 @@ import { createServerCookieHandler } from './auth/cookies';
 export async function createClient() {
   const cookieStore = await cookies();
 
+  // Get configuration values
+  const url = supabaseConfig.url;
+  const anonKey = supabaseConfig.anonKey;
+
+  // Validate configuration before creating client
+  if (!url || !anonKey) {
+    const error = new Error(
+      'Supabase configuration is missing. NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY (or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) must be set as environment variables.'
+    );
+    console.error('[Supabase Server Client] Configuration error:', error.message);
+    throw new AuthenticationError(
+      'Failed to create Supabase server client: Missing configuration',
+      undefined,
+      undefined
+    );
+  }
+
+  // Check if we're using placeholder values (build-time fallbacks)
+  if (isPlaceholderConfig(url, anonKey)) {
+    const error = new Error(
+      'Supabase configuration appears to be using placeholder values. This usually means environment variables were not set correctly. Please ensure NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY are set as environment variables (not just secrets).'
+    );
+    console.error('[Supabase Server Client] Placeholder config detected:', {
+      url: url.substring(0, 30) + '...',
+      keyPrefix: anonKey.substring(0, 20) + '...',
+    });
+    console.error('[Supabase Server Client] Note: NEXT_PUBLIC_* variables must be available at runtime, not just as Fly.io secrets.');
+    
+    // In production, throw to prevent using invalid config
+    if (process.env.NODE_ENV === 'production') {
+      throw new AuthenticationError(
+        'Failed to create Supabase server client: Invalid configuration (placeholder values detected)',
+        undefined,
+        undefined
+      );
+    } else {
+      console.warn('[Supabase Server Client] Using placeholder config in development mode');
+    }
+  }
+
   try {
     return createServerClient<Database>(
-      supabaseConfig.url,
-      supabaseConfig.anonKey,
+      url,
+      anonKey,
       {
         cookies: createServerCookieHandler(cookieStore),
       }
     );
   } catch (error) {
+    console.error('[Supabase Server Client] Failed to create client:', error);
     const authError = error && typeof error === 'object' && 'status' in error 
       ? error as import('@supabase/supabase-js').AuthError 
       : undefined;

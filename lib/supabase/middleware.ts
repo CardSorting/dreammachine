@@ -38,12 +38,42 @@ export async function updateSession(request: NextRequest) {
   };
 
   try {
+    // Validate configuration before creating client
+    const url = supabaseConfig.url;
+    const anonKey = supabaseConfig.anonKey;
+    
+    // Check for placeholder values
+    const PLACEHOLDER_URL = 'https://placeholder.supabase.co';
+    const PLACEHOLDER_KEY_PREFIX = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsYWNlaG9sZGVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE2NDYyMzkwMjIsImV4cCI6MTk2MTgxNTAyMn0.placeholder-signature-for-build';
+    const isPlaceholder = !url || !anonKey || 
+      url === PLACEHOLDER_URL || 
+      anonKey === PLACEHOLDER_KEY_PREFIX;
+
+    if (isPlaceholder) {
+      // Log error but don't crash - allow public routes to proceed
+      if (process.env.NODE_ENV === 'production') {
+        console.error('[Middleware] Invalid Supabase configuration detected. NEXT_PUBLIC_* variables must be set as environment variables.');
+      }
+      
+      // For public routes, allow them to proceed even with invalid config
+      const pathname = request.nextUrl.pathname;
+      if (isPublicRoute(pathname)) {
+        return responseRef.current;
+      }
+      
+      // For protected routes, redirect to auth (but auth page will also fail)
+      const url = request.nextUrl.clone();
+      url.pathname = '/auth';
+      url.searchParams.set('mode', 'login');
+      return NextResponse.redirect(url);
+    }
+
     // Create Supabase client with centralized cookie handler
     // This ensures consistent cookie management across the application
     // The cookie handler automatically updates responseRef.current as cookies are set
     const supabase = createServerClient<Database>(
-      supabaseConfig.url,
-      supabaseConfig.anonKey,
+      url,
+      anonKey,
       {
         cookies: createMiddlewareCookieHandler(request, responseRef),
       }

@@ -52,12 +52,37 @@ export async function GET(request: Request) {
       const { error: exchangeError } = await exchangeCodeForSession(code);
 
       if (exchangeError) {
+        const errorMessage = getAuthErrorMessage(exchangeError);
+        
+        // Check for configuration errors
+        if (errorMessage.includes('Invalid') || 
+            errorMessage.includes('configuration') ||
+            errorMessage.includes('Missing')) {
+          console.error('[OAuth Callback] Configuration error detected:', errorMessage);
+          return NextResponse.redirect(
+            createErrorRedirect('Server configuration error. Please contact support.')
+          );
+        }
+        
         if (process.env.NODE_ENV === 'development') {
           console.error('[OAuth Callback] Session exchange error:', exchangeError);
         }
-        return NextResponse.redirect(createErrorRedirect(getAuthErrorMessage(exchangeError)));
+        return NextResponse.redirect(createErrorRedirect(errorMessage));
       }
     } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      
+      // Check for configuration errors
+      if (errorMessage.includes('Invalid') || 
+          errorMessage.includes('configuration') ||
+          errorMessage.includes('Missing') ||
+          errorMessage.includes('placeholder')) {
+        console.error('[OAuth Callback] Configuration error:', errorMessage);
+        return NextResponse.redirect(
+          createErrorRedirect('Server configuration error. Please contact support.')
+        );
+      }
+      
       if (process.env.NODE_ENV === 'development') {
         console.error('[OAuth Callback] Unexpected error:', err);
       }
