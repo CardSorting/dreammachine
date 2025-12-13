@@ -1,25 +1,10 @@
-// Server-only code - should only be used on the server
-// Using runtime checks instead of 'server-only' to allow SSR imports
-if (typeof window !== 'undefined') {
-  throw new Error('Supabase auth server can only be used on the server');
-}
+// Server-only module - build-time enforcement
+import 'server-only';
 
 import { createClient } from '../server';
-import { PermissionError, handleAuthError, SupabaseError } from '../errors';
+import { PermissionError, handleAuthError } from '../errors';
 import type { UserResult, SessionResult } from './types';
 import type { User, Session } from '@supabase/supabase-js';
-
-/**
- * Runtime guard to ensure server-only code
- */
-function ensureServerOnly(functionName: string) {
-  if (typeof window !== 'undefined') {
-    throw new SupabaseError(
-      `${functionName} cannot be used in client-side code. ` +
-      'Use @/lib/supabase/auth/client instead.'
-    );
-  }
-}
 
 /**
  * Get the current authenticated user from server context
@@ -43,7 +28,6 @@ function ensureServerOnly(functionName: string) {
  * ```
  */
 export async function getServerUser(): Promise<UserResult> {
-  ensureServerOnly('getServerUser');
   try {
     const supabase = await createClient();
     const { data: { user }, error } = await supabase.auth.getUser();
@@ -89,7 +73,6 @@ export async function getServerUser(): Promise<UserResult> {
  * ```
  */
 export async function requireServerUser(): Promise<User> {
-  ensureServerOnly('requireServerUser');
   const { user, error } = await getServerUser();
 
   if (error || !user) {
@@ -126,7 +109,6 @@ export async function requireServerUser(): Promise<User> {
  * ```
  */
 export async function getServerSession(): Promise<SessionResult> {
-  ensureServerOnly('getServerSession');
   try {
     const supabase = await createClient();
     const { data: { session }, error } = await supabase.auth.getSession();
@@ -172,7 +154,6 @@ export async function getServerSession(): Promise<SessionResult> {
  * ```
  */
 export async function requireServerSession(): Promise<Session> {
-  ensureServerOnly('requireServerSession');
   const { session, error } = await getServerSession();
 
   if (error || !session) {
@@ -208,7 +189,6 @@ export async function requireServerSession(): Promise<Session> {
  * ```
  */
 export async function getServerUserId(): Promise<string | null> {
-  ensureServerOnly('getServerUserId');
   const { user } = await getServerUser();
   return user?.id ?? null;
 }
@@ -234,7 +214,6 @@ export async function getServerUserId(): Promise<string | null> {
  * ```
  */
 export async function requireServerUserId(): Promise<string> {
-  ensureServerOnly('requireServerUserId');
   const user = await requireServerUser();
   return user.id;
 }

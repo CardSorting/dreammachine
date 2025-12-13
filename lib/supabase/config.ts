@@ -1,4 +1,4 @@
-import { getSupabaseUrl, getSupabaseApiKey, getSupabaseServiceRoleKey, getSiteUrl } from './env';
+import { getSupabaseUrl, getSupabaseApiKey, getSiteUrl } from './env';
 
 /**
  * Centralized Supabase configuration
@@ -6,6 +6,8 @@ import { getSupabaseUrl, getSupabaseApiKey, getSupabaseServiceRoleKey, getSiteUr
  * 
  * Uses getters to defer evaluation until access, preventing build-time errors
  * when environment variables aren't available during Next.js build phase.
+ * 
+ * NOTE: Server-only configuration (like serviceRoleKey) is in server/config.ts
  */
 export const supabaseConfig = {
   /**
@@ -23,18 +25,6 @@ export const supabaseConfig = {
    */
   get anonKey() {
     return getSupabaseApiKey();
-  },
-
-  /**
-   * Service role key (server-side only)
-   * Use this for admin operations that bypass RLS
-   * NEVER expose this to the client
-   * 
-   * This is a getter function to avoid accessing the service role key
-   * in client-side code during module evaluation.
-   */
-  get serviceRoleKey() {
-    return getSupabaseServiceRoleKey();
   },
 
   /**

@@ -61,7 +61,16 @@ export function useAuthState(): AuthState {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<AuthError | null>(null);
   
-  const supabase = createClient();
+  // Try to create client, but handle errors gracefully
+  let supabase: ReturnType<typeof createClient> | null = null;
+  try {
+    supabase = createClient();
+  } catch (err) {
+    // If client creation fails (e.g., invalid config), log and set error state
+    console.error('[useAuthState] Failed to create Supabase client:', err);
+    // We'll handle this in the useEffect
+  }
+  
   const mountedRef = useRef(true);
   const profileLoadingRef = useRef(false);
 
@@ -178,6 +187,19 @@ export function useAuthState(): AuthState {
       if (isInitialized) return;
       isInitialized = true;
 
+      // If client creation failed, set error and stop loading
+      if (!supabase) {
+        if (mountedRef.current) {
+          setError({
+            name: 'AuthError',
+            message: 'Failed to initialize Supabase client. Please check your configuration.',
+            status: 500,
+          } as AuthError);
+          setLoading(false);
+        }
+        return;
+      }
+
       try {
         // Call getUser() first - it automatically refreshes expired sessions
         // and will read from cookies if localStorage is empty (page refresh scenario)
@@ -226,11 +248,15 @@ export function useAuthState(): AuthState {
       }
     };
 
-    // Subscribe to auth state changes
+    // Subscribe to auth state changes only if client is available
     // This handles all auth events (sign in, sign out, token refresh, etc.)
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(handleAuthChange);
+    let subscription: { unsubscribe: () => void } | null = null;
+    if (supabase) {
+      const {
+        data: { subscription: authSubscription },
+      } = supabase.auth.onAuthStateChange(handleAuthChange);
+      subscription = authSubscription;
+    }
 
     // Initialize auth state
     initializeAuth();
@@ -238,7 +264,9 @@ export function useAuthState(): AuthState {
     // Cleanup
     return () => {
       mountedRef.current = false;
-      subscription.unsubscribe();
+      if (subscription) {
+        subscription.unsubscribe();
+      }
     };
   }, [supabase, handleAuthChange, loadProfile]);
 

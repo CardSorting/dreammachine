@@ -7,13 +7,19 @@
  * All mutation operations must use server actions from @/app/actions/stories.
  * All queries use the browser Supabase client and respect Row Level Security (RLS) policies.
  * 
+ * Uses shared query operations to eliminate code duplication with server queries.
+ * 
  * @deprecated Mutation functions (createStory, updateStory, deleteStory, etc.) have been removed.
  * Use server actions from @/app/actions/stories for all mutations.
  */
 
 import { createClient } from '../../client';
 import { getClientUser } from '../../auth/client';
-import { DatabaseError, handleDatabaseError } from '../../errors';
+import { DatabaseError } from '../../errors';
+import {
+  getStoriesOperation,
+  getStoryByIdOperation,
+} from '../../shared/core/queryOperations';
 import type {
   StoryRow,
   StoryQueryOptions,
@@ -44,27 +50,7 @@ export async function getStories(options: StoryQueryOptions = {}): Promise<Story
     throw new DatabaseError('User not authenticated');
   }
 
-  const {
-    limit = 20,
-    offset = 0,
-    orderBy = 'created_at',
-    orderDirection = 'desc',
-  } = options;
-
-  const query = supabase
-    .from('stories')
-    .select('*')
-    .eq('user_id', user.id)
-    .order(orderBy, { ascending: orderDirection === 'asc' })
-    .range(offset, offset + limit - 1);
-
-  const { data, error } = await query;
-
-  if (error) {
-    throw handleDatabaseError(error);
-  }
-
-  return data || [];
+  return getStoriesOperation(supabase, user.id, options);
 }
 
 /**
@@ -87,29 +73,5 @@ export async function getStoryById(storyId: string): Promise<StoryWithPagesResul
     throw new DatabaseError('User not authenticated');
   }
 
-  // Get story
-  const { data: story, error: storyError } = await supabase
-    .from('stories')
-    .select('*')
-    .eq('id', storyId)
-    .eq('user_id', user.id)
-    .single();
-
-  if (storyError) {
-    if (storyError.code === 'PGRST116') {
-      return null; // Not found
-    }
-    throw handleDatabaseError(storyError);
-  }
-
-  if (!story) {
-    return null;
-  }
-
-  // Videos don't have pages - story_pages table was removed
-  return {
-    story,
-    pages: [],
-  };
+  return getStoryByIdOperation(supabase, storyId, user.id);
 }
-

@@ -1,8 +1,5 @@
-// Server-only code - should only be used on the server
-// Using runtime checks instead of 'server-only' to allow SSR imports
-if (typeof window !== 'undefined') {
-  throw new Error('Supabase server client can only be used on the server');
-}
+// Server-only module - build-time enforcement
+import 'server-only';
 
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
@@ -32,14 +29,6 @@ import { createServerCookieHandler } from './auth/cookies';
  * ```
  */
 export async function createClient() {
-  // Runtime guard: prevent usage in client-side code
-  if (typeof window !== 'undefined') {
-    throw new SupabaseError(
-      'Server Supabase client cannot be used in client-side code. ' +
-      'Use @/lib/supabase/client instead.'
-    );
-  }
-
   const cookieStore = await cookies();
 
   try {

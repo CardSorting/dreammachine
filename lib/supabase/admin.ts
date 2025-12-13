@@ -1,6 +1,10 @@
+// Server-only module - build-time enforcement
+import 'server-only';
+
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 import { supabaseConfig } from './config';
+import { serverConfig } from './server/config';
 import { SupabaseError } from './errors';
 
 /**
@@ -40,18 +44,11 @@ export function createAdminClient() {
     return adminClientInstance;
   }
 
-  // Validate that we're in a server environment
-  if (typeof window !== 'undefined') {
-    throw new SupabaseError(
-      'Admin client cannot be used in client-side code. This is a security risk.'
-    );
-  }
-
   // Validate configuration
   try {
     adminClientInstance = createSupabaseClient<Database>(
       supabaseConfig.url,
-      supabaseConfig.serviceRoleKey,
+      serverConfig.serviceRoleKey,
       {
         auth: {
           autoRefreshToken: false,

@@ -4,13 +4,17 @@
  * Profile service for managing user profiles (client-side)
  * 
  * This service provides client-side operations for fetching and updating user profiles.
+ * Uses shared profile operations to eliminate code duplication with server services.
  */
 
 import { createClient } from '../../client';
-import { DatabaseError, NotFoundError, handleDatabaseError, isPostgrestError } from '../../errors';
+import { DatabaseError } from '../../errors';
+import {
+  getProfileByIdOperation,
+  updateProfileOperation,
+} from '../../shared/core/profileOperations';
 import type { Database } from '../../types';
 import type { Profile } from '../../auth/types';
-import type { PostgrestError } from '@supabase/supabase-js';
 
 type ProfileUpdate = Database['public']['Tables']['profiles']['Update'];
 
@@ -26,41 +30,14 @@ type ProfileUpdate = Database['public']['Tables']['profiles']['Update'];
  * ```
  */
 export async function getCurrentProfile(): Promise<Profile | null> {
-  try {
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    
-    if (!user) {
-      return null;
-    }
-
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .single();
-
-    if (error) {
-      if (error.code === 'PGRST116') {
-        return null; // Profile not found
-      }
-      throw handleDatabaseError(error);
-    }
-
-    return data;
-  } catch (error) {
-    if (error instanceof DatabaseError) {
-      throw error;
-    }
-    const postgrestError = isPostgrestError(error) ? error : undefined;
-    throw new DatabaseError(
-      'Failed to fetch profile',
-      undefined,
-      undefined,
-      undefined,
-      postgrestError
-    );
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  
+  if (!user) {
+    return null;
   }
+
+  return getProfileByIdOperation(supabase, user.id);
 }
 
 /**
@@ -76,36 +53,8 @@ export async function getCurrentProfile(): Promise<Profile | null> {
  * ```
  */
 export async function getProfileById(userId: string): Promise<Profile | null> {
-  try {
-    const supabase = createClient();
-    
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', userId)
-      .single();
-
-    if (error) {
-      if (error.code === 'PGRST116') {
-        return null; // Profile not found
-      }
-      throw handleDatabaseError(error);
-    }
-
-    return data;
-  } catch (error) {
-    if (error instanceof DatabaseError) {
-      throw error;
-    }
-    const postgrestError = isPostgrestError(error) ? error : undefined;
-    throw new DatabaseError(
-      'Failed to fetch profile',
-      undefined,
-      undefined,
-      undefined,
-      postgrestError
-    );
-  }
+  const supabase = createClient();
+  return getProfileByIdOperation(supabase, userId);
 }
 
 /**
@@ -124,42 +73,12 @@ export async function getProfileById(userId: string): Promise<Profile | null> {
 export async function updateProfile(
   updates: ProfileUpdate
 ): Promise<Profile> {
-  try {
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    
-    if (!user) {
-      throw new DatabaseError('User not authenticated');
-    }
-
-    const { data, error } = await supabase
-      .from('profiles')
-      .update(updates)
-      .eq('id', user.id)
-      .select()
-      .single();
-
-    if (error) {
-      throw handleDatabaseError(error);
-    }
-
-    if (!data) {
-      throw new NotFoundError('Profile not found', 'profile', user.id);
-    }
-
-    return data;
-  } catch (error) {
-    if (error instanceof DatabaseError || error instanceof NotFoundError) {
-      throw error;
-    }
-    const postgrestError = isPostgrestError(error) ? error : undefined;
-    throw new DatabaseError(
-      'Failed to update profile',
-      undefined,
-      undefined,
-      undefined,
-      postgrestError
-    );
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  
+  if (!user) {
+    throw new DatabaseError('User not authenticated');
   }
-}
 
+  return updateProfileOperation(supabase, user.id, updates);
+}

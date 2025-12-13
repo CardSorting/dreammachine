@@ -3,11 +3,24 @@
  * 
  * This module provides type-safe query builders for common story operations.
  * All queries respect Row Level Security (RLS) policies.
+ * 
+ * Uses shared query operations to eliminate code duplication with client queries.
  */
 
 import { createClient } from '../../server';
 import { requireServerUserId } from '../../auth/server';
-import { DatabaseError, NotFoundError, handleDatabaseError } from '../../errors';
+import { NotFoundError } from '../../errors';
+import {
+  getStoriesOperation,
+  getStoryByIdOperation,
+  getDraftStoriesOperation,
+  getPublicStoriesOperation,
+  createStoryOperation,
+  updateStoryOperation,
+  deleteStoryOperation,
+  incrementStoryViewsOperation,
+  toggleStoryVisibilityOperation,
+} from '../../shared/core/queryOperations';
 import type {
   StoryRow,
   StoryInsert,
@@ -37,28 +50,7 @@ import type {
 export async function getStories(options: StoryQueryOptions = {}): Promise<StoryRow[]> {
   const supabase = await createClient();
   const userId = await requireServerUserId();
-
-  const {
-    limit = 20,
-    offset = 0,
-    orderBy = 'created_at',
-    orderDirection = 'desc',
-  } = options;
-
-  const query = supabase
-    .from('stories')
-    .select('*')
-    .eq('user_id', userId)
-    .order(orderBy, { ascending: orderDirection === 'asc' })
-    .range(offset, offset + limit - 1);
-
-  const { data, error } = await query;
-
-  if (error) {
-    throw handleDatabaseError(error);
-  }
-
-  return data || [];
+  return getStoriesOperation(supabase, userId, options);
 }
 
 /**
@@ -80,29 +72,7 @@ export async function getStories(options: StoryQueryOptions = {}): Promise<Story
 export async function getDraftStories(options: StoryQueryOptions = {}): Promise<StoryRow[]> {
   const supabase = await createClient();
   const userId = await requireServerUserId();
-
-  const {
-    limit = 20,
-    offset = 0,
-    orderBy = 'created_at',
-    orderDirection = 'desc',
-  } = options;
-
-  const query = supabase
-    .from('stories')
-    .select('*')
-    .eq('user_id', userId)
-    .eq('is_public', false)
-    .order(orderBy, { ascending: orderDirection === 'asc' })
-    .range(offset, offset + limit - 1);
-
-  const { data, error } = await query;
-
-  if (error) {
-    throw handleDatabaseError(error);
-  }
-
-  return data || [];
+  return getDraftStoriesOperation(supabase, userId, options);
 }
 
 /**
@@ -121,42 +91,14 @@ export async function getDraftStories(options: StoryQueryOptions = {}): Promise<
 export async function getStoryById(storyId: string, allowPublic: boolean = false): Promise<StoryWithPagesResult | null> {
   const supabase = await createClient();
   
-  // Build query - RLS policies will handle access control
-  let query = supabase
-    .from('stories')
-    .select('*')
-    .eq('id', storyId);
-
   if (allowPublic) {
-    // For public access, RLS will allow if story is public OR user owns it
-    // No need to filter here - RLS handles it
-    // If user is not authenticated, RLS will only show public stories
-    // If user is authenticated, RLS will show public stories OR their own stories
+    // For public access, don't require user ID
+    return getStoryByIdOperation(supabase, storyId);
   } else {
-    // Require auth and ownership - RLS will enforce this
+    // Require auth and ownership
     const userId = await requireServerUserId();
-    query = query.eq('user_id', userId);
+    return getStoryByIdOperation(supabase, storyId, userId);
   }
-
-  const { data: story, error: storyError } = await query.single();
-
-  if (storyError) {
-    if (storyError.code === 'PGRST116') {
-      return null; // Not found
-    }
-    throw handleDatabaseError(storyError);
-  }
-
-  if (!story) {
-    return null;
-  }
-
-  // Videos don't have pages - story_pages table was removed
-  // Return empty pages array
-  return {
-    story,
-    pages: [],
-  };
 }
 
 /**
@@ -179,25 +121,7 @@ export async function createStory(
 ): Promise<StoryRow> {
   const supabase = await createClient();
   const userId = await requireServerUserId();
-
-  const { data, error } = await supabase
-    .from('stories')
-    .insert({
-      ...storyData,
-      user_id: userId,
-    })
-    .select()
-    .single();
-
-  if (error) {
-    throw handleDatabaseError(error);
-  }
-
-  if (!data) {
-    throw new DatabaseError('Failed to create story');
-  }
-
-  return data;
+  return createStoryOperation(supabase, storyData, userId);
 }
 
 /**
@@ -220,24 +144,15 @@ export async function updateStory(
 ): Promise<StoryRow> {
   const supabase = await createClient();
   const userId = await requireServerUserId();
-
-  const { data, error } = await supabase
-    .from('stories')
-    .update(updates)
-    .eq('id', storyId)
-    .eq('user_id', userId)
-    .select()
-    .single();
-
-  if (error) {
-    throw handleDatabaseError(error);
+  
+  try {
+    return await updateStoryOperation(supabase, storyId, updates, userId);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Story not found') {
+      throw new NotFoundError('Story not found', 'story', storyId);
+    }
+    throw error;
   }
-
-  if (!data) {
-    throw new NotFoundError('Story not found', 'story', storyId);
-  }
-
-  return data;
 }
 
 /**
@@ -255,16 +170,7 @@ export async function updateStory(
 export async function deleteStory(storyId: string): Promise<void> {
   const supabase = await createClient();
   const userId = await requireServerUserId();
-
-  const { error } = await supabase
-    .from('stories')
-    .delete()
-    .eq('id', storyId)
-    .eq('user_id', userId);
-
-  if (error) {
-    throw handleDatabaseError(error);
-  }
+  return deleteStoryOperation(supabase, storyId, userId);
 }
 
 /**
@@ -329,39 +235,7 @@ export async function updateStoryPageImage(
  */
 export async function getPublicStories(options: StoryQueryOptions = {}): Promise<Array<StoryRow & { creator_name: string | null; creator_avatar: string | null }>> {
   const supabase = await createClient();
-
-  const {
-    limit = 20,
-    offset = 0,
-    orderBy = 'created_at',
-    orderDirection = 'desc',
-  } = options;
-
-  const query = supabase
-    .from('stories')
-    .select(`
-      *,
-      profiles!stories_user_id_fkey (
-        full_name,
-        avatar_url
-      )
-    `)
-    .eq('is_public', true)
-    .order(orderBy, { ascending: orderDirection === 'asc' })
-    .range(offset, offset + limit - 1);
-
-  const { data, error } = await query;
-
-  if (error) {
-    throw handleDatabaseError(error);
-  }
-
-  // Transform the data to flatten creator info
-  return (data || []).map((story: any) => ({
-    ...story,
-    creator_name: story.profiles?.full_name || null,
-    creator_avatar: story.profiles?.avatar_url || null,
-  }));
+  return getPublicStoriesOperation(supabase, options);
 }
 
 /**
@@ -377,15 +251,7 @@ export async function getPublicStories(options: StoryQueryOptions = {}): Promise
  */
 export async function incrementStoryViews(storyId: string): Promise<void> {
   const supabase = await createClient();
-
-  // Use the database function for atomic increment
-  const { error } = await supabase.rpc('increment_story_views', {
-    story_id_param: storyId,
-  });
-
-  if (error) {
-    throw handleDatabaseError(error);
-  }
+  return incrementStoryViewsOperation(supabase, storyId);
 }
 
 /**
@@ -408,23 +274,13 @@ export async function toggleStoryVisibility(
 ): Promise<StoryRow> {
   const supabase = await createClient();
   const userId = await requireServerUserId();
-
-  const { data, error } = await supabase
-    .from('stories')
-    .update({ is_public: isPublic })
-    .eq('id', storyId)
-    .eq('user_id', userId)
-    .select()
-    .single();
-
-  if (error) {
-    throw handleDatabaseError(error);
+  
+  try {
+    return await toggleStoryVisibilityOperation(supabase, storyId, isPublic, userId);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Story not found') {
+      throw new NotFoundError('Story not found', 'story', storyId);
+    }
+    throw error;
   }
-
-  if (!data) {
-    throw new NotFoundError('Story not found', 'story', storyId);
-  }
-
-  return data;
 }
-

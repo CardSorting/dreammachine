@@ -10,6 +10,9 @@
  * ```
  */
 
+// Server-only module - build-time enforcement
+import 'server-only';
+
 // Server client creation
 export { createClient } from '../server';
 

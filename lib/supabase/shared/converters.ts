@@ -138,3 +138,40 @@ export function convertProfileRowToUserProfile(profile: ProfileRow): UserProfile
   };
 }
 
+/**
+ * Convert a single story row to application Story type
+ * 
+ * This is a simplified converter for videos that don't have pages.
+ * Use this when you have a story row without page data.
+ * 
+ * @param row - Database story row (may include creator info from join)
+ * @returns Application Story type
+ */
+export function storyRowToStory(
+  row: StoryRow & { creator_name?: string | null; creator_avatar?: string | null }
+): Story {
+  return {
+    id: row.id,
+    title: row.title,
+    pages: [], // Videos don't have pages
+    styleId: row.style_id || undefined,
+    audioId: row.audio_id || undefined,
+    isPublic: row.is_public || undefined,
+    viewCount: row.view_count || undefined,
+    likeCount: row.like_count || undefined,
+    commentCount: row.comment_count || undefined,
+    bookmarkCount: row.bookmark_count || undefined,
+    creatorName: row.creator_name || undefined,
+    creatorAvatar: row.creator_avatar || undefined,
+    userId: row.user_id || undefined,
+    videoUrl: row.video_url || undefined,
+    videoThumbnailUrl: row.video_thumbnail_url || undefined,
+    videoDescription: row.video_description || undefined,
+    hasVideo: row.has_video || undefined,
+    videoDuration: row.video_duration || undefined,
+    videoViews: row.video_views || undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+

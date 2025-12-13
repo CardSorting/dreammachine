@@ -4,15 +4,19 @@
  * This service provides server-side operations for fetching and updating user profiles.
  * These functions use the server Supabase client and can only be used in Server Components,
  * Server Actions, and Route Handlers.
+ * 
+ * Uses shared profile operations to eliminate code duplication with client services.
  */
 
 import { createClient } from '../../server';
 import { getServerUser } from '../../auth/server';
-import { DatabaseError, NotFoundError, handleDatabaseError, isPostgrestError } from '../../errors';
-import { isUsernameAvailable } from '../queries/profiles';
+import { DatabaseError } from '../../errors';
+import {
+  getProfileByIdOperation,
+  updateProfileOperation,
+} from '../../shared/core/profileOperations';
 import type { Database } from '../../types';
 import type { Profile } from '../../auth/types';
-import type { PostgrestError } from '@supabase/supabase-js';
 
 type ProfileUpdate = Database['public']['Tables']['profiles']['Update'];
 
@@ -28,41 +32,14 @@ type ProfileUpdate = Database['public']['Tables']['profiles']['Update'];
  * ```
  */
 export async function getCurrentProfileServer(): Promise<Profile | null> {
-  try {
-    const supabase = await createClient();
-    const { user } = await getServerUser();
-    
-    if (!user) {
-      return null;
-    }
-
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .single();
-
-    if (error) {
-      if (error.code === 'PGRST116') {
-        return null; // Profile not found
-      }
-      throw handleDatabaseError(error);
-    }
-
-    return data;
-  } catch (error) {
-    if (error instanceof DatabaseError) {
-      throw error;
-    }
-    const postgrestError = isPostgrestError(error) ? error : undefined;
-    throw new DatabaseError(
-      'Failed to fetch profile',
-      undefined,
-      undefined,
-      undefined,
-      postgrestError
-    );
+  const supabase = await createClient();
+  const { user } = await getServerUser();
+  
+  if (!user) {
+    return null;
   }
+
+  return getProfileByIdOperation(supabase, user.id);
 }
 
 /**
@@ -79,42 +56,15 @@ export async function getCurrentProfileServer(): Promise<Profile | null> {
  * ```
  */
 export async function getProfileByIdServer(userId: string): Promise<Profile | null> {
-  try {
-    const supabase = await createClient();
-    const { user } = await getServerUser();
-    
-    // Users can only view their own profile
-    if (!user || user.id !== userId) {
-      throw new DatabaseError('Access denied');
-    }
-
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', userId)
-      .single();
-
-    if (error) {
-      if (error.code === 'PGRST116') {
-        return null; // Profile not found
-      }
-      throw handleDatabaseError(error);
-    }
-
-    return data;
-  } catch (error) {
-    if (error instanceof DatabaseError) {
-      throw error;
-    }
-    const postgrestError = isPostgrestError(error) ? error : undefined;
-    throw new DatabaseError(
-      'Failed to fetch profile',
-      undefined,
-      undefined,
-      undefined,
-      postgrestError
-    );
+  const supabase = await createClient();
+  const { user } = await getServerUser();
+  
+  // Users can only view their own profile
+  if (!user || user.id !== userId) {
+    throw new DatabaseError('Access denied');
   }
+
+  return getProfileByIdOperation(supabase, userId);
 }
 
 /**
@@ -133,42 +83,12 @@ export async function getProfileByIdServer(userId: string): Promise<Profile | nu
 export async function updateProfileServer(
   updates: ProfileUpdate
 ): Promise<Profile> {
-  try {
-    const supabase = await createClient();
-    const { user } = await getServerUser();
-    
-    if (!user) {
-      throw new DatabaseError('User not authenticated');
-    }
-
-    const { data, error } = await supabase
-      .from('profiles')
-      .update(updates)
-      .eq('id', user.id)
-      .select()
-      .single();
-
-    if (error) {
-      throw handleDatabaseError(error);
-    }
-
-    if (!data) {
-      throw new NotFoundError('Profile not found', 'profile', user.id);
-    }
-
-    return data;
-  } catch (error) {
-    if (error instanceof DatabaseError || error instanceof NotFoundError) {
-      throw error;
-    }
-    const postgrestError = isPostgrestError(error) ? error : undefined;
-    throw new DatabaseError(
-      'Failed to update profile',
-      undefined,
-      undefined,
-      undefined,
-      postgrestError
-    );
+  const supabase = await createClient();
+  const { user } = await getServerUser();
+  
+  if (!user) {
+    throw new DatabaseError('User not authenticated');
   }
-}
 
+  return updateProfileOperation(supabase, user.id, updates);
+}

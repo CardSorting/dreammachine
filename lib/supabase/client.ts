@@ -40,10 +40,60 @@ let clientInstance: ReturnType<typeof createBrowserClient<Database>> | null = nu
  * const { data, error } = await supabase.from('stories').select();
  * ```
  */
+/**
+ * Check if the configuration values are placeholders (invalid for production)
+ */
+function isPlaceholderConfig(url: string, key: string): boolean {
+  const PLACEHOLDER_URL = 'https://placeholder.supabase.co';
+  const PLACEHOLDER_KEY_PREFIX = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsYWNlaG9sZGVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE2NDYyMzkwMjIsImV4cCI6MTk2MTgxNTAyMn0.placeholder-signature-for-build';
+  
+  return url === PLACEHOLDER_URL || key === PLACEHOLDER_KEY_PREFIX || !url || !key;
+}
+
 export function createClient() {
   // Return existing instance if available (singleton pattern)
   if (clientInstance) {
     return clientInstance;
+  }
+
+  // Get configuration values
+  const url = supabaseConfig.url;
+  const anonKey = supabaseConfig.anonKey;
+
+  // Validate configuration before creating client
+  if (!url || !anonKey) {
+    const error = new Error(
+      'Supabase configuration is missing. NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY (or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) must be set.'
+    );
+    console.error('[Supabase Client] Configuration error:', error.message);
+    throw new SupabaseError(
+      'Failed to create Supabase client: Missing configuration',
+      'MISSING_CONFIG',
+      error
+    );
+  }
+
+  // Check if we're using placeholder values (build-time fallbacks)
+  if (isPlaceholderConfig(url, anonKey)) {
+    const error = new Error(
+      'Supabase configuration appears to be using placeholder values. This usually means environment variables were not set correctly during build. Please ensure NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY are set as build arguments.'
+    );
+    console.error('[Supabase Client] Placeholder config detected:', {
+      url: url.substring(0, 30) + '...',
+      keyPrefix: anonKey.substring(0, 20) + '...',
+    });
+    
+    // In production, we should throw to prevent using invalid config
+    // In development, we might want to allow it for testing
+    if (process.env.NODE_ENV === 'production') {
+      throw new SupabaseError(
+        'Failed to create Supabase client: Invalid configuration (placeholder values detected)',
+        'INVALID_CONFIG',
+        error
+      );
+    } else {
+      console.warn('[Supabase Client] Using placeholder config in development mode');
+    }
   }
 
   // Validate configuration
@@ -61,16 +111,16 @@ export function createClient() {
     // is called after the client is created, which will trigger a read
     // from the storage (localStorage) and if empty, will check cookies.
     clientInstance = createBrowserClient<Database>(
-      supabaseConfig.url,
-      supabaseConfig.anonKey
+      url,
+      anonKey
     );
-
 
     return clientInstance;
   } catch (error) {
+    console.error('[Supabase Client] Failed to create client:', error);
     throw new SupabaseError(
       'Failed to create Supabase client',
-      undefined,
+      'CLIENT_CREATION_FAILED',
       error
     );
   }

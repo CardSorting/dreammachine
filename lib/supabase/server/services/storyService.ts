@@ -4,10 +4,12 @@
  * This service provides server-side operations for managing stories.
  * All operations use the server Supabase client and can only be used in
  * Server Components, Server Actions, and Route Handlers.
+ * 
+ * Uses the consolidated storyRowToStory converter to eliminate code duplication.
  */
 
 import * as storyQueries from '../queries/stories';
-import { convertStoryRowToStory, convertStoryToInsert } from '../../shared/converters';
+import { storyRowToStory, convertStoryToInsert } from '../../shared/converters';
 import type { Story, StoryPage } from '@/types';
 import type { StoryQueryOptions } from '../../shared/types';
 
@@ -19,31 +21,7 @@ import type { StoryQueryOptions } from '../../shared/types';
  */
 export async function getUserStories(options: StoryQueryOptions = {}): Promise<Story[]> {
   const stories = await storyQueries.getStories(options);
-  
-  // Videos don't have pages - return stories with empty pages array
-  return stories.map((story) => {
-    return {
-      id: story.id,
-      title: story.title,
-      pages: [], // Videos don't have pages
-      styleId: story.style_id,
-      audioId: story.audio_id,
-      isPublic: story.is_public,
-      viewCount: story.view_count,
-      likeCount: story.like_count,
-      commentCount: story.comment_count,
-      bookmarkCount: story.bookmark_count,
-      videoUrl: story.video_url,
-      videoThumbnailUrl: story.video_thumbnail_url,
-      videoDescription: story.video_description,
-      hasVideo: story.has_video,
-      videoDuration: story.video_duration,
-      videoViews: story.video_views,
-      userId: story.user_id,
-      createdAt: story.created_at,
-      updatedAt: story.updated_at,
-    } as Story;
-  });
+  return stories.map(storyRowToStory);
 }
 
 /**
@@ -58,28 +36,7 @@ export async function getStoryById(storyId: string, allowPublic: boolean = false
   if (!storyData) {
     return null;
   }
-  // Videos don't have pages - return story with empty pages array
-  return {
-    id: storyData.story.id,
-    title: storyData.story.title,
-    pages: [], // Videos don't have pages
-    styleId: storyData.story.style_id,
-    audioId: storyData.story.audio_id,
-    isPublic: storyData.story.is_public,
-    viewCount: storyData.story.view_count,
-    likeCount: storyData.story.like_count,
-    commentCount: storyData.story.comment_count,
-    bookmarkCount: storyData.story.bookmark_count,
-    videoUrl: storyData.story.video_url,
-    videoThumbnailUrl: storyData.story.video_thumbnail_url,
-    videoDescription: storyData.story.video_description,
-    hasVideo: storyData.story.has_video,
-    videoDuration: storyData.story.video_duration,
-    videoViews: storyData.story.video_views,
-    userId: storyData.story.user_id,
-    createdAt: storyData.story.created_at,
-    updatedAt: storyData.story.updated_at,
-  } as Story;
+  return storyRowToStory(storyData.story);
 }
 
 /**
@@ -122,7 +79,7 @@ export async function updateStory(
     pages?: StoryPage[];
   }
 ): Promise<void> {
-  const storyUpdates: any = {};
+  const storyUpdates: Record<string, unknown> = {};
   if (updates.title !== undefined) storyUpdates.title = updates.title;
   if (updates.styleId !== undefined) storyUpdates.style_id = updates.styleId;
   if (updates.audioId !== undefined) storyUpdates.audio_id = updates.audioId;
@@ -165,33 +122,7 @@ export async function updateStoryPageImage(
  */
 export async function getPublicStories(options: StoryQueryOptions = {}): Promise<Story[]> {
   const publicStories = await storyQueries.getPublicStories(options);
-  
-  // Videos don't have pages - return stories with empty pages array
-  return publicStories.map((story) => {
-    return {
-      id: story.id,
-      title: story.title,
-      pages: [], // Videos don't have pages
-      styleId: story.style_id,
-      audioId: story.audio_id,
-      isPublic: story.is_public,
-      viewCount: story.view_count,
-      likeCount: story.like_count,
-      commentCount: story.comment_count,
-      bookmarkCount: story.bookmark_count,
-      videoUrl: story.video_url,
-      videoThumbnailUrl: story.video_thumbnail_url,
-      videoDescription: story.video_description,
-      hasVideo: story.has_video,
-      videoDuration: story.video_duration,
-      videoViews: story.video_views,
-      userId: story.user_id,
-      creatorName: story.creator_name,
-      creatorAvatar: story.creator_avatar,
-      createdAt: story.created_at,
-      updatedAt: story.updated_at,
-    } as Story;
-  });
+  return publicStories.map(storyRowToStory);
 }
 
 /**
@@ -221,31 +152,7 @@ export async function toggleStoryVisibility(storyId: string, isPublic: boolean):
  */
 export async function getDraftStories(options: StoryQueryOptions = {}): Promise<Story[]> {
   const drafts = await storyQueries.getDraftStories(options);
-  
-  // Videos don't have pages - return stories with empty pages array
-  return drafts.map((story) => {
-    return {
-      id: story.id,
-      title: story.title,
-      pages: [], // Videos don't have pages
-      styleId: story.style_id,
-      audioId: story.audio_id,
-      isPublic: story.is_public,
-      viewCount: story.view_count,
-      likeCount: story.like_count,
-      commentCount: story.comment_count,
-      bookmarkCount: story.bookmark_count,
-      videoUrl: story.video_url,
-      videoThumbnailUrl: story.video_thumbnail_url,
-      videoDescription: story.video_description,
-      hasVideo: story.has_video,
-      videoDuration: story.video_duration,
-      videoViews: story.video_views,
-      userId: story.user_id,
-      createdAt: story.created_at,
-      updatedAt: story.updated_at,
-    } as Story;
-  });
+  return drafts.map(storyRowToStory);
 }
 
 /**
@@ -264,7 +171,7 @@ export async function updateStoryVideo(
     videoDuration?: number;
   }
 ): Promise<void> {
-  const storyUpdates: any = {};
+  const storyUpdates: Record<string, unknown> = {};
   if (videoData.videoUrl !== undefined) storyUpdates.video_url = videoData.videoUrl;
   if (videoData.videoThumbnailUrl !== undefined) storyUpdates.video_thumbnail_url = videoData.videoThumbnailUrl;
   if (videoData.videoDescription !== undefined) storyUpdates.video_description = videoData.videoDescription;
@@ -275,4 +182,3 @@ export async function updateStoryVideo(
     await storyQueries.updateStory(storyId, storyUpdates);
   }
 }
-
