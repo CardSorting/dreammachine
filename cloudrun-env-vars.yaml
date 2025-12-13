@@ -1,0 +1,19 @@
+# Cloud Run Environment Variables Configuration
+# Use this file with: gcloud run services update storybook-weaver --update-env-vars-file=cloudrun-env-vars.yaml
+
+# Supabase Configuration (Public - safe to expose)
+NEXT_PUBLIC_SUPABASE_URL: "https://szpzgfxjsytpdqxcoame.supabase.co"
+NEXT_PUBLIC_SITE_URL: "https://dreambeesart.com"
+
+# Redis Configuration (if not using secrets)
+REDIS_HOST: ""
+REDIS_PORT: "6379"
+REDIS_TLS_ENABLED: "false"
+UPSTASH_REDIS_REST_URL: "https://modern-phoenix-11807.upstash.io"
+
+# Queue Configuration
+QUEUE_WORKER_CONCURRENCY: "5"
+
+# Optional: Image Generation Configuration
+NEXT_PUBLIC_IMAGE_GENERATION_TIMEOUT: ""
+NEXT_PUBLIC_IMAGE_GENERATION_MAX_RETRIES: ""
