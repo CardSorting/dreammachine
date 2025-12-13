@@ -36,10 +36,8 @@ const nextConfig: NextConfig = {
   // Enable compression for better performance
   compress: true,
   
-  // Optimize build output
-  swcMinify: true,
-  
   // Production source maps disabled for faster builds and smaller output
+  // Note: swcMinify is always enabled in Next.js 13+ and removed in Next.js 16
   productionBrowserSourceMaps: false,
   
   // Optimize images (if using Next.js Image component)
