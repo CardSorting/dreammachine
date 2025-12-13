@@ -33,11 +33,38 @@ let cachedEnv: RedisEnv | null = null;
 let cachedParsedUrl: ParsedRedisUrl | null = null;
 
 /**
+ * Check if we're in build phase (should skip Redis initialization)
+ * During build, NEXT_PHASE is set to 'phase-production-build'
+ * We also check for CI=true to skip during CI builds
+ */
+function isBuildPhase(): boolean {
+  return (
+    process.env.NEXT_PHASE === 'phase-production-build' ||
+    (process.env.CI === 'true' && process.env.NEXT_RUNTIME === undefined)
+  );
+}
+
+/**
  * Get and validate Redis environment variables
  * Results are cached to avoid repeated parsing
  */
 function getRedisEnv(): RedisEnv {
   if (cachedEnv) {
+    return cachedEnv;
+  }
+
+  // Skip Redis initialization during build phase
+  if (isBuildPhase()) {
+    cachedEnv = {
+      REDIS_URL: undefined,
+      REDIS_HOST: REDIS_CONSTANTS.DEFAULT_HOST,
+      REDIS_PORT: REDIS_CONSTANTS.DEFAULT_PORT,
+      REDIS_PASSWORD: undefined,
+      REDIS_TLS_ENABLED: false,
+      QUEUE_WORKER_CONCURRENCY: REDIS_CONSTANTS.DEFAULT_WORKER_CONCURRENCY,
+      UPSTASH_REDIS_REST_URL: undefined,
+      UPSTASH_REDIS_REST_TOKEN: undefined,
+    };
     return cachedEnv;
   }
 
@@ -53,11 +80,14 @@ function getRedisEnv(): RedisEnv {
   };
   
   // Debug logging (only log presence, not values for security)
-  if (env.UPSTASH_REDIS_REST_URL) {
-    console.log(`🔍 [Redis] Detected UPSTASH_REDIS_REST_URL environment variable`);
-  }
-  if (env.UPSTASH_REDIS_REST_TOKEN) {
-    console.log(`🔍 [Redis] Detected UPSTASH_REDIS_REST_TOKEN environment variable`);
+  // Skip logging during build phase
+  if (!isBuildPhase()) {
+    if (env.UPSTASH_REDIS_REST_URL) {
+      console.log(`🔍 [Redis] Detected UPSTASH_REDIS_REST_URL environment variable`);
+    }
+    if (env.UPSTASH_REDIS_REST_TOKEN) {
+      console.log(`🔍 [Redis] Detected UPSTASH_REDIS_REST_TOKEN environment variable`);
+    }
   }
 
   const result = redisEnvSchema.safeParse(env);
@@ -129,12 +159,17 @@ function constructUpstashRedisUrl(restUrl: string, restToken: string): string | 
     // The REST token IS the Redis password, and Upstash uses "default" as the username
     const redisUrl = `rediss://default:${restToken}@${hostname}:6379`;
     
-    console.log(`🔧 [Redis] Constructed Upstash Redis URL from REST credentials`);
-    console.log(`   Format: rediss://default:***@${hostname}:6379`);
+    // Skip logging during build phase
+    if (!isBuildPhase()) {
+      console.log(`🔧 [Redis] Constructed Upstash Redis URL from REST credentials`);
+      console.log(`   Format: rediss://default:***@${hostname}:6379`);
+    }
     
     return redisUrl;
   } catch (error) {
-    console.error('❌ [Redis] Failed to construct Upstash Redis URL:', error);
+    if (!isBuildPhase()) {
+      console.error('❌ [Redis] Failed to construct Upstash Redis URL:', error);
+    }
     return null;
   }
 }
@@ -143,17 +178,26 @@ function buildRedisConfig(): RedisConfig {
   const env = getRedisEnv();
   let url = env.REDIS_URL;
   
+  // Skip Redis URL construction during build phase
+  const skipLogging = isBuildPhase();
+  
   // If REDIS_URL is not provided but Upstash credentials are, construct the URL
   if (!url && env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN) {
-    console.log(`🔧 [Redis] Detected Upstash REST credentials, constructing Redis connection URL...`);
+    if (!skipLogging) {
+      console.log(`🔧 [Redis] Detected Upstash REST credentials, constructing Redis connection URL...`);
+    }
     const constructedUrl = constructUpstashRedisUrl(env.UPSTASH_REDIS_REST_URL, env.UPSTASH_REDIS_REST_TOKEN);
     if (constructedUrl) {
       url = constructedUrl;
-      console.log(`✅ [Redis] Using Upstash Redis connection (constructed from REST credentials)`);
+      if (!skipLogging) {
+        console.log(`✅ [Redis] Using Upstash Redis connection (constructed from REST credentials)`);
+      }
     } else {
-      console.error(`❌ [Redis] Failed to construct Upstash Redis URL. Please use REDIS_URL directly.`);
+      if (!skipLogging) {
+        console.error(`❌ [Redis] Failed to construct Upstash Redis URL. Please use REDIS_URL directly.`);
+      }
     }
-  } else if (!url && !env.UPSTASH_REDIS_REST_URL) {
+  } else if (!url && !env.UPSTASH_REDIS_REST_URL && !skipLogging) {
     console.log(`ℹ️ [Redis] No REDIS_URL or Upstash credentials found, using default localhost connection`);
   }
   
@@ -168,8 +212,10 @@ function buildRedisConfig(): RedisConfig {
     
     // Check if it's a Redis Labs instance on a port that typically doesn't support TLS
     if (tempHost.includes('redislabs.com') && (tempPort === 11499 || (tempPort >= 10000 && tempPort < 20000))) {
-      console.warn(`⚠️ [Redis] Auto-converting rediss:// to redis:// for Redis Labs instance on port ${tempPort}`);
-      console.warn(`   This port typically doesn't support TLS. If you need TLS, use a different port.`);
+      if (!skipLogging) {
+        console.warn(`⚠️ [Redis] Auto-converting rediss:// to redis:// for Redis Labs instance on port ${tempPort}`);
+        console.warn(`   This port typically doesn't support TLS. If you need TLS, use a different port.`);
+      }
       url = url.replace(/^rediss:\/\//, 'redis://');
       // Clear the cached parsed URL so it gets re-parsed with the corrected URL
       cachedParsedUrl = null;
@@ -199,9 +245,11 @@ function buildRedisConfig(): RedisConfig {
   // Safety check: localhost Redis typically doesn't use SSL
   // If someone accidentally enabled TLS for localhost, disable it
   const isLocalhost = host === 'localhost' || host === '127.0.0.1' || host === '::1';
-  if (isLocalhost && tls && !url) {
+  if (isLocalhost && tls && !url && !skipLogging) {
     // Only override if not using URL (URL scheme takes precedence)
     console.warn(`⚠️ TLS disabled for localhost Redis connection. Local Redis typically doesn't use SSL.`);
+    tls = false;
+  } else if (isLocalhost && tls && !url) {
     tls = false;
   }
 
@@ -270,16 +318,21 @@ export function createRedisOptions(): RedisOptions {
     const parsedUrl = new URL(redisConfig.url);
     const hostname = parsedUrl.hostname;
     
+    // Skip logging during build phase
+    const skipLogging = isBuildPhase();
+    
     // Log the detected URL scheme for debugging
-    const urlScheme = urlHasTls ? 'rediss://' : 'redis://';
-    console.log(`🔍 [Redis] Detected URL scheme: ${urlScheme} for host: ${hostname}`);
+    if (!skipLogging) {
+      const urlScheme = urlHasTls ? 'rediss://' : 'redis://';
+      console.log(`🔍 [Redis] Detected URL scheme: ${urlScheme} for host: ${hostname}`);
+    }
     
     // Special handling: Some Redis Labs instances on standard ports don't support TLS
     // even if the URL uses rediss://. If we detect rediss:// but the user's redis-cli
     // works with redis://, we should warn and suggest using redis:// instead.
     // For now, we'll respect the URL scheme but log a warning if it's rediss://
     // and it's a Redis Labs instance that might not support TLS.
-    if (urlHasTls && hostname.includes('redislabs.com')) {
+    if (urlHasTls && hostname.includes('redislabs.com') && !skipLogging) {
       console.warn(`⚠️ [Redis] URL uses rediss:// but this Redis Labs instance may not support TLS on this port.`);
       console.warn(`   If you get TLS errors, change REDIS_URL to use redis:// instead of rediss://`);
     }
@@ -288,11 +341,15 @@ export function createRedisOptions(): RedisOptions {
     // Don't check redisConfig.tls when using URL - the URL scheme is authoritative
     if (urlHasTls) {
       options.tls = createTlsConfig();
-      console.log(`🔒 [Redis] Using TLS (URL uses rediss://)`);
+      if (!skipLogging) {
+        console.log(`🔒 [Redis] Using TLS (URL uses rediss://)`);
+      }
     } else {
       // Explicitly ensure TLS is not used when URL uses redis://
       // Don't set options.tls at all - let ioredis respect the URL scheme
-      console.log(`🔓 [Redis] Not using TLS (URL uses redis://)`);
+      if (!skipLogging) {
+        console.log(`🔓 [Redis] Not using TLS (URL uses redis://)`);
+      }
     }
     // Explicitly don't set host/port/password when using URL - let ioredis parse from URL
 
