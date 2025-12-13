@@ -154,10 +154,13 @@ deploy() {
     fi
     
     if [ "$build_type" = "local" ]; then
-        print_info "Building locally and deploying..."
+        print_info "Building locally with Docker BuildKit..."
+        # Enable BuildKit for better caching and performance
+        export DOCKER_BUILDKIT=1
+        export COMPOSE_DOCKER_CLI_BUILD=1
         eval "flyctl deploy --local-only $build_args"
     else
-        print_info "Building on Fly.io remote builders..."
+        print_info "Building on Fly.io remote builders (with BuildKit)..."
         eval "flyctl deploy $build_args"
     fi
     

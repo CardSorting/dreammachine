@@ -5,7 +5,23 @@ app = 'storybook-weaver'
 primary_region = 'sjc'
 
 # Build configuration - uses the Dockerfile
+# Fly.io will auto-detect Dockerfile when present
 [build]
+  # Explicitly specify Dockerfile (optional, but ensures correct builder)
+  dockerfile = "Dockerfile"
+  
+  # Build arguments (passed to Dockerfile)
+  # These will be set from Fly secrets during build via deploy script
+  [build.args]
+    NEXT_PUBLIC_SUPABASE_URL = ""
+    NEXT_PUBLIC_SUPABASE_ANON_KEY = ""
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = ""
+    NEXT_PUBLIC_SITE_URL = ""
+  
+  # Build machine configuration for faster builds
+  [build.machine]
+    memory = "4gb"
+    cpus = 2
 
 # Environment variables (non-sensitive)
 [env]

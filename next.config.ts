@@ -23,10 +23,22 @@ const nextConfig: NextConfig = {
     serverActions: {
       bodySizeLimit: '350mb', // Supports video uploads up to 200MB with buffer
     },
+    // Optimize build performance
+    optimizePackageImports: [
+      '@supabase/supabase-js',
+      '@tanstack/react-query',
+      'next-intl',
+    ],
   },
   
   // Enable compression for better performance
   compress: true,
+  
+  // Optimize build output
+  swcMinify: true,
+  
+  // Production source maps disabled for faster builds and smaller output
+  productionBrowserSourceMaps: false,
   
   // Optimize images (if using Next.js Image component)
   images: {

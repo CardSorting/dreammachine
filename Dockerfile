@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.4
 # Use the official Node.js runtime as base image
 FROM node:20-alpine AS base
 
@@ -11,19 +12,24 @@ RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
 # Install dependencies based on the preferred package manager
+# Use BuildKit cache mount for npm cache to speed up builds
 COPY package.json package-lock.json* ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --prefer-offline --no-audit --progress=false
 
 # Rebuild the source code only when needed
 FROM base AS builder
 WORKDIR /app
+
+# Copy dependencies from deps stage
 COPY --from=deps /app/node_modules ./node_modules
+
+# Copy only necessary files for build (using .dockerignore)
 COPY . .
 
 # Next.js collects completely anonymous telemetry data about general usage.
 # Learn more here: https://nextjs.org/telemetry
-# Uncomment the following line in case you want to disable telemetry during the build.
-ENV NEXT_TELEMETRY_DISABLED 1
+ENV NEXT_TELEMETRY_DISABLED=1
 
 # Build-time environment variables for Next.js
 # These are required for NEXT_PUBLIC_* variables that are inlined during build
@@ -37,8 +43,14 @@ ENV NEXT_PUBLIC_SUPABASE_ANON_KEY=${NEXT_PUBLIC_SUPABASE_ANON_KEY}
 ENV NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}
 ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
 
-# Build the application
-RUN npm run build
+# Optimize Node.js memory for build process
+# Set max memory to prevent OOM and enable better garbage collection
+ENV NODE_OPTIONS="--max-old-space-size=2048"
+
+# Build the application with optimizations
+# Use BuildKit cache mount for Next.js cache
+RUN --mount=type=cache,target=/app/.next/cache \
+    npm run build
 
 # Production image, copy all the files and run next
 FROM base AS runner

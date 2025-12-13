@@ -75,3 +75,42 @@ queue.doc
 *.md
 !README.md
 
+# Build artifacts and caches
+.cache/
+.turbo/
+.next/cache/
+.vercel/
+
+# Large files that shouldn't be in build context
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+*.zip
+*.tar
+*.tar.gz
+*.rar
+
+# Development files
+.prettierrc*
+.eslintrc*
+.editorconfig
+*.config.js
+*.config.ts
+!next.config.ts
+!tailwind.config.ts
+!postcss.config.js
+!vitest.config.ts
+!tsconfig.json
+
+# CI/CD
+.github/
+.gitlab-ci.yml
+.travis.yml
+.circleci/
+
+# Fly.io (don't include in build context)
+.fly/
+fly.toml.bak
+
