@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server';
 /**
  * Optimized OAuth callback handler
  * 
- * Handles OAuth callbacks from providers (Google, GitHub, etc.)
+ * Handles OAuth callbacks from providers (GitHub, etc.)
  * with modern PKCE flow support. The @supabase/ssr package automatically
  * handles PKCE code exchange and session management via native Supabase mechanisms.
  * 

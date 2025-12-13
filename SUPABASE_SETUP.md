@@ -108,15 +108,7 @@ The database includes:
 
 ## Step 4: Configure OAuth Providers (Optional)
 
-To enable Google and GitHub OAuth:
-
-### Google OAuth
-1. Go to Authentication > Providers in Supabase dashboard
-2. Enable Google provider
-3. Add your Google OAuth credentials:
-   - Client ID
-   - Client Secret
-4. Add authorized redirect URL: `https://your-project-url.supabase.co/auth/v1/callback`
+To enable GitHub OAuth:
 
 ### GitHub OAuth
 1. Go to Authentication > Providers in Supabase dashboard

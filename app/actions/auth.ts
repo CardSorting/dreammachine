@@ -49,7 +49,7 @@ export async function signOut(): Promise<never> {
  * 
  * This will redirect to the OAuth provider.
  * 
- * @param provider - OAuth provider (google, github)
+ * @param provider - OAuth provider (github)
  * @returns Never returns (redirects)
  */
 export async function signInWithOAuth(provider: OAuthProvider) {

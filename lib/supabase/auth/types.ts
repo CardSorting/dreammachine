@@ -10,7 +10,7 @@ export type Profile = Database['public']['Tables']['profiles']['Row'];
 /**
  * OAuth provider types supported by the application
  */
-export type OAuthProvider = 'google' | 'github';
+export type OAuthProvider = 'github';
 
 /**
  * Result type for operations that return a user or error

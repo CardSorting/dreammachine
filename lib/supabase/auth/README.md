@@ -52,7 +52,7 @@ const { data, error } = await signUp('user@example.com', 'password123', 'John Do
 const { error } = await signOut();
 
 // OAuth
-const { data, error } = await signInWithOAuth('google');
+const { data, error } = await signInWithOAuth('github');
 if (data?.url) {
   window.location.href = data.url;
 }

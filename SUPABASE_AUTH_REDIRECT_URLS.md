@@ -11,14 +11,13 @@ This document lists all redirect URLs required for Supabase authentication confi
 
 ### 1. Supabase Auth Callback URL (Primary)
 
-This is the **most important** redirect URL. It's where OAuth providers (Google, GitHub, etc.) redirect after authentication.
+This is the **most important** redirect URL. It's where OAuth providers (GitHub, etc.) redirect after authentication.
 
 ```
 https://szpzgfxjsytpdqxcoame.supabase.co/auth/v1/callback
 ```
 
 **Where to configure:**
-- **Google Cloud Console**: Add this as an "Authorized redirect URI" in your OAuth 2.0 Client ID settings
 - **GitHub OAuth App**: Add this as a "Callback URL" in your GitHub OAuth App settings
 - **Other OAuth providers**: Add this URL in their respective redirect URI settings
 
@@ -79,23 +78,6 @@ https://your-domain.com/auth/reset-password  # Production
 
 ## OAuth Provider Configuration
 
-### Google OAuth
-
-**Authorized JavaScript Origins:**
-```
-https://szpzgfxjsytpdqxcoame.supabase.co
-```
-
-**Authorized Redirect URIs:**
-```
-https://szpzgfxjsytpdqxcoame.supabase.co/auth/v1/callback
-```
-
-**Optional (for local testing):**
-```
-http://localhost:3000/auth/callback
-```
-
 ### GitHub OAuth
 
 **Authorization callback URL:**
@@ -150,8 +132,8 @@ https://your-production-domain.com/*
 
 ## Complete OAuth Flow
 
-1. **User initiates OAuth**: Clicks "Sign in with Google" → Redirected to Google
-2. **Google redirects to Supabase**: `https://szpzgfxjsytpdqxcoame.supabase.co/auth/v1/callback?code=...`
+1. **User initiates OAuth**: Clicks "Sign in with GitHub" → Redirected to GitHub
+2. **GitHub redirects to Supabase**: `https://szpzgfxjsytpdqxcoame.supabase.co/auth/v1/callback?code=...`
 3. **Supabase processes callback**: Exchanges code for session
 4. **Supabase redirects to app**: `https://your-domain.com/auth/callback?code=...`
 5. **App processes callback**: `app/auth/callback/route.ts` exchanges code for session
@@ -180,7 +162,7 @@ SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 
 ## Quick Reference Checklist
 
-- [ ] **Supabase Auth Callback URL** added to OAuth provider (Google, GitHub, etc.)
+- [ ] **Supabase Auth Callback URL** added to OAuth provider (GitHub, etc.)
   - URL: `https://szpzgfxjsytpdqxcoame.supabase.co/auth/v1/callback`
 - [ ] **Site URL** configured in Supabase Dashboard
   - Should match `NEXT_PUBLIC_SITE_URL` environment variable
@@ -199,7 +181,7 @@ SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 
 **Cause**: The redirect URI in your OAuth provider doesn't match Supabase's callback URL.
 
-**Solution**: Ensure the redirect URI in your OAuth provider (Google Cloud Console, GitHub, etc.) is exactly:
+**Solution**: Ensure the redirect URI in your OAuth provider (GitHub, etc.) is exactly:
 ```
 https://szpzgfxjsytpdqxcoame.supabase.co/auth/v1/callback
 ```
@@ -238,5 +220,4 @@ https://szpzgfxjsytpdqxcoame.supabase.co/auth/v1/callback
 
 - [Supabase Auth Documentation](https://supabase.com/docs/guides/auth)
 - [Supabase OAuth Providers](https://supabase.com/docs/guides/auth/social-login)
-- [Google OAuth Setup Guide](./GOOGLE_OAUTH_SETUP.md)
 
