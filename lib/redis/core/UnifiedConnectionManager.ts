@@ -132,8 +132,8 @@ class UnifiedConnectionManager {
   private readonly MAX_CONNECTIONS_PER_TYPE = 1; // Only one connection per type allowed
   private activeInitializations = new Set<ConnectionType>();
   
-  // Security: Track connection attempts to prevent abuse
-  private connectionAttempts = new Map<ConnectionType, number>();
+  // Security: Track connection attempts to prevent abuse (sliding window)
+  private connectionAttemptTimestamps = new Map<ConnectionType, number[]>();
   private readonly MAX_CONNECTION_ATTEMPTS_PER_MINUTE = 10;
   private readonly CONNECTION_ATTEMPT_WINDOW_MS = 60000; // 1 minute
 
@@ -207,9 +207,13 @@ class UnifiedConnectionManager {
       const initPromise = this.initializeConnection(type)
         .catch((error) => {
           // Track failures for circuit breaker
+          // Entry is guaranteed to exist because initializeConnection stores it before waitForReady
           const entry = this.connections.get(type);
           if (entry) {
             this.recordFailure(entry);
+          } else {
+            // Edge case: if entry doesn't exist, log but don't fail
+            this.log('warn', `Failed to record failure for ${type}: entry not found`);
           }
           throw error;
         })
@@ -246,11 +250,30 @@ class UnifiedConnectionManager {
    */
   getConnectionSync(type: ConnectionType = 'general'): Redis {
     const entry = this.connections.get(type);
-    if (!entry || !entry.state.isUsable()) {
+    
+    // Validate entry exists and is usable
+    if (!entry) {
       throw new Error(
-        `Redis ${type} connection not ready. Use getConnection() for async initialization.`
+        `Redis ${type} connection not initialized. Use getConnection() for async initialization.`
       );
     }
+    
+    // Validate connection state
+    if (!entry.state.isUsable()) {
+      const stateInfo = entry.state.toJSON();
+      throw new Error(
+        `Redis ${type} connection not ready (status: ${entry.state.status}). Use getConnection() for async initialization.`
+      );
+    }
+    
+    // Validate actual connection status
+    if (entry.connection.status !== 'ready') {
+      throw new Error(
+        `Redis ${type} connection status is ${entry.connection.status}, expected 'ready'. Use getConnection() for async initialization.`
+      );
+    }
+    
+    // All validations passed
     return entry.connection;
   }
 
@@ -325,6 +348,7 @@ class UnifiedConnectionManager {
       return connection;
     } catch (error) {
       // Connection failed - update failure tracking
+      // Entry is guaranteed to exist because we stored it before waitForReady
       newEntry.consecutiveFailures = (entry?.consecutiveFailures || 0) + 1;
       newEntry.circuitBreaker.failures++;
       newEntry.circuitBreaker.lastFailureTime = Date.now();
@@ -335,9 +359,15 @@ class UnifiedConnectionManager {
       }
 
       // Update state to error
-      newEntry.state = newEntry.state.withError(
-        error instanceof Error ? error : new Error(String(error))
-      );
+      const errorObj = error instanceof Error ? error : new Error(String(error));
+      newEntry.state = newEntry.state.withError(errorObj);
+      
+      // Log error with context
+      this.log('error', `${type} connection initialization failed`, {
+        error: errorObj.message,
+        consecutiveFailures: newEntry.consecutiveFailures,
+        circuitBreakerOpen: newEntry.circuitBreaker.isOpen,
+      });
 
       throw error;
     }
@@ -345,33 +375,55 @@ class UnifiedConnectionManager {
 
   /**
    * Create a new Redis connection instance
+   * Validates configuration before creating connection
    */
   private createConnection(type: ConnectionType): Redis {
+    // Validate configuration before creating connection
+    if (!redisConfig.host && !redisConfig.url) {
+      throw new Error(
+        `Cannot create ${type} connection: REDIS_URL or REDIS_HOST must be configured`
+      );
+    }
+
     const options = type === 'bullmq' 
       ? createRedisOptionsForBullMQ() 
       : createRedisOptions();
 
-    // Add enhanced options for reliability
+    // Add enhanced options for reliability and security
     const enhancedOptions: RedisOptions = {
       ...options,
       // Enable auto-reconnect
       enableOfflineQueue: true,
-      // Add lazyConnect to prevent immediate connection
+      // Connect immediately (not lazy)
       lazyConnect: false,
+      // Additional security: limit retry attempts (BullMQ uses null)
+      maxRetriesPerRequest: type === 'bullmq' ? null : (options.maxRetriesPerRequest ?? 3),
     };
 
     let connection: Redis;
 
-    if (redisConfig.url) {
-      const maskedUrl = this.maskCredentials(redisConfig.url);
-      this.log('debug', `Creating ${type} connection via URL: ${maskedUrl}`);
-      connection = new Redis(redisConfig.url, enhancedOptions);
-    } else {
-      this.log('debug', `Creating ${type} connection: ${redisConfig.host}:${redisConfig.port}`);
-      connection = new Redis(enhancedOptions);
-    }
+    try {
+      if (redisConfig.url) {
+        const maskedUrl = this.maskCredentials(redisConfig.url);
+        this.log('debug', `Creating ${type} connection via URL: ${maskedUrl}`);
+        connection = new Redis(redisConfig.url, enhancedOptions);
+      } else {
+        // Validate host and port are present
+        if (!redisConfig.host || !redisConfig.port) {
+          throw new Error(
+            `Cannot create ${type} connection: REDIS_HOST and REDIS_PORT must be configured when not using REDIS_URL`
+          );
+        }
+        this.log('debug', `Creating ${type} connection: ${redisConfig.host}:${redisConfig.port}`);
+        connection = new Redis(enhancedOptions);
+      }
 
-    return connection;
+      return connection;
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : String(error);
+      this.log('error', `Failed to create ${type} connection`, { error: errorMsg });
+      throw new Error(`Failed to create ${type} Redis connection: ${errorMsg}`);
+    }
   }
 
   /**
@@ -631,27 +683,38 @@ class UnifiedConnectionManager {
 
   /**
    * Register shutdown handlers (with deduplication)
-   * Uses once() to prevent multiple registrations
+   * Uses once() to prevent multiple registrations.
+   * 
+   * NOTE: The lifecycle manager also registers shutdown handlers.
+   * This is safe because:
+   * 1. Lifecycle manager calls shutdownConnections() which calls this.shutdown()
+   * 2. This handler also calls this.shutdown() which is idempotent
+   * 3. Both use once() so they won't duplicate
+   * 4. Lifecycle manager coordinates the full shutdown sequence
    */
   private registerShutdownHandlers(): void {
     const signals: NodeJS.Signals[] = ['SIGTERM', 'SIGINT'];
 
     for (const signal of signals) {
       // Use once() to prevent duplicate handlers
-      // If handlers were already registered by lifecycle manager, this won't duplicate
+      // Lifecycle manager also uses process.on() but coordinates the full shutdown
+      // This handler ensures Redis connections are closed even if lifecycle manager
+      // isn't used or fails
       process.once(signal, async () => {
-        this.log('info', `Received ${signal}, initiating shutdown...`);
+        this.log('info', `Received ${signal}, initiating Redis connection shutdown...`);
         try {
+          // This is idempotent - safe to call even if lifecycle manager also calls it
           await this.shutdown();
         } catch (error) {
-          this.log('error', 'Error during shutdown', { error });
+          this.log('error', 'Error during Redis shutdown', { error });
         }
-        // Let lifecycle manager handle process.exit
+        // Don't call process.exit() here - let lifecycle manager handle it
+        // If lifecycle manager isn't used, Node.js will exit naturally
       });
     }
 
     // Note: Uncaught exception handlers are managed by lifecycle manager
-    // Don't register here to avoid duplication
+    // Don't register here to avoid duplication and ensure consistent error handling
   }
 
   /**
@@ -738,32 +801,31 @@ class UnifiedConnectionManager {
   }
 
   /**
-   * Check connection attempt rate limit (security)
-   * Prevents connection storms and potential DoS
+   * Check connection attempt rate limit (security) using sliding window
+   * Prevents connection storms and potential DoS attacks
    */
   private checkConnectionAttemptRateLimit(type: ConnectionType): boolean {
     const now = Date.now();
-    const attempts = this.connectionAttempts.get(type) || 0;
     const windowStart = now - this.CONNECTION_ATTEMPT_WINDOW_MS;
-
-    // Simple rate limiting: track attempts within window
-    // In a production system, you might want to use a sliding window algorithm
-    if (attempts >= this.MAX_CONNECTION_ATTEMPTS_PER_MINUTE) {
-      this.log('warn', `Rate limit exceeded for ${type} connection attempts`);
+    
+    // Get existing timestamps for this connection type
+    let timestamps = this.connectionAttemptTimestamps.get(type) || [];
+    
+    // Remove timestamps outside the sliding window
+    timestamps = timestamps.filter(ts => ts > windowStart);
+    
+    // Check if rate limit exceeded
+    if (timestamps.length >= this.MAX_CONNECTION_ATTEMPTS_PER_MINUTE) {
+      const oldestAttempt = timestamps[0];
+      const waitTime = Math.ceil((oldestAttempt + this.CONNECTION_ATTEMPT_WINDOW_MS - now) / 1000);
+      this.log('warn', `Rate limit exceeded for ${type} connection attempts. Retry after ${waitTime}s`);
       return false;
     }
-
-    // Increment attempt counter (reset if window passed)
-    this.connectionAttempts.set(type, attempts + 1);
-
-    // Clean up old counters (simple implementation - could be optimized)
-    setTimeout(() => {
-      const currentAttempts = this.connectionAttempts.get(type) || 0;
-      if (currentAttempts > 0) {
-        this.connectionAttempts.set(type, Math.max(0, currentAttempts - 1));
-      }
-    }, this.CONNECTION_ATTEMPT_WINDOW_MS);
-
+    
+    // Add current attempt timestamp
+    timestamps.push(now);
+    this.connectionAttemptTimestamps.set(type, timestamps);
+    
     return true;
   }
 
@@ -771,7 +833,8 @@ class UnifiedConnectionManager {
    * Reset connection attempt counter (called on successful connection)
    */
   private resetConnectionAttemptCounter(type: ConnectionType): void {
-    this.connectionAttempts.delete(type);
+    // Clear recent attempts on successful connection (reset rate limit window)
+    this.connectionAttemptTimestamps.delete(type);
   }
 
   /**
@@ -861,7 +924,7 @@ class UnifiedConnectionManager {
       this.connections.clear();
       this.initPromises.clear();
       this.activeInitializations.clear();
-      this.connectionAttempts.clear();
+      this.connectionAttemptTimestamps.clear();
 
       this.log('info', 'All connections closed');
     } finally {
@@ -888,7 +951,7 @@ class UnifiedConnectionManager {
     this.shutdownHandlersRegistered = false;
     this.eventCallbacks = {};
     this.shutdownPromise = null;
-    this.connectionAttempts.clear();
+    this.connectionAttemptTimestamps.clear();
     
     // Reset mutexes
     this.initMutexes.clear();
