@@ -1,14 +1,15 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
+import { useRouter } from '@/i18n/routing';
 import { VerticalFeed } from '@/components/feed/VerticalFeed';
 import { LoadingState } from '@/components/LoadingState';
 import { getStoriesByHashtagAction, getHashtagInfoAction } from '@/app/actions/hashtags';
 import { hasLikedStoryAction, hasBookmarkedStoryAction } from '@/app/actions/social';
 import { useAuth } from '@/hooks/useAuth';
 import type { Story } from '@/types';
-import Link from 'next/link';
+import { Link } from '@/i18n/routing';
 import { formatHashtag } from '@/utils/hashtagUtils';
 
 export default function HashtagPageClient() {

@@ -4,8 +4,11 @@
  * Provides utilities for determining route access and protection requirements.
  */
 
+import { locales } from '@/i18n/config';
+
 /**
  * Public routes that don't require authentication
+ * Note: These routes may be prefixed with locale (e.g., /en/feed)
  */
 const PUBLIC_ROUTES = [
   '/',
@@ -15,6 +18,30 @@ const PUBLIC_ROUTES = [
   '/feed',
   '/hashtags',
 ] as const;
+
+/**
+ * Strip locale prefix from pathname
+ * @param pathname - Route pathname (may include locale prefix)
+ * @returns Pathname without locale prefix
+ */
+function stripLocalePrefix(pathname: string): string {
+  // Check if pathname starts with a locale
+  const localePattern = new RegExp(`^/(${locales.join('|')})(/.*)?$`);
+  const match = pathname.match(localePattern);
+  
+  if (match && match[2]) {
+    // Return pathname without locale prefix
+    return match[2];
+  }
+  
+  // If it's just a locale (e.g., /en), return /
+  if (match && !match[2]) {
+    return '/';
+  }
+  
+  // No locale prefix, return as-is
+  return pathname;
+}
 
 /**
  * Protected profile routes that require authentication
@@ -48,8 +75,9 @@ const PUBLIC_ROUTE_PATTERNS = [
  * ```
  */
 export function isPublicRoute(pathname: string): boolean {
-  // Normalize pathname
-  const normalized = pathname.toLowerCase();
+  // Strip locale prefix to normalize the pathname
+  const pathWithoutLocale = stripLocalePrefix(pathname);
+  const normalized = pathWithoutLocale.toLowerCase();
   
   // Check exact matches
   if (normalized === '/') {
@@ -65,7 +93,7 @@ export function isPublicRoute(pathname: string): boolean {
     return false; // Protected routes are not public
   }
   
-  // Check route prefixes
+  // Check route prefixes (without locale)
   const isPublicPrefix = PUBLIC_ROUTES.some(route => {
     if (route === '/') return false; // Already handled
     return normalized.startsWith(route.toLowerCase());
@@ -75,7 +103,8 @@ export function isPublicRoute(pathname: string): boolean {
     return true;
   }
   
-  // Check route patterns (for dynamic routes)
+  // Check route patterns (for dynamic routes) - use pathname with locale for pattern matching
+  // since patterns may need to match locale-prefixed routes
   return PUBLIC_ROUTE_PATTERNS.some(pattern => pattern.test(pathname));
 }
 

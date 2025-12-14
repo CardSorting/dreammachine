@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type { Story } from '../types';
-import Link from 'next/link';
+import { Link } from '@/i18n/routing';
 import { Button } from './Button';
 
 interface StoryListProps {

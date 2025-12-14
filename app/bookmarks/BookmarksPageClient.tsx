@@ -6,7 +6,7 @@ import { PublicStoryCard } from '@/components/PublicStoryCard';
 import { getBookmarkedStoriesAction } from '@/app/actions/social';
 import { useAuth } from '@/hooks/useAuth';
 import type { Story } from '@/types';
-import Link from 'next/link';
+import { Link } from '@/i18n/routing';
 import { Button } from '@/components/Button';
 import { EmptyState, ErrorState } from '@/components/ui';
 
