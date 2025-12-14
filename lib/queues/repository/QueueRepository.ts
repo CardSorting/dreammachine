@@ -18,6 +18,7 @@ import type { JobStatusResponse } from '../types';
 import { getJobStatus } from '../core/JobStatusHandler';
 import { cancelJob } from '../core/JobCancelHandler';
 import { randomUUID } from 'crypto';
+import { getLogger, getMetrics } from '../observability';
 
 /**
  * Queue Repository Implementation
@@ -38,6 +39,9 @@ export class QueueRepository<TData = any, TResult = any>
    * Underlying BullMQ queue instance
    */
   readonly queue: Queue<TData, TResult>;
+
+  private readonly logger = getLogger();
+  private readonly metrics = getMetrics();
 
   /**
    * Create a new queue repository
@@ -73,9 +77,58 @@ export class QueueRepository<TData = any, TResult = any>
       jobId,
     } as JobsOptions;
 
-    const job = await this.queue.add(jobName as any, data as any, jobOptions);
+    const startTime = Date.now();
 
-    return job.id || jobId;
+    try {
+      // Add job to queue using BullMQ's add method
+      // This is the critical step - it should add the job to the 'wait' list in Redis
+      const job = await this.queue.add(jobName as any, data as any, jobOptions);
+
+      const duration = Date.now() - startTime;
+      const finalJobId = job.id || jobId;
+
+      // Log successful enqueue
+      this.logger.info(`Job enqueued successfully`, {
+        queueName: this.queueName,
+        jobId: finalJobId,
+        jobName,
+        duration,
+      });
+
+      // Emit metrics
+      this.metrics.increment(`queue.${this.queueName}.jobs.enqueued`, 1, {
+        queueName: this.queueName,
+      });
+      this.metrics.timing(`queue.${this.queueName}.enqueue.duration`, duration, {
+        queueName: this.queueName,
+      });
+
+      return finalJobId;
+    } catch (error) {
+      const err = error instanceof Error ? error : new Error(String(error));
+      const duration = Date.now() - startTime;
+
+      // Log error with full context
+      this.logger.error(`Failed to enqueue job`, err, {
+        queueName: this.queueName,
+        jobId,
+        jobName,
+        duration,
+        errorDetails: {
+          message: err.message,
+          stack: err.stack,
+          name: err.name,
+        },
+      });
+
+      // Emit error metric
+      this.metrics.increment(`queue.${this.queueName}.jobs.enqueue.failed`, 1, {
+        queueName: this.queueName,
+        error: err.name,
+      });
+
+      throw err;
+    }
   }
 
   /**
