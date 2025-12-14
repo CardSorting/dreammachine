@@ -177,15 +177,23 @@ class LifecycleManager {
 
   /**
    * Set up signal handlers for graceful shutdown
+   * 
+   * RACE CONDITION PREVENTION:
+   * - Uses once() to prevent duplicate handlers
+   * - Checks state before processing signals
+   * - Coordinates with UnifiedConnectionManager to avoid conflicts
    */
   private setupSignalHandlers(): void {
+    let shutdownInProgress = false;
+    
     const handleSignal = async (signal: string) => {
-      // Prevent multiple shutdown attempts
-      if (this.state === 'stopping' || this.state === 'stopped') {
+      // Prevent multiple shutdown attempts (race condition protection)
+      if (shutdownInProgress || this.state === 'stopping' || this.state === 'stopped') {
         console.log(`Ignoring ${signal}: shutdown already in progress`);
         return;
       }
 
+      shutdownInProgress = true;
       console.log(`\n${signal} received, initiating graceful shutdown...`);
       this.shutdownReason = signal;
       
@@ -198,10 +206,13 @@ class LifecycleManager {
       }
     };
 
-    // Use { once: true } pattern to prevent duplicate handlers
+    // Use once() to prevent duplicate handlers (critical for preventing race conditions)
     const signals: NodeJS.Signals[] = ['SIGTERM', 'SIGINT'];
     for (const signal of signals) {
-      process.on(signal, () => handleSignal(signal));
+      // Remove any existing handlers first to prevent duplicates
+      process.removeAllListeners(signal);
+      // Register with once() to ensure single execution
+      process.once(signal, () => handleSignal(signal));
     }
 
     // Handle uncaught exceptions and unhandled rejections

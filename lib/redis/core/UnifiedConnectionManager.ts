@@ -136,6 +136,10 @@ class UnifiedConnectionManager {
   private connectionAttemptTimestamps = new Map<ConnectionType, number[]>();
   private readonly MAX_CONNECTION_ATTEMPTS_PER_MINUTE = 10;
   private readonly CONNECTION_ATTEMPT_WINDOW_MS = 60000; // 1 minute
+  
+  // Reconnection loop prevention: track last successful connection time
+  private lastSuccessfulConnection = new Map<ConnectionType, number>();
+  private readonly MIN_TIME_BETWEEN_RECONNECTIONS_MS = 5000; // 5 seconds minimum between reconnections
 
   /**
    * Get or create a Redis connection
@@ -279,26 +283,64 @@ class UnifiedConnectionManager {
 
   /**
    * Initialize a new connection with exponential backoff
+   * 
+   * RACE CONDITION PREVENTION:
+   * - Uses mutex to prevent concurrent initializations
+   * - Checks shutdown state before and during initialization
+   * - Validates connection state before creating new connection
    */
   private async initializeConnection(type: ConnectionType): Promise<Redis> {
     if (this.isShuttingDown) {
       throw new Error('Cannot create connection during shutdown');
     }
 
+    // Check rate limit before attempting connection (security)
+    if (!this.checkConnectionAttemptRateLimit(type)) {
+      throw new Error(
+        `Connection attempt rate limit exceeded for ${type}. Please wait before retrying.`
+      );
+    }
+
     const entry = this.connections.get(type);
+    
+    // Prevent initialization if circuit breaker is open
+    if (entry && this.isCircuitBreakerOpen(entry)) {
+      const timeUntilRetry = entry.circuitBreaker.nextAttemptTime 
+        ? Math.max(0, entry.circuitBreaker.nextAttemptTime - Date.now())
+        : 0;
+      if (timeUntilRetry > 0) {
+        throw new Error(
+          `Circuit breaker is OPEN for ${type} connection. Retry after ${Math.ceil(timeUntilRetry / 1000)}s`
+        );
+      }
+    }
+
     const backoffDelay = this.calculateBackoffDelay(entry);
     
     if (backoffDelay > 0) {
       this.log('info', `Waiting ${backoffDelay}ms before ${type} connection attempt (backoff)`);
       await this.sleep(backoffDelay);
+      
+      // Check shutdown state again after backoff
+      if (this.isShuttingDown) {
+        throw new Error('Cannot create connection during shutdown');
+      }
     }
 
     this.log('info', `Initializing ${type} connection...`);
 
-    // Close existing connection if any
+    // Close existing connection if any (with proper cleanup)
     const existing = this.connections.get(type);
     if (existing) {
-      await this.closeConnectionEntry(existing, false);
+      // Only close if it's not already in a usable state
+      if (!existing.state.isUsable() || existing.connection.status !== 'ready') {
+        await this.closeConnectionEntry(existing, false);
+      } else {
+        // Connection is already usable, return it instead of recreating
+        this.log('debug', `${type} connection already usable, reusing existing connection`);
+        this.resetCircuitBreaker(existing);
+        return existing.connection;
+      }
     }
 
     // Create new connection
@@ -333,6 +375,9 @@ class UnifiedConnectionManager {
       newEntry.state = newEntry.state.withStatus('ready');
       newEntry.consecutiveFailures = 0;
       this.resetCircuitBreaker(newEntry);
+      
+      // Track successful connection time (for reconnection loop prevention)
+      this.lastSuccessfulConnection.set(type, Date.now());
 
       // Start health monitoring
       this.startHealthMonitoring(newEntry);
@@ -482,16 +527,33 @@ class UnifiedConnectionManager {
         return;
       }
 
+      // Prevent circular restart loops: check if we're already in a reconnection state
+      // and if we've exceeded the maximum attempts
+      const currentReconnectCount = entry.state.reconnectCount;
+      
+      // Update state with new reconnection attempt
       entry.state = entry.state.withReconnect();
-      this.log('info', `${type}: reconnecting (attempt ${entry.state.reconnectCount}, delay: ${delay}ms)`);
+      const newReconnectCount = entry.state.reconnectCount;
+      
+      this.log('info', `${type}: reconnecting (attempt ${newReconnectCount}, delay: ${delay}ms)`);
       
       // Limit reconnection attempts to prevent loops
-      if (entry.state.reconnectCount > CIRCUIT_BREAKER_CONFIG.MAX_CONSECUTIVE_FAILURES) {
-        this.log('warn', `${type}: Max reconnection attempts reached. Circuit breaker may open.`);
+      // Use circuit breaker to stop after too many attempts
+      if (newReconnectCount > CIRCUIT_BREAKER_CONFIG.MAX_CONSECUTIVE_FAILURES) {
+        this.log('warn', `${type}: Max reconnection attempts reached (${newReconnectCount}). Opening circuit breaker.`);
         this.openCircuitBreaker(entry);
+        // Force disconnect to stop reconnection loop
+        try {
+          connection.disconnect();
+          entry.state = entry.state.withStatus('closed');
+          this.log('warn', `${type}: Disconnected to prevent reconnection loop`);
+        } catch (error) {
+          this.log('error', `${type}: Error during forced disconnect`, { error });
+        }
+        return;
       }
       
-      this.eventCallbacks.onReconnecting?.(type, entry.state.reconnectCount);
+      this.eventCallbacks.onReconnecting?.(type, newReconnectCount);
     });
 
     connection.on('end', () => {
@@ -587,17 +649,63 @@ class UnifiedConnectionManager {
 
   /**
    * Start health monitoring for a connection
+   * 
+   * SECURITY: Health checks should never trigger reconnections to prevent loops.
+   * They only monitor and log status.
    */
   private startHealthMonitoring(entry: ConnectionEntry): void {
     if (entry.healthCheckTimer) {
       return;
     }
 
+    // Use a flag to prevent concurrent health checks
+    let healthCheckInProgress = false;
+
     entry.healthCheckTimer = setInterval(async () => {
+      // Prevent concurrent health checks (race condition protection)
+      if (healthCheckInProgress) {
+        return;
+      }
+
+      // Don't run health checks during shutdown
+      if (this.isShuttingDown) {
+        return;
+      }
+
+      // Don't run health checks if connection is in terminal state
+      if (entry.state.status === 'closed' || entry.state.status === 'error') {
+        return;
+      }
+
+      healthCheckInProgress = true;
       try {
-        await this.checkConnectionHealth(entry);
+        const health = await this.checkConnectionHealth(entry);
+        
+        // Log unhealthy status but don't trigger reconnection
+        // The connection's own error handlers will manage reconnection
+        if (!health.healthy && entry.state.status === 'ready') {
+          this.log('warn', `Health check detected unhealthy ${entry.type} connection`, {
+            error: health.error,
+            latency: health.latency,
+          });
+          // Update state but don't trigger reconnection - let natural error handling do it
+          entry.state = entry.state.withMetadata('lastHealthCheck', {
+            healthy: false,
+            timestamp: new Date().toISOString(),
+            error: health.error,
+          });
+        } else if (health.healthy) {
+          // Reset health check metadata on success
+          entry.state = entry.state.withMetadata('lastHealthCheck', {
+            healthy: true,
+            timestamp: new Date().toISOString(),
+            latency: health.latency,
+          });
+        }
       } catch (error) {
         this.log('error', `Health check failed for ${entry.type}`, { error });
+      } finally {
+        healthCheckInProgress = false;
       }
     }, REDIS_CONSTANTS.HEALTH_CHECK_INTERVAL_MS);
   }
@@ -683,24 +791,36 @@ class UnifiedConnectionManager {
 
   /**
    * Register shutdown handlers (with deduplication)
-   * Uses once() to prevent multiple registrations.
    * 
-   * NOTE: The lifecycle manager also registers shutdown handlers.
-   * This is safe because:
-   * 1. Lifecycle manager calls shutdownConnections() which calls this.shutdown()
-   * 2. This handler also calls this.shutdown() which is idempotent
-   * 3. Both use once() so they won't duplicate
-   * 4. Lifecycle manager coordinates the full shutdown sequence
+   * SECURITY: Only registers handlers if lifecycle manager hasn't already done so.
+   * This prevents duplicate handlers and ensures proper coordination.
+   * 
+   * NOTE: The lifecycle manager is the primary shutdown coordinator.
+   * This handler is a fallback for cases where lifecycle manager isn't used.
    */
   private registerShutdownHandlers(): void {
+    // Check if lifecycle manager has already registered handlers
+    // We detect this by checking if process listeners exist
+    const hasLifecycleHandlers = process.listenerCount('SIGTERM') > 0 || 
+                                  process.listenerCount('SIGINT') > 0;
+    
+    if (hasLifecycleHandlers) {
+      this.log('debug', 'Lifecycle manager detected, skipping duplicate shutdown handler registration');
+      return;
+    }
+
     const signals: NodeJS.Signals[] = ['SIGTERM', 'SIGINT'];
+    let handlerRegistered = false;
 
     for (const signal of signals) {
       // Use once() to prevent duplicate handlers
-      // Lifecycle manager also uses process.on() but coordinates the full shutdown
-      // This handler ensures Redis connections are closed even if lifecycle manager
-      // isn't used or fails
       process.once(signal, async () => {
+        if (handlerRegistered) {
+          this.log('debug', `Shutdown handler already executed for ${signal}, ignoring`);
+          return;
+        }
+        handlerRegistered = true;
+        
         this.log('info', `Received ${signal}, initiating Redis connection shutdown...`);
         try {
           // This is idempotent - safe to call even if lifecycle manager also calls it
@@ -803,9 +923,23 @@ class UnifiedConnectionManager {
   /**
    * Check connection attempt rate limit (security) using sliding window
    * Prevents connection storms and potential DoS attacks
+   * 
+   * Also prevents rapid reconnection loops by enforcing minimum time between reconnections
    */
   private checkConnectionAttemptRateLimit(type: ConnectionType): boolean {
     const now = Date.now();
+    
+    // Check minimum time between reconnections (prevents loops)
+    const lastSuccess = this.lastSuccessfulConnection.get(type);
+    if (lastSuccess) {
+      const timeSinceLastSuccess = now - lastSuccess;
+      if (timeSinceLastSuccess < this.MIN_TIME_BETWEEN_RECONNECTIONS_MS) {
+        const waitTime = Math.ceil((this.MIN_TIME_BETWEEN_RECONNECTIONS_MS - timeSinceLastSuccess) / 1000);
+        this.log('warn', `Too soon to reconnect ${type} connection. Wait ${waitTime}s to prevent loop.`);
+        return false;
+      }
+    }
+    
     const windowStart = now - this.CONNECTION_ATTEMPT_WINDOW_MS;
     
     // Get existing timestamps for this connection type
@@ -925,6 +1059,7 @@ class UnifiedConnectionManager {
       this.initPromises.clear();
       this.activeInitializations.clear();
       this.connectionAttemptTimestamps.clear();
+      this.lastSuccessfulConnection.clear();
 
       this.log('info', 'All connections closed');
     } finally {
@@ -952,6 +1087,7 @@ class UnifiedConnectionManager {
     this.eventCallbacks = {};
     this.shutdownPromise = null;
     this.connectionAttemptTimestamps.clear();
+    this.lastSuccessfulConnection.clear();
     
     // Reset mutexes
     this.initMutexes.clear();

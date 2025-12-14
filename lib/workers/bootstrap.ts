@@ -99,6 +99,9 @@ export async function waitForRedisReady(
 
 /**
  * Create a worker with proper configuration and event handlers
+ * 
+ * CONSOLIDATED: This function is the single source of truth for worker creation.
+ * All worker creation should go through this function to ensure consistency.
  */
 export function createWorker(
   queueName: string,
@@ -135,39 +138,108 @@ export function createWorker(
 
 /**
  * Set up worker event handlers
+ * 
+ * SECURITY & OBSERVABILITY:
+ * - Comprehensive error handling with context
+ * - Metrics tracking for monitoring
+ * - Error boundaries to prevent worker crashes
  */
 function setupWorkerEventHandlers(worker: Worker, queueName: string): void {
   worker.on('completed', (job) => {
-    const duration = job.finishedOn && job.processedOn
-      ? job.finishedOn - job.processedOn
-      : 0;
-    logger.info('Job completed', {
-      queue: queueName,
-      jobId: job.id,
-      durationMs: duration,
-    });
-    workerHealthService.trackJobDuration(duration);
+    try {
+      const duration = job.finishedOn && job.processedOn
+        ? job.finishedOn - job.processedOn
+        : 0;
+      logger.info('Job completed', {
+        queue: queueName,
+        jobId: job.id,
+        durationMs: duration,
+      });
+      workerHealthService.trackJobDuration(duration);
+    } catch (error) {
+      // Error boundary: prevent event handler errors from crashing worker
+      logger.error('Error in completed handler', {
+        queue: queueName,
+        jobId: job?.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   });
 
   worker.on('failed', (job, err) => {
-    logger.error('Job failed', {
-      queue: queueName,
-      jobId: job?.id,
-      error: err.message,
-      attempts: job?.attemptsMade,
-    });
+    try {
+      logger.error('Job failed', {
+        queue: queueName,
+        jobId: job?.id,
+        error: err.message,
+        errorStack: err.stack,
+        attempts: job?.attemptsMade,
+        maxAttempts: job?.opts?.attempts,
+      });
+    } catch (error) {
+      // Error boundary: prevent event handler errors from crashing worker
+      logger.error('Error in failed handler', {
+        queue: queueName,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   });
 
   worker.on('error', (err) => {
-    logger.error('Worker error', { queue: queueName, error: err.message });
+    try {
+      logger.error('Worker error', {
+        queue: queueName,
+        error: err.message,
+        errorStack: err.stack,
+        errorCode: (err as any).code,
+      });
+    } catch (error) {
+      // Error boundary: prevent event handler errors from crashing worker
+      console.error('Critical: Error in error handler', error);
+    }
   });
 
   worker.on('stalled', (jobId) => {
-    logger.warn('Job stalled', { queue: queueName, jobId });
+    try {
+      logger.warn('Job stalled', {
+        queue: queueName,
+        jobId,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error) {
+      logger.error('Error in stalled handler', {
+        queue: queueName,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   });
 
   worker.on('active', (job) => {
-    logger.debug('Job active', { queue: queueName, jobId: job.id });
+    try {
+      logger.debug('Job active', {
+        queue: queueName,
+        jobId: job.id,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error) {
+      // Silent error for debug handler
+    }
+  });
+
+  worker.on('closing', () => {
+    try {
+      logger.info('Worker closing', { queue: queueName });
+    } catch (error) {
+      // Silent error for closing handler
+    }
+  });
+
+  worker.on('closed', () => {
+    try {
+      logger.info('Worker closed', { queue: queueName });
+    } catch (error) {
+      // Silent error for closed handler
+    }
   });
 }
 

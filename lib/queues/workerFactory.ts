@@ -13,6 +13,8 @@ import type { Processor, WorkerOptions } from 'bullmq';
 import type Redis from 'ioredis';
 import { getConnectionAsync, getConnectionSync, isConnectionReady } from '../redis/core';
 import { getWorkerConfig, workerConfigToOptions, type WorkerConfig } from './config';
+// Use consolidated worker creation from bootstrap
+import { createWorker as createWorkerBootstrap } from '../workers/bootstrap';
 
 /**
  * Worker registry entry
@@ -104,6 +106,9 @@ class WorkerFactory {
 
   /**
    * Create worker with provided connection
+   * 
+   * CONSOLIDATED: Uses the shared createWorker function from bootstrap
+   * to ensure consistent worker creation across the codebase.
    */
   private createWorkerWithConnection<TData = any, TResult = any>(
     queueName: string,
@@ -112,27 +117,20 @@ class WorkerFactory {
     redisConnection: Redis,
     options?: Partial<WorkerOptions>
   ): Worker<TData, TResult> {
-    // Convert config to BullMQ options
-    const workerOptions: WorkerOptions = {
-      ...workerConfigToOptions(config, queueName),
-      ...options,
-      connection: redisConnection,
-    };
+    // Use consolidated worker creation function (DRY principle)
+    const worker = createWorkerBootstrap(
+      queueName,
+      processor,
+      redisConnection,
+      options
+    ) as Worker<TData, TResult>;
 
-    // Create worker instance
-    const worker = new Worker<TData, TResult>(queueName, processor, workerOptions);
-
-    // Set up event listeners
-    this.setupWorkerEvents(worker, queueName);
-
-    // Register worker
+    // Register worker in factory registry
     this.workers.set(queueName, {
       worker,
       name: queueName,
       config,
     });
-
-    console.log(`✅ Worker created: ${queueName} (concurrency: ${config.concurrency})`);
 
     return worker;
   }
@@ -177,38 +175,15 @@ class WorkerFactory {
 
   /**
    * Set up event listeners for worker monitoring
+   * 
+   * NOTE: Event handlers are now set up in bootstrap.createWorker()
+   * This method is kept for backward compatibility but is no longer used.
+   * @deprecated Event handlers are managed by bootstrap.createWorker()
    */
   private setupWorkerEvents(worker: Worker, queueName: string): void {
-    worker.on('completed', (job) => {
-      const duration = job.finishedOn && job.processedOn
-        ? job.finishedOn - job.processedOn
-        : 0;
-      console.log(`✅ Job completed [${queueName}]: ${job.id} (${duration}ms)`);
-    });
-
-    worker.on('failed', (job, err) => {
-      console.error(`❌ Job failed [${queueName}]: ${job?.id}`, err.message);
-    });
-
-    worker.on('error', (err) => {
-      console.error(`❌ Worker error [${queueName}]:`, err.message);
-    });
-
-    worker.on('stalled', (jobId) => {
-      console.warn(`⚠️ Job stalled [${queueName}]: ${jobId}`);
-    });
-
-    worker.on('active', (job) => {
-      console.log(`🔄 Job active [${queueName}]: ${job.id}`);
-    });
-
-    worker.on('closing', () => {
-      console.log(`🛑 Worker closing [${queueName}]`);
-    });
-
-    worker.on('closed', () => {
-      console.log(`✅ Worker closed [${queueName}]`);
-    });
+    // Event handlers are now consolidated in bootstrap.createWorker()
+    // This method is kept for backward compatibility but does nothing
+    // to avoid duplicate event handlers
   }
 
   /**
