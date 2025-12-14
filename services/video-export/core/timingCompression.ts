@@ -4,26 +4,29 @@
  * DREAM-LIKE BALANCED MODE WITH DYNAMIC VISUAL PACING
  * Creates an ethereal "dream of visual abundance" with dynamic pacing rhythm:
  * - Compresses story page timings to exactly 30 seconds
- * - Balanced visual density: 0.25s minimum per page (up to 120 pages in 30s)
+ * - Balanced visual density: 0.5s minimum per page (up to 60 pages in 30s MAXIMUM)
  * - Dream-like smooth transitions: 0.15s extended crossfade for ethereal flow
  * - Aura effects during transitions for glowing, dream-like quality
  * - 40% overlap for smooth, flowing transitions with visual breathing room
  * - Dream-like easing functions for organic, ethereal motion
  * - DYNAMIC PACING: Preserves original pacing rhythm when possible
+ * - MAXIMUM 60 IMAGES: Prevents overwhelming viewers, ensures quality over quantity
  * 
  * Dynamic Visual Pacing:
  * - Preserves AI-generated pacing variations (fast bursts, slow contemplative moments)
- * - Variable rhythm: 0.15-0.6s spacing based on musical energy
+ * - Variable rhythm: 0.2-1.0s spacing based on musical energy
  * - Pacing acceleration/deceleration creates engaging visual flow
  * - Syncopated timing matches musical rhythm
- * - Strategic pauses for dramatic impact
+ * - Strategic pauses (1.0-1.5s) for dramatic impact
+ * - Maximum 60 images ensures viewers can appreciate each visual
  * 
  * Balanced approach:
  * - Extended crossfades for smooth, flowing transitions
  * - Aura/glow effects using soft blending modes
  * - Ultra-smooth easing (dreamEase) for organic motion
- * - Dynamic spacing creates engaging visual rhythm
+ * - Dynamic spacing creates engaging visual rhythm (~2 visuals/second average)
  * - Maintains dream-like quality with better visual pacing
+ * - Prevents visual overload with maximum 60 image limit
  * 
  * Performance optimizations:
  * - Reduced yields and GC hints for faster rendering
@@ -40,9 +43,16 @@ export const TARGET_VIDEO_DURATION = 30;
 
 /**
  * Minimum time per page in seconds (ensures pages are visible)
- * BALANCED: 0.25s for better visual breathing room while maintaining dream-like flow
+ * BALANCED: 0.5s for better visual breathing room while maintaining dream-like flow
+ * Increased to support maximum 60 images limit
  */
-const MIN_PAGE_DURATION = 0.25; // Balanced spacing for visual appreciation
+const MIN_PAGE_DURATION = 0.5; // Balanced spacing for visual appreciation
+
+/**
+ * Maximum number of pages/images in a 30-second video
+ * Prevents overwhelming viewers with too many rapid visual changes
+ */
+export const MAX_PAGES = 60;
 
 /**
  * Dream-like crossfade duration for ethereal, smooth transitions
@@ -160,12 +170,12 @@ export function compressStoryTimings(
 }
 
 /**
- * Calculate optimal page distribution for high visual density
- * Ultra-aggressive distribution: packs maximum visuals into 30 seconds
+ * Calculate optimal page distribution for balanced visual density
+ * Maximum 60 pages to prevent overwhelming viewers
  * Uses overlapping transitions for continuous visual flow
  * SMOOTHED: Ensures seamless transitions with perfect timing
  * 
- * @param pageCount - Number of pages
+ * @param pageCount - Number of pages (will be capped at MAX_PAGES)
  * @param targetDuration - Target duration in seconds
  * @returns Array of start times for each page
  */
@@ -176,6 +186,9 @@ export function calculateHighVelocityTimings(
   if (pageCount === 0) {
     return [];
   }
+  
+  // Cap at maximum 60 pages to prevent overwhelming viewers
+  const cappedPageCount = Math.min(pageCount, MAX_PAGES);
 
   // BALANCED DISTRIBUTION: Optimal spacing with smooth dream-like transitions
   // Pages overlap moderately during crossfade for smooth flow with visual breathing room
@@ -186,7 +199,7 @@ export function calculateHighVelocityTimings(
   // Extended crossfades create smooth visual flow without overwhelming
   const basePageDuration = Math.max(
     MIN_PAGE_DURATION,
-    targetDuration / pageCount
+    targetDuration / cappedPageCount
   );
   
   // Adjust for balanced overlap - pages start during previous page's crossfade
@@ -199,7 +212,7 @@ export function calculateHighVelocityTimings(
 
   // Generate evenly distributed start times with smooth overlap
   const timings: number[] = [];
-  for (let i = 0; i < pageCount; i++) {
+  for (let i = 0; i < cappedPageCount; i++) {
     // Calculate start time with smooth distribution
     // Pages start closer together for continuous flow
     const startTime = i * effectivePageDuration;
@@ -212,8 +225,8 @@ export function calculateHighVelocityTimings(
   // Ensure last page starts before target duration ends
   if (timings.length > 0 && timings[timings.length - 1] >= targetDuration) {
     // Redistribute evenly if we exceeded
-    const spacing = (targetDuration - MIN_PAGE_DURATION) / (pageCount - 1);
-    for (let i = 0; i < pageCount; i++) {
+    const spacing = (targetDuration - MIN_PAGE_DURATION) / Math.max(1, cappedPageCount - 1);
+    for (let i = 0; i < cappedPageCount; i++) {
       timings[i] = i * spacing;
     }
   }
@@ -235,8 +248,15 @@ export function compressStoryWithHighVelocity(
   story: Story,
   targetDuration: number = TARGET_VIDEO_DURATION
 ): Story {
+  // Limit to maximum 60 pages to prevent overwhelming viewers
+  const pagesToUse = story.pages.slice(0, MAX_PAGES);
+  const limitedStory = {
+    ...story,
+    pages: pagesToUse,
+  };
+  
   // Try to preserve original pacing rhythm if pages have startTime values
-  const hasOriginalTimings = story.pages.some(p => p.startTime !== undefined && p.startTime > 0);
+  const hasOriginalTimings = limitedStory.pages.some(p => p.startTime !== undefined && p.startTime > 0);
   
   let timings: number[];
   
@@ -250,7 +270,7 @@ export function compressStoryWithHighVelocity(
     if (originalDuration > targetDuration) {
       // Compress proportionally to preserve pacing variations
       const compressionRatio = targetDuration / originalDuration;
-      timings = story.pages.map((page, index) => {
+      timings = limitedStory.pages.map((page, index) => {
         const originalTime = page.startTime ?? 0;
         let compressedTime = originalTime * compressionRatio;
         
@@ -268,7 +288,7 @@ export function compressStoryWithHighVelocity(
     }
   } else {
     // No original timings - use balanced distribution
-    timings = calculateHighVelocityTimings(story.pages.length, targetDuration);
+    timings = calculateHighVelocityTimings(limitedStory.pages.length, targetDuration);
   }
   
   // SMOOTH TIMING ALIGNMENT: Ensure perfect distribution and no gaps
@@ -279,8 +299,8 @@ export function compressStoryWithHighVelocity(
     // If we exceeded duration, redistribute smoothly while trying to preserve relative pacing
     if (lastTiming >= targetDuration) {
       // Calculate relative pacing ratios from original timings
-      if (hasOriginalTimings && story.pages.length > 1) {
-        const originalTimings = story.pages.map(p => p.startTime ?? 0);
+      if (hasOriginalTimings && limitedStory.pages.length > 1) {
+        const originalTimings = limitedStory.pages.map(p => p.startTime ?? 0);
         const originalTotal = Math.max(...originalTimings, 1);
         
         // Redistribute using relative pacing ratios
@@ -316,7 +336,7 @@ export function compressStoryWithHighVelocity(
   }
   
   // Create compressed pages with precise timing
-  const compressedPages: StoryPage[] = story.pages.map((page, index) => {
+  const compressedPages: StoryPage[] = limitedStory.pages.map((page, index) => {
     // Round to 3 decimal places for precision (millisecond accuracy)
     const preciseTime = Math.round((timings[index] ?? 0) * 1000) / 1000;
     return {

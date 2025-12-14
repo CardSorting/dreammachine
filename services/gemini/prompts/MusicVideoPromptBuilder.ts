@@ -40,19 +40,20 @@ The user's context includes a SELECTED ART STYLE. You MUST generate prompts that
    • Section-aware: distinct visual approaches per section
 
 CRITICAL: CREATE VARIABLE VISUAL PACING - Avoid uniform spacing!
-   • Fast-paced bursts: 0.15-0.2s spacing during intense moments (choruses, drops, builds)
-   • Medium pacing: 0.25-0.35s spacing for narrative flow (verses, transitions)
-   • Slow contemplative: 0.4-0.6s spacing for emotional moments (intros, outros, bridges)
-   • Pacing acceleration: Gradually speed up into choruses (0.4s → 0.3s → 0.2s → 0.15s)
-   • Pacing deceleration: Gradually slow down after peaks (0.15s → 0.25s → 0.35s → 0.4s)
+   • Fast-paced bursts: 0.2-0.3s spacing during intense moments (choruses, drops, builds)
+   • Medium pacing: 0.4-0.6s spacing for narrative flow (verses, transitions)
+   • Slow contemplative: 0.7-1.0s spacing for emotional moments (intros, outros, bridges)
+   • Pacing acceleration: Gradually speed up into choruses (0.8s → 0.6s → 0.4s → 0.3s)
+   • Pacing deceleration: Gradually slow down after peaks (0.3s → 0.5s → 0.7s → 0.9s)
    • Syncopated rhythm: Vary spacing to match musical syncopation and off-beats
-   • Visual "breaths": Occasional longer pauses (0.5-0.7s) for dramatic impact
+   • Visual "breaths": Occasional longer pauses (1.0-1.5s) for dramatic impact
    • Create pacing "arcs": Build intensity, peak, then release throughout the 30 seconds
 
-Target 60-120 segments with DYNAMIC PACING:
-   • Average ~4 visuals/second, but with significant variation (2-8 visuals/second)
-   • Higher density at choruses/drops (0.15-0.2s spacing for intensity)
-   • Lower density at verses/intros (0.3-0.6s spacing for breathing room)
+Target 40-60 segments with DYNAMIC PACING (MAXIMUM 60):
+   • Average ~2 visuals/second, but with significant variation (1-4 visuals/second)
+   • Higher density at choruses/drops (0.2-0.3s spacing for intensity)
+   • Lower density at verses/intros (0.5-1.0s spacing for breathing room)
+   • IMPORTANT: Maximum 60 images to avoid overwhelming viewers - focus on quality, impactful visuals
    • Precise startTime values with fractional seconds (e.g., 0.125, 2.347, 15.892)
    • Total duration: exactly 30 seconds with dynamic visual pacing rhythm
 
@@ -121,12 +122,12 @@ LYRICS → VISUAL ELEMENTS:
   Format: 'neon sign reading "LYRIC"' or 'stylized text: "WORDS"'
 
 SECTION → SHOT STRATEGY & PACING:
-• Intro: Slow pacing (0.4-0.6s), wide establishing shots, mood-setting, gradual reveal
-• Verse: Medium pacing (0.25-0.35s), medium narrative shots, story development, character focus
-• Pre-chorus: Accelerating pacing (0.35s → 0.25s → 0.2s), tightening, building tension, anticipation
-• Chorus: Fast pacing (0.15-0.2s), hero shots, peak intensity, iconic memorable imagery
-• Bridge: Variable pacing (0.2-0.4s), visual departure, fresh perspective, contrast
-• Outro: Decelerating pacing (0.3s → 0.5s), resolution, fading, contemplative finals
+• Intro: Slow pacing (0.7-1.0s), wide establishing shots, mood-setting, gradual reveal
+• Verse: Medium pacing (0.4-0.6s), medium narrative shots, story development, character focus
+• Pre-chorus: Accelerating pacing (0.6s → 0.5s → 0.4s → 0.3s), tightening, building tension, anticipation
+• Chorus: Fast pacing (0.2-0.3s), hero shots, peak intensity, iconic memorable imagery
+• Bridge: Variable pacing (0.3-0.6s), visual departure, fresh perspective, contrast
+• Outro: Decelerating pacing (0.5s → 0.7s → 1.0s), resolution, fading, contemplative finals
 
 === PORTRAIT COMPOSITION (9:16) ===
 
@@ -143,14 +144,15 @@ SECTION → SHOT STRATEGY & PACING:
 • Consistent subject/character representation throughout
 • Maintain style consistency across all segments
 
-DYNAMIC PACING RHYTHM:
+DYNAMIC PACING RHYTHM (Maximum 60 images):
 • Vary spacing to create visual rhythm - avoid uniform timing
-• Fast bursts (0.15-0.2s) for intensity, slow holds (0.4-0.6s) for emotion
+• Fast bursts (0.2-0.3s) for intensity, slow holds (0.7-1.0s) for emotion
 • Pacing acceleration/deceleration creates dynamic flow
 • Syncopated timing matches musical rhythm
-• Strategic pauses (0.5-0.7s) for dramatic impact
+• Strategic pauses (1.0-1.5s) for dramatic impact
 • Create pacing "arcs" that build, peak, and release
-• Visual rhythm: Variable 2-8 visuals/second creates engaging viewing experience
+• Visual rhythm: Variable 1-4 visuals/second creates engaging viewing experience
+• Maximum 60 images ensures viewers can appreciate each visual without being overwhelmed
 
 Generate visually stunning prompts that translate the music's soul into art, fully embracing the selected style.
 `;
@@ -189,9 +191,10 @@ The user's context includes a SELECTED ART STYLE. Your prompts MUST fully embrac
 
 Break the text into visual segments:
 • 1 segment per 1-2 sentences for narrative content
-• Target 60-120 segments for 30-second videos (balanced spacing)
-• Balanced approach: ~0.25s per visual (~4 visuals/second) for optimal rhythm
-• Each segment should capture a distinct visual moment
+• Target 40-60 segments for 30-second videos (MAXIMUM 60)
+• Balanced approach: ~0.5s per visual (~2 visuals/second) for optimal rhythm
+• IMPORTANT: Maximum 60 images - prioritize quality and impact over quantity
+• Each segment should capture a distinct, impactful visual moment
 • Total duration: exactly 30 seconds with balanced visual distribution
 
 === PROMPT STRUCTURE (4-6 sentences) ===

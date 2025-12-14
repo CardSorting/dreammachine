@@ -38,7 +38,8 @@ import {
 } from '../../shared';
 import { 
   compressStoryWithHighVelocity,
-  TARGET_VIDEO_DURATION 
+  TARGET_VIDEO_DURATION,
+  MAX_PAGES
 } from '../core/timingCompression';
 import { trimAudioBuffer } from '../../video-coordination/shared/audio/audioProcessing';
 
@@ -258,9 +259,14 @@ export class VideoExportOrchestrator {
       console.log(
         `🚀 HIGH-VELOCITY MODE: Rendering ${totalFrames} frames (${(totalFrames / validatedConfig.fps).toFixed(1)}s at ${validatedConfig.fps}fps)`
       );
+      const pageCount = storyWithTimings.pages.length;
+      const visualsPerSecond = (pageCount / duration).toFixed(1);
       console.log(
-        `⚡ Visual density: ${storyWithTimings.pages.length} pages in ${duration.toFixed(1)}s = ${(storyWithTimings.pages.length / duration).toFixed(1)} visuals/sec`
+        `⚡ Visual density: ${pageCount} pages in ${duration.toFixed(1)}s = ${visualsPerSecond} visuals/sec (max 60 pages)`
       );
+      if (pageCount > MAX_PAGES) {
+        console.warn(`⚠️  Story has ${story.pages.length} pages, limited to ${MAX_PAGES} to prevent overwhelming viewers`);
+      }
 
       // 11. Video frame progress manager
       const videoProgressManager = new UnifiedProgressManager({
