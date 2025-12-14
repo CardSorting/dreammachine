@@ -20,9 +20,11 @@ import {
   needsPermanentStorage,
 } from '../../../../services/shared/storage';
 import { loggers } from '../../../../services/shared/logging';
+import { getStoryImageTracker } from '../../../../services/shared/tracking';
 import type { Job } from 'bullmq';
 
 const logger = loggers.imageGeneration;
+const tracker = getStoryImageTracker();
 
 /**
  * Dependencies for the orchestrator
@@ -99,6 +101,7 @@ export class ImageGenerationOrchestrator {
       logger.info('Image generated successfully', { ...context, stage: 'generation_complete' });
 
       // Step 2: Upload to permanent storage if needed
+      // Also updates Redis cache with permanent URL for future lookups
       let finalImageUrl = result.imageUrl;
       
       if (needsPermanentStorage(result.imageUrl) && userId && storyId) {
@@ -107,16 +110,25 @@ export class ImageGenerationOrchestrator {
           pageIndex,
           userId,
           imageUrl: result.imageUrl,
+          format,
+          imagePrompt, // Pass prompt for cache key generation
         });
         
         finalImageUrl = uploadResult.finalUrl;
         
         if (uploadResult.wasUploaded) {
-          logger.info('Image uploaded to permanent storage', { ...context, stage: 'storage_complete' });
+          logger.info('Image uploaded to permanent storage', { 
+            ...context, 
+            stage: 'storage_complete',
+            cacheUpdated: uploadResult.cacheUpdated,
+          });
         }
       }
 
-      // Step 3: Return successful result
+      // Step 3: Track completion for story-level finality
+      await tracker.markPageCompleted(storyId, pageIndex, finalImageUrl);
+
+      // Step 4: Return successful result
       logger.info('Image generation workflow completed', context);
       
       return {
@@ -128,6 +140,9 @@ export class ImageGenerationOrchestrator {
     } catch (error) {
       const errorMessage = extractErrorMessage(error);
       logger.error('Image generation workflow failed', error, context);
+
+      // Track failure for story-level tracking
+      await tracker.markPageFailed(storyId, pageIndex, errorMessage);
 
       return {
         success: false,

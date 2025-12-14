@@ -3,6 +3,11 @@
  * BullMQ processor function for image generation jobs
  * Thin adapter that delegates to ImageGenerationOrchestrator
  * 
+ * Features:
+ * - Deduplication to prevent processing same image twice
+ * - Completion tracking for story-level finality
+ * - Structured logging for observability
+ * 
  * @module lib/queues/processors/image/imageGenerationProcessor
  */
 
@@ -12,21 +17,25 @@ import type {
   ImageGenerationJobResult,
 } from '../../types';
 import { ImageGenerationOrchestrator } from './imageGenerationOrchestrator';
-import { createServerImageService } from '../../../../services/image-generation/server';
+import { getPooledServerImageService } from '../../../../services/image-generation/server/ServicePool';
 import { extractErrorMessage } from '../../../../services/shared/errors/VideoGenerationErrors';
 import { loggers } from '../../../../services/shared/logging';
+import { getJobDeduplicator } from '../../../../services/shared/deduplication';
 
 const logger = loggers.imageProcessor;
+const deduplicator = getJobDeduplicator();
 
 /**
  * Process an image generation job
  * This is the entry point for BullMQ workers
  * 
  * Follows the Processor pattern:
- * 1. Extract job data
- * 2. Create dependencies
- * 3. Delegate to orchestrator
- * 4. Return result
+ * 1. Check for duplicate job (skip if already processing)
+ * 2. Extract job data
+ * 3. Create dependencies
+ * 4. Delegate to orchestrator
+ * 5. Clear deduplication on completion
+ * 6. Return result
  * 
  * @param job - BullMQ job containing image generation data
  * @returns Image generation result
@@ -43,6 +52,30 @@ export async function imageGenerationProcessor(
   };
 
   logger.info('Processing image generation job', context);
+  
+  // Step 1: Check for duplicate job
+  const dedupResult = await deduplicator.checkAndRegister(
+    jobData.storyId,
+    jobData.pageIndex,
+    jobData.imagePrompt,
+    jobData.format,
+    job.id || ''
+  );
+
+  if (!dedupResult.isNew) {
+    // This is a duplicate job - skip processing
+    logger.info('Skipping duplicate job', {
+      ...context,
+      existingJobId: dedupResult.existingJobId,
+    });
+    
+    return {
+      success: true,
+      pageIndex: jobData.pageIndex,
+      // Note: No imageUrl - the original job will provide it
+    };
+  }
+
   logger.debug('Job data', {
     ...context,
     imagePrompt: jobData.imagePrompt?.substring(0, 50) + '...',
@@ -51,9 +84,9 @@ export async function imageGenerationProcessor(
   });
 
   try {
-    // Create dependencies using factory
-    const imageService = createServerImageService();
-    logger.debug('Image service created', context);
+    // Get pooled service instance (more efficient than creating new each time)
+    const imageService = getPooledServerImageService();
+    logger.debug('Image service acquired from pool', context);
 
     // Create orchestrator with dependencies
     const orchestrator = new ImageGenerationOrchestrator(
@@ -66,6 +99,9 @@ export async function imageGenerationProcessor(
     // Execute the workflow
     const result = await orchestrator.execute(jobData);
     
+    // Clear deduplication on completion (allow future regeneration if needed)
+    await deduplicator.clear(dedupResult.deduplicationKey);
+    
     logger.info('Job processing completed', {
       ...context,
       success: result.success,
@@ -77,6 +113,9 @@ export async function imageGenerationProcessor(
   } catch (error) {
     const errorMessage = extractErrorMessage(error);
     logger.error('Unexpected error processing job', error, context);
+    
+    // Clear deduplication on error (allow retry)
+    await deduplicator.clear(dedupResult.deduplicationKey);
     
     return {
       success: false,

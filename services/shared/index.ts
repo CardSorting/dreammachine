@@ -71,3 +71,19 @@ export { NoOpProgressReporter } from './progress/NoOpProgressReporter';
 export { QueueProgressReporter } from './progress/QueueProgressReporter';
 export { CallbackProgressReporter } from './progress/CallbackProgressReporter';
 export type { IProgressReporter } from './progress/UnifiedProgressReporter';
+
+// Tracking utilities
+export {
+  StoryImageTracker,
+  getStoryImageTracker,
+  type ImageCompletionStatus,
+  type StoryCompletionStatus,
+} from './tracking';
+
+// Deduplication utilities
+export {
+  JobDeduplicator,
+  getJobDeduplicator,
+  generateDeduplicationKey,
+  type DeduplicationResult,
+} from './deduplication';

@@ -21,8 +21,10 @@ import { enqueueImage } from '../../queueService';
 import { getStylePromptModifier } from '@/data/styles/registry';
 import { extractErrorMessage } from '@/services/shared/errors/VideoGenerationErrors';
 import { loggers } from '@/services/shared/logging';
+import { getStoryImageTracker } from '@/services/shared/tracking';
 
 const logger = loggers.storyGeneration;
+const tracker = getStoryImageTracker();
 
 /**
  * Dependencies for the orchestrator
@@ -231,6 +233,9 @@ export class StoryGenerationOrchestrator {
    * 
    * Image generation jobs are processed asynchronously by the queue worker.
    * This method only enqueues the jobs; it does not wait for completion.
+   * 
+   * Finality: Uses StoryImageTracker to track completion of all images.
+   * Use tracker.waitForCompletion(storyId) to wait for all images.
    */
   private async enqueueImageGenerationJobs(
     story: Story,
@@ -241,6 +246,14 @@ export class StoryGenerationOrchestrator {
     const context = { storyId, pageCount: story.pages.length };
 
     try {
+      // Count pages with image prompts for tracking
+      const pagesWithPrompts = story.pages.filter(p => p.imagePrompt).length;
+      
+      // Initialize tracking for this story
+      if (pagesWithPrompts > 0) {
+        await tracker.initializeTracking(storyId, pagesWithPrompts);
+      }
+
       // Get style modifier from styleId (use story.styleId as fallback)
       const effectiveStyleId = styleId || story.styleId;
       const styleModifier = getStylePromptModifier(effectiveStyleId);
@@ -248,18 +261,19 @@ export class StoryGenerationOrchestrator {
       logger.info('Starting to enqueue image generation jobs', {
         ...context,
         styleId: effectiveStyleId || 'none',
+        pagesWithPrompts,
       });
 
       // Enqueue image generation jobs for all pages with image prompts
       const enqueuePromises: Promise<string>[] = [];
-      let pagesWithPrompts = 0;
+      let enqueuedCount = 0;
 
       for (let pageIndex = 0; pageIndex < story.pages.length; pageIndex++) {
         const page = story.pages[pageIndex];
         
         // Only enqueue if the page has an image prompt
         if (page.imagePrompt) {
-          pagesWithPrompts++;
+          enqueuedCount++;
           
           const jobPromise = enqueueImage({
             userId,
@@ -286,7 +300,7 @@ export class StoryGenerationOrchestrator {
         }
       }
 
-      if (pagesWithPrompts === 0) {
+      if (enqueuedCount === 0) {
         logger.warn('No pages with image prompts found', context);
         return;
       }
@@ -302,7 +316,7 @@ export class StoryGenerationOrchestrator {
         ...context,
         successfulJobs,
         failedJobs,
-        totalJobs: pagesWithPrompts,
+        totalJobs: enqueuedCount,
       });
       
       if (failedJobs > 0) {

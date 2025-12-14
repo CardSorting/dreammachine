@@ -11,6 +11,12 @@
 // Services
 export { ServerImageService, createServerImageService } from './ServerImageService';
 
+// Service Pool (for high-performance job processing)
+export { 
+  getServerImageServicePool,
+  getPooledServerImageService,
+} from './ServicePool';
+
 // Interfaces and types
 export type {
   IServerImageService,

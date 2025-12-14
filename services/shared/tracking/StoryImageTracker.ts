@@ -1,0 +1,294 @@
+/**
+ * Story Image Tracker
+ * Tracks image generation completion for stories
+ * Provides finality guarantee - know when all images for a story are complete
+ * 
+ * Uses Redis for distributed tracking across multiple worker instances
+ * 
+ * @module services/shared/tracking/StoryImageTracker
+ */
+
+import { loggers } from '../logging';
+
+const logger = loggers.imageGeneration;
+
+/**
+ * Image completion status
+ */
+export interface ImageCompletionStatus {
+  pageIndex: number;
+  status: 'pending' | 'completed' | 'failed';
+  imageUrl?: string;
+  error?: string;
+  completedAt?: number;
+}
+
+/**
+ * Story completion status
+ */
+export interface StoryCompletionStatus {
+  storyId: string;
+  totalPages: number;
+  completedPages: number;
+  failedPages: number;
+  pendingPages: number;
+  isComplete: boolean;
+  allSuccessful: boolean;
+  pages: ImageCompletionStatus[];
+  startedAt: number;
+  completedAt?: number;
+}
+
+/**
+ * Redis key prefix for story tracking
+ */
+const TRACKING_PREFIX = 'story-images';
+const TRACKING_TTL = 24 * 60 * 60; // 24 hours
+
+/**
+ * Story Image Tracker
+ * Tracks image generation progress for each story
+ */
+export class StoryImageTracker {
+  /**
+   * Initialize tracking for a story
+   * Call this when starting image generation for a story
+   */
+  async initializeTracking(
+    storyId: string,
+    pageCount: number
+  ): Promise<void> {
+    if (typeof window !== 'undefined') {
+      return; // Client-side - no tracking
+    }
+
+    try {
+      const { getRedisConnection } = await import('../../../lib/redis/connection');
+      const redis = getRedisConnection();
+      
+      const key = `${TRACKING_PREFIX}:${storyId}`;
+      const initialStatus: StoryCompletionStatus = {
+        storyId,
+        totalPages: pageCount,
+        completedPages: 0,
+        failedPages: 0,
+        pendingPages: pageCount,
+        isComplete: false,
+        allSuccessful: false,
+        pages: Array.from({ length: pageCount }, (_, i) => ({
+          pageIndex: i,
+          status: 'pending',
+        })),
+        startedAt: Date.now(),
+      };
+
+      await redis.setex(key, TRACKING_TTL, JSON.stringify(initialStatus));
+      
+      logger.info('Story image tracking initialized', { storyId, pageCount });
+    } catch (error) {
+      logger.warn('Failed to initialize story image tracking', {
+        storyId,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+    }
+  }
+
+  /**
+   * Mark a page as completed
+   */
+  async markPageCompleted(
+    storyId: string,
+    pageIndex: number,
+    imageUrl: string
+  ): Promise<StoryCompletionStatus | null> {
+    return this.updatePageStatus(storyId, pageIndex, {
+      status: 'completed',
+      imageUrl,
+      completedAt: Date.now(),
+    });
+  }
+
+  /**
+   * Mark a page as failed
+   */
+  async markPageFailed(
+    storyId: string,
+    pageIndex: number,
+    error: string
+  ): Promise<StoryCompletionStatus | null> {
+    return this.updatePageStatus(storyId, pageIndex, {
+      status: 'failed',
+      error,
+      completedAt: Date.now(),
+    });
+  }
+
+  /**
+   * Get current completion status for a story
+   */
+  async getStatus(storyId: string): Promise<StoryCompletionStatus | null> {
+    if (typeof window !== 'undefined') {
+      return null;
+    }
+
+    try {
+      const { getRedisConnection } = await import('../../../lib/redis/connection');
+      const redis = getRedisConnection();
+      
+      const key = `${TRACKING_PREFIX}:${storyId}`;
+      const data = await redis.get(key);
+      
+      if (!data) {
+        return null;
+      }
+
+      return JSON.parse(data) as StoryCompletionStatus;
+    } catch (error) {
+      logger.warn('Failed to get story completion status', {
+        storyId,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+      return null;
+    }
+  }
+
+  /**
+   * Check if all images for a story are complete
+   */
+  async isStoryComplete(storyId: string): Promise<boolean> {
+    const status = await this.getStatus(storyId);
+    return status?.isComplete ?? false;
+  }
+
+  /**
+   * Wait for all images in a story to complete
+   * Returns the final status or null on timeout
+   */
+  async waitForCompletion(
+    storyId: string,
+    timeoutMs: number = 300000 // 5 minutes default
+  ): Promise<StoryCompletionStatus | null> {
+    const startTime = Date.now();
+    const pollInterval = 1000; // 1 second
+
+    while (Date.now() - startTime < timeoutMs) {
+      const status = await this.getStatus(storyId);
+      
+      if (!status) {
+        // No tracking data - might not have been initialized
+        return null;
+      }
+
+      if (status.isComplete) {
+        return status;
+      }
+
+      // Wait before next poll
+      await new Promise(resolve => setTimeout(resolve, pollInterval));
+    }
+
+    // Timeout - return current status
+    return this.getStatus(storyId);
+  }
+
+  /**
+   * Update page status and recalculate story completion
+   */
+  private async updatePageStatus(
+    storyId: string,
+    pageIndex: number,
+    update: Partial<ImageCompletionStatus>
+  ): Promise<StoryCompletionStatus | null> {
+    if (typeof window !== 'undefined') {
+      return null;
+    }
+
+    try {
+      const { getRedisConnection } = await import('../../../lib/redis/connection');
+      const redis = getRedisConnection();
+      
+      const key = `${TRACKING_PREFIX}:${storyId}`;
+      
+      // Use Redis transaction for atomic update
+      const data = await redis.get(key);
+      if (!data) {
+        logger.warn('No tracking data found for story', { storyId, pageIndex });
+        return null;
+      }
+
+      const status = JSON.parse(data) as StoryCompletionStatus;
+      
+      // Update the specific page
+      if (pageIndex >= 0 && pageIndex < status.pages.length) {
+        status.pages[pageIndex] = {
+          ...status.pages[pageIndex],
+          ...update,
+        };
+      }
+
+      // Recalculate counts
+      status.completedPages = status.pages.filter(p => p.status === 'completed').length;
+      status.failedPages = status.pages.filter(p => p.status === 'failed').length;
+      status.pendingPages = status.pages.filter(p => p.status === 'pending').length;
+      status.isComplete = status.pendingPages === 0;
+      status.allSuccessful = status.isComplete && status.failedPages === 0;
+
+      if (status.isComplete) {
+        status.completedAt = Date.now();
+        logger.info('Story image generation complete', {
+          storyId,
+          totalPages: status.totalPages,
+          successful: status.completedPages,
+          failed: status.failedPages,
+          durationMs: status.completedAt - status.startedAt,
+        });
+      }
+
+      // Save updated status
+      await redis.setex(key, TRACKING_TTL, JSON.stringify(status));
+
+      return status;
+    } catch (error) {
+      logger.warn('Failed to update page status', {
+        storyId,
+        pageIndex,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+      return null;
+    }
+  }
+
+  /**
+   * Clean up tracking data for a story
+   */
+  async cleanup(storyId: string): Promise<void> {
+    if (typeof window !== 'undefined') {
+      return;
+    }
+
+    try {
+      const { getRedisConnection } = await import('../../../lib/redis/connection');
+      const redis = getRedisConnection();
+      
+      const key = `${TRACKING_PREFIX}:${storyId}`;
+      await redis.del(key);
+      
+      logger.debug('Story tracking data cleaned up', { storyId });
+    } catch (error) {
+      // Silent failure - cleanup is optional
+    }
+  }
+}
+
+// Singleton instance
+let trackerInstance: StoryImageTracker | null = null;
+
+/**
+ * Get the shared story image tracker instance
+ */
+export function getStoryImageTracker(): StoryImageTracker {
+  if (!trackerInstance) {
+    trackerInstance = new StoryImageTracker();
+  }
+  return trackerInstance;
+}

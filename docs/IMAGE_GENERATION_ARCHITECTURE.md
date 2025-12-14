@@ -235,9 +235,60 @@ import type {
 2. Verify user has storage permissions
 3. Check upload logs for errors
 
+## Performance Optimizations
+
+### 1. Service Pooling
+Services are pooled for reuse across jobs, avoiding recreation overhead:
+
+```typescript
+import { getPooledServerImageService } from '@/services/image-generation/server';
+
+const imageService = getPooledServerImageService();
+```
+
+### 2. Job Deduplication
+Prevents processing duplicate jobs for the same image:
+
+```typescript
+import { getJobDeduplicator } from '@/services/shared/deduplication';
+
+const deduplicator = getJobDeduplicator();
+const result = await deduplicator.checkAndRegister(storyId, pageIndex, prompt, format, jobId);
+
+if (!result.isNew) {
+  // Skip - already being processed
+  return;
+}
+```
+
+### 3. Story-Level Completion Tracking
+Track when all images for a story are complete:
+
+```typescript
+import { getStoryImageTracker } from '@/services/shared/tracking';
+
+const tracker = getStoryImageTracker();
+
+// Initialize when starting
+await tracker.initializeTracking(storyId, pageCount);
+
+// Mark pages as complete
+await tracker.markPageCompleted(storyId, pageIndex, imageUrl);
+
+// Wait for all to complete
+const status = await tracker.waitForCompletion(storyId, 300000);
+```
+
+### 4. Permanent URL Caching
+When images are uploaded to Supabase, the permanent URL is cached:
+
+- Replicate URLs (temporary) → Supabase Storage (permanent)
+- Redis cache is updated with permanent URL (30 day TTL)
+- Future requests hit cache with permanent URL
+
 ## Future Improvements
 
-1. **Batch Processing** - Process multiple images in parallel with better concurrency control
-2. **Smart Caching** - Implement prompt similarity matching for cache reuse
-3. **Fallback Models** - Add support for alternative image generation models
-4. **Progress Streaming** - Real-time progress updates via WebSockets
+1. **Smart Caching** - Implement prompt similarity matching for cache reuse
+2. **Fallback Models** - Add support for alternative image generation models
+3. **Progress Streaming** - Real-time progress updates via WebSockets
+4. **Batch Optimization** - Process related images with shared context

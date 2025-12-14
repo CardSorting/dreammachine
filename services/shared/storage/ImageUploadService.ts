@@ -3,6 +3,11 @@
  * Consolidated utility for uploading generated images to permanent storage
  * Extracts common upload logic from orchestrators for DRY compliance
  * 
+ * Key Features:
+ * - Uploads temporary Replicate URLs to permanent Supabase storage
+ * - Updates Redis cache with permanent URLs for future lookups
+ * - Provides finality guarantee - once uploaded, image is permanently available
+ * 
  * @module services/shared/storage/ImageUploadService
  */
 
@@ -22,6 +27,10 @@ export interface ImageUploadOptions {
   userId: string;
   /** Image URL to upload (typically from Replicate) */
   imageUrl: string;
+  /** Image format for cache key */
+  format?: 'square' | 'portrait';
+  /** Original image prompt for cache key generation */
+  imagePrompt?: string;
 }
 
 /**
@@ -34,6 +43,8 @@ export interface ImageUploadResult {
   finalUrl: string;
   /** Whether the URL was uploaded to permanent storage */
   wasUploaded: boolean;
+  /** Whether the cache was updated with the permanent URL */
+  cacheUpdated: boolean;
   /** Error message if upload failed */
   error?: string;
 }
@@ -56,7 +67,11 @@ export function needsPermanentStorage(url: string): boolean {
 
 /**
  * Upload image from URL to permanent storage (Supabase)
+ * Also updates Redis cache with the permanent URL for future lookups
  * Gracefully handles failures by returning the original URL
+ * 
+ * Performance optimization: By caching the permanent URL, future requests
+ * will hit the cache instead of regenerating the image.
  * 
  * @param options - Upload options
  * @returns Upload result with final URL
@@ -64,7 +79,7 @@ export function needsPermanentStorage(url: string): boolean {
 export async function uploadImageToPermanentStorage(
   options: ImageUploadOptions
 ): Promise<ImageUploadResult> {
-  const { storyId, pageIndex, userId, imageUrl } = options;
+  const { storyId, pageIndex, userId, imageUrl, format = 'square', imagePrompt } = options;
   const logger = loggers.storage;
 
   // Skip upload if not a Replicate URL
@@ -73,6 +88,7 @@ export async function uploadImageToPermanentStorage(
       success: true,
       finalUrl: imageUrl,
       wasUploaded: false,
+      cacheUpdated: false,
     };
   }
 
@@ -95,10 +111,43 @@ export async function uploadImageToPermanentStorage(
       stage: 'upload_complete',
     });
 
+    // Update Redis cache with permanent URL for future lookups
+    let cacheUpdated = false;
+    if (imagePrompt) {
+      try {
+        // Dynamic import to avoid server-only code in client bundles
+        if (typeof window === 'undefined') {
+          const { getImageCacheService } = await import('../../../lib/redis/services/ImageCacheService');
+          const { CacheKeyGenerator } = await import('../../imageBufferService/CacheKeyGenerator');
+          
+          const cacheService = getImageCacheService();
+          const promptHash = CacheKeyGenerator.hashPrompt(imagePrompt);
+          
+          // Update cache with permanent URL (30 day TTL for permanent URLs)
+          await cacheService.set(storyId, pageIndex, format, promptHash, permanentUrl, 30 * 24 * 60 * 60);
+          cacheUpdated = true;
+          
+          logger.debug('Redis cache updated with permanent URL', {
+            storyId,
+            pageIndex,
+            stage: 'cache_updated',
+          });
+        }
+      } catch (cacheError) {
+        // Cache update is optional - don't fail the upload
+        logger.warn('Failed to update Redis cache with permanent URL', {
+          storyId,
+          pageIndex,
+          error: cacheError instanceof Error ? cacheError.message : 'Unknown error',
+        });
+      }
+    }
+
     return {
       success: true,
       finalUrl: permanentUrl,
       wasUploaded: true,
+      cacheUpdated,
     };
   } catch (error) {
     // Log but don't fail - original URL still works (temporarily)
@@ -112,6 +161,7 @@ export async function uploadImageToPermanentStorage(
       success: false,
       finalUrl: imageUrl, // Fall back to original URL
       wasUploaded: false,
+      cacheUpdated: false,
       error: error instanceof Error ? error.message : 'Unknown upload error',
     };
   }
