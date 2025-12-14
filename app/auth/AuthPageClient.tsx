@@ -299,6 +299,24 @@ const ResetPasswordForm: React.FC<{
 export default function AuthPageClient() {
   return (
     <ErrorBoundary
+      onError={(error, errorInfo) => {
+        // Log detailed error information for debugging
+        console.error('[AuthPageClient] ErrorBoundary caught error:', {
+          error: {
+            name: error.name,
+            message: error.message,
+            stack: error.stack,
+          },
+          componentStack: errorInfo.componentStack,
+        });
+        
+        // Check for common error patterns
+        const errorMsg = error.message || '';
+        if (errorMsg.includes('Supabase') || errorMsg.includes('supabase')) {
+          console.error('[AuthPageClient] ⚠️ Supabase-related error detected');
+          console.error('[AuthPageClient] This may indicate a configuration issue. Check NEXT_PUBLIC_SUPABASE_* environment variables.');
+        }
+      }}
       fallback={
         <div className="min-h-screen bg-stone-50 flex items-center justify-center p-6">
           <div className="max-w-md w-full text-center">
@@ -311,12 +329,25 @@ export default function AuthPageClient() {
             <p className="text-stone-600 mb-6">
               We encountered an error loading the authentication page. This may be due to a configuration issue.
             </p>
-            <button
-              onClick={() => window.location.reload()}
-              className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
-            >
-              Refresh Page
-            </button>
+            <div className="flex gap-2 justify-center">
+              <button
+                onClick={() => window.location.reload()}
+                className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
+              >
+                Refresh Page
+              </button>
+              <button
+                onClick={() => window.location.href = '/'}
+                className="px-4 py-2 bg-stone-200 text-stone-700 rounded-lg hover:bg-stone-300 transition-colors"
+              >
+                Go Home
+              </button>
+            </div>
+            {process.env.NODE_ENV === 'development' && (
+              <p className="mt-4 text-xs text-stone-500">
+                Check the browser console for detailed error information.
+              </p>
+            )}
           </div>
         </div>
       }
