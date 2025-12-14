@@ -52,6 +52,8 @@ COPY --link hooks/ ./hooks/
 COPY --link contexts/ ./contexts/
 COPY --link utils/ ./utils/
 COPY --link services/ ./services/
+# Worker scripts (needed for production worker process)
+COPY --link scripts/ ./scripts/
 # Static assets and configuration (changes rarely)
 COPY --link public/ ./public/
 COPY --link middleware.ts instrumentation.ts types.ts ./
