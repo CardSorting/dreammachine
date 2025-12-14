@@ -2,6 +2,13 @@
  * Memory Management Configuration
  * Centralized configuration for all cache and memory management
  * 
+ * Design Principles (from oom.doc):
+ * - Never cache high-entropy frames
+ * - Prefer dropping frames over accumulating them
+ * - Bound concurrency aggressively
+ * - Release resources immediately after use
+ * - Treat memory as unknowable; respond to pressure instead
+ * 
  * @module services/shared/memory/config
  */
 
@@ -16,6 +23,7 @@ const isTestMode = typeof process !== 'undefined' &&
 
 /**
  * Memory configuration for different cache types
+ * AGGRESSIVE LIMITS: These are intentionally low to prevent OOM
  */
 export const MemoryConfig = {
   /**
@@ -23,8 +31,8 @@ export const MemoryConfig = {
    * Used for general async resource caching
    */
   resourceCache: {
-    maxSize: isProduction ? 30 : 50,
-    cleanupThreshold: 0.8,
+    maxSize: isProduction ? 20 : 30,  // Reduced from 30/50
+    cleanupThreshold: 0.6,             // Cleanup at 60% (was 80%)
     ttlMs: 0, // No TTL - managed by LRU
     enableMetrics: !isProduction,
     componentName: 'ResourceCache',
@@ -32,11 +40,12 @@ export const MemoryConfig = {
 
   /**
    * Image element cache (HTMLImageElement)
-   * Used for video rendering - memory critical
+   * Used for video rendering - MEMORY CRITICAL
+   * HTMLImageElement holds decoded bitmap data in opaque GPU memory
    */
   imageElementCache: {
-    maxSize: 15, // Strict limit for memory
-    cleanupThreshold: 0.7, // Cleanup earlier
+    maxSize: 8,                        // Reduced from 15 - very aggressive
+    cleanupThreshold: 0.5,             // Cleanup at 50% (was 70%)
     ttlMs: 0,
     enableMetrics: true,
     componentName: 'ImageElementCache',
@@ -47,8 +56,8 @@ export const MemoryConfig = {
    * Used for video rendering coordination
    */
   videoResourceCache: {
-    maxSize: 10, // Very strict for OOM prevention
-    cleanupThreshold: 0.6,
+    maxSize: 5,                        // Reduced from 10 - minimal footprint
+    cleanupThreshold: 0.4,             // Cleanup at 40% (was 60%)
     ttlMs: 0,
     enableMetrics: true,
     componentName: 'VideoResourceCache',
@@ -59,9 +68,9 @@ export const MemoryConfig = {
    * Less memory-intensive than HTMLImageElement
    */
   imageDataCache: {
-    maxSize: isProduction ? 50 : 100,
-    cleanupThreshold: 0.8,
-    ttlMs: 5 * 60 * 1000, // 5 minute TTL
+    maxSize: isProduction ? 30 : 50,   // Reduced from 50/100
+    cleanupThreshold: 0.6,              // Cleanup at 60% (was 80%)
+    ttlMs: 2 * 60 * 1000,               // 2 minute TTL (was 5 minutes)
     enableMetrics: true,
     componentName: 'ImageDataCache',
   } satisfies ICacheConfig,
@@ -69,30 +78,47 @@ export const MemoryConfig = {
 
 /**
  * Buffer configuration for sliding window caches
+ * MINIMAL FOOTPRINT: Only keep what's absolutely necessary
  */
 export const BufferConfig = {
   /** Images to keep behind current position */
-  lookbackBuffer: 1,
+  lookbackBuffer: 0,                   // Reduced from 1 - don't look back
   /** Images to prefetch ahead */
-  lookaheadBuffer: 2,
+  lookaheadBuffer: 1,                  // Reduced from 2 - minimal lookahead
   /** Total window size */
-  windowSize: 2,
+  windowSize: 1,                       // Reduced from 2 - current frame only
   /** Max prefetch at initialization */
-  maxInitialPrefetch: 3,
+  maxInitialPrefetch: 2,               // Reduced from 3 - start faster
 } as const;
 
 /**
  * Memory pressure thresholds
+ * EARLY WARNING: React early to avoid hitting limits
  */
 export const MemoryPressureConfig = {
   /** Warning threshold (percentage of heap used) */
-  warningThreshold: 0.7,
+  warningThreshold: 0.6,               // Reduced from 0.7 - warn earlier
   /** Critical threshold - trigger aggressive cleanup */
-  criticalThreshold: 0.85,
+  criticalThreshold: 0.75,             // Reduced from 0.85 - act earlier
   /** Check interval in ms */
-  checkIntervalMs: 5000,
+  checkIntervalMs: 2000,               // Reduced from 5000 - check more often
   /** Enable memory monitoring */
   enabled: !isTestMode,
+} as const;
+
+/**
+ * Concurrency limits
+ * AGGRESSIVE BOUNDS: Prevent overwhelming the system
+ */
+export const ConcurrencyConfig = {
+  /** Maximum concurrent image loads */
+  maxConcurrentImageLoads: 2,
+  /** Maximum concurrent image generations */
+  maxConcurrentGenerations: 2,
+  /** Maximum queued frames before dropping */
+  maxQueuedFrames: 3,
+  /** Maximum prefetch operations */
+  maxPrefetchOperations: 1,
 } as const;
 
 /**

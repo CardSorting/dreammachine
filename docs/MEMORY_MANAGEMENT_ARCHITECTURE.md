@@ -4,15 +4,65 @@ This document describes the comprehensive memory management and backpressure sys
 
 ## Table of Contents
 
-1. [Overview](#overview)
-2. [Architecture](#architecture)
-3. [Core Components](#core-components)
-4. [Backpressure System](#backpressure-system)
-5. [Throttling Utilities](#throttling-utilities)
-6. [Integration Points](#integration-points)
-7. [Configuration](#configuration)
-8. [Observability](#observability)
-9. [Best Practices](#best-practices)
+1. [Design Principles](#design-principles)
+2. [Overview](#overview)
+3. [Architecture](#architecture)
+4. [Core Components](#core-components)
+5. [Backpressure System](#backpressure-system)
+6. [Frame Budget Management](#frame-budget-management)
+7. [Emergency Cleanup](#emergency-cleanup)
+8. [Throttling Utilities](#throttling-utilities)
+9. [Integration Points](#integration-points)
+10. [Configuration](#configuration)
+11. [Observability](#observability)
+12. [Best Practices](#best-practices)
+
+---
+
+## Design Principles
+
+The memory management system is built on five core principles derived from root cause analysis:
+
+### 1. Never Cache High-Entropy Frames
+> High-resolution images and video frames contain large amounts of data that consume opaque GPU memory. Caching them leads to uncontrollable memory growth.
+
+**Implementation:**
+- Strict cache limits (8 HTMLImageElements, 5 video resources)
+- Aggressive cleanup thresholds (40-60% capacity)
+- Immediate frame disposal after encoding
+
+### 2. Prefer Dropping Frames Over Accumulating Them
+> When the system can't keep up, it's better to drop non-essential frames than to queue them and eventually crash.
+
+**Implementation:**
+- `FrameBudgetManager` implements pressure-responsive frame dropping
+- Under warning pressure: drop every 4th frame
+- Under critical pressure: drop every 2nd frame
+- Never drop keyframes, first frame, or last frame
+
+### 3. Bound Concurrency Aggressively
+> Unbounded parallelism leads to memory spikes. Limiting concurrent operations provides natural backpressure.
+
+**Implementation:**
+- Maximum 2 concurrent image loads
+- Maximum 3 queued frames before dropping
+- Adaptive concurrency reduction under pressure (3→2→1)
+
+### 4. Release Resources Immediately After Use
+> Don't hold references to resources any longer than necessary. Release them the moment they're no longer needed.
+
+**Implementation:**
+- `frame.close()` called immediately after encoding
+- `disposeImage()` clears `src` and removes event listeners
+- `hintGC()` called periodically and after cleanup
+
+### 5. Treat Memory as Unknowable; Respond to Pressure Instead
+> Don't try to predict memory usage. Instead, monitor actual pressure and respond dynamically.
+
+**Implementation:**
+- `MemoryPressureMonitor` tracks real heap usage
+- Adaptive delays and concurrency based on current pressure
+- Emergency cleanup triggers at critical thresholds
 
 ---
 
@@ -20,22 +70,21 @@ This document describes the comprehensive memory management and backpressure sys
 
 ### Problem Statement
 
-When generating and exporting videos with many images, the browser would run out of memory (OOM) and crash. This was caused by:
+When generating and exporting videos with many images, the browser would run out of memory (OOM) and crash. Root cause analysis identified:
 
-1. **Unbounded caches** - Image caches grew without limits
-2. **Eager loading** - All images loaded upfront instead of on-demand
-3. **No backpressure** - Operations continued at full speed regardless of memory pressure
-4. **Missing cleanup** - Resources not properly disposed after use
+> **The browser crashed due to unbounded image throughput overwhelming opaque memory domains (JS heap, image cache, GPU memory) with no backpressure or lifetime control.**
+
+Valid image blobs were produced faster than the browser could release them, creating a self-DoS condition.
 
 ### Solution
 
-A unified memory management infrastructure with:
+A unified memory management infrastructure implementing pressure-based throttling and bounded concurrency so image production slows or drops frames before memory exhaustion occurs:
 
-- **Bounded caches** with intelligent eviction strategies
-- **Streaming/lazy loading** with sliding window approach
-- **Adaptive backpressure** based on real-time memory monitoring
-- **Comprehensive throttling** throughout the pipeline
-- **Proper resource disposal** with GC hints
+- **Bounded caches** with aggressive eviction (40-60% thresholds)
+- **Frame dropping** under memory pressure
+- **Emergency cleanup** at critical pressure levels
+- **Adaptive backpressure** based on real-time monitoring
+- **Immediate resource disposal** with GC hints
 
 ---
 
@@ -186,6 +235,114 @@ console.log(`Throttled ${stats.delayedOperations} operations`);
 | `ImageLoading` | 3 concurrent | 2 | 1 | Loading HTMLImageElement |
 | `VideoRendering` | 2 concurrent | 1 | 1 | Rendering video frames |
 | `ImageGeneration` | 4 concurrent | 2 | 1 | Generating images via API |
+
+---
+
+## Frame Budget Management
+
+Implements "prefer dropping frames over accumulating them" - the core defense against memory exhaustion.
+
+### FrameBudgetManager
+
+Controls frame throughput and decides which frames to drop under pressure.
+
+```typescript
+import { createVideoFrameBudget } from './services/shared/memory';
+
+const frameBudget = createVideoFrameBudget(30); // 30 FPS
+
+for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
+  const decision = frameBudget.shouldProcessFrame(frameIdx, totalFrames);
+  
+  if (!decision.shouldProcess) {
+    // Drop this frame
+    console.log(`Dropping frame ${frameIdx}: ${decision.dropReason}`);
+    await sleep(decision.recommendedDelayMs);
+    continue;
+  }
+
+  // Process the frame
+  await renderAndEncodeFrame(frameIdx);
+  
+  // Report frame released
+  frameBudget.frameReleased(processingTimeMs);
+}
+
+// Check final stats
+const stats = frameBudget.getStats();
+console.log(`Dropped ${stats.droppedFrames}/${stats.totalFrames} frames`);
+```
+
+### Frame Drop Behavior
+
+| Pressure Level | Drop Rate | Protected Frames |
+|----------------|-----------|------------------|
+| Normal | None | - |
+| Warning | Every 4th frame | Keyframes, first/last |
+| Critical | Every 2nd frame | Keyframes, first/last |
+
+### Configuration
+
+```typescript
+const frameBudget = new FrameBudgetManager({
+  targetFps: 30,
+  maxQueuedFrames: 3,        // Drop if queue exceeds
+  warningDropRate: 4,         // Drop every 4th frame
+  criticalDropRate: 2,        // Drop every 2nd frame
+  enableAdaptiveDropping: true,
+});
+```
+
+---
+
+## Emergency Cleanup
+
+Implements automatic aggressive cleanup when critical pressure is sustained.
+
+### EmergencyCleanupManager
+
+Coordinates cleanup across all registered caches when pressure becomes critical.
+
+```typescript
+import { 
+  registerCleanupHandler, 
+  triggerEmergencyCleanup,
+  getEmergencyCleanupManager,
+} from './services/shared/memory';
+
+// Register cleanup handlers
+registerCleanupHandler('imageCache', () => {
+  imageCache.clear();
+}, 1); // Priority 1 (highest)
+
+registerCleanupHandler('resourceCache', () => {
+  resourceCache.clear();
+}, 2); // Priority 2
+
+// Manual trigger (if needed)
+await triggerEmergencyCleanup();
+
+// Automatic trigger: happens when 2+ consecutive critical readings occur
+```
+
+### Auto-Cleanup Behavior
+
+The emergency cleanup manager:
+1. Listens for memory pressure events
+2. Counts consecutive critical readings
+3. After 2 consecutive critical readings, waits 1 second
+4. Executes all registered cleanup handlers in priority order
+5. Hints GC twice after cleanup
+6. Resets critical counter
+
+### Registration Priorities
+
+| Priority | Cleanup Target | Rationale |
+|----------|---------------|-----------|
+| 1 | Image element cache | Highest memory impact |
+| 2 | Video resource cache | Second highest |
+| 3 | Resource cache | Lower priority |
+| 10+ | Application caches | Clean last |
 
 ---
 
@@ -394,46 +551,59 @@ async initializeForStory(story, imageBuffer, signal) {
 
 ## Configuration
 
-### Memory Thresholds
+All values are intentionally aggressive to prevent OOM conditions.
+
+### Memory Thresholds (Early Warning)
 
 ```typescript
 // services/shared/memory/config.ts
 
 export const MemoryPressureConfig = {
-  warningThreshold: 0.7,    // 70% heap usage
-  criticalThreshold: 0.85,  // 85% heap usage
-  checkIntervalMs: 5000,    // Check every 5 seconds
+  warningThreshold: 0.6,    // 60% heap usage (react early)
+  criticalThreshold: 0.75,  // 75% heap usage (act early)
+  checkIntervalMs: 2000,    // Check every 2 seconds (more frequent)
   enabled: true,
 };
 ```
 
-### Cache Sizes
+### Cache Sizes (Strict Limits)
 
 ```typescript
 export const MemoryConfig = {
   resourceCache: {
-    maxSize: 30,              // React Suspense cache
-    cleanupThreshold: 0.8,
+    maxSize: 20,              // React Suspense cache (reduced)
+    cleanupThreshold: 0.6,    // Cleanup at 60%
   },
   imageElementCache: {
-    maxSize: 15,              // HTMLImageElement cache
-    cleanupThreshold: 0.7,
+    maxSize: 8,               // HTMLImageElement cache (very strict)
+    cleanupThreshold: 0.5,    // Cleanup at 50%
   },
   videoResourceCache: {
-    maxSize: 10,              // Video renderers
-    cleanupThreshold: 0.6,
+    maxSize: 5,               // Video renderers (minimal)
+    cleanupThreshold: 0.4,    // Cleanup at 40%
   },
 };
 ```
 
-### Buffer Configuration
+### Buffer Configuration (Minimal Footprint)
 
 ```typescript
 export const BufferConfig = {
-  lookbackBuffer: 1,        // Images behind current position
-  lookaheadBuffer: 2,       // Images ahead for prefetch
-  windowSize: 2,            // Total sliding window
-  maxInitialPrefetch: 3,    // Initial load limit
+  lookbackBuffer: 0,        // Don't look back
+  lookaheadBuffer: 1,       // Minimal lookahead
+  windowSize: 1,            // Current frame only
+  maxInitialPrefetch: 2,    // Start fast
+};
+```
+
+### Concurrency Limits
+
+```typescript
+export const ConcurrencyConfig = {
+  maxConcurrentImageLoads: 2,
+  maxConcurrentGenerations: 2,
+  maxQueuedFrames: 3,
+  maxPrefetchOperations: 1,
 };
 ```
 

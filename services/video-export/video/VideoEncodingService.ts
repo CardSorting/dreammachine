@@ -2,10 +2,12 @@
  * Video Encoding Service
  * Handles video frame encoding loop with backpressure and progress tracking
  * 
- * Features:
- * - Memory-aware encoding with backpressure control
- * - Encoder queue monitoring
- * - Automatic throttling under pressure
+ * Design Principles (from oom.doc):
+ * - Never cache high-entropy frames
+ * - Prefer dropping frames over accumulating them
+ * - Bound concurrency aggressively
+ * - Release resources immediately after use
+ * - Treat memory as unknowable; respond to pressure instead
  * 
  * @module services/video-export/video/VideoEncodingService
  */
@@ -20,6 +22,9 @@ import {
   yieldToMain,
   yieldEvery,
   hintGC,
+  FrameBudgetManager,
+  createVideoFrameBudget,
+  sleep,
 } from '../../shared/memory';
 import { createLogger } from '../../shared/logging';
 
@@ -28,21 +33,22 @@ const logger = createLogger('VideoEncodingService');
 /**
  * How often to yield to main thread (every N frames)
  */
-const YIELD_INTERVAL = 3;
+const YIELD_INTERVAL = 2;
 
 /**
- * How often to hint GC (every N frames, scaled by FPS)
+ * How often to hint GC (every N frames)
  */
-const GC_HINT_FRAMES = 60; // Approximately every second at 30fps
+const GC_HINT_FRAMES = 30; // More frequent GC hints
 
 /**
  * Video encoding service implementation
- * Includes memory-conscious encoding with backpressure
+ * Implements pressure-responsive frame dropping and aggressive memory management
  */
 export class VideoEncodingService implements IVideoEncodingService {
   private frameService: IVideoFrameService;
   private readonly backpressure = getVideoRenderingBackpressure();
   private readonly memoryMonitor = getMemoryPressureMonitor();
+  private frameBudget: FrameBudgetManager | null = null;
   private consecutiveBackpressure: number = 0;
 
   constructor(frameService: IVideoFrameService) {
@@ -50,7 +56,8 @@ export class VideoEncodingService implements IVideoEncodingService {
   }
 
   /**
-   * Encode video frames with backpressure control
+   * Encode video frames with backpressure control and frame dropping
+   * Implements "prefer dropping frames over accumulating them"
    */
   async encodeFrames(
     totalFrames: number,
@@ -61,6 +68,13 @@ export class VideoEncodingService implements IVideoEncodingService {
     onProgress?: (progress: number) => void
   ): Promise<void> {
     this.consecutiveBackpressure = 0;
+    
+    // Initialize frame budget manager for this encoding session
+    this.frameBudget = createVideoFrameBudget(config.fps);
+    this.frameBudget.setKeyframeInterval(config.keyframeInterval);
+
+    let processedFrames = 0;
+    let droppedFrames = 0;
 
     for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
       // Check for abort
@@ -76,9 +90,27 @@ export class VideoEncodingService implements IVideoEncodingService {
       // Yield periodically to prevent UI freeze
       await yieldEvery(frameIdx, YIELD_INTERVAL);
 
+      // Check frame budget - should we process or drop this frame?
+      const decision = this.frameBudget.shouldProcessFrame(frameIdx, totalFrames);
+      
+      if (!decision.shouldProcess) {
+        // Drop this frame - apply recommended delay
+        droppedFrames++;
+        if (decision.recommendedDelayMs > 0) {
+          await sleep(decision.recommendedDelayMs);
+        }
+        
+        // Still report progress for dropped frames
+        if (onProgress) {
+          onProgress((frameIdx + 1) / totalFrames);
+        }
+        continue;
+      }
+
       // Apply backpressure control
       await this.applyBackpressure(encoderManager, frameIdx);
 
+      const startTime = performance.now();
       const timeInSeconds = frameIdx / config.fps;
       // Calculate timestamp in microseconds: frameIndex / fps * 1,000,000
       const timestampMicro = (frameIdx / config.fps) * 1_000_000;
@@ -97,14 +129,23 @@ export class VideoEncodingService implements IVideoEncodingService {
         this.frameService.validateCanvasContent(imageData, frameIdx, false);
       }
 
-      // Encode frame with optimized keyframe interval
-      const keyFrameInterval = config.keyframeInterval;
+      // Encode frame with keyframe flag
       await encoderManager.encodeVideoFrame(frame, {
-        keyFrame: frameIdx % keyFrameInterval === 0,
+        keyFrame: decision.isKeyframe,
       });
       
-      // Close frame immediately to free memory
+      // Close frame IMMEDIATELY to free memory (critical for OOM prevention)
       frame.close();
+      
+      // Report frame released to budget manager
+      const processingTime = performance.now() - startTime;
+      this.frameBudget.frameReleased(processingTime);
+      processedFrames++;
+
+      // Apply recommended delay from budget manager
+      if (decision.recommendedDelayMs > 0) {
+        await sleep(decision.recommendedDelayMs);
+      }
 
       // Report progress
       if (onProgress) {
@@ -122,25 +163,31 @@ export class VideoEncodingService implements IVideoEncodingService {
       if (frameIdx > 0 && frameIdx % (config.fps * 2) === 0) {
         const currentProgress = ((frameIdx + 1) / totalFrames) * 100;
         const pressureLevel = this.memoryMonitor.getCurrentLevel();
-        const backpressureStats = this.backpressure.getStats();
+        const budgetStats = this.frameBudget.getStats();
         
         logger.info('Encoding progress', {
           progress: `${currentProgress.toFixed(1)}%`,
           frame: `${frameIdx + 1}/${totalFrames}`,
           pressureLevel,
-          throttleEvents: backpressureStats.throttleEvents,
+          droppedFrames: budgetStats.droppedFrames,
+          dropRate: `${(budgetStats.dropRate * 100).toFixed(1)}%`,
         });
       }
     }
 
     // Log final encoding stats
-    const stats = this.backpressure.getStats();
+    const budgetStats = this.frameBudget.getStats();
     logger.info('Encoding complete', {
       totalFrames,
-      delayedFrames: stats.delayedOperations,
-      averageDelayMs: stats.averageDelayMs.toFixed(2),
-      throttleEvents: stats.throttleEvents,
+      processedFrames,
+      droppedFrames: budgetStats.droppedFrames,
+      dropRate: `${(budgetStats.dropRate * 100).toFixed(1)}%`,
+      averageProcessingTimeMs: budgetStats.averageProcessingTimeMs.toFixed(2),
     });
+
+    // Clean up frame budget
+    this.frameBudget.reset();
+    this.frameBudget = null;
   }
 
   /**

@@ -43,6 +43,7 @@ export {
   MemoryConfig,
   BufferConfig,
   MemoryPressureConfig,
+  ConcurrencyConfig,
   getCacheConfig,
   calculateCleanupCount,
 } from './config';
@@ -98,6 +99,31 @@ export {
   // Frame pacing
   FramePacer,
 } from './ThrottleUtils';
+
+// ============================================
+// Frame Budget Management
+// ============================================
+export {
+  FrameBudgetManager,
+  createVideoFrameBudget,
+  getFrameBudgetManager,
+  resetFrameBudgetManager,
+  type FrameBudgetConfig,
+  type FrameBudgetStats,
+  type FrameDecision,
+} from './FrameBudgetManager';
+
+// ============================================
+// Emergency Cleanup
+// ============================================
+export {
+  getEmergencyCleanupManager,
+  resetEmergencyCleanupManager,
+  registerCleanupHandler,
+  triggerEmergencyCleanup,
+  type CleanupHandler,
+  type EmergencyCleanupConfig,
+} from './EmergencyCleanup';
 
 // ============================================
 // Eviction Strategies

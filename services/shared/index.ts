@@ -185,4 +185,19 @@ export {
   createThrottledFunction,
   createDebouncedFunction,
   FramePacer,
+  // Frame budget management
+  FrameBudgetManager,
+  createVideoFrameBudget,
+  getFrameBudgetManager,
+  resetFrameBudgetManager,
+  type FrameBudgetConfig,
+  type FrameBudgetStats,
+  type FrameDecision,
+  // Emergency cleanup
+  getEmergencyCleanupManager,
+  resetEmergencyCleanupManager,
+  registerCleanupHandler,
+  triggerEmergencyCleanup,
+  // Configuration
+  ConcurrencyConfig,
 } from './memory';
