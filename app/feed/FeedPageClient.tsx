@@ -75,6 +75,7 @@ export default function FeedPageClient() {
       {/* Feed Content */}
       <div className="pt-14 pb-20 h-full">
         <VerticalFeed
+          items={state.items}
           stories={state.stories}
           images={state.images}
           onLoadMore={handleLoadMore}

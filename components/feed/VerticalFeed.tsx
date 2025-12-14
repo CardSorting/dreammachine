@@ -7,12 +7,12 @@ import { VideoStoryCard } from './VideoStoryCard';
 import { ImagePostFeedCard } from './ImagePostFeedCard';
 import type { Story } from '@/types';
 import type { FeedImagePost } from '@/lib/supabase/server/queries/feed';
-
-type FeedItem = Story | (FeedImagePost & { type: 'image' });
+import type { UnifiedFeedItem } from '@/app/feed/types';
 
 interface VerticalFeedProps {
-  stories: Story[];
-  images?: FeedImagePost[];
+  items?: UnifiedFeedItem[]; // Unified feed items (preferred)
+  stories?: Story[]; // Legacy support
+  images?: FeedImagePost[]; // Legacy support
   onLoadMore?: () => void;
   hasMore?: boolean;
   isLoading?: boolean;
@@ -22,7 +22,8 @@ interface VerticalFeedProps {
 }
 
 export const VerticalFeed: React.FC<VerticalFeedProps> = ({
-  stories,
+  items: unifiedItems,
+  stories = [],
   images = [],
   onLoadMore,
   hasMore = false,
@@ -36,20 +37,64 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Combine stories and images, sorted by creation date
-  const feedItems: FeedItem[] = React.useMemo(() => {
-    const items: FeedItem[] = [
-      ...stories,
-      ...images.map(img => ({ ...img, type: 'image' as const })),
-    ];
-    // Sort by creation date (newest first)
-    items.sort((a, b) => {
-      const aDate = new Date(a.createdAt || 0).getTime();
-      const bDate = new Date(b.createdAt || 0).getTime();
+  // Use unified items if provided, otherwise fall back to legacy combination
+  const feedItems: UnifiedFeedItem[] = React.useMemo(() => {
+    if (unifiedItems && unifiedItems.length > 0) {
+      return unifiedItems;
+    }
+
+    // Legacy fallback: combine stories and images
+    const legacyItems: UnifiedFeedItem[] = [];
+    
+    // Add stories as unified items
+    stories.forEach(story => {
+      if (story.id) {
+        legacyItems.push({
+          id: story.id,
+          type: story.hasVideo && story.videoUrl ? 'video' : 'story',
+          createdAt: story.createdAt || new Date().toISOString(),
+          userId: story.userId || '',
+          creatorName: story.creatorName || story.creator?.fullName,
+          creatorAvatar: story.creatorAvatar || story.creator?.avatarUrl,
+          creatorUsername: story.creator?.username,
+          viewCount: story.viewCount || story.videoViews || 0,
+          likeCount: story.likeCount || 0,
+          commentCount: story.commentCount || 0,
+          bookmarkCount: story.bookmarkCount || 0,
+          trendingScore: story.trendingScore,
+          story,
+          isLiked: story.isLiked,
+          isBookmarked: story.isBookmarked,
+        });
+      }
+    });
+
+    // Add images as unified items
+    images.forEach(image => {
+      if (image.id) {
+        legacyItems.push({
+          id: image.id,
+          type: 'image',
+          createdAt: image.createdAt,
+          userId: image.userId,
+          creatorName: image.creator_name,
+          creatorAvatar: image.creator_avatar,
+          creatorUsername: image.creator_username,
+          trendingScore: image.trending_score,
+          image,
+        });
+      }
+    });
+
+    // Sort by creation date (newest first) for legacy items
+    legacyItems.sort((a, b) => {
+      const aDate = new Date(a.createdAt).getTime();
+      const bDate = new Date(b.createdAt).getTime();
       return bDate - aDate;
     });
-    return items;
-  }, [stories, images]);
+
+    return legacyItems;
+  }, [unifiedItems, stories, images]);
 
   // Reset currentIndex when feed items change or become empty
   useEffect(() => {
@@ -295,17 +340,16 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
       style={{ scrollBehavior: 'smooth' }}
     >
       {feedItems.map((item, index) => {
-        // Check if item is an image post
-        if ('type' in item && item.type === 'image') {
-          const image = item as FeedImagePost;
+        // Render based on unified item type
+        if (item.type === 'image' && item.image) {
           return (
             <div
-              key={`image-${image.id}`}
+              key={`image-${item.id}`}
               data-story-index={index}
               className="h-screen snap-start snap-always"
             >
               <ImagePostFeedCard
-                image={image}
+                image={item.image}
                 isActive={index === currentIndex && !isScrolling}
                 onNext={index === feedItems.length - 1 ? handleNext : undefined}
                 onPrev={index === 0 ? handlePrev : undefined}
@@ -314,38 +358,42 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
           );
         }
 
-        // Otherwise it's a story
-        const story = item as Story;
-        const isVideo = story.hasVideo && story.videoUrl;
-        
-        return (
-          <div
-            key={`story-${story.id || index}`}
-            data-story-index={index}
-            className="h-screen snap-start snap-always"
-          >
-            {isVideo ? (
-              <VideoStoryCard
-                story={story}
-                isActive={index === currentIndex && !isScrolling}
-                onNext={index === feedItems.length - 1 ? handleNext : undefined}
-                onPrev={index === 0 ? handlePrev : undefined}
-                onVideoEnd={() => {
-                  if (index === feedItems.length - 1 && handleNext) {
-                    handleNext();
-                  }
-                }}
-              />
-            ) : (
-              <StoryCard
-                story={story}
-                isActive={index === currentIndex && !isScrolling}
-                onNext={index === feedItems.length - 1 ? handleNext : undefined}
-                onPrev={index === 0 ? handlePrev : undefined}
-              />
-            )}
-          </div>
-        );
+        // Render video or story
+        if (item.story) {
+          const isVideo = item.type === 'video';
+          
+          return (
+            <div
+              key={`${item.type}-${item.id}`}
+              data-story-index={index}
+              className="h-screen snap-start snap-always"
+            >
+              {isVideo ? (
+                <VideoStoryCard
+                  story={item.story}
+                  isActive={index === currentIndex && !isScrolling}
+                  onNext={index === feedItems.length - 1 ? handleNext : undefined}
+                  onPrev={index === 0 ? handlePrev : undefined}
+                  onVideoEnd={() => {
+                    if (index === feedItems.length - 1 && handleNext) {
+                      handleNext();
+                    }
+                  }}
+                />
+              ) : (
+                <StoryCard
+                  story={item.story}
+                  isActive={index === currentIndex && !isScrolling}
+                  onNext={index === feedItems.length - 1 ? handleNext : undefined}
+                  onPrev={index === 0 ? handlePrev : undefined}
+                />
+              )}
+            </div>
+          );
+        }
+
+        // Fallback for invalid items
+        return null;
       })}
 
       {isLoading && (

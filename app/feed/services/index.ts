@@ -6,3 +6,4 @@
 
 export { FeedDataService } from './feedDataService';
 export { FeedEnrichmentService } from './feedEnrichmentService';
+export { FeedCompositionService } from './feedCompositionService';

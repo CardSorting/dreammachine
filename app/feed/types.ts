@@ -14,10 +14,65 @@ import type { FeedImagePost } from '@/lib/supabase/server/queries/feed';
 export type FeedTab = 'foryou' | 'following' | 'trending';
 
 // =============================================================================
+// Unified Feed Item Types
+// =============================================================================
+
+/**
+ * Content type discriminator for feed items
+ */
+export type FeedContentType = 'video' | 'story' | 'image';
+
+/**
+ * Unified feed item that can represent videos, stories, or images
+ */
+export interface UnifiedFeedItem {
+  id: string;
+  type: FeedContentType;
+  createdAt: string;
+  userId: string;
+  creatorName?: string | null;
+  creatorAvatar?: string | null;
+  creatorUsername?: string | null;
+  
+  // Engagement metrics
+  viewCount?: number;
+  likeCount?: number;
+  commentCount?: number;
+  bookmarkCount?: number;
+  trendingScore?: number;
+  
+  // Content-specific data
+  story?: Story;
+  image?: FeedImagePost;
+  
+  // User interaction state
+  isLiked?: boolean;
+  isBookmarked?: boolean;
+  
+  // Ranking score for sorting
+  rankScore?: number;
+}
+
+/**
+ * Feed composition options for controlling content mix
+ */
+export interface FeedCompositionOptions {
+  videoWeight?: number;      // Weight for video content (0-1)
+  imageWeight?: number;      // Weight for image content (0-1)
+  storyWeight?: number;      // Weight for story content (0-1)
+  engagementWeight?: number;  // Weight for engagement metrics (0-1)
+  recencyWeight?: number;     // Weight for recency (0-1)
+  minVideoRatio?: number;     // Minimum ratio of videos (0-1)
+  minImageRatio?: number;     // Minimum ratio of images (0-1)
+  maxConsecutiveSameType?: number; // Max consecutive items of same type
+}
+
+// =============================================================================
 // Feed State Types
 // =============================================================================
 
 export interface FeedState {
+  items: UnifiedFeedItem[];
   stories: Story[];
   images: FeedImagePost[];
   isLoading: boolean;
@@ -31,9 +86,11 @@ export interface FeedLoadOptions {
   page: number;
   limit: number;
   reset?: boolean;
+  compositionOptions?: FeedCompositionOptions;
 }
 
 export interface FeedLoadResult {
+  items: UnifiedFeedItem[];
   stories: Story[];
   images: FeedImagePost[];
   hasMore: boolean;

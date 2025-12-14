@@ -8,6 +8,7 @@
 import { useState, useCallback, useRef } from 'react';
 import { FeedDataService } from '../services/feedDataService';
 import { FeedEnrichmentService } from '../services/feedEnrichmentService';
+import { FeedCompositionService } from '../services/feedCompositionService';
 import {
   createInitialFeedState,
   mergeFeedData,
@@ -17,8 +18,6 @@ import {
   filterValidImages,
 } from '../utils/feedUtils';
 import type { FeedTab, FeedState, FeedLoadOptions, FeedLoadResult } from '../types';
-import type { Story } from '@/types';
-import type { FeedImagePost } from '@/lib/supabase/server/queries/feed';
 
 // =============================================================================
 // Hook Interface
@@ -86,14 +85,23 @@ export function useFeedData(
           userId
         );
 
+        // Compose unified feed items with intelligent mixing
+        const compositionOptions = options.compositionOptions || {};
+        const unifiedItems = FeedCompositionService.composeFeedItems(
+          enrichedStories,
+          validImages,
+          compositionOptions
+        );
+
         // Determine if there are more items
         const hasMore = hasMoreItems(
-          enrichedStories.length + validImages.length,
+          unifiedItems.length,
           limit
         );
 
-        // Create result
+        // Create result with unified items
         const result: FeedLoadResult = {
+          items: unifiedItems,
           stories: enrichedStories,
           images: validImages,
           hasMore,

@@ -13,7 +13,7 @@ export { useFeedData, useFeedPagination } from './hooks';
 export type { UseFeedDataReturn, UseFeedPaginationReturn } from './hooks';
 
 // Services
-export { FeedDataService, FeedEnrichmentService } from './services';
+export { FeedDataService, FeedEnrichmentService, FeedCompositionService } from './services';
 
 // Components
 export { TabNavigation, BottomNavigation } from './components';

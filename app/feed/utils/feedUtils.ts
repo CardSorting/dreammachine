@@ -6,7 +6,7 @@
 
 import type { Story } from '@/types';
 import type { FeedImagePost } from '@/lib/supabase/server/queries/feed';
-import type { FeedState, FeedLoadResult } from '../types';
+import type { FeedState, FeedLoadResult, UnifiedFeedItem } from '../types';
 
 // =============================================================================
 // State Management Utilities
@@ -17,6 +17,7 @@ import type { FeedState, FeedLoadResult } from '../types';
  */
 export function createInitialFeedState(): FeedState {
   return {
+    items: [],
     stories: [],
     images: [],
     isLoading: true,
@@ -32,6 +33,7 @@ export function createInitialFeedState(): FeedState {
  */
 export function resetFeedState(): Partial<FeedState> {
   return {
+    items: [],
     stories: [],
     images: [],
     page: 0,
@@ -54,6 +56,7 @@ export function mergeFeedData(
 ): Partial<FeedState> {
   if (reset) {
     return {
+      items: newData.items,
       stories: newData.stories,
       images: newData.images,
       hasMore: newData.hasMore,
@@ -62,6 +65,7 @@ export function mergeFeedData(
   }
 
   return {
+    items: [...currentState.items, ...newData.items],
     stories: [...currentState.stories, ...newData.stories],
     images: [...currentState.images, ...newData.images],
     hasMore: newData.hasMore,
