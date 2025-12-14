@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useTranslations } from '@/hooks/useSafeTranslations';
-import { Link } from '@/i18n/routing';
+import Link from 'next/link';
 import { SectionWrapper } from './SectionWrapper';
 import { SectionHeader } from './SectionHeader';
 import { PublicStoryCard } from '../PublicStoryCard';
@@ -11,7 +10,6 @@ import type { Story } from '@/types';
 import { Button } from '../Button';
 
 export const FeaturedStoriesSection: React.FC = () => {
-  const t = useTranslations('featuredStories');
   const [stories, setStories] = useState<Story[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -33,8 +31,8 @@ export const FeaturedStoriesSection: React.FC = () => {
   return (
     <SectionWrapper id="featured-stories" variant="default">
       <SectionHeader
-        title={t('title')}
-        subtitle={t('subtitle')}
+        title="Featured Stories"
+        subtitle="Discover amazing visual storybooks created by our community"
       />
 
       {isLoading ? (
@@ -53,17 +51,16 @@ export const FeaturedStoriesSection: React.FC = () => {
           <div className="text-center">
             <Link href="/feed">
               <Button variant="outline" className="text-lg px-8 py-4">
-                {t('viewAll')}
+                View All Stories
               </Button>
             </Link>
           </div>
         </>
       ) : (
         <div className="text-center py-12">
-          <p className="text-stone-600 mb-4">{t('emptyState.message')}</p>
+          <p className="text-stone-600 mb-4">No featured stories yet. Be the first to share!</p>
         </div>
       )}
     </SectionWrapper>
   );
 };
-

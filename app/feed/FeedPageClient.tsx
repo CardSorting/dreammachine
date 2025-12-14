@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Link, usePathname } from '@/i18n/routing';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { VerticalFeed } from '@/components/feed/VerticalFeed';
 import { LoadingState } from '@/components/LoadingState';
 import { 
@@ -19,7 +20,7 @@ export default function FeedPageClient() {
   const { user, loading: authLoading } = useAuth();
   const pathname = usePathname();
   
-  // Helper to check if pathname matches a route (accounting for locale prefix)
+  // Helper to check if pathname matches a route
   const isActiveRoute = (route: string) => {
     return pathname === route || pathname.endsWith(route) || pathname.includes(route);
   };

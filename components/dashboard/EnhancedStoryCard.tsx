@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Link } from '@/i18n/routing';
+import Link from 'next/link';
 import type { Story } from '@/types';
 import { Button } from '@/components/Button';
 import { QuickActionsMenu } from './QuickActionsMenu';

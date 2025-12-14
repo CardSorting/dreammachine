@@ -1,7 +1,4 @@
 import type { NextConfig } from 'next';
-import createNextIntlPlugin from 'next-intl/plugin';
-
-const withNextIntl = createNextIntlPlugin('./i18n.ts');
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -27,7 +24,6 @@ const nextConfig: NextConfig = {
     optimizePackageImports: [
       '@supabase/supabase-js',
       '@tanstack/react-query',
-      'next-intl',
     ],
     // Disable build-time optimizations that might cause stalls
     optimizeCss: false, // Disable CSS optimization during build to prevent stalls
@@ -98,33 +94,91 @@ const nextConfig: NextConfig = {
   },
   
   // Redirect legacy routes to new feed route
-  // Note: These redirects will be handled by middleware for locale-aware routing
-  // The middleware will redirect to /en/feed (or user's locale) automatically
   async redirects() {
     return [
       {
         source: '/discover',
-        destination: '/en/feed',
+        destination: '/feed',
         permanent: true,
       },
       {
         source: '/videos',
-        destination: '/en/feed',
+        destination: '/feed',
         permanent: true,
       },
       {
         source: '/dashboard',
-        destination: '/en/feed',
+        destination: '/feed',
         permanent: true,
       },
       {
         source: '/landing',
-        destination: '/en',
+        destination: '/',
+        permanent: true,
+      },
+      // Redirect old locale routes to new non-locale routes
+      {
+        source: '/en/:path*',
+        destination: '/:path*',
+        permanent: true,
+      },
+      {
+        source: '/es/:path*',
+        destination: '/:path*',
+        permanent: true,
+      },
+      {
+        source: '/fr/:path*',
+        destination: '/:path*',
+        permanent: true,
+      },
+      {
+        source: '/de/:path*',
+        destination: '/:path*',
+        permanent: true,
+      },
+      {
+        source: '/it/:path*',
+        destination: '/:path*',
+        permanent: true,
+      },
+      {
+        source: '/pt/:path*',
+        destination: '/:path*',
+        permanent: true,
+      },
+      {
+        source: '/ja/:path*',
+        destination: '/:path*',
+        permanent: true,
+      },
+      {
+        source: '/zh-CN/:path*',
+        destination: '/:path*',
+        permanent: true,
+      },
+      {
+        source: '/ko/:path*',
+        destination: '/:path*',
+        permanent: true,
+      },
+      {
+        source: '/ar/:path*',
+        destination: '/:path*',
+        permanent: true,
+      },
+      {
+        source: '/ru/:path*',
+        destination: '/:path*',
+        permanent: true,
+      },
+      {
+        source: '/hi/:path*',
+        destination: '/:path*',
         permanent: true,
       },
     ];
   },
 };
 
-export default withNextIntl(nextConfig);
-
+export default nextConfig;

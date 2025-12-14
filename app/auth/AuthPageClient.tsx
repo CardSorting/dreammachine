@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
-import { useRouter, Link } from '@/i18n/routing';
+import { useSearchParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { LoginForm } from '../../components/auth/LoginForm';
 import { SignUpForm } from '../../components/auth/SignUpForm';
 import { OAuthButtons } from '../../components/auth/OAuthButtons';
@@ -48,7 +48,7 @@ function AuthContent() {
       const params = new URLSearchParams(searchParams.toString());
       params.delete('error');
       params.delete('error_description');
-      router.replace(`/auth?${params.toString()}`, { scroll: false });
+      router.replace(`/auth?${params.toString()}`);
     }
   }, [searchParams, router]);
 
@@ -75,14 +75,14 @@ function AuthContent() {
     const returnTo = searchParams.get('returnTo');
     const redirectPath = getAuthenticatedRedirect('/feed', returnTo);
     router.replace(redirectPath);
-  }, [router, searchParams, user, session, loading]);
+  }, [router, searchParams, user, session]);
 
   const updateMode = useCallback((newMode: AuthMode) => {
     setMode(newMode);
     // Update URL without navigation
     const params = new URLSearchParams(searchParams.toString());
     params.set('mode', newMode);
-    router.replace(`/auth?${params.toString()}`, { scroll: false });
+    router.replace(`/auth?${params.toString()}`);
   }, [router, searchParams]);
 
   // Show loading state while checking authentication
@@ -374,4 +374,3 @@ export default function AuthPageClient() {
     </ErrorBoundary>
   );
 }
-

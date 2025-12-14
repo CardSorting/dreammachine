@@ -5,7 +5,7 @@ import { Story } from '../types';
 import { Button } from './Button';
 import { useVideoExport } from '../hooks/useVideoExport';
 import { useAuth } from '../hooks/useAuth';
-import { useRouter } from '@/i18n/routing';
+import { useRouter } from 'next/navigation';
 
 interface VideoExportModalProps {
   story: Story;

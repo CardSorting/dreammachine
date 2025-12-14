@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { useTranslations } from '@/hooks/useSafeTranslations';
 import { SectionWrapper } from './SectionWrapper';
 import { SectionHeader } from './SectionHeader';
 
@@ -30,37 +29,35 @@ const segmentColors = {
 };
 
 export const UseCasesSection: React.FC = () => {
-  const t = useTranslations('useCases');
-
   const useCases = [
     {
       segment: 'musicians' as const,
-      title: t('items.musicians.title'),
-      description: t('items.musicians.description'),
+      title: 'Promote Your Latest Track',
+      description: 'Create professional music videos to promote your releases on social media, YouTube, and streaming platforms.',
       benefits: [
-        t('items.musicians.benefits.0'),
-        t('items.musicians.benefits.1'),
-        t('items.musicians.benefits.2'),
+        'Stand out from the crowd',
+        'Save thousands on production costs',
+        'Share instantly on all platforms',
       ],
     },
     {
       segment: 'creators' as const,
-      title: t('items.creators.title'),
-      description: t('items.creators.description'),
+      title: 'Engage Your Audience',
+      description: 'Create viral-ready visual content that syncs perfectly with your audio. Boost engagement and grow your following.',
       benefits: [
-        t('items.creators.benefits.0'),
-        t('items.creators.benefits.1'),
-        t('items.creators.benefits.2'),
+        'Increase engagement rates',
+        'Create unique, shareable content',
+        'No video editing skills needed',
       ],
     },
     {
       segment: 'labels' as const,
-      title: t('items.labels.title'),
-      description: t('items.labels.description'),
+      title: 'Scale Content Production',
+      description: 'Generate professional visual content for your entire roster. API access and bulk processing for maximum efficiency.',
       benefits: [
-        t('items.labels.benefits.0'),
-        t('items.labels.benefits.1'),
-        t('items.labels.benefits.2'),
+        'Scale content for multiple artists',
+        'API access for automation',
+        'Dedicated support and SLA',
       ],
     },
   ];
@@ -68,8 +65,8 @@ export const UseCasesSection: React.FC = () => {
   return (
     <SectionWrapper id="use-cases" variant="stone">
       <SectionHeader
-        title={t('title')}
-        subtitle={t('subtitle')}
+        title="Perfect for Every Creator"
+        subtitle="Whether you're a musician, content creator, or label, we've got you covered"
       />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -111,4 +108,3 @@ export const UseCasesSection: React.FC = () => {
     </SectionWrapper>
   );
 };
-

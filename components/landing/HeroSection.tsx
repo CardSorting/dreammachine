@@ -1,19 +1,17 @@
 'use client';
 
 import React from 'react';
-import { useSafeTranslations } from '@/hooks/useSafeTranslations';
 import { Button } from '../Button';
 import { SectionWrapper } from './SectionWrapper';
 import { useLandingPageContext } from '../../contexts/LandingPageContext';
 
 export const HeroSection: React.FC = () => {
   const { handleGetStarted, scrollToSection } = useLandingPageContext();
-  const t = useSafeTranslations('hero');
 
   const stats = [
-    { value: '10K+', label: t('trustIndicators.stats.videosCreated') },
-    { value: '2K+', label: t('trustIndicators.stats.activeCreators') },
-    { value: '5K+', label: t('trustIndicators.stats.storiesShared') },
+    { value: '10K+', label: 'Videos Created' },
+    { value: '2K+', label: 'Active Creators' },
+    { value: '5K+', label: 'Stories Shared' },
   ];
 
   return (
@@ -40,16 +38,16 @@ export const HeroSection: React.FC = () => {
 
         {/* Headline */}
         <h1 className="text-4xl md:text-6xl lg:text-7xl font-serif font-bold text-stone-900 mb-6 leading-tight tracking-tight">
-          {t('headline.primary')}
+          Turn Your Music Into
           <br />
           <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-purple-600">
-            {t('headline.highlight')}
+            Stunning Visual Stories
           </span>
         </h1>
 
         {/* Subheadline */}
         <p className="text-xl md:text-2xl text-stone-600 mb-12 max-w-2xl mx-auto leading-relaxed font-light">
-          {t('subheadline')}
+          Create professional music videos in minutes with AI. Perfect for musicians, creators, and labels. No video production skills required.
         </p>
 
         {/* CTAs */}
@@ -59,20 +57,20 @@ export const HeroSection: React.FC = () => {
             variant="primary"
             className="text-lg px-8 py-4 w-full sm:w-auto"
           >
-            {t('ctaPrimary')}
+            Start Creating Free
           </Button>
           <Button
             variant="outline"
             className="text-lg px-8 py-4 w-full sm:w-auto"
             onClick={() => scrollToSection('features')}
           >
-            {t('ctaSecondary')}
+            See How It Works
           </Button>
         </div>
 
         {/* Trust indicators */}
         <div className="mt-12 pt-8 border-t border-stone-200">
-          <p className="text-sm text-stone-500 mb-4">{t('trustIndicators.label')}</p>
+          <p className="text-sm text-stone-500 mb-4">Trusted by creators worldwide</p>
           <div className="flex flex-wrap justify-center items-center gap-8 mb-4">
             {stats.map((stat, index) => (
               <div key={index} className="text-center">
@@ -82,7 +80,7 @@ export const HeroSection: React.FC = () => {
             ))}
           </div>
           <div className="flex flex-wrap justify-center items-center gap-6 text-stone-600">
-            <span className="text-sm font-semibold">{t('trustIndicators.technologies.0')}</span>
+            <span className="text-sm font-semibold">Powered by Google Gemini 3 Pro</span>
           </div>
         </div>
       </div>
@@ -93,4 +91,3 @@ export const HeroSection: React.FC = () => {
     </SectionWrapper>
   );
 };
-

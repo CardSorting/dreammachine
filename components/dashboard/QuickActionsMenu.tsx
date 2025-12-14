@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { useLocale } from 'next-intl';
 import type { Story } from '@/types';
 import { ConfirmDialog } from '@/components/ui';
 
@@ -23,7 +22,6 @@ export const QuickActionsMenu: React.FC<QuickActionsMenuProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const locale = useLocale();
   const isPublic = story.isPublic || false;
 
   // Close menu when clicking outside
@@ -81,8 +79,8 @@ export const QuickActionsMenu: React.FC<QuickActionsMenuProps> = ({
         setIsOpen(false);
       });
     } else if (typeof window !== 'undefined' && story.id) {
-      // Fallback to feed URL with locale
-      const shareUrl = `${window.location.origin}/${locale}/feed`;
+      // Fallback to feed URL
+      const shareUrl = `${window.location.origin}/feed`;
       navigator.clipboard.writeText(shareUrl).then(() => {
         alert('Link copied to clipboard!');
         setIsOpen(false);

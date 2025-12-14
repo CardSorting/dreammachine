@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type { Story } from '../types';
-import { Link } from '@/i18n/routing';
+import Link from 'next/link';
 import { Avatar } from '@/components/ui';
 
 interface PublicStoryCardProps {

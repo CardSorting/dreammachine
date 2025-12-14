@@ -1,14 +1,12 @@
 'use client';
 
 import React, { useEffect, Suspense } from 'react';
-import { useSafeTranslations } from '@/hooks/useSafeTranslations';
-import { useSearchParams } from 'next/navigation';
-import { useRouter } from '@/i18n/routing';
-import { useAuth } from '../../hooks/useAuth';
-import { LoadingState } from '../../components/LoadingState';
-import { Header } from '../../components/Header';
-import { LandingPage } from '../../components/landing/LandingPage';
-import { getAuthenticatedRedirect } from '../../lib/supabase/auth/utils/routeProtection';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { useAuth } from '../hooks/useAuth';
+import { LoadingState } from '../components/LoadingState';
+import { Header } from '../components/Header';
+import { LandingPage } from '../components/landing/LandingPage';
+import { getAuthenticatedRedirect } from '../lib/supabase/auth/utils/routeProtection';
 
 // Prevent static generation since this page depends on auth state and uses event handlers
 export const dynamic = 'force-dynamic';
@@ -18,7 +16,6 @@ export const dynamic = 'force-dynamic';
  * Must be wrapped in Suspense boundary per Next.js 16 requirements
  */
 function HomeContent() {
-  const t = useSafeTranslations('common');
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -36,7 +33,7 @@ function HomeContent() {
   if (authLoading) {
     return (
       <div className="h-screen flex items-center justify-center bg-stone-50">
-        <LoadingState status={t('loading')} />
+        <LoadingState status="Loading..." />
       </div>
     );
   }
@@ -54,7 +51,7 @@ function HomeContent() {
   // Show loading while redirecting authenticated users
   return (
     <div className="h-screen flex items-center justify-center bg-stone-50">
-      <LoadingState status={t('redirecting')} />
+      <LoadingState status="Redirecting..." />
     </div>
   );
 }
@@ -68,13 +65,11 @@ function HomeContent() {
  * for useSearchParams()
  */
 export default function Home() {
-  const t = useSafeTranslations('common');
-  
   return (
     <Suspense
       fallback={
         <div className="h-screen flex items-center justify-center bg-stone-50">
-          <LoadingState status={t('loading', { defaultValue: 'Loading...' })} />
+          <LoadingState status="Loading..." />
         </div>
       }
     >

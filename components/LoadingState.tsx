@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { useSafeTranslations } from '@/hooks/useSafeTranslations';
 
 interface LoadingStateProps {
   status: string;
@@ -10,8 +9,7 @@ interface LoadingStateProps {
 }
 
 export const LoadingState: React.FC<LoadingStateProps> = ({ status, progress, message }) => {
-  const t = useSafeTranslations('common');
-  const defaultMessage = message || t('processingDefault', { defaultValue: 'Processing...' });
+  const defaultMessage = message || 'Processing...';
 
   return (
     <div className="flex flex-col items-center justify-center py-20 animate-fade-in">

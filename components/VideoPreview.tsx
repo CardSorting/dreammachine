@@ -5,7 +5,7 @@ import { Button } from './Button';
 import { VideoGenerationResult } from '@/services/video-generation';
 import { useAuth } from '@/hooks/useAuth';
 import { uploadVideoAction } from '@/app/actions/videos';
-import { useRouter } from '@/i18n/routing';
+import { useRouter } from 'next/navigation';
 
 interface VideoPreviewProps {
   videoResult: VideoGenerationResult;

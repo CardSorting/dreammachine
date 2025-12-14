@@ -1,43 +1,40 @@
 'use client';
 
 import React from 'react';
-import { useTranslations } from '@/hooks/useSafeTranslations';
 import { SectionWrapper } from './SectionWrapper';
 import { SectionHeader } from './SectionHeader';
 
 export const SocialProofSection: React.FC = () => {
-  const t = useTranslations('socialProof');
-
   const stats = [
-    { value: '10,000+', label: t('stats.videosCreated') },
-    { value: '2,000+', label: t('stats.activeCreators') },
-    { value: '50+', label: t('stats.countries') },
+    { value: '10,000+', label: 'Videos Created' },
+    { value: '2,000+', label: 'Active Creators' },
+    { value: '50+', label: 'Countries' },
   ];
 
   const testimonials = [
     {
-      name: t('testimonials.sarah.name'),
-      role: t('testimonials.sarah.role'),
-      quote: t('testimonials.sarah.quote'),
+      name: 'Sarah Chen',
+      role: 'Independent Musician',
+      quote: 'I created my first music video in 5 minutes. This would have cost me $2,000 with a production company. Game changer!',
     },
     {
-      name: t('testimonials.marcus.name'),
-      role: t('testimonials.marcus.role'),
-      quote: t('testimonials.marcus.quote'),
+      name: 'Marcus Johnson',
+      role: 'Content Creator',
+      quote: 'My engagement rates doubled after using Storybook Weaver. The visuals sync perfectly with my audio and my audience loves it.',
     },
     {
-      name: t('testimonials.lisa.name'),
-      role: t('testimonials.lisa.role'),
-      company: t('testimonials.lisa.company'),
-      quote: t('testimonials.lisa.quote'),
+      name: 'Lisa Park',
+      role: 'Label Manager',
+      company: 'Indie Records',
+      quote: 'We use this for all our artists now. It scales perfectly and the quality is professional. Our artists love the results.',
     },
   ];
 
   return (
     <SectionWrapper id="social-proof" variant="white">
       <SectionHeader
-        title={t('title')}
-        subtitle={t('subtitle')}
+        title="Trusted by Creators Worldwide"
+        subtitle="Join thousands of musicians, creators, and labels using Storybook Weaver"
       />
 
       {/* Stats */}
@@ -80,4 +77,3 @@ export const SocialProofSection: React.FC = () => {
     </SectionWrapper>
   );
 };
-

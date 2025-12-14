@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { useTranslations } from '@/hooks/useSafeTranslations';
 import { Button } from '../Button';
 import { SectionHeader } from './SectionHeader';
 import { SectionWrapper } from './SectionWrapper';
@@ -9,68 +8,67 @@ import { useLandingPageContext } from '../../contexts/LandingPageContext';
 
 export const PricingSection: React.FC = () => {
   const { handleGetStarted } = useLandingPageContext();
-  const t = useTranslations('pricing');
 
   const pricingTiers = [
     {
-      name: t('tiers.free.name'),
-      price: t('tiers.free.price'),
-      period: t('tiers.free.period'),
-      description: t('tiers.free.description'),
+      name: 'Free',
+      price: '$0',
+      period: 'forever',
+      description: 'Perfect for trying out the platform',
       features: [
-        t('tiers.free.features.0'),
-        t('tiers.free.features.1'),
-        t('tiers.free.features.2'),
-        t('tiers.free.features.3'),
-        t('tiers.free.features.4'),
+        '3 videos per month',
+        'Basic visual styles',
+        'Standard processing',
+        'Cloud storage',
+        'HD video export',
       ],
-      cta: t('tiers.free.cta'),
+      cta: 'Get Started',
       popular: false,
-      valueComparison: t('tiers.free.valueComparison'),
+      valueComparison: 'vs. $500+ for traditional video production',
     },
     {
-      name: t('tiers.pro.name'),
-      price: t('tiers.pro.price'),
-      period: t('tiers.pro.period'),
-      description: t('tiers.pro.description'),
+      name: 'Pro',
+      price: '$19',
+      period: 'month',
+      description: 'For musicians and creators',
       features: [
-        t('tiers.pro.features.0'),
-        t('tiers.pro.features.1'),
-        t('tiers.pro.features.2'),
-        t('tiers.pro.features.3'),
-        t('tiers.pro.features.4'),
-        t('tiers.pro.features.5'),
+        'Unlimited videos',
+        'All visual styles',
+        'Priority processing',
+        'Advanced customization',
+        '4K video export',
+        'Priority support',
       ],
-      cta: t('tiers.pro.cta'),
+      cta: 'Start Free Trial',
       popular: true,
-      valueComparison: t('tiers.pro.valueComparison'),
+      valueComparison: 'Save $500+ per video vs. traditional production',
     },
     {
-      name: t('tiers.enterprise.name'),
-      price: t('tiers.enterprise.price'),
-      period: t('tiers.enterprise.period'),
-      description: t('tiers.enterprise.description'),
+      name: 'Enterprise',
+      price: 'Custom',
+      period: '',
+      description: 'For labels and organizations',
       features: [
-        t('tiers.enterprise.features.0'),
-        t('tiers.enterprise.features.1'),
-        t('tiers.enterprise.features.2'),
-        t('tiers.enterprise.features.3'),
-        t('tiers.enterprise.features.4'),
-        t('tiers.enterprise.features.5'),
-        t('tiers.enterprise.features.6'),
-        t('tiers.enterprise.features.7'),
+        'Everything in Pro',
+        'Custom video limits',
+        'API access for automation',
+        'Bulk processing capabilities',
+        'Dedicated account manager',
+        'Custom integrations',
+        'SLA guarantee (99.9% uptime)',
+        'White-label options',
       ],
-      cta: t('tiers.enterprise.cta'),
+      cta: 'Contact Sales',
       popular: false,
-      valueComparison: t('tiers.enterprise.valueComparison'),
+      valueComparison: 'Scale content production for your entire roster',
     },
   ];
 
   return (
     <SectionWrapper id="pricing" variant="white">
       <SectionHeader
-        title={t('title')}
-        subtitle={t('subtitle')}
+        title="Simple, Transparent Pricing"
+        subtitle="Choose the plan that's right for you"
       />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
@@ -86,7 +84,7 @@ export const PricingSection: React.FC = () => {
             {tier.popular && (
               <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
                 <span className="bg-indigo-600 text-white px-4 py-1 rounded-full text-sm font-semibold">
-                  {t('mostPopular')}
+                  Most Popular
                 </span>
               </div>
             )}
@@ -145,4 +143,3 @@ export const PricingSection: React.FC = () => {
     </SectionWrapper>
   );
 };
-

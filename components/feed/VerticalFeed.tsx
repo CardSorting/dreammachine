@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Link } from '@/i18n/routing';
+import Link from 'next/link';
 import { StoryCard } from './StoryCard';
 import { VideoStoryCard } from './VideoStoryCard';
 import type { Story } from '@/types';
