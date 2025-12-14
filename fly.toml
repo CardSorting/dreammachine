@@ -138,6 +138,7 @@ primary_region = 'sjc'
 # The worker runs an HTTP health server on this port
 
 [[checks]]
+  name = 'worker-health'
   port = 8080
   type = 'tcp'
   interval = '30s'
