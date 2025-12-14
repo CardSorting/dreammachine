@@ -23,6 +23,7 @@ import {
 import { CacheKeyGenerator } from '../CacheKeyGenerator';
 import type { RateLimiter } from '../RateLimiter';
 import { loggers } from '../../shared/logging';
+import { getReplicateCircuitBreaker, CircuitState } from '../../shared/resilience';
 
 const logger = loggers.replicate;
 
@@ -91,6 +92,17 @@ export async function generateImageWithReplicate(
     }
   }
 
+  // Check circuit breaker first - fast fail if service is down
+  const circuitBreaker = getReplicateCircuitBreaker();
+  if (!circuitBreaker.canExecute()) {
+    const state = circuitBreaker.getState();
+    logger.error('Circuit breaker OPEN - Replicate service unavailable', 
+      new Error('Circuit breaker is open'), 
+      { storyId, pageIndex, format, circuitState: state }
+    );
+    throw new Error('Image generation service temporarily unavailable. Please try again later.');
+  }
+
   // Build prompt using core utility
   const finalPrompt = buildImagePrompt(imagePrompt, styleModifier);
 
@@ -101,11 +113,12 @@ export async function generateImageWithReplicate(
   const rateLimitedCall = createRateLimitedReplicateCall(rateLimiter);
 
   const context = { storyId, pageIndex, format };
+  const startTime = Date.now();
 
   try {
     logger.info('Starting image generation', context);
     
-    // Wrap Replicate API call with rate limiting and retry logic
+    // Wrap Replicate API call with rate limiting, retry logic, and circuit breaker
     const output = await rateLimitedCall(
       async () => {
         logger.debug('Calling Replicate API', { ...context, model: 'prunaai/z-image-turbo' });
@@ -114,9 +127,17 @@ export async function generateImageWithReplicate(
             input: replicateInput,
           });
           logger.debug('API call successful', context);
+          
+          // Record success with circuit breaker
+          circuitBreaker.recordSuccess();
+          
           return result;
         } catch (apiError) {
           logger.error('API call failed', apiError, context);
+          
+          // Record failure with circuit breaker
+          circuitBreaker.recordFailure();
+          
           throw apiError;
         }
       },
@@ -163,7 +184,9 @@ export async function generateImageWithReplicate(
     // Recover from rate limit if needed
     rateLimiter.recoverFromRateLimit();
     
-    logger.error('Image generation error', error, context);
+    // Record failure if not already recorded
+    const duration = Date.now() - startTime;
+    logger.error('Image generation error', error, { ...context, durationMs: duration });
     
     if (error instanceof Error) {
       // Preserve rate limit errors for better debugging

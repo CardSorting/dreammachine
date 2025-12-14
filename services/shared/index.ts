@@ -87,3 +87,27 @@ export {
   generateDeduplicationKey,
   type DeduplicationResult,
 } from './deduplication';
+
+// Resilience patterns
+export {
+  CircuitBreaker,
+  CircuitState,
+  getCircuitBreaker,
+  getReplicateCircuitBreaker,
+  getStorageCircuitBreaker,
+  JobTimeoutError,
+  createTimeoutController,
+  withJobTimeout,
+  withJobTimeoutOrFallback,
+  JobDeadline,
+  type CircuitBreakerConfig,
+} from './resilience';
+
+// Cache utilities
+export {
+  warmCacheForStory,
+  prefetchStoryImages,
+  refreshCacheForStory,
+  type PageCacheStatus,
+  type CacheWarmingResult,
+} from './cache';

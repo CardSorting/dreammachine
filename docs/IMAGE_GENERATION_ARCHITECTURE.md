@@ -286,6 +286,52 @@ When images are uploaded to Supabase, the permanent URL is cached:
 - Redis cache is updated with permanent URL (30 day TTL)
 - Future requests hit cache with permanent URL
 
+### 5. Circuit Breaker Pattern
+Prevents cascading failures when Replicate API is down:
+
+```typescript
+import { getReplicateCircuitBreaker, CircuitState } from '@/services/shared/resilience';
+
+const circuitBreaker = getReplicateCircuitBreaker();
+
+// Check before making request
+if (!circuitBreaker.canExecute()) {
+  throw new Error('Service temporarily unavailable');
+}
+
+// Track success/failure
+try {
+  const result = await replicateApi.generate();
+  circuitBreaker.recordSuccess();
+} catch (error) {
+  circuitBreaker.recordFailure();
+  throw error;
+}
+```
+
+### 6. Cache Warming
+Pre-checks which images need generation before creating jobs:
+
+```typescript
+import { warmCacheForStory } from '@/services/shared/cache';
+
+const cacheStatus = await warmCacheForStory(storyId, pages, 'square');
+// Only enqueue jobs for uncached pages
+const uncachedPages = cacheStatus.uncachedPages;
+```
+
+### 7. Job Timeout Guarantees
+Ensures jobs complete or fail within a specified time:
+
+```typescript
+import { withJobTimeout, JobDeadline } from '@/services/shared/resilience';
+
+const result = await withJobTimeout(
+  (signal) => generateImage(params, signal),
+  { timeoutMs: 60000, jobId: job.id }
+);
+```
+
 ## Future Improvements
 
 1. **Smart Caching** - Implement prompt similarity matching for cache reuse

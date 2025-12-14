@@ -22,6 +22,7 @@ import { getStylePromptModifier } from '@/data/styles/registry';
 import { extractErrorMessage } from '@/services/shared/errors/VideoGenerationErrors';
 import { loggers } from '@/services/shared/logging';
 import { getStoryImageTracker } from '@/services/shared/tracking';
+import { warmCacheForStory } from '@/services/shared/cache';
 
 const logger = loggers.storyGeneration;
 const tracker = getStoryImageTracker();
@@ -234,8 +235,11 @@ export class StoryGenerationOrchestrator {
    * Image generation jobs are processed asynchronously by the queue worker.
    * This method only enqueues the jobs; it does not wait for completion.
    * 
-   * Finality: Uses StoryImageTracker to track completion of all images.
-   * Use tracker.waitForCompletion(storyId) to wait for all images.
+   * Performance optimizations:
+   * - Cache warming: Checks which images are already cached and skips them
+   * - Tracking: Uses StoryImageTracker for completion tracking
+   * 
+   * Finality: Use tracker.waitForCompletion(storyId) to wait for all images.
    */
   private async enqueueImageGenerationJobs(
     story: Story,
@@ -246,12 +250,39 @@ export class StoryGenerationOrchestrator {
     const context = { storyId, pageCount: story.pages.length };
 
     try {
-      // Count pages with image prompts for tracking
-      const pagesWithPrompts = story.pages.filter(p => p.imagePrompt).length;
+      // Build list of pages with image prompts
+      const pagesWithPrompts = story.pages
+        .map((page, pageIndex) => ({ pageIndex, imagePrompt: page.imagePrompt }))
+        .filter(p => p.imagePrompt);
       
-      // Initialize tracking for this story
-      if (pagesWithPrompts > 0) {
-        await tracker.initializeTracking(storyId, pagesWithPrompts);
+      if (pagesWithPrompts.length === 0) {
+        logger.warn('No pages with image prompts found', context);
+        return;
+      }
+
+      // Cache warming: Check which images are already cached
+      const cacheStatus = await warmCacheForStory(
+        storyId,
+        pagesWithPrompts as Array<{ pageIndex: number; imagePrompt: string }>,
+        'square' // Default format for story viewing
+      );
+
+      logger.info('Cache warming completed', {
+        ...context,
+        cachedCount: cacheStatus.cachedCount,
+        uncachedCount: cacheStatus.uncachedCount,
+      });
+
+      // Only enqueue jobs for uncached images
+      const uncachedPageIndices = new Set(cacheStatus.uncachedPages);
+      
+      // Initialize tracking only for uncached images
+      if (uncachedPageIndices.size > 0) {
+        await tracker.initializeTracking(storyId, uncachedPageIndices.size);
+      } else {
+        // All images already cached - mark as complete immediately
+        logger.info('All images already cached, skipping job enqueuing', context);
+        return;
       }
 
       // Get style modifier from styleId (use story.styleId as fallback)
@@ -261,18 +292,19 @@ export class StoryGenerationOrchestrator {
       logger.info('Starting to enqueue image generation jobs', {
         ...context,
         styleId: effectiveStyleId || 'none',
-        pagesWithPrompts,
+        uncachedCount: uncachedPageIndices.size,
+        skippedCachedCount: cacheStatus.cachedCount,
       });
 
-      // Enqueue image generation jobs for all pages with image prompts
+      // Enqueue image generation jobs for uncached pages only
       const enqueuePromises: Promise<string>[] = [];
       let enqueuedCount = 0;
 
       for (let pageIndex = 0; pageIndex < story.pages.length; pageIndex++) {
         const page = story.pages[pageIndex];
         
-        // Only enqueue if the page has an image prompt
-        if (page.imagePrompt) {
+        // Only enqueue if the page has an image prompt AND is not cached
+        if (page.imagePrompt && uncachedPageIndices.has(pageIndex)) {
           enqueuedCount++;
           
           const jobPromise = enqueueImage({
