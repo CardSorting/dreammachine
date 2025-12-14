@@ -1,9 +1,9 @@
 /**
  * Audio file upload component
- * Handles file selection and display
+ * Handles file selection and display with drag-and-drop support
  */
 
-import React, { useRef } from 'react';
+import React, { useRef, useState, useCallback } from 'react';
 import { TAB_CONFIG, INPUT_TABS } from '../constants';
 import { formatFileSize } from '../utils';
 
@@ -14,16 +14,67 @@ interface AudioUploadProps {
 
 export const AudioUpload: React.FC<AudioUploadProps> = React.memo(({ file, onFileChange }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
   const config = TAB_CONFIG[INPUT_TABS.AUDIO];
 
   const handleClick = () => {
     fileInputRef.current?.click();
   };
 
+  const handleFileSelect = useCallback((selectedFile: File) => {
+    // Create a synthetic event to match the expected signature
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(selectedFile);
+    
+    const syntheticEvent = {
+      target: {
+        files: dataTransfer.files,
+      },
+    } as React.ChangeEvent<HTMLInputElement>;
+    
+    onFileChange(syntheticEvent);
+  }, [onFileChange]);
+
+  const handleDrop = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+
+    const droppedFile = e.dataTransfer.files[0];
+    if (droppedFile) {
+      // Check if it's an audio file
+      if (droppedFile.type.startsWith('audio/')) {
+        handleFileSelect(droppedFile);
+      }
+    }
+  }, [handleFileSelect]);
+
+  const handleDragOver = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(true);
+  }, []);
+
+  const handleDragLeave = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    // Only set dragging to false if we're leaving the drop zone
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setIsDragging(false);
+    }
+  }, []);
+
   return (
     <div
-      className="w-full h-48 border-2 border-dashed border-stone-300 rounded-xl bg-stone-50 hover:bg-stone-100 transition-colors flex flex-col items-center justify-center cursor-pointer group"
+      className={`w-full h-48 border-2 border-dashed rounded-xl transition-colors flex flex-col items-center justify-center cursor-pointer group ${
+        isDragging
+          ? 'border-indigo-500 bg-indigo-50'
+          : 'border-stone-300 bg-stone-50 hover:bg-stone-100'
+      }`}
       onClick={handleClick}
+      onDrop={handleDrop}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
@@ -68,8 +119,12 @@ export const AudioUpload: React.FC<AudioUploadProps> = React.memo(({ file, onFil
         </div>
       ) : (
         <div className="text-center">
-          <p className="font-semibold text-stone-600">{config.placeholder}</p>
-          <p className="text-sm text-stone-400 mt-1">{config.acceptedFormats}</p>
+          <p className="font-semibold text-stone-600">
+            {isDragging ? 'Drop audio file here' : config.placeholder}
+          </p>
+          <p className="text-sm text-stone-400 mt-1">
+            {isDragging ? '' : `${config.acceptedFormats} • Drag and drop or click to upload`}
+          </p>
         </div>
       )}
     </div>
