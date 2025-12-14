@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { VerticalFeed } from '@/components/feed/VerticalFeed';
 import { LoadingState } from '@/components/LoadingState';
 import { getStoriesByHashtagAction, getHashtagInfoAction } from '@/app/actions/hashtags';
-import { hasLikedStoryAction, hasBookmarkedStoryAction } from '@/app/actions/social';
+import { FeedEnrichmentService } from '@/app/feed/services/feedEnrichmentService';
 import { useAuth } from '@/hooks/useAuth';
 import type { Story } from '@/types';
 import Link from 'next/link';
@@ -60,23 +60,10 @@ export default function HashtagPageClient() {
       } else {
         const loadedStories = result.stories || [];
         
-        // Enrich stories with user interaction data
-        const enrichedStories = await Promise.all(
-          loadedStories.map(async (story: any) => {
-            if (!user || !story.id) return story;
-
-            const [likeResult, bookmarkResult] = await Promise.all([
-              hasLikedStoryAction(story.id),
-              hasBookmarkedStoryAction(story.id),
-            ]);
-
-            return {
-              ...story,
-              isLiked: likeResult.isLiked,
-              isBookmarked: bookmarkResult.isBookmarked,
-              pages: [], // Videos don't have pages
-            };
-          })
+        // Enrich stories with user interaction data using shared service
+        const enrichedStories = await FeedEnrichmentService.enrichStories(
+          loadedStories,
+          user?.id || null
         );
 
         if (reset) {
