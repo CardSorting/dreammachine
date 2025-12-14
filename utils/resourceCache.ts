@@ -1,54 +1,25 @@
-
-// Simple implementation of a resource cache for React Suspense
-
-type CacheRecord = {
-  status: 'pending' | 'resolved' | 'rejected';
-  value?: any;
-  error?: any;
-  promise?: Promise<any>;
-};
-
-const cache = new Map<string, CacheRecord>();
-
 /**
- * Reads a resource from the cache. 
- * If pending, throws the promise (Suspense).
- * If rejected, throws the error (Error Boundary).
- * If resolved, returns the value.
+ * Resource Cache
+ * Simple implementation of a resource cache for React Suspense
+ * 
+ * This file re-exports from the unified memory management module
+ * for backward compatibility. New code should import directly from
+ * '@/services/shared/memory' for better tree-shaking.
+ * 
+ * @module utils/resourceCache
+ * @deprecated Import from '@/services/shared/memory' instead
  */
-export const readResource = <T>(key: string, fetcher: () => Promise<T>): T => {
-  if (!cache.has(key)) {
-    const promise = fetcher().then(
-      (value) => {
-        cache.set(key, { status: 'resolved', value });
-        return value;
-      },
-      (error) => {
-        cache.set(key, { status: 'rejected', error });
-        throw error;
-      }
-    );
-    cache.set(key, { status: 'pending', promise });
-    throw promise;
-  }
 
-  const record = cache.get(key)!;
-  if (record.status === 'pending') throw record.promise;
-  if (record.status === 'rejected') throw record.error;
-  return record.value;
-};
-
-/**
- * Manually updates the cache (e.g., if we generated an image elsewhere)
- */
-export const writeResource = (key: string, value: any) => {
-  cache.set(key, { status: 'resolved', value });
-};
-
-/**
- * Checks if a resource is already resolved
- */
-export const getCachedResource = (key: string): any | undefined => {
-  const record = cache.get(key);
-  return record?.status === 'resolved' ? record.value : undefined;
-};
+export {
+  readResource,
+  writeResource,
+  getCachedResource,
+  clearResource,
+  clearAllResources,
+  clearResourcesByPrefix,
+  getCacheSize,
+  // Also export the class for advanced use cases
+  ResourceCache,
+  getResourceCache,
+  resetResourceCache,
+} from '@/services/shared/memory';

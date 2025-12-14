@@ -111,3 +111,47 @@ export {
   type PageCacheStatus,
   type CacheWarmingResult,
 } from './cache';
+
+// Memory management (new unified infrastructure)
+export {
+  // Interfaces
+  type IDisposable,
+  type ICacheConfig,
+  type ICacheManager,
+  type IImageElementCache,
+  type IMetricsSnapshot,
+  type EvictionContext,
+  type EvictionReason,
+  DEFAULT_CACHE_CONFIG,
+  // Configuration
+  MemoryConfig,
+  BufferConfig,
+  getCacheConfig,
+  // Eviction strategies
+  EvictionStrategyFactory,
+  LRUEvictionStrategy,
+  DistanceEvictionStrategy,
+  // Metrics
+  CacheMetricsCollector,
+  getAggregateMetricsCollector,
+  // Cache managers
+  BaseCacheManager,
+  SimpleCacheManager,
+  StringKeyedCacheManager,
+  IndexedCacheManager,
+  // Specialized caches
+  ImageElementCache,
+  getImageElementCache,
+  resetImageElementCache,
+  ResourceCache,
+  getResourceCache,
+  resetResourceCache,
+  // Backward-compatible resource cache functions
+  readResource,
+  writeResource,
+  getCachedResource,
+  clearResource,
+  clearAllResources,
+  clearResourcesByPrefix,
+  getCacheSize,
+} from './memory';

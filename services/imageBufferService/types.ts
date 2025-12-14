@@ -2,10 +2,13 @@
  * Type definitions and configuration for ImageBufferService
  * Comprehensive type definitions with discriminated unions for better type safety
  * 
+ * Uses unified memory configuration from shared module for consistency
+ * 
  * @module services/imageBufferService/types
  */
 
 import { Story } from '../../types';
+import { BufferConfig } from '../shared/memory';
 
 /**
  * Configuration options for ImageBufferService
@@ -25,12 +28,14 @@ export interface ImageBufferConfig {
 
 /**
  * Default configuration values
+ * Uses centralized BufferConfig from memory module for consistency
+ * Total cached images = windowSize + lookbackBuffer + lookaheadBuffer = 5
  */
 export const DEFAULT_CONFIG: Readonly<ImageBufferConfig> = {
-  windowSize: 4,
+  windowSize: BufferConfig.windowSize,
   usePortrait: true,
-  lookbackBuffer: 2,
-  lookaheadBuffer: 2,
+  lookbackBuffer: BufferConfig.lookbackBuffer,
+  lookaheadBuffer: BufferConfig.lookaheadBuffer,
   isTestMode: false,
 } as const;
 

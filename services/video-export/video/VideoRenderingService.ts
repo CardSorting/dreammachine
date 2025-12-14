@@ -1,6 +1,8 @@
 /**
  * Video Rendering Service
  * Handles frame rendering orchestration with image loading and page management
+ * 
+ * MEMORY-CONSCIOUS: Uses streaming approach to avoid loading all images at once
  */
 
 import { Story } from '../../../types';
@@ -11,6 +13,12 @@ import { PageIndexCache } from '../../../utils/pageIndexUtils';
 import { IVideoRenderingService } from '../core/interfaces';
 
 /**
+ * Maximum images to prefetch at initialization
+ * Kept low to prevent OOM
+ */
+const MAX_INITIAL_PREFETCH = 2;
+
+/**
  * Video rendering service implementation
  */
 export class VideoRenderingService implements IVideoRenderingService {
@@ -18,9 +26,11 @@ export class VideoRenderingService implements IVideoRenderingService {
   private videoCoordinator: VideoResourceCoordinator | null = null;
   private pageIndexCache: PageIndexCache | null = null;
   private story: Story | null = null;
+  private lastRenderedIndex = -1;
 
   /**
    * Initialize rendering service with story data
+   * MEMORY-CONSCIOUS: Only prefetches a minimal number of images
    */
   async initialize(
     story: Story,
@@ -39,8 +49,9 @@ export class VideoRenderingService implements IVideoRenderingService {
       console.warn('Video coordinator not initialized - rendering will fallback to static images');
     }
 
-    // Prefetch images for first few frames (optimization)
-    const prefetchWindow = Math.min(3, story.pages.length);
+    // MEMORY-CONSCIOUS: Only prefetch first 2 images to start quickly
+    // Additional images are loaded on-demand during rendering
+    const prefetchWindow = Math.min(MAX_INITIAL_PREFETCH, story.pages.length);
     const prefetchPromises: Promise<HTMLImageElement | null>[] = [];
     for (let i = 0; i < prefetchWindow; i++) {
       prefetchPromises.push(imageBuffer.getImage(i));
@@ -78,6 +89,7 @@ export class VideoRenderingService implements IVideoRenderingService {
 
   /**
    * Get images for a frame at a specific time
+   * MEMORY-CONSCIOUS: Only loads needed images, releases old ones
    */
   async getFrameImages(timeInSeconds: number): Promise<{
     currentImage: HTMLImageElement | null;
@@ -89,7 +101,12 @@ export class VideoRenderingService implements IVideoRenderingService {
 
     const activePageIndex = this.pageIndexCache.findActivePage(timeInSeconds);
 
-    // Fetch current image
+    // Track page transitions for potential cleanup
+    if (activePageIndex !== this.lastRenderedIndex) {
+      this.lastRenderedIndex = activePageIndex;
+    }
+
+    // Fetch current image (on-demand loading via ImageBufferService)
     const currentImage = await this.imageBuffer.getImage(activePageIndex);
 
     // Look ahead for crossfade - only fetch if close to transition
@@ -106,12 +123,20 @@ export class VideoRenderingService implements IVideoRenderingService {
   }
 
   /**
-   * Dispose resources
+   * Dispose resources and free memory
    */
   dispose(): void {
+    // Clear the image buffer cache to free memory
+    if (this.imageBuffer) {
+      this.imageBuffer.clear();
+    }
+    
     this.imageBuffer = null;
     this.videoCoordinator = null;
     this.pageIndexCache = null;
     this.story = null;
+    this.lastRenderedIndex = -1;
+    
+    console.log('🧹 VideoRenderingService disposed');
   }
 }

@@ -2,6 +2,11 @@
  * Video Export Orchestrator
  * High-level orchestration replacing renderStoryToVideo monolithic function
  * Coordinates all services in correct order with proper error handling
+ * 
+ * MEMORY MANAGEMENT: Uses unified memory infrastructure for proper cleanup
+ * after export to prevent OOM issues in the browser.
+ * 
+ * @module services/video-export/orchestration/VideoExportOrchestrator
  */
 
 import { Story } from '../../../types';
@@ -25,6 +30,13 @@ import {
 } from '../../video-coordination';
 import { VideoRenderingService } from '../video/VideoRenderingService';
 import { VideoEncodingService } from '../video/VideoEncodingService';
+import { 
+  clearAllResources,
+  resetImageElementCache,
+  createLogger,
+} from '../../shared';
+
+const logger = createLogger('VideoExportOrchestrator');
 
 /**
  * Video export orchestrator
@@ -278,9 +290,19 @@ export class VideoExportOrchestrator {
 
       return videoBlob;
     } finally {
-      // Cleanup all resources
+      // Cleanup all resources to prevent memory leaks
       this.resourceManager.dispose();
       this.renderingService.dispose();
+      
+      // Clear all caches to free memory after video export
+      // This is critical to prevent OOM on subsequent operations
+      try {
+        clearAllResources();
+        resetImageElementCache();
+        logger.info('Video export cleanup complete');
+      } catch (e) {
+        logger.warn('Cleanup encountered errors', { error: e });
+      }
     }
   }
 

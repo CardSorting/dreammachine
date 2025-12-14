@@ -1,21 +1,45 @@
 /**
+ * Image Cache Manager
  * Manages in-memory cache of HTMLImageElement instances
- * Handles cleanup and memory management
+ * Delegates to unified ImageElementCache for core caching logic
  * 
  * @module services/imageBufferService/ImageCacheManager
  */
 
 import { ImageBufferConfig } from './types';
+import { 
+  ImageElementCache, 
+  BufferConfig,
+  type IMetricsSnapshot,
+} from '../shared/memory';
 
 /**
- * Manages the in-memory cache of loaded images
- * Implements cleanup strategies to prevent memory leaks
+ * Image Cache Manager
+ * Adapter that provides ImageBufferService-specific interface
+ * while delegating to the unified ImageElementCache
  */
 export class ImageCacheManager {
-  private readonly cache = new Map<number, HTMLImageElement>();
+  private readonly cache: ImageElementCache;
   private readonly pending = new Map<number, Promise<HTMLImageElement | null>>();
+  private readonly bufferConfig: {
+    lookbackBuffer: number;
+    lookaheadBuffer: number;
+    windowSize: number;
+  };
 
-  constructor(private readonly config: ImageBufferConfig) {}
+  constructor(config: ImageBufferConfig) {
+    // Use unified ImageElementCache with configuration
+    this.cache = new ImageElementCache({
+      componentName: 'ImageBufferCache',
+    });
+
+    // Store buffer config for cleanup calculations
+    this.bufferConfig = {
+      lookbackBuffer: config.lookbackBuffer ?? BufferConfig.lookbackBuffer,
+      lookaheadBuffer: config.lookaheadBuffer ?? BufferConfig.lookaheadBuffer,
+      windowSize: config.windowSize ?? BufferConfig.windowSize,
+    };
+  }
 
   /**
    * Checks if an image is cached
@@ -32,10 +56,10 @@ export class ImageCacheManager {
   }
 
   /**
-   * Sets a cached image
+   * Sets a cached image with automatic eviction
    */
   set(index: number, image: HTMLImageElement): void {
-    this.cache.set(index, image);
+    this.cache.setWithEviction(index, image);
   }
 
   /**
@@ -71,18 +95,16 @@ export class ImageCacheManager {
    * Keeps images within [currentIndex - lookbackBuffer, currentIndex + windowSize + lookaheadBuffer]
    */
   cleanup(currentIndex: number): void {
-    const minIndex = currentIndex - this.config.lookbackBuffer;
-    const maxIndex = currentIndex + this.config.windowSize + this.config.lookaheadBuffer;
-
-    for (const key of this.cache.keys()) {
-      if (key < minIndex || key > maxIndex) {
-        this.cache.delete(key);
-      }
-    }
+    const totalBuffer = 
+      this.bufferConfig.lookbackBuffer + 
+      this.bufferConfig.windowSize + 
+      this.bufferConfig.lookaheadBuffer;
+    
+    this.cache.cleanupAroundPosition(currentIndex, totalBuffer);
   }
 
   /**
-   * Clears all cached images
+   * Clears all cached images with proper disposal
    */
   clear(): void {
     this.cache.clear();
@@ -93,13 +115,35 @@ export class ImageCacheManager {
    * Gets the current cache size
    */
   size(): number {
-    return this.cache.size;
+    return this.cache.size();
   }
 
   /**
    * Gets all cached indices
    */
   getCachedIndices(): number[] {
-    return Array.from(this.cache.keys());
+    return this.cache.keys();
+  }
+
+  /**
+   * Get cache metrics for observability
+   */
+  getMetrics(): IMetricsSnapshot {
+    return this.cache.getMetrics();
+  }
+
+  /**
+   * Get estimated memory usage
+   */
+  getMemoryUsage(): { images: number; estimatedBytes: number } {
+    return this.cache.getEstimatedMemoryUsage();
+  }
+
+  /**
+   * Dispose the cache manager
+   */
+  dispose(): void {
+    this.cache.dispose();
+    this.pending.clear();
   }
 }
