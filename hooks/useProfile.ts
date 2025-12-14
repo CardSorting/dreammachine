@@ -10,10 +10,11 @@
  */
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { getPublicProfileAction, getUserPublicStoriesAction, isFollowingAction } from '@/app/actions/social';
+import { getPublicProfileAction, getUserPublicStoriesAction, isFollowingAction, getUserImagePostsAction } from '@/app/actions/social';
 import { getUserDraftsAction } from '@/app/actions/drafts';
 import { useAuth } from '@/hooks/useAuth';
 import type { UserProfile, Story } from '@/types';
+import type { ImagePost } from '@/components/profile/ImagePostCard';
 
 // ============================================================================
 // Types
@@ -23,12 +24,14 @@ interface UseProfileReturn {
   profile: UserProfile | null;
   stories: Story[];
   drafts: Story[];
+  images: ImagePost[];
   isLoading: boolean;
   error: string | null;
   isFollowing: boolean;
   isOwnProfile: boolean;
   refetch: () => Promise<void>;
   refetchDrafts: () => Promise<void>;
+  refetchImages: () => Promise<void>;
   handleFollowChange: (newIsFollowing: boolean) => void;
 }
 
@@ -41,6 +44,7 @@ export function useProfile(userId: string): UseProfileReturn {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [stories, setStories] = useState<Story[]>([]);
   const [drafts, setDrafts] = useState<Story[]>([]);
+  const [images, setImages] = useState<ImagePost[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isFollowing, setIsFollowing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -99,6 +103,22 @@ export function useProfile(userId: string): UseProfileReturn {
     }
   }, [isOwnProfile]);
 
+  /**
+   * Load images (for all profiles)
+   */
+  const loadImages = useCallback(async () => {
+    try {
+      const imagesResult = await getUserImagePostsAction(userId, 50, 0);
+      if (imagesResult.error) {
+        console.error('Failed to load images:', imagesResult.error);
+      } else {
+        setImages(imagesResult.images || []);
+      }
+    } catch (err: any) {
+      console.error('Failed to load images:', err);
+    }
+  }, [userId]);
+
   const checkFollowing = useCallback(async () => {
     if (!user || user.id === userId) return;
 
@@ -127,6 +147,11 @@ export function useProfile(userId: string): UseProfileReturn {
     }
   }, [isOwnProfile, loadDrafts]);
 
+  useEffect(() => {
+    // Load images for all profiles
+    loadImages();
+  }, [loadImages]);
+
   /**
    * Handle follow state change with optimistic update
    */
@@ -154,24 +179,28 @@ export function useProfile(userId: string): UseProfileReturn {
       profile,
       stories,
       drafts,
+      images,
       isLoading,
       error,
       isFollowing,
       isOwnProfile,
       refetch: loadProfile,
       refetchDrafts: loadDrafts,
+      refetchImages: loadImages,
       handleFollowChange,
     }),
     [
       profile,
       stories,
       drafts,
+      images,
       isLoading,
       error,
       isFollowing,
       isOwnProfile,
       loadProfile,
       loadDrafts,
+      loadImages,
       handleFollowChange,
     ]
   );

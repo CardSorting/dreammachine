@@ -4,10 +4,15 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { StoryCard } from './StoryCard';
 import { VideoStoryCard } from './VideoStoryCard';
+import { ImagePostFeedCard } from './ImagePostFeedCard';
 import type { Story } from '@/types';
+import type { FeedImagePost } from '@/lib/supabase/server/queries/feed';
+
+type FeedItem = Story | (FeedImagePost & { type: 'image' });
 
 interface VerticalFeedProps {
   stories: Story[];
+  images?: FeedImagePost[];
   onLoadMore?: () => void;
   hasMore?: boolean;
   isLoading?: boolean;
@@ -18,6 +23,7 @@ interface VerticalFeedProps {
 
 export const VerticalFeed: React.FC<VerticalFeedProps> = ({
   stories,
+  images = [],
   onLoadMore,
   hasMore = false,
   isLoading = false,
@@ -30,19 +36,34 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Reset currentIndex when stories change or become empty
+  // Combine stories and images, sorted by creation date
+  const feedItems: FeedItem[] = React.useMemo(() => {
+    const items: FeedItem[] = [
+      ...stories,
+      ...images.map(img => ({ ...img, type: 'image' as const })),
+    ];
+    // Sort by creation date (newest first)
+    items.sort((a, b) => {
+      const aDate = new Date(a.createdAt || 0).getTime();
+      const bDate = new Date(b.createdAt || 0).getTime();
+      return bDate - aDate;
+    });
+    return items;
+  }, [stories, images]);
+
+  // Reset currentIndex when feed items change or become empty
   useEffect(() => {
-    if (stories.length === 0) {
+    if (feedItems.length === 0) {
       setCurrentIndex(0);
-    } else if (currentIndex >= stories.length) {
+    } else if (currentIndex >= feedItems.length) {
       setCurrentIndex(0);
     }
-  }, [stories.length, currentIndex]);
+  }, [feedItems.length, currentIndex]);
 
-  // Handle scroll to snap to stories
+  // Handle scroll to snap to feed items
   useEffect(() => {
-    // Don't set up scroll handlers if there are no stories
-    if (stories.length === 0) return;
+    // Don't set up scroll handlers if there are no items
+    if (feedItems.length === 0) return;
     
     const container = containerRef.current;
     if (!container) return;
@@ -74,10 +95,11 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
           }
         });
 
-        if (closestIndex !== currentIndex && closestIndex < stories.length) {
+        if (closestIndex !== currentIndex && closestIndex < feedItems.length) {
           setCurrentIndex(closestIndex);
-          if (onStoryChange && stories[closestIndex]) {
-            onStoryChange(stories[closestIndex].id!);
+          const item = feedItems[closestIndex];
+          if (onStoryChange && item.id) {
+            onStoryChange(item.id);
           }
         }
       }, 150);
@@ -90,12 +112,12 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
         clearTimeout(scrollTimeoutRef.current);
       }
     };
-  }, [currentIndex, stories, onStoryChange]);
+  }, [currentIndex, feedItems, onStoryChange]);
 
   // Load more when near the end
   useEffect(() => {
-    // Don't set up scroll handlers if there are no stories
-    if (stories.length === 0) return;
+    // Don't set up scroll handlers if there are no items
+    if (feedItems.length === 0) return;
     if (!hasMore || isLoading || !onLoadMore) return;
 
     const container = containerRef.current;
@@ -111,19 +133,19 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
 
     container.addEventListener('scroll', handleScroll);
     return () => container.removeEventListener('scroll', handleScroll);
-  }, [hasMore, isLoading, onLoadMore, stories.length]);
+  }, [hasMore, isLoading, onLoadMore, feedItems.length]);
 
-  // Snap to current story on index change
+  // Snap to current item on index change
   useEffect(() => {
-    // Don't try to snap if there are no stories
-    if (stories.length === 0) return;
+    // Don't try to snap if there are no items
+    if (feedItems.length === 0) return;
     if (isScrolling) return;
 
     const container = containerRef.current;
     if (!container) return;
 
     // Ensure currentIndex is valid
-    if (currentIndex >= stories.length) {
+    if (currentIndex >= feedItems.length) {
       setCurrentIndex(0);
       return;
     }
@@ -132,10 +154,10 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
     if (currentCard) {
       currentCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-  }, [currentIndex, isScrolling, stories.length]);
+  }, [currentIndex, isScrolling, feedItems.length]);
 
   const handleNext = () => {
-    if (currentIndex < stories.length - 1) {
+    if (currentIndex < feedItems.length - 1) {
       setCurrentIndex(currentIndex + 1);
     } else if (hasMore && onLoadMore) {
       onLoadMore();
@@ -148,7 +170,7 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
     }
   };
 
-  if (stories.length === 0 && !isLoading) {
+  if (feedItems.length === 0 && !isLoading) {
     // Contextual messaging based on active tab
     const getEmptyStateContent = () => {
       switch (activeTab) {
@@ -272,13 +294,33 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
       className="h-screen overflow-y-scroll snap-y snap-mandatory scrollbar-hide"
       style={{ scrollBehavior: 'smooth' }}
     >
-      {stories.map((story, index) => {
+      {feedItems.map((item, index) => {
+        // Check if item is an image post
+        if ('type' in item && item.type === 'image') {
+          const image = item as FeedImagePost;
+          return (
+            <div
+              key={`image-${image.id}`}
+              data-story-index={index}
+              className="h-screen snap-start snap-always"
+            >
+              <ImagePostFeedCard
+                image={image}
+                isActive={index === currentIndex && !isScrolling}
+                onNext={index === feedItems.length - 1 ? handleNext : undefined}
+                onPrev={index === 0 ? handlePrev : undefined}
+              />
+            </div>
+          );
+        }
+
+        // Otherwise it's a story
+        const story = item as Story;
         const isVideo = story.hasVideo && story.videoUrl;
-        const StoryComponent = isVideo ? VideoStoryCard : StoryCard;
         
         return (
           <div
-            key={story.id || index}
+            key={`story-${story.id || index}`}
             data-story-index={index}
             className="h-screen snap-start snap-always"
           >
@@ -286,10 +328,10 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
               <VideoStoryCard
                 story={story}
                 isActive={index === currentIndex && !isScrolling}
-                onNext={index === stories.length - 1 ? handleNext : undefined}
+                onNext={index === feedItems.length - 1 ? handleNext : undefined}
                 onPrev={index === 0 ? handlePrev : undefined}
                 onVideoEnd={() => {
-                  if (index === stories.length - 1 && handleNext) {
+                  if (index === feedItems.length - 1 && handleNext) {
                     handleNext();
                   }
                 }}
@@ -298,7 +340,7 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
               <StoryCard
                 story={story}
                 isActive={index === currentIndex && !isScrolling}
-                onNext={index === stories.length - 1 ? handleNext : undefined}
+                onNext={index === feedItems.length - 1 ? handleNext : undefined}
                 onPrev={index === 0 ? handlePrev : undefined}
               />
             )}
@@ -321,7 +363,7 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
         </div>
       )}
 
-      {!hasMore && stories.length > 0 && (
+      {!hasMore && feedItems.length > 0 && (
         <div className="h-screen flex items-center justify-center bg-black">
           <div className="text-center px-6 max-w-md mx-auto">
             <div className="mb-6 flex justify-center">

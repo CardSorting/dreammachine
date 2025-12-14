@@ -265,6 +265,50 @@ export async function getFeedStories(
 }
 
 /**
+ * Get personalized "For You" feed including images
+ * 
+ * @param limit - Maximum number of items to return
+ * @param offset - Number of items to skip
+ * @returns Array of mixed feed items (stories and images)
+ */
+export async function getFeedWithImages(
+  limit: number = 20,
+  offset: number = 0
+): Promise<Array<feedQueries.FeedStory | feedQueries.FeedImagePost>> {
+  const userId = await requireServerUserId();
+  return feedQueries.getFeedWithImages(userId, { limit, offset });
+}
+
+/**
+ * Get trending image posts
+ * 
+ * @param limit - Maximum number of images to return
+ * @param offset - Number of images to skip
+ * @returns Array of trending image posts
+ */
+export async function getTrendingImagePosts(
+  limit: number = 20,
+  offset: number = 0
+): Promise<feedQueries.FeedImagePost[]> {
+  return feedQueries.getTrendingImagePosts({ limit, offset });
+}
+
+/**
+ * Get image posts from followed users
+ * 
+ * @param limit - Maximum number of images to return
+ * @param offset - Number of images to skip
+ * @returns Array of image posts from followed users
+ */
+export async function getFollowingImagePosts(
+  limit: number = 20,
+  offset: number = 0
+): Promise<feedQueries.FeedImagePost[]> {
+  const userId = await requireServerUserId();
+  return feedQueries.getFollowingImagePosts(userId, { limit, offset });
+}
+
+/**
  * Get public profile by user ID
  * 
  * @param userId - User ID

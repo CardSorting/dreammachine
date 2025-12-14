@@ -14,14 +14,15 @@ import { useProfileStats } from '@/hooks/useProfileStats';
 import { useDraftManagement, useDraftClickHandler } from '@/hooks/useDraftManagement';
 import { Avatar, StatsDisplay, EmptyState, ErrorState } from '@/components/ui';
 import { Header } from '@/components/Header';
+import { ImagePostCard } from '@/components/profile/ImagePostCard';
 
-type ProfileTab = 'videos' | 'drafts';
+type ProfileTab = 'videos' | 'images' | 'drafts';
 
 export default function ProfilePageClient() {
   const params = useParams();
   const userId = params.userId as string;
   const { user } = useAuth();
-  const { profile, stories, drafts, isLoading, error, isFollowing, handleFollowChange, refetch, refetchDrafts } = useProfile(userId);
+  const { profile, stories, drafts, images, isLoading, error, isFollowing, handleFollowChange, refetch, refetchDrafts, refetchImages } = useProfile(userId);
   const isOwnProfile = user?.id === userId;
   const [activeTab, setActiveTab] = useState<ProfileTab>(isOwnProfile ? 'drafts' : 'videos');
   
@@ -69,6 +70,7 @@ export default function ProfilePageClient() {
 
   // Calculate counts for each tab
   const videoCount = useMemo(() => videos.length, [videos]);
+  const imageCount = useMemo(() => images.length, [images]);
   const draftCount = useMemo(() => drafts.length, [drafts]);
 
   if (isLoading) {
@@ -190,6 +192,27 @@ export default function ProfilePageClient() {
                 <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600" />
               )}
             </button>
+            <button
+              onClick={() => setActiveTab('images')}
+              className={`
+                py-4 px-2 text-sm md:text-base font-semibold transition-colors relative
+                ${activeTab === 'images'
+                  ? 'text-indigo-600'
+                  : 'text-stone-500 hover:text-stone-700'
+                }
+              `}
+              aria-label="View images"
+              aria-selected={activeTab === 'images'}
+            >
+              Images {imageCount > 0 && (
+                <span className="ml-1 text-xs font-normal">
+                  ({imageCount})
+                </span>
+              )}
+              {activeTab === 'images' && (
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600" />
+              )}
+            </button>
             {isOwnProfile && (
               <button
                 onClick={() => setActiveTab('drafts')}
@@ -242,6 +265,32 @@ export default function ProfilePageClient() {
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 md:gap-4">
               {videos.map((story) => (
                 <PublicStoryCard key={story.id} story={story} />
+              ))}
+            </div>
+          )
+        ) : activeTab === 'images' ? (
+          // Images Tab Content
+          images.length === 0 ? (
+            <EmptyState
+              title="No images yet"
+              description={
+                isOwnProfile
+                  ? "Images from your video generations will appear here automatically!"
+                  : "This user hasn't generated any images yet."
+              }
+              action={
+                isOwnProfile
+                  ? {
+                      label: 'Create Story',
+                      href: '/create',
+                    }
+                  : undefined
+              }
+            />
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 md:gap-4">
+              {images.map((image) => (
+                <ImagePostCard key={image.id} image={image} />
               ))}
             </div>
           )

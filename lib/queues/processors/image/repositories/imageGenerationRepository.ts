@@ -59,7 +59,8 @@ export class ImageGenerationRepository implements IImageGenerationRepository {
         generation_time_ms: data.generationTimeMs ?? null,
       };
 
-      const { error } = await supabase
+      // Note: image_generations table is not in generated types yet, using type assertion
+      const { error } = await (supabase as any)
         .from('image_generations')
         .insert(insertData);
 

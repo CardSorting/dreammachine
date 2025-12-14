@@ -294,6 +294,42 @@ export async function getFollowingFeedAction(
   }
 }
 
+export async function getFeedWithImagesAction(
+  limit: number = 20,
+  offset: number = 0
+): Promise<{ items: any[]; error: string | null }> {
+  try {
+    const items = await socialService.getFeedWithImages(limit, offset);
+    return { items, error: null };
+  } catch (error: unknown) {
+    return { items: [], error: getErrorMessage(error) };
+  }
+}
+
+export async function getTrendingImagePostsAction(
+  limit: number = 20,
+  offset: number = 0
+): Promise<{ images: any[]; error: string | null }> {
+  try {
+    const images = await socialService.getTrendingImagePosts(limit, offset);
+    return { images, error: null };
+  } catch (error: unknown) {
+    return { images: [], error: getErrorMessage(error) };
+  }
+}
+
+export async function getFollowingImagePostsAction(
+  limit: number = 20,
+  offset: number = 0
+): Promise<{ images: any[]; error: string | null }> {
+  try {
+    const images = await socialService.getFollowingImagePosts(limit, offset);
+    return { images, error: null };
+  } catch (error: unknown) {
+    return { images: [], error: getErrorMessage(error) };
+  }
+}
+
 // ============================================================================
 // Profiles
 // ============================================================================
@@ -323,5 +359,23 @@ export async function getUserPublicStoriesAction(
     return { stories, error: null };
   } catch (error: unknown) {
     return { stories: [], error: getErrorMessage(error) };
+  }
+}
+
+// ============================================================================
+// Image Posts
+// ============================================================================
+
+export async function getUserImagePostsAction(
+  userId: string,
+  limit: number = 50,
+  offset: number = 0
+): Promise<{ images: any[]; error: string | null }> {
+  try {
+    const imageService = await import('@/lib/supabase/server/services/imageService');
+    const images = await imageService.getUserImagePosts(userId, limit, offset);
+    return { images, error: null };
+  } catch (error: unknown) {
+    return { images: [], error: getErrorMessage(error) };
   }
 }

@@ -8,7 +8,10 @@ import { LoadingState } from '@/components/LoadingState';
 import { 
   getFeedStoriesAction, 
   getFollowingFeedAction, 
-  getTrendingStoriesAction 
+  getTrendingStoriesAction,
+  getFeedWithImagesAction,
+  getTrendingImagePostsAction,
+  getFollowingImagePostsAction,
 } from '@/app/actions/social';
 import { hasLikedStoryAction, hasBookmarkedStoryAction } from '@/app/actions/social';
 import { useAuth } from '@/hooks/useAuth';
@@ -26,6 +29,7 @@ export default function FeedPageClient() {
   };
   const [activeTab, setActiveTab] = useState<FeedTab>('foryou');
   const [stories, setStories] = useState<Story[]>([]);
+  const [images, setImages] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
@@ -53,20 +57,76 @@ export default function FeedPageClient() {
         case 'foryou':
           if (!user) {
             // If not logged in, show trending instead
-            result = await getTrendingStoriesAction(limit, offset);
+            const [trendingStories, trendingImages] = await Promise.all([
+              getTrendingStoriesAction(limit, offset),
+              getTrendingImagePostsAction(limit, offset),
+            ]);
+            result = trendingStories;
+            if (trendingImages.images) {
+              if (reset) {
+                setImages(trendingImages.images);
+              } else {
+                setImages((prev) => [...prev, ...trendingImages.images]);
+              }
+            }
           } else {
-            result = await getFeedStoriesAction(limit, offset);
+            // Use feed with images for logged-in users
+            const feedResult = await getFeedWithImagesAction(limit, offset);
+            if (feedResult.items && feedResult.items.length > 0) {
+              const feedStories = feedResult.items.filter((item: any) => !item.type || item.type !== 'image');
+              const feedImages = feedResult.items.filter((item: any) => item.type === 'image');
+              result = { stories: feedStories, error: null };
+              if (reset) {
+                setImages(feedImages);
+              } else {
+                setImages((prev) => [...prev, ...feedImages]);
+              }
+            } else {
+              result = await getFeedStoriesAction(limit, offset);
+              if (reset) {
+                setImages([]);
+              }
+            }
           }
           break;
         case 'following':
           if (!user) {
             result = { stories: [], error: 'Please log in to see stories from users you follow' };
+            if (reset) {
+              setImages([]);
+            }
           } else {
-            result = await getFollowingFeedAction(limit, offset);
+            const [followingStories, followingImages] = await Promise.all([
+              getFollowingFeedAction(limit, offset),
+              getFollowingImagePostsAction(limit, offset),
+            ]);
+            result = followingStories;
+            if (followingImages.images) {
+              if (reset) {
+                setImages(followingImages.images);
+              } else {
+                setImages((prev) => [...prev, ...followingImages.images]);
+              }
+            } else if (reset) {
+              setImages([]);
+            }
           }
           break;
         case 'trending':
-          result = await getTrendingStoriesAction(limit, offset);
+          const [trendingStories, trendingImages] = await Promise.all([
+            getTrendingStoriesAction(limit, offset),
+            getTrendingImagePostsAction(limit, offset),
+          ]);
+          result = trendingStories;
+          if (trendingImages.images) {
+            if (reset) {
+              setImages(trendingImages.images);
+            } else {
+              setImages((prev) => [...prev, ...trendingImages.images]);
+            }
+          } else if (reset) {
+            setImages([]);
+          }
           break;
       }
 
@@ -129,6 +189,7 @@ export default function FeedPageClient() {
   const handleTabChange = (tab: FeedTab) => {
     setActiveTab(tab);
     setStories([]);
+    setImages([]);
     setPage(0);
     setHasMore(true);
   };
@@ -198,6 +259,7 @@ export default function FeedPageClient() {
       <div className="pt-14 pb-20 h-full">
         <VerticalFeed
           stories={stories}
+          images={images}
           onLoadMore={handleLoadMore}
           hasMore={hasMore}
           isLoading={isLoadingMore}
