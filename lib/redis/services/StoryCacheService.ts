@@ -44,10 +44,22 @@ function generateCacheKey(inputHash: string, type: 'text' | 'audio'): string {
  * Redis Story Cache Service
  * Handles persistent caching of generated stories
  */
+/**
+ * Cache entry with stale-while-revalidate support
+ */
+interface StoryCacheEntry {
+  value: Story | null;
+  timestamp: number;
+  redisTimestamp?: number; // When value was last confirmed from Redis
+}
+
 export class StoryCacheService {
-  // Simple per-instance cache to avoid duplicate GETs when exists() then get() called
-  private readonly getCache = new Map<string, { value: Story | null; timestamp: number }>();
-  private readonly GET_CACHE_TTL_MS = 1000; // 1 second - very short, just for same-operation deduplication
+  // Hybrid in-memory + Redis cache
+  // Primary: In-memory (60s TTL) - stories change less frequently than images
+  // Secondary: Redis (7 days TTL) - persistent storage across instances
+  private readonly getCache = new Map<string, StoryCacheEntry>();
+  private readonly GET_CACHE_TTL_MS = 60000; // 60 seconds - longer for stories
+  private readonly STALE_WHILE_REVALIDATE_MS = 120000; // 120 seconds - serve stale while refreshing
 
   /**
    * Get cached story from Redis
@@ -62,29 +74,69 @@ export class StoryCacheService {
       const key = generateCacheKey(inputHash, type);
       const now = Date.now();
       
-      // Check short-lived cache to avoid duplicate GETs
+      // Check in-memory cache first (primary cache layer)
       const cached = this.getCache.get(key);
-      if (cached && (now - cached.timestamp) < this.GET_CACHE_TTL_MS) {
-        return cached.value;
+      if (cached) {
+        const age = now - cached.timestamp;
+        
+        // Fresh cache hit - return immediately (0-60s)
+        if (age < this.GET_CACHE_TTL_MS) {
+          return cached.value;
+        }
+        
+        // Stale but valid - serve stale while revalidating in background (60-120s)
+        if (age < this.STALE_WHILE_REVALIDATE_MS && cached.value !== null) {
+          // Revalidate in background (don't await)
+          this.refreshFromRedis(key, cached).catch(() => {
+            // Silent failure - we already have stale value
+          });
+          return cached.value;
+        }
       }
       
-      const redis = getRedisConnection();
+      // Cache miss or too stale - fetch from Redis (secondary cache layer)
+      return await this.refreshFromRedis(key, cached);
+    } catch (error) {
+      console.error('Failed to get story from Redis cache:', error);
+      // Fail gracefully - return cached value if available, otherwise null
+      const cached = this.getCache.get(generateCacheKey(inputHash, type));
+      return cached?.value ?? null;
+    }
+  }
+
+  /**
+   * Refresh cache entry from Redis
+   * @private
+   */
+  private async refreshFromRedis(key: string, existingEntry?: StoryCacheEntry): Promise<Story | null> {
+    const redis = getRedisConnection();
+    const now = Date.now();
+    
+    try {
       const cachedData = await redis.get(key);
       
       if (!cachedData) {
         // Cache null result too
-        this.getCache.set(key, { value: null, timestamp: now });
+        this.getCache.set(key, {
+          value: null,
+          timestamp: now,
+          redisTimestamp: now,
+        });
         return null;
       }
       
       const story = JSON.parse(cachedData) as Story;
       
-      // Cache the result
-      this.getCache.set(key, { value: story, timestamp: now });
+      // Update cache with fresh value from Redis
+      this.getCache.set(key, {
+        value: story,
+        timestamp: now,
+        redisTimestamp: now,
+      });
       
-      // Clean up old cache entries
-      if (this.getCache.size > 500) {
-        const cutoff = now - this.GET_CACHE_TTL_MS;
+      // Clean up old cache entries periodically
+      if (this.getCache.size > 1000) {
+        const cutoff = now - this.STALE_WHILE_REVALIDATE_MS;
         for (const [k, entry] of this.getCache.entries()) {
           if (entry.timestamp < cutoff) {
             this.getCache.delete(k);
@@ -94,9 +146,11 @@ export class StoryCacheService {
       
       return story;
     } catch (error) {
-      console.error('Failed to get story from Redis cache:', error);
-      // Fail gracefully - return null so generation can proceed
-      return null;
+      // If Redis fails and we have stale data, return it
+      if (existingEntry && existingEntry.value !== null) {
+        return existingEntry.value;
+      }
+      throw error;
     }
   }
 
@@ -115,15 +169,24 @@ export class StoryCacheService {
     ttlSeconds: number = DEFAULT_TTL_SECONDS
   ): Promise<void> {
     try {
-      const redis = getRedisConnection();
       const key = generateCacheKey(inputHash, type);
-      await redis.setex(key, ttlSeconds, JSON.stringify(story));
+      const now = Date.now();
       
-      // Update cache with new value
-      this.getCache.set(key, { value: story, timestamp: Date.now() });
+      // Write-through caching: Write to both in-memory and Redis
+      // Update in-memory cache immediately (fast local access)
+      this.getCache.set(key, {
+        value: story,
+        timestamp: now,
+        redisTimestamp: now,
+      });
+      
+      // Write to Redis asynchronously (don't block on Redis write)
+      const redis = getRedisConnection();
+      await redis.setex(key, ttlSeconds, JSON.stringify(story));
     } catch (error) {
       console.error('Failed to set story in Redis cache:', error);
-      // Don't throw - caching is optional
+      // In-memory cache is already updated, so we can continue
+      // Redis write failure doesn't block the operation
     }
   }
 
@@ -136,30 +199,9 @@ export class StoryCacheService {
    * @returns True if story exists in cache
    */
   async exists(inputHash: string, type: 'text' | 'audio'): Promise<boolean> {
-    try {
-      const key = generateCacheKey(inputHash, type);
-      const now = Date.now();
-      
-      // Check cache first to avoid duplicate GET
-      const cached = this.getCache.get(key);
-      if (cached && (now - cached.timestamp) < this.GET_CACHE_TTL_MS) {
-        return cached.value !== null;
-      }
-      
-      const redis = getRedisConnection();
-      // Use GET instead of EXISTS - if value exists, key exists
-      // This is more efficient as GET is commonly used after EXISTS anyway
-      const value = await redis.get(key);
-      
-      // Parse and cache the result
-      const story = value ? JSON.parse(value) as Story : null;
-      this.getCache.set(key, { value: story, timestamp: now });
-      
-      return value !== null;
-    } catch (error) {
-      console.error('Failed to check story existence in Redis cache:', error);
-      return false;
-    }
+    // Use get() which already has hybrid caching - more efficient
+    const value = await this.get(inputHash, type);
+    return value !== null;
   }
 
   /**

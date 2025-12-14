@@ -10,6 +10,7 @@
  */
 
 import { loggers } from '../logging';
+import type { Redis } from 'ioredis';
 
 const logger = loggers.queue;
 
@@ -80,7 +81,7 @@ export class JobDeduplicator {
    * Load Lua script for check-and-set
    * Caches the script SHA for better performance
    */
-  private async loadCheckAndSetScript(redis: ReturnType<typeof getRedisConnection>): Promise<string> {
+  private async loadCheckAndSetScript(redis: Redis): Promise<string> {
     if (!this.checkAndSetScript) {
       // Load script and cache SHA
       const scriptSha = await redis.script('LOAD', CHECK_AND_SET_SCRIPT);

@@ -15,6 +15,7 @@ if (typeof window !== 'undefined') {
 }
 
 import { getRedisConnection } from '../connection';
+import type { Redis } from 'ioredis';
 
 /**
  * Lua script for atomic increment with TTL (for hourly and daily counters)
@@ -73,10 +74,11 @@ interface RateLimitCacheEntry {
 export class VideoRateLimiterService {
   private readonly config: VideoRateLimitConfig;
   private incrWithTtlMultiScript?: string;
-  // In-memory cache for rate limit checks (5 second TTL)
-  // Reduces Redis calls when same user checks limits multiple times quickly
+  // Hybrid in-memory + Redis cache for rate limit checks
+  // Primary: In-memory (15s TTL) - reduces Redis calls significantly
+  // Secondary: Redis - source of truth for distributed rate limiting
   private readonly checkCache = new Map<string, RateLimitCacheEntry>();
-  private readonly CACHE_TTL_MS = 5000; // 5 seconds
+  private readonly CACHE_TTL_MS = 15000; // 15 seconds - increased for better hit rates
 
   constructor(config?: Partial<VideoRateLimitConfig>) {
     // Get limits from environment variables or use defaults
@@ -99,7 +101,7 @@ export class VideoRateLimiterService {
    * Load Lua script for increment with TTL (multi-key)
    * Caches the script SHA for better performance
    */
-  private async loadIncrWithTtlMultiScript(redis: ReturnType<typeof getRedisConnection>): Promise<string> {
+  private async loadIncrWithTtlMultiScript(redis: Redis): Promise<string> {
     if (!this.incrWithTtlMultiScript) {
       // Load script and cache SHA
       const scriptSha = await redis.script('LOAD', INCR_WITH_TTL_MULTI_SCRIPT);

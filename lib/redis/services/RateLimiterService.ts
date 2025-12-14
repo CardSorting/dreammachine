@@ -14,6 +14,7 @@ if (typeof window !== 'undefined') {
 }
 
 import { getRedisConnection } from '../connection';
+import type { Redis } from 'ioredis';
 
 /**
  * Lua script for atomic increment with TTL
@@ -43,16 +44,17 @@ interface RateLimitCountCacheEntry {
 
 export class RateLimiterService {
   private incrWithTtlScript?: string;
-  // In-memory cache for rate limit counts (3 second TTL)
-  // Reduces Redis calls when same user checks counts multiple times quickly
+  // Hybrid in-memory + Redis cache for rate limit counts
+  // Primary: In-memory (10s TTL) - reduces Redis calls significantly
+  // Secondary: Redis - source of truth for distributed rate limiting
   private readonly countCache = new Map<string, RateLimitCountCacheEntry>();
-  private readonly COUNT_CACHE_TTL_MS = 3000; // 3 seconds
+  private readonly COUNT_CACHE_TTL_MS = 10000; // 10 seconds - increased for better hit rates
 
   /**
    * Load Lua script for increment with TTL
    * Caches the script SHA for better performance
    */
-  private async loadIncrWithTtlScript(redis: ReturnType<typeof getRedisConnection>): Promise<string> {
+  private async loadIncrWithTtlScript(redis: Redis): Promise<string> {
     if (!this.incrWithTtlScript) {
       // Load script and cache SHA
       const scriptSha = await redis.script('LOAD', INCR_WITH_TTL_SCRIPT);
