@@ -17,6 +17,8 @@ import { StoryImageService } from './services/storyImageService';
 import { StoryProgressService } from './services/progressService';
 import { getStoryCacheService } from '@/lib/redis/services';
 import { StoryCacheKeyGenerator } from '@/lib/redis/utils/StoryCacheKeyGenerator';
+import { enqueueImage } from '../../queueService';
+import { getStylePromptModifier } from '@/data/styles/registry';
 
 /**
  * Dependencies for the orchestrator
@@ -61,7 +63,11 @@ export class StoryGenerationOrchestrator {
 
       const storyId = await this.saveStory(generatedStory, userId);
 
-      // Stage 4: Complete
+      // Stage 4: Enqueue image generation jobs for all pages
+      this.progressService.saving();
+      await this.enqueueImageGenerationJobs(generatedStory, storyId, userId, jobData.input.styleId);
+
+      // Stage 5: Complete
       this.progressService.complete();
 
       return {
@@ -196,6 +202,99 @@ export class StoryGenerationOrchestrator {
     }
   }
 
+
+  /**
+   * Enqueue image generation jobs for all story pages
+   * This triggers the Replicate API to generate images for each page
+   */
+  private async enqueueImageGenerationJobs(
+    story: Story,
+    storyId: string,
+    userId: string,
+    styleId?: string
+  ): Promise<void> {
+    try {
+      // Get style modifier from styleId (use story.styleId as fallback)
+      const effectiveStyleId = styleId || story.styleId;
+      const styleModifier = getStylePromptModifier(effectiveStyleId);
+
+      console.log(`[StoryGeneration] Starting to enqueue image generation jobs for story ${storyId}`);
+      console.log(`[StoryGeneration] Story has ${story.pages.length} pages, styleId: ${effectiveStyleId || 'none'}, styleModifier: "${styleModifier}"`);
+
+      // Enqueue image generation jobs for all pages with image prompts
+      const enqueuePromises: Promise<string>[] = [];
+      let pagesWithPrompts = 0;
+
+      for (let pageIndex = 0; pageIndex < story.pages.length; pageIndex++) {
+        const page = story.pages[pageIndex];
+        
+        // Only enqueue if the page has an image prompt
+        if (page.imagePrompt) {
+          pagesWithPrompts++;
+          console.log(`[StoryGeneration] Enqueuing image generation for page ${pageIndex}: "${page.imagePrompt.substring(0, 50)}..."`);
+          
+          const jobPromise = enqueueImage({
+            userId,
+            storyId,
+            pageIndex,
+            imagePrompt: page.imagePrompt,
+            styleModifier,
+            format: 'square', // Default format for story viewing
+            priority: 'medium',
+          })
+          .then((jobId) => {
+            console.log(`[StoryGeneration] Successfully enqueued image generation job ${jobId} for page ${pageIndex}`);
+            return jobId;
+          })
+          .catch((error) => {
+            // Log but don't fail - individual image generation failures shouldn't break story creation
+            console.error(`[StoryGeneration] Failed to enqueue image generation for page ${pageIndex}:`, error);
+            if (error instanceof Error) {
+              console.error(`[StoryGeneration] Error details: ${error.message}`, error.stack);
+            }
+            return ''; // Return empty string to indicate failure
+          });
+
+          enqueuePromises.push(jobPromise);
+        } else {
+          console.warn(`[StoryGeneration] Page ${pageIndex} has no imagePrompt, skipping image generation`);
+        }
+      }
+
+      if (pagesWithPrompts === 0) {
+        console.warn(`[StoryGeneration] No pages with image prompts found for story ${storyId}`);
+        return;
+      }
+
+      // Wait for all jobs to be enqueued (but don't wait for completion)
+      console.log(`[StoryGeneration] Waiting for ${enqueuePromises.length} image generation jobs to be enqueued...`);
+      const jobIds = await Promise.allSettled(enqueuePromises);
+      
+      const successfulJobs = jobIds.filter(result => result.status === 'fulfilled' && result.value !== '').length;
+      const failedJobs = jobIds.length - successfulJobs;
+      
+      console.log(`[StoryGeneration] Enqueued ${successfulJobs}/${pagesWithPrompts} image generation jobs for story ${storyId}`);
+      
+      if (failedJobs > 0) {
+        console.warn(`[StoryGeneration] ${failedJobs} image generation jobs failed to enqueue for story ${storyId}`);
+        
+        // Log details of failed jobs
+        jobIds.forEach((result, index) => {
+          if (result.status === 'rejected' || (result.status === 'fulfilled' && result.value === '')) {
+            console.error(`[StoryGeneration] Failed job details - Page ${index}:`, 
+              result.status === 'rejected' ? result.reason : 'Returned empty jobId'
+            );
+          }
+        });
+      }
+    } catch (error) {
+      // Log error but don't throw - image generation is not critical for story creation
+      console.error(`[StoryGeneration] Error in enqueueImageGenerationJobs for story ${storyId}:`, error);
+      if (error instanceof Error) {
+        console.error(`[StoryGeneration] Error stack:`, error.stack);
+      }
+    }
+  }
 
   /**
    * Extract error message from unknown error type

@@ -26,17 +26,51 @@ export async function imageGenerationProcessor(
 ): Promise<ImageGenerationJobResult> {
   const { data: jobData } = job;
 
-  // Create dependencies
-  const imageService = createServerImageService();
+  console.log(`[ImageGenerationProcessor] Processing job ${job.id} for story ${jobData.storyId}, page ${jobData.pageIndex}`);
+  console.log(`[ImageGenerationProcessor] Job data:`, {
+    storyId: jobData.storyId,
+    pageIndex: jobData.pageIndex,
+    format: jobData.format,
+    priority: jobData.priority,
+    imagePrompt: jobData.imagePrompt?.substring(0, 50) + '...',
+    styleModifier: jobData.styleModifier,
+  });
 
-  // Create orchestrator with dependencies
-  const orchestrator = new ImageGenerationOrchestrator(
-    {
-      imageService,
-    },
-    job
-  );
+  try {
+    // Create dependencies
+    const imageService = createServerImageService();
+    console.log(`[ImageGenerationProcessor] Image service created successfully`);
 
-  // Execute the workflow
-  return await orchestrator.execute(jobData);
+    // Create orchestrator with dependencies
+    const orchestrator = new ImageGenerationOrchestrator(
+      {
+        imageService,
+      },
+      job
+    );
+
+    console.log(`[ImageGenerationProcessor] Orchestrator created, executing workflow...`);
+    
+    // Execute the workflow
+    const result = await orchestrator.execute(jobData);
+    
+    console.log(`[ImageGenerationProcessor] Job ${job.id} completed:`, {
+      success: result.success,
+      hasImageUrl: !!result.imageUrl,
+      error: result.error,
+    });
+
+    return result;
+  } catch (error) {
+    console.error(`[ImageGenerationProcessor] Unexpected error processing job ${job.id}:`, error);
+    if (error instanceof Error) {
+      console.error(`[ImageGenerationProcessor] Error stack:`, error.stack);
+    }
+    
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown error occurred',
+      pageIndex: jobData.pageIndex,
+    };
+  }
 }
