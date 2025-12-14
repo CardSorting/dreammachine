@@ -173,12 +173,8 @@ set_secrets() {
     fi
 }
 
-deploy() {
-    local build_type="${1:-remote}"
-    
-    print_step "Deploying to Fly.io..."
-    
-    # Build arguments for NEXT_PUBLIC_* variables (required at build time)
+# Helper function to extract build args from .env.local
+extract_build_args() {
     local build_args=""
     local build_arg_count=0
     local has_supabase_url=false
@@ -242,8 +238,8 @@ deploy() {
         print_info "Build args will be passed to Docker build"
     fi
     
-    # Validate that we have critical variables
-    if [ "$has_supabase_url" = false ] || [ "$has_supabase_key" = false ]; then
+    # Validate that we have critical variables (only for web process)
+    if [ "$1" = "web" ] && ([ "$has_supabase_url" = false ] || [ "$has_supabase_key" = false ]); then
         print_error "Missing required NEXT_PUBLIC_* variables for build!"
         echo ""
         print_info "NEXT_PUBLIC_* variables MUST be available at BUILD TIME because Next.js"
@@ -277,10 +273,10 @@ deploy() {
             print_info "    NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co"
             print_info "    NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key"
         fi
-        print_info "  Then run: ./deploy.sh deploy"
+        print_info "  Then run: ./deploy.sh deploy-web"
         echo ""
         print_info "Option 2: Pass build args directly"
-        print_info "  flyctl deploy \\"
+        print_info "  flyctl deploy --process web \\"
         print_info "    --build-arg NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co \\"
         print_info "    --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key"
         echo ""
@@ -288,44 +284,77 @@ deploy() {
         exit 1
     fi
     
+    # Return build args via global variable (bash limitation)
+    EXTRACTED_BUILD_ARGS="$build_args"
+    EXTRACTED_BUILD_ARG_COUNT=$build_arg_count
+}
+
+deploy() {
+    local build_type="${1:-remote}"
+    local process="${2:-}"
+    
+    print_step "Deploying to Fly.io..."
+    
+    # Extract build args
+    extract_build_args "$process"
+    local build_args="$EXTRACTED_BUILD_ARGS"
+    local build_arg_count=$EXTRACTED_BUILD_ARG_COUNT
+    
     # Show what will be deployed
     echo ""
     print_info "Deployment configuration:"
     print_info "  Build type: $build_type"
+    if [ -n "$process" ]; then
+        print_info "  Process: $process"
+    fi
     print_info "  Build args: $build_arg_count NEXT_PUBLIC_* variables"
     if [ -n "$build_args" ]; then
         print_info "  Variables: $(echo "$build_args" | grep -o 'NEXT_PUBLIC_[^=]*' | tr '\n' ' ')"
     fi
     echo ""
     
+    # Build the deploy command
+    local deploy_cmd=""
     if [ "$build_type" = "local" ]; then
         print_info "Building locally with Docker BuildKit..."
-        # Enable BuildKit for better caching and performance
         export DOCKER_BUILDKIT=1
         export COMPOSE_DOCKER_CLI_BUILD=1
-        
-        # Execute deploy with build args
-        if [ -n "$build_args" ]; then
-            print_info "Executing: flyctl deploy --local-only $build_args"
-            eval "flyctl deploy --local-only $build_args"
-        else
-            print_warning "No build args to pass - this may cause placeholder values in the build!"
-            flyctl deploy --local-only
-        fi
+        deploy_cmd="flyctl deploy --local-only"
     else
         print_info "Building on Fly.io remote builders (with BuildKit)..."
-        
-        # Execute deploy with build args
-        if [ -n "$build_args" ]; then
-            print_info "Executing: flyctl deploy $build_args"
-            eval "flyctl deploy $build_args"
-        else
+        deploy_cmd="flyctl deploy"
+    fi
+    
+    # Add process-groups flag if specified
+    if [ -n "$process" ]; then
+        deploy_cmd="$deploy_cmd --process-groups $process"
+    fi
+    
+    # Execute deploy with build args
+    if [ -n "$build_args" ]; then
+        print_info "Executing: $deploy_cmd $build_args"
+        eval "$deploy_cmd $build_args"
+    else
+        if [ "$process" = "web" ]; then
             print_warning "No build args to pass - this may cause placeholder values in the build!"
-            flyctl deploy
         fi
+        print_info "Executing: $deploy_cmd"
+        eval "$deploy_cmd"
     fi
     
     print_success "Deployment completed!"
+}
+
+deploy_web() {
+    local build_type="${1:-remote}"
+    print_step "Deploying web process to Fly.io..."
+    deploy "$build_type" "web"
+}
+
+deploy_worker() {
+    local build_type="${1:-remote}"
+    print_step "Deploying worker process to Fly.io..."
+    deploy "$build_type" "worker"
 }
 
 verify_deployment() {
@@ -417,6 +446,17 @@ main() {
             verify_deployment || true
             get_app_url
             ;;
+        deploy-web)
+            check_prerequisites
+            deploy_web "${2:-remote}"
+            verify_deployment || true
+            get_app_url
+            ;;
+        deploy-worker)
+            check_prerequisites
+            deploy_worker "${2:-remote}"
+            print_info "Worker process deployed. Check logs with: flyctl logs --app $APP_NAME --process worker"
+            ;;
         secrets)
             check_prerequisites
             set_secrets
@@ -455,6 +495,8 @@ main() {
             echo "Commands:"
             echo "  deploy [local|remote]  - Full deployment (create app, set secrets, deploy)"
             echo "  deploy-only [local|remote] - Deploy without updating secrets"
+            echo "  deploy-web [local|remote]  - Deploy only the web process"
+            echo "  deploy-worker [local|remote] - Deploy only the worker process"
             echo "  secrets                - Set secrets from .env.local"
             echo "  sync-secrets           - Sync Fly.io secrets to .env.local for build args"
             echo "  scale [count] [memory] - Scale machines (default: 1 machine, 2048MB)"
@@ -476,6 +518,8 @@ main() {
             echo "  ./deploy.sh                    # Full deploy with remote build"
             echo "  ./deploy.sh deploy local       # Full deploy with local Docker build"
             echo "  ./deploy.sh deploy-only        # Deploy without updating secrets"
+            echo "  ./deploy.sh deploy-web         # Deploy only web process"
+            echo "  ./deploy.sh deploy-worker      # Deploy only worker process"
             echo "  ./deploy.sh scale 2 4096       # Scale to 2 machines with 4GB RAM"
             echo "  ./deploy.sh logs               # Stream logs"
             echo ""
