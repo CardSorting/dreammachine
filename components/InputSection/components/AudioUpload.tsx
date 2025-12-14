@@ -104,6 +104,15 @@ export const AudioUpload: React.FC<AudioUploadProps> = React.memo(({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const audioPreviewRef = useRef<HTMLAudioElement>(null);
+  const durationAudioRef = useRef<HTMLAudioElement | null>(null);
+  const durationHandlersRef = useRef<{
+    loadedmetadata: () => void;
+    error: () => void;
+  } | null>(null);
+  const isMountedRef = useRef(true);
+  const audioUrlRef = useRef<string | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -113,51 +122,179 @@ export const AudioUpload: React.FC<AudioUploadProps> = React.memo(({
   const [dragCounter, setDragCounter] = useState(0);
   const config = TAB_CONFIG[INPUT_TABS.AUDIO];
 
+  // Track mounted state to prevent state updates after unmount
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   // Clear error when file changes (e.g., when form is reset or valid file is set)
   useEffect(() => {
-    if (file) {
+    if (file && isMountedRef.current) {
       setError(null);
     }
   }, [file]);
 
-  // Create audio preview URL and load duration
+  // Create audio preview URL and load duration with proper cleanup
   useEffect(() => {
+    // Cleanup previous resources
+    const cleanup = () => {
+      // Revoke previous URL if exists
+      if (audioUrlRef.current) {
+        URL.revokeObjectURL(audioUrlRef.current);
+        audioUrlRef.current = null;
+      }
+
+      // Cleanup previous duration audio element
+      if (durationAudioRef.current && durationHandlersRef.current) {
+        const audio = durationAudioRef.current;
+        const handlers = durationHandlersRef.current;
+        
+        // Remove event listeners
+        audio.removeEventListener('loadedmetadata', handlers.loadedmetadata);
+        audio.removeEventListener('error', handlers.error);
+        
+        // Clean up audio element
+        audio.pause();
+        audio.src = '';
+        audio.load();
+        
+        durationAudioRef.current = null;
+        durationHandlersRef.current = null;
+      }
+
+      // Abort any pending operations
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
+    };
+
     if (file) {
+      // Cleanup previous resources first
+      cleanup();
+
+      // Create new AbortController for this operation
+      const abortController = new AbortController();
+      abortControllerRef.current = abortController;
+
       setIsLoading(true);
       const url = URL.createObjectURL(file);
-      setAudioUrl(url);
+      audioUrlRef.current = url;
+
+      // Only update state if component is still mounted
+      if (isMountedRef.current) {
+        setAudioUrl(url);
+      } else {
+        // If unmounted, clean up immediately
+        URL.revokeObjectURL(url);
+        return;
+      }
 
       // Load audio to get duration
       const audio = new Audio(url);
-      audio.addEventListener('loadedmetadata', () => {
-        setDuration(audio.duration);
+      durationAudioRef.current = audio;
+
+      const handleLoadedMetadata = () => {
+        if (abortController.signal.aborted || !isMountedRef.current) {
+          return;
+        }
+        if (audio.duration && isFinite(audio.duration)) {
+          setDuration(audio.duration);
+        }
         setIsLoading(false);
-      });
-      audio.addEventListener('error', () => {
+      };
+
+      const handleError = () => {
+        if (abortController.signal.aborted || !isMountedRef.current) {
+          return;
+        }
         setIsLoading(false);
         // Duration will remain null if loading fails
-      });
+      };
 
+      // Store handlers for cleanup
+      const handlers = {
+        loadedmetadata: handleLoadedMetadata,
+        error: handleError,
+      };
+      durationHandlersRef.current = handlers;
+
+      // Add event listeners
+      audio.addEventListener('loadedmetadata', handleLoadedMetadata);
+      audio.addEventListener('error', handleError);
+
+      // Also listen for abort signal to clean up
+      const abortHandler = () => {
+        audio.removeEventListener('loadedmetadata', handleLoadedMetadata);
+        audio.removeEventListener('error', handleError);
+      };
+      abortController.signal.addEventListener('abort', abortHandler);
+
+      // Load the audio to trigger metadata loading
+      audio.load();
+
+      // Return cleanup function
       return () => {
-        URL.revokeObjectURL(url);
-        audio.removeEventListener('loadedmetadata', () => {});
-        audio.removeEventListener('error', () => {});
+        // Remove abort handler if it exists
+        if (abortController.signal) {
+          abortController.signal.removeEventListener('abort', abortHandler);
+        }
+        
+        // Cleanup will be handled by the cleanup function
+        cleanup();
       };
     } else {
-      setAudioUrl(null);
-      setDuration(null);
-      setIsPlaying(false);
+      cleanup();
+      if (isMountedRef.current) {
+        setAudioUrl(null);
+        setDuration(null);
+        setIsPlaying(false);
+      }
+      return undefined;
     }
   }, [file]);
 
-  // Cleanup audio URL on unmount
+  // Final cleanup on unmount - ensure all resources are released
   useEffect(() => {
     return () => {
-      if (audioUrl) {
-        URL.revokeObjectURL(audioUrl);
+      isMountedRef.current = false;
+      
+      // Stop any playing audio
+      if (audioPreviewRef.current) {
+        audioPreviewRef.current.pause();
+        audioPreviewRef.current.src = '';
+        audioPreviewRef.current.load();
+      }
+      
+      // Revoke any remaining URLs
+      if (audioUrlRef.current) {
+        URL.revokeObjectURL(audioUrlRef.current);
+        audioUrlRef.current = null;
+      }
+      
+      // Cleanup duration audio
+      if (durationAudioRef.current && durationHandlersRef.current) {
+        const audio = durationAudioRef.current;
+        const handlers = durationHandlersRef.current;
+        audio.removeEventListener('loadedmetadata', handlers.loadedmetadata);
+        audio.removeEventListener('error', handlers.error);
+        audio.pause();
+        audio.src = '';
+        audio.load();
+        durationAudioRef.current = null;
+        durationHandlersRef.current = null;
+      }
+      
+      // Abort any pending operations
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
       }
     };
-  }, [audioUrl]);
+  }, []);
 
   const handleClick = useCallback(() => {
     if (disabled) return;
@@ -166,7 +303,13 @@ export const AudioUpload: React.FC<AudioUploadProps> = React.memo(({
 
   const handleRemoveFile = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
-    if (disabled) return;
+    if (disabled || !isMountedRef.current) return;
+    
+    // Stop any playing audio
+    if (audioPreviewRef.current) {
+      audioPreviewRef.current.pause();
+      audioPreviewRef.current.currentTime = 0;
+    }
     
     // Clear the file input
     if (fileInputRef.current) {
@@ -182,25 +325,30 @@ export const AudioUpload: React.FC<AudioUploadProps> = React.memo(({
     } as React.ChangeEvent<HTMLInputElement>;
     
     onFileChange(syntheticEvent);
-    setError(null);
+    if (isMountedRef.current) {
+      setError(null);
+    }
   }, [disabled, onFileChange]);
 
   const handlePlayPause = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!audioPreviewRef.current || !audioUrl) return;
+    if (!audioPreviewRef.current || !audioUrl || !isMountedRef.current) return;
 
     if (isPlaying) {
       audioPreviewRef.current.pause();
     } else {
       audioPreviewRef.current.play().catch((err) => {
-        console.error('Error playing audio:', err);
-        setError('Unable to play audio preview');
+        // Only update state if component is still mounted
+        if (isMountedRef.current) {
+          console.error('Error playing audio:', err);
+          setError('Unable to play audio preview');
+        }
       });
     }
   }, [isPlaying, audioUrl]);
 
   const handleFileSelect = useCallback((selectedFile: File) => {
-    if (disabled) return;
+    if (disabled || !isMountedRef.current) return;
 
     // Clear previous errors
     setError(null);
@@ -209,9 +357,11 @@ export const AudioUpload: React.FC<AudioUploadProps> = React.memo(({
     // Validate file before processing
     const validationError = validateAudioFile(selectedFile);
     if (validationError) {
-      setError(validationError);
+      if (isMountedRef.current) {
+        setError(validationError);
+        setIsLoading(false);
+      }
       onError?.(validationError);
-      setIsLoading(false);
       return;
     }
 
@@ -336,12 +486,26 @@ export const AudioUpload: React.FC<AudioUploadProps> = React.memo(({
           <audio
             ref={audioPreviewRef}
             src={audioUrl}
-            onPlay={() => setIsPlaying(true)}
-            onPause={() => setIsPlaying(false)}
-            onEnded={() => setIsPlaying(false)}
+            onPlay={() => {
+              if (isMountedRef.current) {
+                setIsPlaying(true);
+              }
+            }}
+            onPause={() => {
+              if (isMountedRef.current) {
+                setIsPlaying(false);
+              }
+            }}
+            onEnded={() => {
+              if (isMountedRef.current) {
+                setIsPlaying(false);
+              }
+            }}
             onError={() => {
-              setError('Unable to load audio preview');
-              setIsPlaying(false);
+              if (isMountedRef.current) {
+                setError('Unable to load audio preview');
+                setIsPlaying(false);
+              }
             }}
             className="hidden"
           />
