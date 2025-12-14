@@ -17,6 +17,7 @@ interface VerticalFeedProps {
   hasMore?: boolean;
   isLoading?: boolean;
   onStoryChange?: (storyId: string) => void;
+  onItemView?: (itemIndex: number, totalItems: number) => void; // For pre-composition triggers
   activeTab?: 'foryou' | 'following' | 'trending';
   isAuthenticated?: boolean;
 }
@@ -29,6 +30,7 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
   hasMore = false,
   isLoading = false,
   onStoryChange,
+  onItemView,
   activeTab = 'foryou',
   isAuthenticated = false,
 }) => {
@@ -145,6 +147,10 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
           const item = feedItems[closestIndex];
           if (onStoryChange && item.id) {
             onStoryChange(item.id);
+          }
+          // Trigger pre-composition check when viewing items
+          if (onItemView) {
+            onItemView(closestIndex, feedItems.length);
           }
         }
       }, 150);

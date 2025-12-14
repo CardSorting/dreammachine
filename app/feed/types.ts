@@ -80,12 +80,27 @@ export interface FeedState {
   hasMore: boolean;
   page: number;
   error: string | null;
+  // Pre-composition cache
+  preComposedNextPage?: {
+    items: UnifiedFeedItem[];
+    stories: Story[];
+    images: FeedImagePost[];
+    page: number;
+  };
+  isPreComposing?: boolean;
 }
 
 export interface FeedLoadOptions {
   page: number;
   limit: number;
   reset?: boolean;
+  compositionOptions?: FeedCompositionOptions;
+  usePreComposed?: boolean; // Use pre-composed cache if available
+}
+
+export interface FeedPreCompositionOptions {
+  enabled?: boolean; // Enable pre-composition
+  triggerDistance?: number; // Trigger when user is X items from end (default: 3)
   compositionOptions?: FeedCompositionOptions;
 }
 

@@ -25,6 +25,8 @@ export function createInitialFeedState(): FeedState {
     hasMore: true,
     page: 0,
     error: null,
+    preComposedNextPage: undefined,
+    isPreComposing: false,
   };
 }
 

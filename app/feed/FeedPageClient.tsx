@@ -14,7 +14,11 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { VerticalFeed } from '@/components/feed/VerticalFeed';
 import { LoadingState } from '@/components/LoadingState';
 import { useAuth } from '@/hooks/useAuth';
-import { useFeedData, useFeedPagination } from './hooks';
+import {
+  useFeedData,
+  useFeedPagination,
+  useFeedPreComposition,
+} from './hooks';
 import { TabNavigation, BottomNavigation } from './components';
 import { resetFeedState } from './utils';
 import type { FeedTab } from './types';
@@ -26,15 +30,27 @@ export default function FeedPageClient() {
   const [activeTab, setActiveTab] = useState<FeedTab>('foryou');
   
   // Feed data management hook
-  const { state, loadFeed, resetFeed } = useFeedData(
+  const { state, loadFeed, resetFeed, preComposeNextPage } = useFeedData(
     activeTab,
     user?.id || null,
     FEED_LIMIT
   );
 
+  // Pre-composition hook for infinite scroll optimization
+  const { checkAndPreCompose } = useFeedPreComposition(state, preComposeNextPage, {
+    enabled: true,
+    triggerDistance: 3, // Pre-compose when 3 items from end
+  });
+
   // Pagination hook
   const { canLoadMore, loadMore } = useFeedPagination(state, (page) => {
-    loadFeed({ page, limit: FEED_LIMIT, reset: false });
+    // Use pre-composed items if available for instant loading
+    loadFeed({
+      page,
+      limit: FEED_LIMIT,
+      reset: false,
+      usePreComposed: true,
+    });
   });
 
   // Load feed when tab or auth state changes
@@ -85,6 +101,10 @@ export default function FeedPageClient() {
           isAuthenticated={!!user}
           onStoryChange={(storyId) => {
             // Could track story views here
+          }}
+          onItemView={(itemIndex, totalItems) => {
+            // Trigger pre-composition check when user views items
+            checkAndPreCompose(itemIndex, totalItems);
           }}
         />
       </div>
