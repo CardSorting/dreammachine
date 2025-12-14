@@ -5,7 +5,10 @@ import {
   fillCanvasBackground,
 } from './renderUtils';
 import { findActivePageIndex } from './pageIndexUtils';
-import { COMPRESSED_CROSSFADE_DURATION } from '../services/video-export/core/timingCompression';
+import { 
+  COMPRESSED_CROSSFADE_DURATION,
+  easeInOutCubic 
+} from '../services/video-export/core/timingCompression';
 
 // Video export uses 9:16 portrait aspect ratio
 export const CANVAS_WIDTH = 1080;
@@ -32,15 +35,29 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
   const nextPageIndex = activePageIndex + 1 < story.pages.length ? activePageIndex + 1 : -1;
   const nextPage = nextPageIndex !== -1 ? story.pages[nextPageIndex] : null;
 
-  // Crossfade Logic (for static images)
+  // SMOOTH CROSSFADE LOGIC with easing for natural transitions
   let alpha = 1; // Alpha for next image
+  let currentAlpha = 1; // Alpha for current image (for smooth fade-out)
   let showNext = false;
 
   if (nextPage && nextPage.startTime !== undefined) {
       const timeUntilNext = nextPage.startTime - timeInSeconds;
       if (timeUntilNext < CROSSFADE_DURATION && timeUntilNext > 0) {
-        alpha = 1 - (timeUntilNext / CROSSFADE_DURATION);
+        // Calculate raw progress (0 to 1)
+        const rawProgress = 1 - (timeUntilNext / CROSSFADE_DURATION);
+        
+        // Apply easing for smooth, natural transition
+        // Ease-in-out creates smooth acceleration and deceleration
+        const easedProgress = easeInOutCubic(rawProgress);
+        
+        alpha = easedProgress;
+        currentAlpha = 1 - easedProgress; // Smooth fade-out of current image
         showNext = true;
+      } else if (timeUntilNext <= 0) {
+        // Page has transitioned - ensure full opacity
+        alpha = 1;
+        currentAlpha = 0;
+        showNext = false;
       }
   }
 
@@ -68,8 +85,15 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
     }
   };
   
-  drawImg(currentImage, 1);
+  // Render with smooth alpha blending for seamless transitions
+  // Current image fades out smoothly while next image fades in
+  if (currentImage) {
+    drawImg(currentImage, currentAlpha);
+  }
   if (showNext && nextImage) {
+    drawImg(nextImage, alpha);
+  } else if (!currentImage && nextImage) {
+    // Fallback: if no current image, show next image
     drawImg(nextImage, alpha);
   }
 };

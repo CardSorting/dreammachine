@@ -182,36 +182,50 @@ export class VideoRenderingService implements IVideoRenderingService {
     // Fetch current image (on-demand loading via ImageBufferService)
     const currentImage = await this.imageBuffer.getImage(activePageIndex);
 
-    // AGGRESSIVE LOOK-AHEAD: Always prefetch next image for ultra-fast transitions
-    // For high-velocity playback, we want next image ready immediately
+    // SMOOTH LOOK-AHEAD: Predictive prefetching for seamless transitions
+    // Ensures next image is always ready before transition starts
     let nextImage: HTMLImageElement | null = null;
     if (activePageIndex + 1 < this.story.pages.length) {
       const nextPage = this.story.pages[activePageIndex + 1];
       const nextStartTime = nextPage.startTime;
       
-      // Ultra-aggressive: Always prefetch if we're within 2x crossfade duration
-      // This ensures smooth transitions even at 0.1s crossfade speed
-      const lookAheadThreshold = COMPRESSED_CROSSFADE_DURATION * 3; // 0.3s for 0.1s crossfade
-      
-      // For high-velocity, prefetch more aggressively
-      if (nextStartTime && nextStartTime - timeInSeconds < lookAheadThreshold) {
-        // Skip delay under normal pressure for faster loading
-        if (pressureLevel === 'normal') {
-          // Load immediately without delay for maximum speed
-          nextImage = await this.imageBuffer.getImage(activePageIndex + 1);
-        } else {
-          // Only delay under memory pressure
-          await adaptiveDelay(5); // Reduced from 10ms
-          nextImage = await this.imageBuffer.getImage(activePageIndex + 1);
+      if (nextStartTime !== undefined) {
+        const timeUntilNext = nextStartTime - timeInSeconds;
+        
+        // SMOOTH PREFETCHING STRATEGY:
+        // 1. Immediate prefetch when within transition range (ensures smooth crossfade)
+        // 2. Background prefetch when approaching (ensures no delays)
+        // 3. Early prefetch for very fast transitions (high-velocity mode)
+        
+        const immediateThreshold = COMPRESSED_CROSSFADE_DURATION * 2; // 0.2s - load immediately
+        const backgroundThreshold = COMPRESSED_CROSSFADE_DURATION * 4; // 0.4s - prefetch in background
+        const earlyThreshold = COMPRESSED_CROSSFADE_DURATION * 6; // 0.6s - early prefetch
+        
+        if (timeUntilNext > 0 && timeUntilNext < immediateThreshold) {
+          // Within immediate range - load now for smooth transition
+          if (pressureLevel === 'normal') {
+            // Load immediately without delay for maximum smoothness
+            nextImage = await this.imageBuffer.getImage(activePageIndex + 1);
+          } else {
+            // Minimal delay under memory pressure
+            await adaptiveDelay(3); // Reduced delay for smoother flow
+            nextImage = await this.imageBuffer.getImage(activePageIndex + 1);
+          }
+        } else if (timeUntilNext > 0 && timeUntilNext < backgroundThreshold) {
+          // Approaching transition - prefetch in background for smoothness
+          // Start loading now so it's ready when transition begins
+          this.imageBuffer.getImage(activePageIndex + 1).then(() => {
+            // Image loaded and cached, ready for smooth transition
+          }).catch(() => {
+            // Ignore prefetch errors - will load on-demand if needed
+          });
+        } else if (timeUntilNext > 0 && timeUntilNext < earlyThreshold) {
+          // Early prefetch for high-velocity mode
+          // Ensures image is ready well before transition starts
+          this.imageBuffer.getImage(activePageIndex + 1).catch(() => {
+            // Ignore early prefetch errors
+          });
         }
-      } else if (nextStartTime && nextStartTime - timeInSeconds < lookAheadThreshold * 2) {
-        // Prefetch even earlier for high-velocity - start loading ahead of time
-        // This ensures image is ready when transition starts
-        this.imageBuffer.getImage(activePageIndex + 1).then(img => {
-          // Prefetch in background, will be used when transition starts
-        }).catch(() => {
-          // Ignore prefetch errors
-        });
       }
     }
 

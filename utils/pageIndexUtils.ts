@@ -22,12 +22,13 @@ export class PageIndexCache {
 
   /**
    * Find the active page index for a given time
-   * Uses cached result if time hasn't changed significantly (within 0.5s)
+   * SMOOTHED: Uses tighter tolerance for precise page detection in high-velocity mode
    * Optimizes for sequential access patterns common in video rendering
    */
   findActivePage(timeInSeconds: number): number {
-    // Use cached index if time hasn't changed significantly
-    if (this.cache.time >= 0 && Math.abs(timeInSeconds - this.cache.time) < 0.5) {
+    // Use cached index if time hasn't changed significantly (reduced tolerance for precision)
+    const cacheTolerance = 0.1; // Reduced from 0.5s for smoother transitions
+    if (this.cache.time >= 0 && Math.abs(timeInSeconds - this.cache.time) < cacheTolerance) {
       return this.cache.index;
     }
 
@@ -36,10 +37,14 @@ export class PageIndexCache {
     let right = this.pages.length - 1;
     let result = this.cache.index;
 
+    // SMOOTHED SEARCH: Tighter tolerance for precise page detection
+    // Ensures smooth transitions even with fast page changes
+    const transitionTolerance = 0.05; // Reduced from 0.1s for smoother flow
+    
     // Optimized forward search from cached position
     for (let i = left; i < this.pages.length; i++) {
       const pageTime = this.pages[i].startTime || 0;
-      if (pageTime <= timeInSeconds + 0.1) {
+      if (pageTime <= timeInSeconds + transitionTolerance) {
         result = i;
       } else {
         break;
@@ -67,12 +72,13 @@ export class PageIndexCache {
 
 /**
  * Find active page index without caching (for one-off lookups)
+ * SMOOTHED: Uses tighter tolerance for precise detection in high-velocity mode
  * Useful for non-sequential access patterns
  */
 export function findActivePageIndex(
   pages: Array<PageWithTime>,
   timeInSeconds: number,
-  tolerance: number = 0.1
+  tolerance: number = 0.05 // Reduced from 0.1 for smoother transitions
 ): number {
   let activeIndex = 0;
   for (let i = 0; i < pages.length; i++) {

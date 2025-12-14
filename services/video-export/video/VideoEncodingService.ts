@@ -113,9 +113,12 @@ export class VideoEncodingService implements IVideoEncodingService {
       await this.applyBackpressure(encoderManager, frameIdx);
 
       const startTime = performance.now();
+      // SMOOTH FRAME TIMING: Use precise sub-frame timing for seamless playback
+      // Ensures perfect frame alignment and smooth transitions
       const timeInSeconds = frameIdx / config.fps;
-      // Calculate timestamp in microseconds: frameIndex / fps * 1,000,000
-      const timestampMicro = (frameIdx / config.fps) * 1_000_000;
+      // Calculate timestamp in microseconds with high precision
+      // Use precise calculation to avoid timing drift
+      const timestampMicro = Math.round((frameIdx / config.fps) * 1_000_000);
 
       // Render frame with backpressure-controlled execution
       const { canvas, ctx } = await this.backpressure.execute(async () => {
