@@ -25,6 +25,7 @@ import {
   type MemoryPressureLevel,
 } from '../shared/memory';
 import { createLogger } from '../shared/logging';
+import { getRenderingStateTracker } from './RenderingStateTracker';
 
 const logger = createLogger('ImageBufferService');
 
@@ -97,6 +98,8 @@ export class ImageBufferService {
    * Automatically triggers prefetching for subsequent pages.
    * Uses backpressure control to prevent memory issues.
    * 
+   * BALANCED APPROACH: Graceful cleanup that protects active rendering window
+   * 
    * @param index - Page index (0-based)
    * @param abortSignal - Optional abort signal to cancel loading
    * @returns Promise resolving to HTMLImageElement or null if not found/error
@@ -110,24 +113,82 @@ export class ImageBufferService {
       return null;
     }
 
-    // 1. Check memory pressure and cleanup if needed
-    const pressureLevel = this.memoryMonitor.getCurrentLevel();
-    if (pressureLevel === 'critical') {
-      // Aggressive cleanup under critical pressure
-      logger.warn('Critical memory pressure - aggressive cleanup', { index });
-      this.cacheManager.clear();
-    } else {
-      // Normal cleanup
-      this.cacheManager.cleanup(index);
-    }
+    // Update rendering state tracker
+    const renderingTracker = getRenderingStateTracker();
+    renderingTracker.updateCurrentPage(index);
 
-    // 2. Prefetch upcoming images only if not under pressure
+    // 1. Intelligent cleanup with rendering awareness
+    // Only cleanup when necessary, protecting active rendering window
+    const pressureLevel = this.memoryMonitor.getCurrentLevel();
+    const cacheSize = this.cacheManager.size();
+    const maxSize = this.cacheManager.maxSize();
+    const isRendering = renderingTracker.getIsRendering();
+    
+    // Progressive cleanup strategy:
+    // - Critical pressure: Aggressive cleanup (but still protect rendering window if possible)
+    // - Warning pressure: Moderate cleanup with protection
+    // - Normal pressure: Only cleanup when cache is very full
+    if (pressureLevel === 'critical') {
+      // Under critical pressure, we need to free memory
+      // But still try to protect rendering window if rendering
+      if (isRendering) {
+        // Use protected cleanup that respects rendering window
+        this.cacheManager.cleanup(index, false);
+        logger.warn('Critical memory pressure - protected cleanup during rendering', { 
+          index, 
+          cacheSize,
+          maxSize 
+        });
+      } else {
+        // Not rendering, safe to clear
+        this.cacheManager.clear();
+        logger.warn('Critical memory pressure - full cleanup', { index });
+      }
+    } else if (pressureLevel === 'warning') {
+      // Under warning, use progressive cleanup
+      if (cacheSize >= maxSize * 0.85) {
+        // Only cleanup if cache is getting quite full
+        const evicted = this.cacheManager.cleanup(index, false);
+        if (evicted > 0) {
+          logger.debug('Warning pressure - progressive cleanup', { 
+            index, 
+            evicted,
+            cacheSize,
+            maxSize 
+          });
+        }
+      }
+    } else if (cacheSize >= maxSize * 0.95) {
+      // Normal pressure but cache is almost full - gentle cleanup
+      const evicted = this.cacheManager.cleanup(index, false);
+      if (evicted > 0) {
+        logger.debug('Cache near capacity - gentle cleanup', { 
+          index, 
+          evicted,
+          cacheSize,
+          maxSize 
+        });
+      }
+    }
+    // Otherwise, skip cleanup to maximize cache hit rate during rendering
+
+    // 2. Intelligent prefetching based on rendering state and pressure
     if (!abortSignal?.aborted && pressureLevel === 'normal') {
+      // Prefetch upcoming images (prefetcher handles window size internally)
       this.prefetcher.prefetch(index, this.story.pages.length);
     }
 
-    // 3. Get current image with backpressure control
-    return this.loadImageWithBackpressure(index, abortSignal);
+    // 3. Get current image with backpressure control and graceful reload
+    try {
+      return await this.loadImageWithBackpressure(index, abortSignal);
+    } catch (error) {
+      // If image was evicted during loading, try to reload once
+      if (error instanceof Error && error.message.includes('evicted')) {
+        logger.debug('Image evicted during load, retrying', { index });
+        return this.loadImageWithBackpressure(index, abortSignal);
+      }
+      throw error;
+    }
   }
 
   /**

@@ -23,6 +23,7 @@ import {
   getMemoryPressureMonitor,
 } from '../../shared/memory';
 import { createLogger } from '../../shared/logging';
+import { getRenderingStateTracker } from '../../imageBufferService/RenderingStateTracker';
 
 const logger = createLogger('VideoRenderingService');
 
@@ -63,6 +64,7 @@ export class VideoRenderingService implements IVideoRenderingService {
   /**
    * Initialize rendering service with story data
    * MEMORY-CONSCIOUS: Only prefetches a minimal number of images with throttling
+   * Tracks rendering state for intelligent cache management
    */
   async initialize(
     story: Story,
@@ -75,6 +77,10 @@ export class VideoRenderingService implements IVideoRenderingService {
     this.videoCoordinator = videoCoordinator;
     this.pageIndexCache = new PageIndexCache(story.pages);
     this.frameCount = 0;
+
+    // Start tracking rendering state
+    const renderingTracker = getRenderingStateTracker();
+    renderingTracker.startRendering(story.pages.length);
 
     // Note: Video coordinator is initialized by the orchestrator before this service is initialized
     // We just need to verify it's ready (or handle gracefully if not)
@@ -191,6 +197,10 @@ export class VideoRenderingService implements IVideoRenderingService {
    * Dispose resources and free memory
    */
   dispose(): void {
+    // Stop tracking rendering state
+    const renderingTracker = getRenderingStateTracker();
+    renderingTracker.stopRendering();
+
     // Clear the image buffer cache to free memory
     if (this.imageBuffer) {
       this.imageBuffer.clear();

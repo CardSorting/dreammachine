@@ -26,6 +26,7 @@ import {
   AdaptiveRateLimiter,
 } from './shared/memory';
 import { createLogger } from './shared/logging';
+import { getRenderingStateTracker } from './imageBufferService/RenderingStateTracker';
 
 const logger = createLogger('VideoResourceCoordinator');
 
@@ -228,8 +229,34 @@ export class VideoResourceCoordinator {
     // Yield periodically to prevent blocking
     await yieldToMain();
 
-    // Trigger cleanup based on current position
-    this.cache.cleanup({ currentPosition: pageIndex });
+    // Intelligent cleanup with rendering state awareness
+    // During video rendering, we need to keep renderers in memory until all frames are rendered
+    const renderingTracker = getRenderingStateTracker();
+    const isRendering = renderingTracker.getIsRendering();
+    const protectedWindow = renderingTracker.getProtectedWindow();
+    const pressureLevel = this.memoryMonitor.getCurrentLevel();
+    const cacheSize = this.cache.size();
+    const maxSize = MemoryConfig.videoResourceCache.maxSize;
+    
+    // Progressive cleanup strategy similar to ImageBufferService
+    if (pressureLevel === 'critical') {
+      // Under critical pressure, use protected cleanup if rendering
+      if (isRendering) {
+        // Only evict renderers outside protected window
+        // Use cleanupAroundPosition with larger buffer to protect active window
+        const buffer = BufferConfig.lookbackBuffer + BufferConfig.windowSize + BufferConfig.lookaheadBuffer;
+        this.cache.cleanupAroundPosition(pageIndex, buffer);
+      } else {
+        // Not rendering, safe to cleanup normally
+        this.cache.cleanup({ currentPosition: pageIndex });
+      }
+    } else if (pressureLevel === 'warning' && cacheSize >= maxSize * 0.85) {
+      // Progressive cleanup under warning
+      this.cache.cleanup({ currentPosition: pageIndex });
+    } else if (cacheSize >= maxSize * 0.95) {
+      // Gentle cleanup when cache is almost full
+      this.cache.cleanup({ currentPosition: pageIndex });
+    }
 
     // Check if already cached
     const cached = this.cache.get(pageIndex);

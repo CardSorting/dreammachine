@@ -78,17 +78,19 @@ export const MemoryConfig = {
 
 /**
  * Buffer configuration for sliding window caches
- * MINIMAL FOOTPRINT: Only keep what's absolutely necessary
+ * BALANCED: Keep enough images for video rendering without OOM
+ * During video rendering, we need to keep multiple pages in memory
+ * since frames are rendered sequentially but may reference different pages
  */
 export const BufferConfig = {
   /** Images to keep behind current position */
-  lookbackBuffer: 0,                   // Reduced from 1 - don't look back
+  lookbackBuffer: 2,                   // Keep 2 pages behind for crossfades and transitions
   /** Images to prefetch ahead */
-  lookaheadBuffer: 1,                  // Reduced from 2 - minimal lookahead
+  lookaheadBuffer: 3,                  // Keep 3 pages ahead for smooth rendering
   /** Total window size */
-  windowSize: 1,                       // Reduced from 2 - current frame only
+  windowSize: 2,                       // Current page + buffer
   /** Max prefetch at initialization */
-  maxInitialPrefetch: 2,               // Reduced from 3 - start faster
+  maxInitialPrefetch: 3,               // Prefetch first 3 images to start rendering quickly
 } as const;
 
 /**

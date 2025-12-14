@@ -10,8 +10,10 @@ import { ImageBufferConfig } from './types';
 import { 
   ImageElementCache, 
   BufferConfig,
+  MemoryConfig,
   type IMetricsSnapshot,
 } from '../shared/memory';
+import { getRenderingStateTracker } from './RenderingStateTracker';
 
 /**
  * Image Cache Manager
@@ -91,16 +93,81 @@ export class ImageCacheManager {
   }
 
   /**
-   * Cleans up images outside the active window
-   * Keeps images within [currentIndex - lookbackBuffer, currentIndex + windowSize + lookaheadBuffer]
+   * Cleans up images outside the active window with priority-based eviction
+   * Protects images in the active rendering window during video export
+   * Uses progressive cleanup to avoid evicting images still needed
    */
-  cleanup(currentIndex: number): void {
+  cleanup(currentIndex: number, force?: boolean): number {
+    const renderingTracker = getRenderingStateTracker();
+    const isRendering = renderingTracker.getIsRendering();
+    const protectedWindow = renderingTracker.getProtectedWindow();
+    
+    // If rendering, use priority-based cleanup that protects active window
+    if (isRendering && !force) {
+      return this.cleanupWithProtection(currentIndex, protectedWindow);
+    }
+    
+    // Normal cleanup when not rendering
     const totalBuffer = 
       this.bufferConfig.lookbackBuffer + 
       this.bufferConfig.windowSize + 
       this.bufferConfig.lookaheadBuffer;
     
-    this.cache.cleanupAroundPosition(currentIndex, totalBuffer);
+    return this.cache.cleanupAroundPosition(currentIndex, totalBuffer);
+  }
+
+  /**
+   * Priority-based cleanup that protects images in the rendering window
+   * Only evicts images that are definitely not needed
+   */
+  private cleanupWithProtection(
+    currentIndex: number, 
+    protectedWindow: ReadonlySet<number>
+  ): number {
+    const cachedIndices = this.getCachedIndices();
+    const maxSize = this.maxSize();
+    const currentSize = this.size();
+    
+    // If we're under capacity, no cleanup needed
+    if (currentSize < maxSize * 0.8) {
+      return 0;
+    }
+    
+    // Calculate buffer window
+    const totalBuffer = 
+      this.bufferConfig.lookbackBuffer + 
+      this.bufferConfig.windowSize + 
+      this.bufferConfig.lookaheadBuffer;
+    
+    const minIndex = currentIndex - totalBuffer;
+    const maxIndex = currentIndex + totalBuffer;
+    
+    // Find indices to evict (outside buffer AND not protected)
+    const indicesToEvict: number[] = [];
+    
+    for (const index of cachedIndices) {
+      const isOutsideBuffer = index < minIndex || index > maxIndex;
+      const isNotProtected = !protectedWindow.has(index);
+      
+      // Only evict if outside buffer AND not in protected window
+      if (isOutsideBuffer && isNotProtected) {
+        indicesToEvict.push(index);
+      }
+    }
+    
+    // Progressive eviction: only evict a few at a time
+    const maxEvictions = Math.max(1, Math.floor(maxSize * 0.2)); // Evict up to 20% at a time
+    const toEvict = indicesToEvict.slice(0, maxEvictions);
+    
+    let evictedCount = 0;
+    for (const index of toEvict) {
+      // Use the cache's delete method to properly evict entries
+      if (this.cache.delete(index)) {
+        evictedCount++;
+      }
+    }
+    
+    return evictedCount;
   }
 
   /**
@@ -116,6 +183,13 @@ export class ImageCacheManager {
    */
   size(): number {
     return this.cache.size();
+  }
+
+  /**
+   * Gets the maximum cache size
+   */
+  maxSize(): number {
+    return MemoryConfig.imageElementCache.maxSize;
   }
 
   /**
