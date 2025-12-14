@@ -14,7 +14,7 @@ import { ImageBufferService } from '../../imageBufferService';
 import { VideoResourceCoordinator } from '../../videoResourceCoordinator';
 import { PageIndexCache } from '../../../utils/pageIndexUtils';
 import { IVideoRenderingService } from '../core/interfaces';
-import {
+import { 
   yieldToMain,
   yieldUnderPressure,
   adaptiveDelay,
@@ -24,24 +24,27 @@ import {
 } from '../../shared/memory';
 import { createLogger } from '../../shared/logging';
 import { getRenderingStateTracker } from '../../imageBufferService/RenderingStateTracker';
+import { COMPRESSED_CROSSFADE_DURATION } from '../core/timingCompression';
 
 const logger = createLogger('VideoRenderingService');
 
 /**
  * Maximum images to prefetch at initialization
- * Kept low to prevent OOM
+ * Increased for high-velocity playback - aggressive prefetching
  */
-const MAX_INITIAL_PREFETCH = 2;
+const MAX_INITIAL_PREFETCH = 5; // Increased from 2 for faster transitions
 
 /**
  * How often to yield to main thread during rendering (every N frames)
+ * Reduced for faster processing - only yield when necessary
  */
-const YIELD_INTERVAL = 5;
+const YIELD_INTERVAL = 10; // Increased from 5 - less yielding = faster rendering
 
 /**
  * How often to hint GC (every N page transitions)
+ * Reduced frequency for better performance
  */
-const GC_HINT_INTERVAL = 10;
+const GC_HINT_INTERVAL = 20; // Increased from 10 - less GC hints = faster rendering
 
 /**
  * Video rendering service implementation
@@ -88,15 +91,18 @@ export class VideoRenderingService implements IVideoRenderingService {
       logger.warn('Video coordinator not initialized - rendering will fallback to static images');
     }
 
-    // MEMORY-CONSCIOUS: Only prefetch first 2 images with delays between each
+    // AGGRESSIVE PREFETCHING: Prefetch more images upfront for high-velocity playback
+    // Reduced delays for faster initialization
     const prefetchWindow = Math.min(MAX_INITIAL_PREFETCH, story.pages.length);
+    const prefetchPromises: Promise<HTMLImageElement | null>[] = [];
+    
+    // Prefetch in parallel for faster startup
     for (let i = 0; i < prefetchWindow; i++) {
-      // Yield between each prefetch to avoid blocking
-      await yieldToMain();
-      await imageBuffer.getImage(i);
-      // Add small delay between prefetches
-      await adaptiveDelay(20);
+      prefetchPromises.push(imageBuffer.getImage(i));
     }
+    
+    // Wait for all prefetches in parallel (faster than sequential)
+    await Promise.allSettled(prefetchPromises);
 
     logger.debug('VideoRenderingService initialized', {
       storyId: story.id,
@@ -176,17 +182,36 @@ export class VideoRenderingService implements IVideoRenderingService {
     // Fetch current image (on-demand loading via ImageBufferService)
     const currentImage = await this.imageBuffer.getImage(activePageIndex);
 
-    // Look ahead for crossfade - only fetch if close to transition
+    // AGGRESSIVE LOOK-AHEAD: Always prefetch next image for ultra-fast transitions
+    // For high-velocity playback, we want next image ready immediately
     let nextImage: HTMLImageElement | null = null;
     if (activePageIndex + 1 < this.story.pages.length) {
       const nextPage = this.story.pages[activePageIndex + 1];
       const nextStartTime = nextPage.startTime;
-      if (nextStartTime && nextStartTime - timeInSeconds < 2.0) {
-        // Add small delay before loading next image under pressure
-        if (pressureLevel !== 'normal') {
-          await adaptiveDelay(10);
+      
+      // Ultra-aggressive: Always prefetch if we're within 2x crossfade duration
+      // This ensures smooth transitions even at 0.1s crossfade speed
+      const lookAheadThreshold = COMPRESSED_CROSSFADE_DURATION * 3; // 0.3s for 0.1s crossfade
+      
+      // For high-velocity, prefetch more aggressively
+      if (nextStartTime && nextStartTime - timeInSeconds < lookAheadThreshold) {
+        // Skip delay under normal pressure for faster loading
+        if (pressureLevel === 'normal') {
+          // Load immediately without delay for maximum speed
+          nextImage = await this.imageBuffer.getImage(activePageIndex + 1);
+        } else {
+          // Only delay under memory pressure
+          await adaptiveDelay(5); // Reduced from 10ms
+          nextImage = await this.imageBuffer.getImage(activePageIndex + 1);
         }
-        nextImage = await this.imageBuffer.getImage(activePageIndex + 1);
+      } else if (nextStartTime && nextStartTime - timeInSeconds < lookAheadThreshold * 2) {
+        // Prefetch even earlier for high-velocity - start loading ahead of time
+        // This ensures image is ready when transition starts
+        this.imageBuffer.getImage(activePageIndex + 1).then(img => {
+          // Prefetch in background, will be used when transition starts
+        }).catch(() => {
+          // Ignore prefetch errors
+        });
       }
     }
 

@@ -36,6 +36,11 @@ import {
   resetBackpressureControllers,
   createLogger,
 } from '../../shared';
+import { 
+  compressStoryWithHighVelocity,
+  TARGET_VIDEO_DURATION 
+} from '../core/timingCompression';
+import { trimAudioBuffer } from '../../video-coordination/shared/audio/audioProcessing';
 
 const logger = createLogger('VideoExportOrchestrator');
 
@@ -100,12 +105,22 @@ export class VideoExportOrchestrator {
 
       progressManager.set(5);
 
-      // 2. Prepare Audio
-      const audioBuffer = await this.audioPrepService.prepareAudio(audioBlob);
-      const audioDuration = audioBuffer.duration;
+      // 2. Prepare Audio and trim to 30 seconds
+      let audioBuffer = await this.audioPrepService.prepareAudio(audioBlob);
+      const originalAudioDuration = audioBuffer.duration;
+      
+      // Trim audio to 30 seconds for compressed videos
+      if (audioBuffer.duration > TARGET_VIDEO_DURATION) {
+        audioBuffer = trimAudioBuffer(audioBuffer, TARGET_VIDEO_DURATION);
+        logger.info('Audio trimmed to 30 seconds', { 
+          originalDuration: originalAudioDuration,
+          trimmedDuration: audioBuffer.duration 
+        });
+      }
 
-      // 3. Use story as-is (word timings removed)
-      const storyWithTimings = story;
+      // 3. Compress story timings to 30 seconds with high-velocity transitions
+      // This ensures videos are exactly 30 seconds with more visuals per second
+      const storyWithTimings = compressStoryWithHighVelocity(story, TARGET_VIDEO_DURATION);
 
       progressManager.set(8);
 
@@ -234,14 +249,17 @@ export class VideoExportOrchestrator {
         },
       });
 
-      // 10. Calculate total frames
-      const duration = audioBuffer.duration;
+      // 10. Calculate total frames - cap at 30 seconds for compressed videos
+      const duration = Math.min(audioBuffer.duration, TARGET_VIDEO_DURATION);
       const totalFrames = context.isTestMode
         ? 2 // Only 2 frames in test mode
-        : Math.min(Math.ceil(duration * validatedConfig.fps), 60); // Limit for mock videos
+        : Math.ceil(duration * validatedConfig.fps);
 
       console.log(
-        `🎬 Rendering ${totalFrames} frames (${(totalFrames / validatedConfig.fps).toFixed(1)}s at ${validatedConfig.fps}fps)`
+        `🚀 HIGH-VELOCITY MODE: Rendering ${totalFrames} frames (${(totalFrames / validatedConfig.fps).toFixed(1)}s at ${validatedConfig.fps}fps)`
+      );
+      console.log(
+        `⚡ Visual density: ${storyWithTimings.pages.length} pages in ${duration.toFixed(1)}s = ${(storyWithTimings.pages.length / duration).toFixed(1)} visuals/sec`
       );
 
       // 11. Video frame progress manager

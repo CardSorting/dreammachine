@@ -32,13 +32,15 @@ const logger = createLogger('VideoResourceCoordinator');
 
 /**
  * Delay between image loads during initialization (ms)
+ * Reduced for faster initialization in high-velocity mode
  */
-const INIT_DELAY_MS = 30;
+const INIT_DELAY_MS = 15; // Reduced from 30ms for faster startup
 
 /**
  * How often to hint GC during initialization
+ * Reduced frequency for better performance
  */
-const GC_HINT_INTERVAL = 5;
+const GC_HINT_INTERVAL = 10; // Increased from 5 - less GC hints = faster
 
 /**
  * Static image renderer wrapper
@@ -291,7 +293,8 @@ export class VideoResourceCoordinator {
   }
 
   /**
-   * Prefetch upcoming pages in background with throttling
+   * Prefetch upcoming pages in background - AGGRESSIVE for high-velocity playback
+   * Prefetches more pages ahead with reduced delays
    */
   private prefetchAhead(currentIndex: number): void {
     if (!this.imageBuffer || !this.story) return;
@@ -303,10 +306,14 @@ export class VideoResourceCoordinator {
 
     const totalPages = this.story.pages.length;
     
-    // Use IndexedCacheManager's prefetch capability with throttled loader
+    // AGGRESSIVE PREFETCHING: Increase lookahead buffer for high-velocity
+    // Prefetch more pages ahead to ensure smooth playback
+    const aggressiveLookahead = BufferConfig.lookaheadBuffer * 2; // Double the lookahead
+    
+    // Use IndexedCacheManager's prefetch capability with optimized loader
     this.cache.prefetchAround(
       currentIndex,
-      BufferConfig.lookaheadBuffer,
+      aggressiveLookahead,
       async (index) => {
         if (index >= totalPages) return null;
 
@@ -315,13 +322,18 @@ export class VideoResourceCoordinator {
           return null;
         }
 
-        // Add delay between prefetches
-        await adaptiveDelay(50);
+        // Reduced delay for faster prefetching
+        await adaptiveDelay(20); // Reduced from 50ms
         
         const currentImage = await this.imageBuffer!.getImage(index, this.signal);
         if (!currentImage) return null;
         
-        return new StaticImageRenderer(currentImage, null);
+        // Also prefetch next image for this page (for crossfade)
+        const nextImage = index + 1 < totalPages 
+          ? await this.imageBuffer!.getImage(index + 1, this.signal)
+          : null;
+        
+        return new StaticImageRenderer(currentImage, nextImage);
       }
     ).catch(() => {
       // Silently fail prefetch

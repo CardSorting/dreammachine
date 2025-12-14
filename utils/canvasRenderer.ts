@@ -5,11 +5,13 @@ import {
   fillCanvasBackground,
 } from './renderUtils';
 import { findActivePageIndex } from './pageIndexUtils';
+import { COMPRESSED_CROSSFADE_DURATION } from '../services/video-export/core/timingCompression';
 
 // Video export uses 9:16 portrait aspect ratio
 export const CANVAS_WIDTH = 1080;
 export const CANVAS_HEIGHT = 1920; // 9:16 aspect ratio
-const CROSSFADE_DURATION = 0.8; // seconds
+// Use compressed crossfade duration for high-velocity transitions (0.2s instead of 0.8s)
+const CROSSFADE_DURATION = COMPRESSED_CROSSFADE_DURATION; // seconds
 
 interface DrawFrameOptions {
   ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;

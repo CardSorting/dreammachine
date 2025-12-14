@@ -20,6 +20,41 @@ export const decodeAudioBlob = async (audioBlob: Blob): Promise<AudioBuffer> => 
 };
 
 /**
+ * Trims an AudioBuffer to a specific duration
+ * Creates a new AudioBuffer with only the first N seconds of audio
+ * 
+ * @param audioBuffer - Original audio buffer
+ * @param maxDuration - Maximum duration in seconds
+ * @returns Trimmed AudioBuffer
+ */
+export const trimAudioBuffer = (audioBuffer: AudioBuffer, maxDuration: number): AudioBuffer => {
+  if (audioBuffer.duration <= maxDuration) {
+    return audioBuffer;
+  }
+
+  const audioCtx = new AudioContext();
+  const sampleRate = audioBuffer.sampleRate;
+  const numberOfChannels = audioBuffer.numberOfChannels;
+  const maxLength = Math.floor(sampleRate * maxDuration);
+
+  // Create new buffer with trimmed length
+  const trimmedBuffer = audioCtx.createBuffer(
+    numberOfChannels,
+    maxLength,
+    sampleRate
+  );
+
+  // Copy channel data up to maxLength
+  for (let channel = 0; channel < numberOfChannels; channel++) {
+    const originalData = audioBuffer.getChannelData(channel);
+    const trimmedData = trimmedBuffer.getChannelData(channel);
+    trimmedData.set(originalData.subarray(0, maxLength));
+  }
+
+  return trimmedBuffer;
+};
+
+/**
  * Validates and normalizes audio sample value to valid range [-1, 1]
  * Returns normalized value and indicates if correction was needed
  */

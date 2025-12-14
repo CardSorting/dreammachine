@@ -32,13 +32,15 @@ const logger = createLogger('VideoEncodingService');
 
 /**
  * How often to yield to main thread (every N frames)
+ * Reduced for faster processing - only yield when necessary
  */
-const YIELD_INTERVAL = 2;
+const YIELD_INTERVAL = 5; // Increased from 2 - less yielding = faster encoding
 
 /**
  * How often to hint GC (every N frames)
+ * Reduced frequency for better performance in high-velocity mode
  */
-const GC_HINT_FRAMES = 30; // More frequent GC hints
+const GC_HINT_FRAMES = 60; // Increased from 30 - less GC hints = faster encoding
 
 /**
  * Video encoding service implementation
