@@ -5,7 +5,7 @@
 
 import { useState, useCallback, useMemo } from 'react';
 import { AppState } from '@/types';
-import { VideoGenerationResult } from '@/services/video-generation';
+import type { VideoGenerationResult } from '@/services/video-generation/client';
 import { VideoGenerationStage } from '@/services/video-generation/progress/VideoGenerationProgressReporter';
 import { detectStage } from '../utils/stageDetection';
 

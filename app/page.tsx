@@ -3,7 +3,7 @@
 import React, { useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useAuth } from '../hooks/useAuth';
-import { LoadingState } from '../components/LoadingState';
+import { ProgressDisplay } from '../components/ui/ProgressDisplay';
 import { Header } from '../components/Header';
 import { LandingPage } from '../components/landing/LandingPage';
 import { getAuthenticatedRedirect } from '../lib/supabase/auth/utils/routeProtection';
@@ -33,7 +33,7 @@ function HomeContent() {
   if (authLoading) {
     return (
       <div className="h-screen flex items-center justify-center bg-stone-50">
-        <LoadingState status="Loading..." />
+        <ProgressDisplay status="Loading..." variant="spinner" size="lg" />
       </div>
     );
   }
@@ -51,7 +51,7 @@ function HomeContent() {
   // Show loading while redirecting authenticated users
   return (
     <div className="h-screen flex items-center justify-center bg-stone-50">
-      <LoadingState status="Redirecting..." />
+      <ProgressDisplay status="Redirecting..." variant="spinner" size="lg" />
     </div>
   );
 }
@@ -69,7 +69,7 @@ export default function Home() {
     <Suspense
       fallback={
         <div className="h-screen flex items-center justify-center bg-stone-50">
-          <LoadingState status="Loading..." />
+          <ProgressDisplay status="Loading..." variant="spinner" size="lg" />
         </div>
       }
     >

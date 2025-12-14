@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { useRouter } from 'next/navigation';
 import { VerticalFeed } from '@/components/feed/VerticalFeed';
-import { LoadingState } from '@/components/LoadingState';
+import { ProgressDisplay } from '@/components/ui/ProgressDisplay';
 import { getStoriesByHashtagAction, getHashtagInfoAction } from '@/app/actions/hashtags';
 import { FeedEnrichmentService } from '@/app/feed/services/feedEnrichmentService';
 import { useAuth } from '@/hooks/useAuth';
@@ -93,7 +93,7 @@ export default function HashtagPageClient() {
   if (authLoading || isLoading) {
     return (
       <div className="h-screen flex items-center justify-center bg-black">
-        <LoadingState status="Loading hashtag..." />
+        <ProgressDisplay status="Loading hashtag..." variant="spinner" size="lg" />
       </div>
     );
   }

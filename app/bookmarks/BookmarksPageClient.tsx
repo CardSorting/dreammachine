@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { LoadingState } from '@/components/LoadingState';
+import { ProgressDisplay } from '@/components/ui/ProgressDisplay';
 import { PublicStoryCard } from '@/components/PublicStoryCard';
 import { getBookmarkedStoriesAction } from '@/app/actions/social';
 import { useAuth } from '@/hooks/useAuth';
@@ -85,7 +85,7 @@ export default function BookmarksPageClient() {
   if (authLoading || isLoading) {
     return (
       <div className="min-h-screen bg-stone-50 flex items-center justify-center">
-        <LoadingState status="Loading bookmarks..." />
+        <ProgressDisplay status="Loading bookmarks..." variant="spinner" size="lg" />
       </div>
     );
   }

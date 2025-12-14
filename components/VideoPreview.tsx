@@ -2,7 +2,7 @@
 
 import React, { useState, useCallback } from 'react';
 import { Button } from './Button';
-import { VideoGenerationResult } from '@/services/video-generation';
+import type { VideoGenerationResult } from '@/services/video-generation/client';
 import { useAuth } from '@/hooks/useAuth';
 import { uploadStoryVideoAction, uploadVideoAction } from '@/app/actions/videos';
 import { publishDraftAction } from '@/app/actions/drafts';

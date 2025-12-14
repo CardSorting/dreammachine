@@ -6,8 +6,7 @@
  * @module app/create/utils/stageDetection
  */
 
-import { VideoGenerationStage } from '@/services/video-generation/progress/VideoGenerationProgressReporter';
-import { getVideoGenerationConfig } from '@/services/video-generation/config/VideoGenerationConfig';
+import { VideoGenerationStage, getVideoGenerationConfig } from '@/services/video-generation/client';
 
 /**
  * Stage metadata with visual information

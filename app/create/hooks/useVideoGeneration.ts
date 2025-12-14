@@ -17,11 +17,11 @@
 import { useCallback, useMemo, useRef, useEffect } from 'react';
 import { AppState } from '@/types';
 import { useVideoGenerationState } from './useVideoGenerationState';
-import type { VideoGenerationResult } from '@/services/video-generation';
+import type { VideoGenerationResult } from '@/services/video-generation/client';
 import { LOADING_MESSAGES, ERROR_MESSAGES, INITIAL_PROGRESS } from '../constants';
 import type { StoryGenerationInput } from '../types';
 import { createVideoExportService, VideoExportServiceOptions } from '@/services/video-export';
-import { createVideoGenerationCoordinator } from '@/services/video-generation/VideoGenerationCoordinator';
+import { createVideoGenerationCoordinator } from '@/services/video-generation/client';
 
 export const useVideoGeneration = (initialState: AppState = AppState.INPUT) => {
   const {

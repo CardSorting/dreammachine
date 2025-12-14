@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
-import { LoadingState } from '@/components/LoadingState';
+import { ProgressDisplay } from '@/components/ui/ProgressDisplay';
 import { Header } from '@/components/Header';
 import { Button } from '@/components/Button';
 import { FormField } from '@/components/forms/FormField';
@@ -78,7 +78,7 @@ export default function SettingsPageClient() {
   if (authLoading) {
     return (
       <div className="min-h-screen bg-stone-50 flex items-center justify-center">
-        <LoadingState status="Loading..." />
+        <ProgressDisplay status="Loading..." variant="spinner" size="lg" />
       </div>
     );
   }

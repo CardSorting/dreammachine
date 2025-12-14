@@ -6,8 +6,13 @@
  * 3. Image generation (via queue) - server-side
  * 4. Video rendering - client-side (handled separately)
  * 
+ * ⚠️ SERVER-ONLY: This module must only be used in server-side code.
+ * 
  * @module services/video-generation/VideoGenerationOrchestrator
  */
+
+// Server-only enforcement
+import 'server-only';
 
 import type { Story } from '../../types';
 import type { VideoGenerationInput, StoryGenerationResult } from './types';

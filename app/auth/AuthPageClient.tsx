@@ -9,7 +9,7 @@ import { OAuthButtons } from '../../components/auth/OAuthButtons';
 import { useAuth } from '../../hooks/useAuth';
 import { Button } from '../../components/Button';
 import { ErrorDisplay } from '../../components/auth/ErrorDisplay';
-import { LoadingState } from '../../components/LoadingState';
+import { ProgressDisplay } from '../../components/ui/ProgressDisplay';
 import { getAuthenticatedRedirect } from '../../lib/supabase/auth/utils/routeProtection';
 import { Header } from '../../components/Header';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
@@ -89,7 +89,7 @@ function AuthContent() {
   if (loading) {
     return (
       <div className="min-h-screen bg-stone-50 flex items-center justify-center">
-        <LoadingState status="Loading..." />
+        <ProgressDisplay status="Loading..." variant="spinner" size="lg" />
       </div>
     );
   }
@@ -99,7 +99,7 @@ function AuthContent() {
   if (user && session) {
     return (
       <div className="min-h-screen bg-stone-50 flex items-center justify-center">
-        <LoadingState status="Redirecting..." />
+        <ProgressDisplay status="Redirecting..." variant="spinner" size="lg" />
       </div>
     );
   }
@@ -365,7 +365,7 @@ export default function AuthPageClient() {
       <Suspense
         fallback={
           <div className="min-h-screen bg-stone-50 flex items-center justify-center">
-            <LoadingState status="Loading..." />
+            <ProgressDisplay status="Loading..." variant="spinner" size="lg" />
           </div>
         }
       >

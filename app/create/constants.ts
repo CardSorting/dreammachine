@@ -8,7 +8,7 @@
  * @see services/video-generation/flowConstants.ts for stage definitions
  */
 
-import { FLOW_MESSAGES, PROGRESS_THRESHOLDS } from '@/services/video-generation';
+import { FLOW_MESSAGES, PROGRESS_THRESHOLDS } from '@/services/video-generation/client';
 
 /**
  * Polling interval for job status queries in milliseconds
@@ -81,4 +81,4 @@ export const ANIMATION_CLASSES = {
  * Re-export progress thresholds for convenience
  * @see services/video-generation/flowConstants.ts
  */
-export { PROGRESS_THRESHOLDS } from '@/services/video-generation';
+export { PROGRESS_THRESHOLDS } from '@/services/video-generation/client';

@@ -2,11 +2,16 @@
  * Video Generation Service
  * Exports for video generation functionality
  * 
- * ⚠️ IMPORTANT: VideoGenerationOrchestrator is server-only due to GeminiService dependencies.
- * Use through server actions or API routes, not directly in client components.
+ * ⚠️ IMPORTANT: This module exports both server-only and client-safe code.
+ * 
+ * For client-side code, use '@/services/video-generation/client' instead.
+ * This ensures server-only code (VideoGenerationOrchestrator) is never bundled into client.
+ * 
+ * Server-side code (actions, API routes) can import from this file.
  */
 
-// Video generation orchestrator (server-side)
+// Video generation orchestrator (server-side only)
+// ⚠️ DO NOT IMPORT IN CLIENT CODE - Use '@/services/video-generation/client' instead
 export { VideoGenerationOrchestrator, createVideoGenerationOrchestrator } from './VideoGenerationOrchestrator';
 export type { VideoGenerationOrchestratorOptions } from './VideoGenerationOrchestrator';
 

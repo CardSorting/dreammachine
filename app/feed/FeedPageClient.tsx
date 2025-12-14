@@ -12,7 +12,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { VerticalFeed } from '@/components/feed/VerticalFeed';
-import { LoadingState } from '@/components/LoadingState';
+import { ProgressDisplay } from '@/components/ui/ProgressDisplay';
 import { useAuth } from '@/hooks/useAuth';
 import {
   useFeedData,
@@ -78,7 +78,7 @@ export default function FeedPageClient() {
   if (authLoading || state.isLoading) {
     return (
       <div className="h-screen flex items-center justify-center bg-stone-50">
-        <LoadingState status="Loading feed..." />
+        <ProgressDisplay status="Loading feed..." variant="spinner" size="lg" />
       </div>
     );
   }

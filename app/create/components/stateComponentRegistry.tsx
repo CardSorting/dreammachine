@@ -6,7 +6,7 @@
 
 import React from 'react';
 import { AppState } from '@/types';
-import { VideoGenerationResult } from '@/services/video-generation';
+import type { VideoGenerationResult } from '@/services/video-generation/client';
 import { ApiSelectionModal } from '@/components/ApiSelectionModal';
 import { InputSection } from '@/components/InputSection';
 import { VideoPreview } from '@/components/VideoPreview';

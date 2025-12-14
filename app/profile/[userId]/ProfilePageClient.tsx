@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { LoadingState } from '@/components/LoadingState';
+import { ProgressDisplay } from '@/components/ui/ProgressDisplay';
 import { PublicStoryCard } from '@/components/PublicStoryCard';
 import { EnhancedStoryCard } from '@/components/dashboard/EnhancedStoryCard';
 import { FollowButton } from '@/components/social/FollowButton';
@@ -76,7 +76,7 @@ export default function ProfilePageClient() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-stone-50 flex items-center justify-center">
-        <LoadingState status="Loading profile..." />
+        <ProgressDisplay status="Loading profile..." variant="spinner" size="lg" />
       </div>
     );
   }

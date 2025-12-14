@@ -7,7 +7,7 @@
  */
 
 import React, { memo } from 'react';
-import { LoadingState } from '@/components/LoadingState';
+import { ProgressDisplay } from '@/components/ui/ProgressDisplay';
 import { LOADING_MESSAGES } from '../constants';
 
 /**
@@ -17,7 +17,7 @@ import { LOADING_MESSAGES } from '../constants';
 export const CreatePageLoadingState: React.FC = memo(() => {
   return (
     <div className="h-screen flex items-center justify-center bg-stone-50">
-      <LoadingState status={LOADING_MESSAGES.INITIALIZING} />
+      <ProgressDisplay status={LOADING_MESSAGES.INITIALIZING} variant="spinner" size="lg" />
     </div>
   );
 });

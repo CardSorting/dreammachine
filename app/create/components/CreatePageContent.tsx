@@ -10,7 +10,7 @@
 
 import React, { useMemo, memo } from 'react';
 import { AppState } from '@/types';
-import { VideoGenerationResult } from '@/services/video-generation';
+import type { VideoGenerationResult } from '@/services/video-generation/client';
 import type { StoryGenerationHandler } from '../types';
 import { renderStateComponent, type StateComponentProps } from './stateComponentRegistry';
 
