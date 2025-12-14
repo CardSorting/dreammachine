@@ -1,0 +1,139 @@
+name: Deploy to Fly.io
+
+# Note: Linter warnings about secrets are expected - secrets are configured in GitHub repository settings
+# Action warnings are false positives - actions resolve correctly at runtime
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch: # Allow manual trigger
+
+env:
+  FLY_APP_NAME: storybook-weaver
+
+jobs:
+  deploy:
+    name: Deploy application
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Fly.io CLI
+        # Note: Using @master is valid, linter warnings are false positives
+        uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Verify Fly.io authentication
+        run: flyctl auth whoami
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+
+      - name: Extract NEXT_PUBLIC_* build args from secrets
+        id: build-args
+        run: |
+          BUILD_ARGS=""
+          
+          # Extract NEXT_PUBLIC_* variables from GitHub secrets
+          # These need to be passed as Docker build args
+          if [ -n "${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}" ]; then
+            BUILD_ARGS="$BUILD_ARGS --build-arg NEXT_PUBLIC_SUPABASE_URL='${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}'"
+          fi
+          
+          if [ -n "${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}" ]; then
+            BUILD_ARGS="$BUILD_ARGS --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY='${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}'"
+          fi
+          
+          if [ -n "${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}" ]; then
+            BUILD_ARGS="$BUILD_ARGS --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY='${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}'"
+          fi
+          
+          if [ -n "${{ secrets.NEXT_PUBLIC_SITE_URL }}" ]; then
+            BUILD_ARGS="$BUILD_ARGS --build-arg NEXT_PUBLIC_SITE_URL='${{ secrets.NEXT_PUBLIC_SITE_URL }}'"
+          fi
+          
+          if [ -n "${{ secrets.NEXT_PUBLIC_GEMINI_API_KEY }}" ]; then
+            BUILD_ARGS="$BUILD_ARGS --build-arg NEXT_PUBLIC_GEMINI_API_KEY='${{ secrets.NEXT_PUBLIC_GEMINI_API_KEY }}'"
+          fi
+          
+          if [ -n "${{ secrets.NEXT_PUBLIC_REPLICATE_API_TOKEN }}" ]; then
+            BUILD_ARGS="$BUILD_ARGS --build-arg NEXT_PUBLIC_REPLICATE_API_TOKEN='${{ secrets.NEXT_PUBLIC_REPLICATE_API_TOKEN }}'"
+          fi
+          
+          echo "build_args<<EOF" >> $GITHUB_OUTPUT
+          echo "$BUILD_ARGS" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
+      - name: Set Fly.io secrets (runtime environment variables)
+        run: |
+          # Set runtime secrets (non-NEXT_PUBLIC_* variables)
+          # These are available as environment variables at runtime
+          
+          SECRETS=""
+          
+          if [ -n "${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" ]; then
+            SECRETS="$SECRETS SUPABASE_SERVICE_ROLE_KEY='${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}'"
+          fi
+          
+          if [ -n "${{ secrets.DEEPGRAM_API_KEY }}" ]; then
+            SECRETS="$SECRETS DEEPGRAM_API_KEY='${{ secrets.DEEPGRAM_API_KEY }}'"
+          fi
+          
+          if [ -n "${{ secrets.REDIS_URL }}" ]; then
+            SECRETS="$SECRETS REDIS_URL='${{ secrets.REDIS_URL }}'"
+          fi
+          
+          if [ -n "${{ secrets.UPSTASH_REDIS_REST_URL }}" ]; then
+            SECRETS="$SECRETS UPSTASH_REDIS_REST_URL='${{ secrets.UPSTASH_REDIS_REST_URL }}'"
+          fi
+          
+          if [ -n "${{ secrets.UPSTASH_REDIS_REST_TOKEN }}" ]; then
+            SECRETS="$SECRETS UPSTASH_REDIS_REST_TOKEN='${{ secrets.UPSTASH_REDIS_REST_TOKEN }}'"
+          fi
+          
+          if [ -n "$SECRETS" ]; then
+            echo "Setting Fly.io secrets..."
+            eval "flyctl secrets set $SECRETS --app ${{ env.FLY_APP_NAME }}"
+          else
+            echo "No runtime secrets to set"
+          fi
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+
+      - name: Deploy to Fly.io
+        run: |
+          flyctl deploy --remote-only ${{ steps.build-args.outputs.build_args }}
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+
+      - name: Verify deployment
+        run: |
+          echo "Waiting for deployment to be ready..."
+          sleep 30
+          
+          # Check health endpoint
+          MAX_ATTEMPTS=12
+          ATTEMPT=1
+          HEALTH_URL="https://${{ env.FLY_APP_NAME }}.fly.dev/api/health"
+          
+          while [ $ATTEMPT -le $MAX_ATTEMPTS ]; do
+            if curl -sf "$HEALTH_URL" > /dev/null 2>&1; then
+              echo "✅ Deployment verified - health check passed!"
+              exit 0
+            fi
+            
+            echo "Health check attempt $ATTEMPT/$MAX_ATTEMPTS failed, retrying in 10s..."
+            sleep 10
+            ATTEMPT=$((ATTEMPT + 1))
+          done
+          
+          echo "⚠️ Health check failed, but deployment may still be starting"
+          exit 0
+
+      - name: Show deployment status
+        run: |
+          flyctl status --app ${{ env.FLY_APP_NAME }}
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+

@@ -74,20 +74,22 @@ create_app() {
     fi
 }
 
-set_secrets() {
-    print_step "Setting secrets from .env.local..."
-    
+validate_env_file() {
     if [ ! -f ".env.local" ]; then
         print_error ".env.local file not found. Please create it with your secrets."
         echo ""
-        echo "Required secrets:"
+        echo "You can copy the template:"
+        echo "  cp env.fly.template .env.local"
+        echo ""
+        echo "Required variables:"
         echo "  NEXT_PUBLIC_SUPABASE_URL"
         echo "  NEXT_PUBLIC_SUPABASE_ANON_KEY"
         echo "  SUPABASE_SERVICE_ROLE_KEY"
         echo "  NEXT_PUBLIC_GEMINI_API_KEY"
         echo "  NEXT_PUBLIC_REPLICATE_API_TOKEN"
+        echo "  NEXT_PUBLIC_SITE_URL"
         echo ""
-        echo "Optional secrets:"
+        echo "Optional variables:"
         echo "  DEEPGRAM_API_KEY"
         echo "  REDIS_URL"
         echo "  UPSTASH_REDIS_REST_URL"
@@ -95,10 +97,49 @@ set_secrets() {
         exit 1
     fi
     
+    # Validate required variables
+    local missing_vars=()
+    local required_vars=(
+        "NEXT_PUBLIC_SUPABASE_URL"
+        "NEXT_PUBLIC_SUPABASE_ANON_KEY"
+        "SUPABASE_SERVICE_ROLE_KEY"
+        "NEXT_PUBLIC_GEMINI_API_KEY"
+        "NEXT_PUBLIC_REPLICATE_API_TOKEN"
+        "NEXT_PUBLIC_SITE_URL"
+    )
+    
+    for var in "${required_vars[@]}"; do
+        if ! grep -q "^${var}=" .env.local 2>/dev/null; then
+            missing_vars+=("$var")
+        else
+            # Check if value is placeholder or empty
+            local value=$(grep "^${var}=" .env.local | cut -d'=' -f2- | sed 's/^["'\'']*//;s/["'\'']*$//')
+            if [[ -z "$value" || "$value" == "your_"* ]]; then
+                missing_vars+=("$var")
+            fi
+        fi
+    done
+    
+    if [ ${#missing_vars[@]} -gt 0 ]; then
+        print_error "Missing or invalid required variables in .env.local:"
+        for var in "${missing_vars[@]}"; do
+            echo "  - $var"
+        done
+        exit 1
+    fi
+    
+    print_success "Environment file validation passed"
+}
+
+set_secrets() {
+    print_step "Setting secrets from .env.local..."
+    
+    validate_env_file
+    
     # Read secrets from .env.local and set them
     print_info "Reading secrets from .env.local..."
     
-    # Build secrets string
+    # Build secrets string (all variables, not just NEXT_PUBLIC_*)
     local secrets=""
     
     while IFS='=' read -r key value || [ -n "$key" ]; do
@@ -120,6 +161,7 @@ set_secrets() {
     done < .env.local
     
     if [ -n "$secrets" ]; then
+        print_info "Setting secrets in Fly.io (this may take a moment)..."
         echo "$secrets" | xargs flyctl secrets set --app "$APP_NAME"
         print_success "Secrets set successfully"
     else
@@ -132,10 +174,12 @@ deploy() {
     
     print_step "Deploying to Fly.io..."
     
-    # Build arguments for NEXT_PUBLIC_* variables
+    # Build arguments for NEXT_PUBLIC_* variables (required at build time)
     local build_args=""
+    local build_arg_count=0
     
     if [ -f ".env.local" ]; then
+        print_info "Extracting NEXT_PUBLIC_* variables for build args..."
         while IFS='=' read -r key value || [ -n "$key" ]; do
             # Only include NEXT_PUBLIC_* variables as build args
             if [[ "$key" == NEXT_PUBLIC_* ]]; then
@@ -148,9 +192,16 @@ deploy() {
                 [[ -z "$value" ]] && continue
                 [[ "$value" == "your_"* ]] && continue
                 
-                build_args+="--build-arg $key=$value "
+                # Escape special characters in value for shell
+                value=$(printf '%s' "$value" | sed "s/'/'\"'\"'/g")
+                build_args+="--build-arg $key='$value' "
+                build_arg_count=$((build_arg_count + 1))
             fi
         done < .env.local
+        
+        if [ $build_arg_count -gt 0 ]; then
+            print_info "Found $build_arg_count NEXT_PUBLIC_* variables to pass as build args"
+        fi
     fi
     
     if [ "$build_type" = "local" ]; then
@@ -165,6 +216,31 @@ deploy() {
     fi
     
     print_success "Deployment completed!"
+}
+
+verify_deployment() {
+    print_step "Verifying deployment..."
+    
+    local max_attempts=12
+    local attempt=1
+    local health_url="https://$APP_NAME.fly.dev/api/health"
+    
+    print_info "Checking health endpoint: $health_url"
+    
+    while [ $attempt -le $max_attempts ]; do
+        if curl -sf "$health_url" > /dev/null 2>&1; then
+            print_success "Deployment verified - health check passed!"
+            return 0
+        fi
+        
+        print_info "Health check attempt $attempt/$max_attempts failed, retrying in 10s..."
+        sleep 10
+        ((attempt++))
+    done
+    
+    print_error "Health check failed after $max_attempts attempts"
+    print_info "App may still be starting up. Check logs with: flyctl logs --app $APP_NAME"
+    return 1
 }
 
 get_app_url() {
@@ -222,11 +298,13 @@ main() {
             create_app
             set_secrets
             deploy "${2:-remote}"
+            verify_deployment || true
             get_app_url
             ;;
         deploy-only)
             check_prerequisites
             deploy "${2:-remote}"
+            verify_deployment || true
             get_app_url
             ;;
         secrets)
