@@ -61,9 +61,10 @@ The create page uses a **state machine pattern** to manage application state tra
 enum AppState {
   API_KEY_SELECT = 'API_KEY_SELECT',
   INPUT = 'INPUT',
-  PROCESSING_TEXT = 'PROCESSING_TEXT',
-  PROCESSING_IMAGES = 'PROCESSING_IMAGES',
-  VIEWING = 'VIEWING',
+  PROCESSING_TEXT = 'PROCESSING_TEXT',     // Legacy (unused)
+  PROCESSING_IMAGES = 'PROCESSING_IMAGES', // Legacy (unused)
+  GENERATING_VIDEO = 'GENERATING_VIDEO',   // Active: Video generation in progress
+  VIDEO_READY = 'VIDEO_READY',             // Active: Video ready for download/upload
   ERROR = 'ERROR'
 }
 ```
@@ -71,10 +72,12 @@ enum AppState {
 ### State Flow
 
 ```
-API_KEY_SELECT → INPUT → PROCESSING_TEXT → VIEWING
+API_KEY_SELECT → INPUT → GENERATING_VIDEO → VIDEO_READY
                               ↓
                             ERROR
 ```
+
+> **Note**: See `docs/CREATE_TO_VIDEO_FLOW.md` for the complete flow documentation.
 
 ### State Selectors
 
@@ -101,8 +104,8 @@ CreatePage (page.tsx)
 │   └── CreatePageContent (state-based rendering)
 │       ├── ApiSelectionModal (API_KEY_SELECT state)
 │       ├── InputSection (INPUT state)
-│       ├── LoadingState (PROCESSING states)
-│       ├── BookViewer (VIEWING state)
+│       ├── ProcessingState (GENERATING_VIDEO state)
+│       ├── VideoPreview (VIDEO_READY state)
 │       └── CreatePageErrorState (ERROR state)
 └── Footer
 ```
@@ -114,8 +117,10 @@ The `CreatePageContent` component uses a **declarative state component registry*
 ```typescript
 // State-to-component mapping
 const STATE_COMPONENT_REGISTRY = {
-  [AppState.INPUT]: ({ onGenerateStory }) => <InputSection ... />,
-  [AppState.VIEWING]: ({ story }) => <BookViewer ... />,
+  [AppState.INPUT]: ({ onGenerateVideo }) => <InputSection ... />,
+  [AppState.GENERATING_VIDEO]: ({ loadingStatus, loadingProgress }) => <ProcessingState ... />,
+  [AppState.VIDEO_READY]: ({ videoResult }) => <VideoPreview ... />,
+  [AppState.ERROR]: ({ error, onResetVideo }) => <CreatePageErrorState ... />,
   // ... other states
 };
 ```
@@ -133,13 +138,13 @@ const STATE_COMPONENT_REGISTRY = {
 useCreatePage (Facade)
 ├── useCreatePageAuth (Authentication)
 ├── useAppInitialization (App setup)
-├── useStoryGeneration (Story generation orchestration)
-│   ├── useStoryGenerationState (Local UI state)
-│   ├── useStoryGenerationMutation (Server mutations)
-│   ├── useJobStatusQuery (Polling)
-│   └── useErrorBoundary (Error handling)
+├── useVideoGeneration (Video generation orchestration)
+│   └── useVideoGenerationState (State machine)
 └── useAppStateMachine (State transitions)
 ```
+
+> **Note**: The video generation flow uses `VideoGenerationCoordinator` (client-side) 
+> which calls the server action `generateVideoFromAudioAction` for the server phase.
 
 ### Main Hooks
 
@@ -150,25 +155,32 @@ The main facade hook that combines all create page logic:
 ```typescript
 const {
   isLoading,
+  isAuthenticated,
   appState,
-  story,
-  generateStory,
-  resetStory,
+  videoResult,
+  loadingStatus,
+  loadingProgress,
+  error,
+  generateVideo,
+  resetVideo,
+  handleApiKeySuccess,
 } = useCreatePage();
 ```
 
-#### `useStoryGeneration`
+#### `useVideoGeneration`
 
-Orchestrates story generation with React Query:
+Orchestrates video generation using the VideoGenerationCoordinator:
 
 ```typescript
 const {
   appState,
-  story,
-  generateStory,
-  resetStory,
-  isGenerating,
-} = useStoryGeneration(initialAppState);
+  videoResult,
+  loadingStatus,
+  loadingProgress,
+  error,
+  generateVideo,
+  resetVideo,
+} = useVideoGeneration(initialAppState);
 ```
 
 ## Type System
@@ -269,22 +281,28 @@ function CreatePage() {
   const {
     isLoading,
     appState,
-    story,
-    generateStory,
-    resetStory,
+    videoResult,
+    loadingStatus,
+    loadingProgress,
+    error,
+    generateVideo,
+    resetVideo,
   } = useCreatePage();
 
   if (isLoading) {
-    return <LoadingState />;
+    return <CreatePageLoadingState />;
   }
 
   return (
     <CreatePageLayout>
       <CreatePageContent
         appState={appState}
-        story={story}
-        onGenerateStory={generateStory}
-        onResetStory={resetStory}
+        videoResult={videoResult}
+        loadingStatus={loadingStatus}
+        loadingProgress={loadingProgress}
+        error={error}
+        onGenerateVideo={generateVideo}
+        onResetVideo={resetVideo}
       />
     </CreatePageLayout>
   );
@@ -294,18 +312,16 @@ function CreatePage() {
 ### Custom Hook Composition
 
 ```typescript
-import {
-  useStoryGeneration,
-  useErrorBoundary,
-} from '@/app/create';
+import { useVideoGeneration } from '@/app/create/hooks/useVideoGeneration';
+import { useErrorBoundary } from '@/app/create/hooks/useErrorBoundary';
 
-function CustomStoryGenerator() {
+function CustomVideoGenerator() {
   const { handleError } = useErrorBoundary();
-  const { generateStory, story, error } = useStoryGeneration();
+  const { generateVideo, videoResult, error } = useVideoGeneration();
 
   const handleSubmit = async (input) => {
     try {
-      await generateStory(input);
+      await generateVideo(input);
     } catch (error) {
       const message = handleError(error);
       console.error(message);
@@ -341,24 +357,21 @@ if (isInputReady(input)) {
 ### State Selectors
 
 ```typescript
-import {
-  isProcessingState,
-  isViewingState,
-  isGenerating,
-} from '@/app/create';
+import { AppState } from '@/types';
 
-const state = { appState, story, loadingProgress, ... };
-
-if (isProcessingState(appState)) {
-  // Show loading UI
+// Check if generating video
+if (appState === AppState.GENERATING_VIDEO) {
+  // Show loading UI with progress
 }
 
-if (isViewingState(appState) && story) {
-  // Show story viewer
+// Check if video is ready
+if (appState === AppState.VIDEO_READY && videoResult) {
+  // Show video preview
 }
 
-if (isGenerating(state)) {
-  // Story generation in progress
+// Check for error
+if (appState === AppState.ERROR && error) {
+  // Show error state
 }
 ```
 
@@ -367,30 +380,45 @@ if (isGenerating(state)) {
 ```
 app/create/
 ├── components/
-│   ├── CreatePageContent.tsx       # State-based content renderer
+│   ├── CreatePageContent.tsx        # State-based content renderer
 │   ├── CreatePageErrorState.tsx     # Error display component
 │   ├── CreatePageLayout.tsx         # Page layout wrapper
 │   ├── CreatePageLoadingState.tsx   # Loading state component
 │   └── stateComponentRegistry.tsx   # State-to-component mapping
 ├── hooks/
 │   ├── useCreatePage.ts             # Main facade hook
-│   ├── useStoryGeneration.ts       # Story generation orchestration
-│   ├── useStoryGenerationState.ts  # Local UI state management
-│   ├── useStoryGenerationMutation.ts # React Query mutation
-│   ├── useJobStatusQuery.ts        # Job status polling
-│   ├── useAppStateMachine.ts       # State machine transitions
-│   ├── useCreatePageAuth.ts        # Authentication logic
-│   └── useErrorBoundary.ts         # Error handling utilities
+│   ├── useVideoGeneration.ts        # Video generation orchestration
+│   ├── useVideoGenerationState.ts   # State machine
+│   ├── useAppStateMachine.ts        # State machine transitions
+│   ├── useCreatePageAuth.ts         # Authentication logic
+│   └── useErrorBoundary.ts          # Error handling utilities
 ├── utils/
-│   ├── errorUtils.ts               # Centralized error handling
-│   ├── validation.ts               # Input validation
-│   ├── stateSelectors.ts           # State selector functions
-│   ├── storyGenerationUtils.ts     # Story generation helpers
-│   └── queryKeys.ts                # React Query keys
-├── constants.ts                    # Configuration constants
-├── types.ts                        # Type definitions
-├── index.ts                        # Public exports
-└── page.tsx                        # Main page component
+│   ├── errorUtils.ts                # Centralized error handling
+│   ├── validation.ts                # Input validation
+│   ├── stateSelectors.ts            # State selector functions
+│   ├── stageDetection.ts            # Progress stage detection
+│   ├── storyGenerationUtils.ts      # Story generation helpers
+│   └── queryKeys.ts                 # React Query keys
+├── constants.ts                     # Configuration constants
+├── types.ts                         # Type definitions (StoryGenerationInput)
+├── index.ts                         # Public exports
+└── page.tsx                         # Main page component
+```
+
+### Related Services
+
+```
+services/video-generation/
+├── VideoGenerationCoordinator.ts    # Client: Coordinates full flow
+├── VideoGenerationOrchestrator.ts   # Server: Story + image generation
+├── types.ts                         # Service types (VideoGenerationInput)
+└── progress/
+    └── VideoGenerationProgressReporter.ts
+
+services/video-export/
+├── VideoExportService.ts            # Entry point for video rendering
+├── pipeline/VideoExportPipeline.ts  # State management
+└── orchestration/VideoExportOrchestrator.ts
 ```
 
 ## Best Practices

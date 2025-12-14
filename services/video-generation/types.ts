@@ -2,6 +2,15 @@
  * Video Generation Types
  * Type definitions for video generation flow
  * 
+ * ## Type Relationship
+ * 
+ * UI Layer uses `StoryGenerationInput` (File-based, for form handling)
+ * Service Layer uses `VideoGenerationInput` (Blob-based, for processing)
+ * 
+ * Use `adaptStoryGenerationInputToVideoGenerationInput()` to convert from UI input.
+ * 
+ * @see app/create/types.ts for StoryGenerationInput
+ * @see docs/CREATE_TO_VIDEO_FLOW.md for complete flow documentation
  * @module services/video-generation/types
  */
 
@@ -9,14 +18,20 @@ import type { Story } from '../../types';
 import type { StoryGenerationInput } from '../../app/create/types';
 
 /**
- * Video generation input
+ * Video generation input (Service Layer)
+ * 
+ * This is the service-layer type used for actual processing.
+ * UI layer uses `StoryGenerationInput` which gets converted to this type
+ * via `adaptStoryGenerationInputToVideoGenerationInput()`.
+ * 
+ * @see app/create/types.ts StoryGenerationInput
  */
 export interface VideoGenerationInput {
-  audioBlob: File | Blob; // Accept both File and Blob for flexibility
-  audioBase64: string;
-  mimeType: string;
-  styleId?: string;
-  context?: string;
+  audioBlob: File | Blob;    // Audio file or blob for processing
+  audioBase64: string;       // base64 encoded audio data
+  mimeType: string;          // MIME type of audio
+  styleId?: string;          // Style ID for image generation
+  context?: string;          // Additional context for story
 }
 
 /**

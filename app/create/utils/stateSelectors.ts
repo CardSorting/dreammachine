@@ -4,16 +4,30 @@
  * 
  * These selectors are pure functions that can be memoized for performance.
  * Use with useMemo in components for optimal re-render behavior.
+ * 
+ * @see docs/CREATE_TO_VIDEO_FLOW.md for state flow documentation
  */
 
 import { AppState, Story } from '@/types';
 import type { StoryGenerationState } from '../types';
 
 /**
- * Selector to check if the app is in a loading state
+ * Selector to check if the app is in a processing/generating state
+ * Includes both legacy states and current GENERATING_VIDEO state
  */
 export function isProcessingState(appState: AppState): boolean {
-  return appState === AppState.PROCESSING_TEXT || appState === AppState.PROCESSING_IMAGES;
+  return (
+    appState === AppState.GENERATING_VIDEO ||
+    appState === AppState.PROCESSING_TEXT || // Legacy
+    appState === AppState.PROCESSING_IMAGES   // Legacy
+  );
+}
+
+/**
+ * Selector to check if the app is generating video
+ */
+export function isGeneratingVideoState(appState: AppState): boolean {
+  return appState === AppState.GENERATING_VIDEO;
 }
 
 /**
@@ -24,10 +38,18 @@ export function isErrorState(appState: AppState): boolean {
 }
 
 /**
- * Selector to check if the app is in a viewing state (video ready)
+ * Selector to check if the video is ready (viewing state)
+ */
+export function isVideoReadyState(appState: AppState): boolean {
+  return appState === AppState.VIDEO_READY;
+}
+
+/**
+ * Alias for isVideoReadyState for backwards compatibility
+ * @deprecated Use isVideoReadyState instead
  */
 export function isViewingState(appState: AppState): boolean {
-  return appState === AppState.VIDEO_READY;
+  return isVideoReadyState(appState);
 }
 
 /**
@@ -59,15 +81,15 @@ export function selectError(state: StoryGenerationState): string | null {
 }
 
 /**
- * Selector to check if story generation is in progress
+ * Selector to check if video generation is in progress
  */
 export function isGenerating(state: StoryGenerationState): boolean {
   return isProcessingState(state.appState) && state.loadingProgress < 100;
 }
 
 /**
- * Selector to check if story generation is complete
+ * Selector to check if video generation is complete
  */
 export function isGenerationComplete(state: StoryGenerationState): boolean {
-  return isViewingState(state.appState) && state.story !== null;
+  return isVideoReadyState(state.appState) && state.story !== null;
 }

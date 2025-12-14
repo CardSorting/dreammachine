@@ -4,6 +4,17 @@
  * 
  * Includes branded types for type safety and discriminated unions
  * for better type inference and compile-time safety.
+ * 
+ * ## Type Relationship
+ * 
+ * UI Layer uses `StoryGenerationInput` (File-based, for form handling)
+ * Service Layer uses `VideoGenerationInput` (Blob-based, for processing)
+ * 
+ * The `adaptStoryGenerationInputToVideoGenerationInput()` function in
+ * `services/video-generation/types.ts` converts between them.
+ * 
+ * @see services/video-generation/types.ts for VideoGenerationInput
+ * @see docs/CREATE_TO_VIDEO_FLOW.md for complete flow documentation
  */
 
 import { Story, AppState } from '@/types';
@@ -89,15 +100,20 @@ export type StoryGenerationInputType = 'text' | 'audio';
 /**
  * Discriminated union for story generation input
  * TypeScript can narrow types based on the 'type' field
+ * 
+ * This is the UI-layer type. For service-layer operations, this gets
+ * converted to `VideoGenerationInput` via `adaptStoryGenerationInputToVideoGenerationInput()`.
+ * 
+ * @see services/video-generation/types.ts VideoGenerationInput
  */
 export interface StoryGenerationInput {
   type: StoryGenerationInputType;
-  data: string;
-  mimeType?: string;
-  file?: File;
-  styleId?: string;
-  context?: string;
-  useQueue?: boolean; // Option to use queue for async processing
+  data: string;                   // base64 encoded audio data
+  mimeType?: string;              // MIME type of audio file
+  file?: File;                    // Original audio file
+  styleId?: string;               // Style ID for image generation
+  context?: string;               // Additional context for story
+  useQueue?: boolean;             // Option to use queue for async processing
 }
 
 /**

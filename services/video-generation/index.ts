@@ -22,6 +22,19 @@ export type { ProgressAggregation } from './progress/VideoGenerationProgressRepo
 export { getVideoGenerationConfig, setVideoGenerationConfig, resetVideoGenerationConfig } from './config/VideoGenerationConfig';
 export type { VideoGenerationConfig } from './config/VideoGenerationConfig';
 
+// Flow constants (unified stage definitions)
+export {
+  FLOW_STAGES,
+  PROGRESS_THRESHOLDS,
+  FLOW_MESSAGES,
+  STATE_TRANSITIONS,
+  STAGE_TO_APP_STATE,
+  getStageForProgress,
+  getAppStateForProgress,
+  calculateTotalProgress,
+  isValidTransition,
+} from './flowConstants';
+
 // Re-export unified image generation types
 export type { ImageGenerationStats } from '../image-generation/core/UnifiedImageGenerationOrchestrator';
 
