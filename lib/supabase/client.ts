@@ -87,47 +87,22 @@ export function createClient() {
     try {
       url = supabaseConfig.url;
       anonKey = supabaseConfig.anonKey;
-      // #region agent log
-      const logData = {location:'lib/supabase/client.ts:88',message:'config values retrieved',data:{url:url.substring(0,30),keyPrefix:anonKey.substring(0,20),urlLength:url.length,keyLength:anonKey.length},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'};
-      console.log('[DEBUG]', logData);
-      fetch('http://127.0.0.1:7242/ingest/f615ceba-2f94-4e1a-a539-c292a1b556f5',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(logData)}).catch(()=>{});
-      // #endregion agent log
     } catch (configError) {
       console.error('[Supabase Client] Failed to access configuration:', configError);
-      // #region agent log
-      const logData = {location:'lib/supabase/client.ts:91',message:'config access failed',data:{error:configError instanceof Error?configError.message:'unknown'},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'};
-      console.log('[DEBUG]', logData);
-      fetch('http://127.0.0.1:7242/ingest/f615ceba-2f94-4e1a-a539-c292a1b556f5',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(logData)}).catch(()=>{});
-      // #endregion agent log
       url = 'https://placeholder.supabase.co';
       anonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsYWNlaG9sZGVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE2NDYyMzkwMjIsImV4cCI6MTk2MTgxNTAyMn0.placeholder-signature-for-build';
     }
 
     // Check if we're using placeholder values (build-time fallbacks)
     const isPlaceholder = isPlaceholderConfig(url, anonKey);
-    // #region agent log
-    const logData1 = {location:'lib/supabase/client.ts:97',message:'placeholder check result',data:{isPlaceholder,url:url.substring(0,30),keyPrefix:anonKey.substring(0,20)},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'};
-    console.log('[DEBUG]', logData1);
-    fetch('http://127.0.0.1:7242/ingest/f615ceba-2f94-4e1a-a539-c292a1b556f5',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(logData1)}).catch(()=>{});
-    // #endregion agent log
 
     // If placeholders detected, try to get runtime values as fallback
     if (isPlaceholder && typeof window !== 'undefined') {
       const runtimeEnv = getRuntimeEnv();
-      // #region agent log
-      const logData2 = {location:'lib/supabase/client.ts:101',message:'runtime env fallback check',data:{hasRuntimeUrl:!!runtimeEnv.url,hasRuntimeKey:!!runtimeEnv.key,runtimeUrl:runtimeEnv.url?.substring(0,30),windowHasUrl:!!(window as any).__NEXT_PUBLIC_SUPABASE_URL__,windowHasKey:!!(window as any).__NEXT_PUBLIC_SUPABASE_ANON_KEY__},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'D'};
-      console.log('[DEBUG]', logData2);
-      fetch('http://127.0.0.1:7242/ingest/f615ceba-2f94-4e1a-a539-c292a1b556f5',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(logData2)}).catch(()=>{});
-      // #endregion agent log
       if (runtimeEnv.url && runtimeEnv.key) {
         console.warn('[Supabase Client] Using runtime environment variables as fallback');
         url = runtimeEnv.url;
         anonKey = runtimeEnv.key;
-        // #region agent log
-        const logData3 = {location:'lib/supabase/client.ts:105',message:'using runtime env fallback',data:{url:url.substring(0,30),keyPrefix:anonKey.substring(0,20)},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'D'};
-        console.log('[DEBUG]', logData3);
-        fetch('http://127.0.0.1:7242/ingest/f615ceba-2f94-4e1a-a539-c292a1b556f5',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(logData3)}).catch(()=>{});
-        // #endregion agent log
       }
     }
 
