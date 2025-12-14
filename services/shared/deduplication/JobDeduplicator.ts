@@ -20,6 +20,21 @@ const DEDUP_PREFIX = 'dedup:image';
 const DEDUP_TTL = 300; // 5 minutes - jobs should complete within this time
 
 /**
+ * Lua script for atomic check-and-set with return value
+ * Returns the existing value if key exists, or sets new value and returns "OK" if key doesn't exist
+ * This combines SET NX EX and GET into a single atomic operation
+ */
+const CHECK_AND_SET_SCRIPT = `
+  local exists = redis.call('EXISTS', KEYS[1])
+  if exists == 1 then
+    return redis.call('GET', KEYS[1])
+  else
+    redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2], 'NX')
+    return 'OK'
+  end
+`;
+
+/**
  * Job deduplication result
  */
 export interface DeduplicationResult {
@@ -56,8 +71,23 @@ export function generateDeduplicationKey(
 /**
  * Job Deduplicator
  * Tracks in-flight jobs to prevent duplicates
+ * Optimized to reduce Redis commands using Lua scripts
  */
 export class JobDeduplicator {
+  private checkAndSetScript?: string;
+
+  /**
+   * Load Lua script for check-and-set
+   * Caches the script SHA for better performance
+   */
+  private async loadCheckAndSetScript(redis: ReturnType<typeof getRedisConnection>): Promise<string> {
+    if (!this.checkAndSetScript) {
+      // Load script and cache SHA
+      const scriptSha = await redis.script('LOAD', CHECK_AND_SET_SCRIPT);
+      this.checkAndSetScript = scriptSha as string;
+    }
+    return this.checkAndSetScript;
+  }
   /**
    * Check if a job should be processed or is a duplicate
    * If new, registers the job for deduplication
@@ -87,39 +117,93 @@ export class JobDeduplicator {
       const { getRedisConnection } = await import('../../../lib/redis/connection');
       const redis = getRedisConnection();
       
-      // Use SETNX (SET if Not eXists) for atomic check-and-set
-      const result = await redis.set(deduplicationKey, jobId, 'EX', DEDUP_TTL, 'NX');
-      
-      if (result === 'OK') {
-        // New job - we registered it
-        logger.debug('Job registered for deduplication', { 
-          storyId, 
-          pageIndex, 
-          jobId,
-          deduplicationKey,
-        });
+      // Use Lua script to atomically check-and-set in a single command
+      // This reduces from 2 commands (SET NX EX + GET) to 1 command for duplicates
+      try {
+        const scriptSha = await this.loadCheckAndSetScript(redis);
+        const result = await redis.evalsha(scriptSha, 1, deduplicationKey, jobId, DEDUP_TTL) as string;
         
-        return {
-          isNew: true,
-          deduplicationKey,
-        };
-      } else {
-        // Duplicate - get existing job ID
-        const existingJobId = await redis.get(deduplicationKey);
+        if (result === 'OK') {
+          // New job - we registered it
+          logger.debug('Job registered for deduplication', { 
+            storyId, 
+            pageIndex, 
+            jobId,
+            deduplicationKey,
+          });
+          
+          return {
+            isNew: true,
+            deduplicationKey,
+          };
+        } else {
+          // Duplicate - result contains existing job ID
+          const existingJobId = result;
+          
+          logger.info('Duplicate job detected, skipping', {
+            storyId,
+            pageIndex,
+            newJobId: jobId,
+            existingJobId,
+            deduplicationKey,
+          });
+          
+          return {
+            isNew: false,
+            existingJobId: existingJobId || undefined,
+            deduplicationKey,
+          };
+        }
+      } catch (error) {
+        // If script not loaded (e.g., Redis restart), fall back to original method
+        if (error instanceof Error && error.message.includes('NOSCRIPT')) {
+          this.checkAndSetScript = undefined; // Reset cache
+          const scriptSha = await this.loadCheckAndSetScript(redis);
+          const result = await redis.evalsha(scriptSha, 1, deduplicationKey, jobId, DEDUP_TTL) as string;
+          
+          if (result === 'OK') {
+            return { isNew: true, deduplicationKey };
+          } else {
+            return {
+              isNew: false,
+              existingJobId: result || undefined,
+              deduplicationKey,
+            };
+          }
+        }
         
-        logger.info('Duplicate job detected, skipping', {
-          storyId,
-          pageIndex,
-          newJobId: jobId,
-          existingJobId,
-          deduplicationKey,
-        });
+        // Fallback to original method if Lua script fails
+        const setResult = await redis.set(deduplicationKey, jobId, 'EX', DEDUP_TTL, 'NX');
         
-        return {
-          isNew: false,
-          existingJobId: existingJobId || undefined,
-          deduplicationKey,
-        };
+        if (setResult === 'OK') {
+          logger.debug('Job registered for deduplication', { 
+            storyId, 
+            pageIndex, 
+            jobId,
+            deduplicationKey,
+          });
+          
+          return {
+            isNew: true,
+            deduplicationKey,
+          };
+        } else {
+          const existingJobId = await redis.get(deduplicationKey);
+          
+          logger.info('Duplicate job detected, skipping', {
+            storyId,
+            pageIndex,
+            newJobId: jobId,
+            existingJobId,
+            deduplicationKey,
+          });
+          
+          return {
+            isNew: false,
+            existingJobId: existingJobId || undefined,
+            deduplicationKey,
+          };
+        }
       }
     } catch (error) {
       // On error, allow the job to proceed (fail open)

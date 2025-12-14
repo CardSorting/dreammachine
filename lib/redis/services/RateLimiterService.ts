@@ -16,10 +16,38 @@ if (typeof window !== 'undefined') {
 import { getRedisConnection } from '../connection';
 
 /**
+ * Lua script for atomic increment with TTL
+ * Increments the counter and sets TTL if this is the first increment
+ * Returns the new count
+ */
+const INCR_WITH_TTL_SCRIPT = `
+  local count = redis.call('INCR', KEYS[1])
+  if count == 1 then
+    redis.call('EXPIRE', KEYS[1], ARGV[1])
+  end
+  return count
+`;
+
+/**
  * Redis Rate Limiter Service
  * Handles rate limiting using Redis fixed window counter
+ * Optimized to reduce Redis commands using Lua scripts
  */
 export class RateLimiterService {
+  private incrWithTtlScript?: string;
+
+  /**
+   * Load Lua script for increment with TTL
+   * Caches the script SHA for better performance
+   */
+  private async loadIncrWithTtlScript(redis: ReturnType<typeof getRedisConnection>): Promise<string> {
+    if (!this.incrWithTtlScript) {
+      // Load script and cache SHA
+      const scriptSha = await redis.script('LOAD', INCR_WITH_TTL_SCRIPT);
+      this.incrWithTtlScript = scriptSha as string;
+    }
+    return this.incrWithTtlScript;
+  }
   /**
    * Check if user has exceeded rate limit
    * 
@@ -56,15 +84,27 @@ export class RateLimiterService {
       const windowStart = Math.floor(Date.now() / (windowMinutes * 60 * 1000));
       const key = `rate:limit:${userId}:${callType}:${windowStart}`;
       
-      // Increment counter (atomic operation)
-      const count = await redis.incr(key);
-      
-      // Set TTL on first increment (only needed once per window)
-      if (count === 1) {
-        await redis.expire(key, windowMinutes * 60);
+      // Use Lua script to atomically increment and set TTL in a single command
+      // This reduces from 2 commands (INCR + EXPIRE) to 1 command
+      try {
+        const scriptSha = await this.loadIncrWithTtlScript(redis);
+        const count = await redis.evalsha(scriptSha, 1, key, windowMinutes * 60) as number;
+        return count;
+      } catch (error) {
+        // If script not loaded (e.g., Redis restart), fall back to loading it
+        if (error instanceof Error && error.message.includes('NOSCRIPT')) {
+          this.incrWithTtlScript = undefined; // Reset cache
+          const scriptSha = await this.loadIncrWithTtlScript(redis);
+          const count = await redis.evalsha(scriptSha, 1, key, windowMinutes * 60) as number;
+          return count;
+        }
+        // Fallback to original method if Lua script fails
+        const count = await redis.incr(key);
+        if (count === 1) {
+          await redis.expire(key, windowMinutes * 60);
+        }
+        return count;
       }
-      
-      return count;
     } catch (error) {
       console.error('Failed to increment rate limit counter:', error);
       // Fail open - allow request if Redis is unavailable
@@ -106,11 +146,32 @@ export class RateLimiterService {
       
       // Delete all rate limit keys for this user and call type
       // Pattern: rate:limit:{userId}:{callType}:*
+      // Use SCAN instead of KEYS to avoid blocking the Redis server
       const pattern = `rate:limit:${userId}:${callType}:*`;
-      const keys = await redis.keys(pattern);
+      const keysToDelete: string[] = [];
       
-      if (keys.length > 0) {
-        await redis.del(...keys);
+      // Use SCAN to find matching keys (non-blocking)
+      const stream = redis.scanStream({
+        match: pattern,
+        count: 100,
+      });
+      
+      stream.on('data', (keys: string[]) => {
+        keysToDelete.push(...keys);
+      });
+      
+      await new Promise<void>((resolve, reject) => {
+        stream.on('end', resolve);
+        stream.on('error', reject);
+      });
+      
+      // Delete keys in batches to avoid command size limits
+      if (keysToDelete.length > 0) {
+        // Delete in batches of 100 to avoid command size limits
+        for (let i = 0; i < keysToDelete.length; i += 100) {
+          const batch = keysToDelete.slice(i, i + 100);
+          await redis.del(...batch);
+        }
       }
     } catch (error) {
       console.error('Failed to reset rate limit:', error);

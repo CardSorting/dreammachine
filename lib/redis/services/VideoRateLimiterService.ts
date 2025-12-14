@@ -17,6 +17,26 @@ if (typeof window !== 'undefined') {
 import { getRedisConnection } from '../connection';
 
 /**
+ * Lua script for atomic increment with TTL (for hourly and daily counters)
+ * Increments both counters and sets TTL if this is the first increment
+ * Returns array: [hourlyCount, dailyCount]
+ */
+const INCR_WITH_TTL_MULTI_SCRIPT = `
+  local hourlyCount = redis.call('INCR', KEYS[1])
+  local dailyCount = redis.call('INCR', KEYS[2])
+  
+  if hourlyCount == 1 then
+    redis.call('EXPIRE', KEYS[1], ARGV[1])
+  end
+  
+  if dailyCount == 1 then
+    redis.call('EXPIRE', KEYS[2], ARGV[2])
+  end
+  
+  return {hourlyCount, dailyCount}
+`;
+
+/**
  * Rate limit configuration
  */
 export interface VideoRateLimitConfig {
@@ -44,6 +64,7 @@ export interface VideoRateLimitResult {
  */
 export class VideoRateLimiterService {
   private readonly config: VideoRateLimitConfig;
+  private incrWithTtlMultiScript?: string;
 
   constructor(config?: Partial<VideoRateLimitConfig>) {
     // Get limits from environment variables or use defaults
@@ -60,6 +81,19 @@ export class VideoRateLimiterService {
       hourlyLimit,
       dailyLimit,
     };
+  }
+
+  /**
+   * Load Lua script for increment with TTL (multi-key)
+   * Caches the script SHA for better performance
+   */
+  private async loadIncrWithTtlMultiScript(redis: ReturnType<typeof getRedisConnection>): Promise<string> {
+    if (!this.incrWithTtlMultiScript) {
+      // Load script and cache SHA
+      const scriptSha = await redis.script('LOAD', INCR_WITH_TTL_MULTI_SCRIPT);
+      this.incrWithTtlMultiScript = scriptSha as string;
+    }
+    return this.incrWithTtlMultiScript;
   }
 
   /**
@@ -144,27 +178,49 @@ export class VideoRateLimiterService {
       const hourlyKey = `video:rate:limit:${userId}:hour:${hourlyWindowStart}`;
       const dailyKey = `video:rate:limit:${userId}:day:${dailyWindowStart}`;
       
-      // Increment both counters atomically
-      const [hourlyCount, dailyCount] = await Promise.all([
-        redis.incr(hourlyKey),
-        redis.incr(dailyKey),
-      ]);
-      
-      // Set TTL on first increment (only needed once per window)
-      // Hourly: expires after 1 hour + buffer (1.5 hours)
-      // Daily: expires after 1 day + buffer (1.5 days)
-      const promises: Promise<unknown>[] = [];
-      
-      if (hourlyCount === 1) {
-        promises.push(redis.expire(hourlyKey, 90 * 60)); // 1.5 hours
-      }
-      
-      if (dailyCount === 1) {
-        promises.push(redis.expire(dailyKey, 36 * 60 * 60)); // 1.5 days
-      }
-      
-      if (promises.length > 0) {
-        await Promise.all(promises);
+      // Use Lua script to atomically increment both counters and set TTLs in a single command
+      // This reduces from up to 4 commands (2 INCR + 2 EXPIRE) to 1 command
+      try {
+        const scriptSha = await this.loadIncrWithTtlMultiScript(redis);
+        await redis.evalsha(
+          scriptSha,
+          2,
+          hourlyKey,
+          dailyKey,
+          90 * 60,      // Hourly TTL: 1.5 hours
+          36 * 60 * 60  // Daily TTL: 1.5 days
+        );
+      } catch (error) {
+        // If script not loaded (e.g., Redis restart), fall back to loading it
+        if (error instanceof Error && error.message.includes('NOSCRIPT')) {
+          this.incrWithTtlMultiScript = undefined; // Reset cache
+          const scriptSha = await this.loadIncrWithTtlMultiScript(redis);
+          await redis.evalsha(
+            scriptSha,
+            2,
+            hourlyKey,
+            dailyKey,
+            90 * 60,      // Hourly TTL: 1.5 hours
+            36 * 60 * 60  // Daily TTL: 1.5 days
+          );
+        } else {
+          // Fallback to original method if Lua script fails
+          const [hourlyCount, dailyCount] = await Promise.all([
+            redis.incr(hourlyKey),
+            redis.incr(dailyKey),
+          ]);
+          
+          const promises: Promise<unknown>[] = [];
+          if (hourlyCount === 1) {
+            promises.push(redis.expire(hourlyKey, 90 * 60));
+          }
+          if (dailyCount === 1) {
+            promises.push(redis.expire(dailyKey, 36 * 60 * 60));
+          }
+          if (promises.length > 0) {
+            await Promise.all(promises);
+          }
+        }
       }
     } catch (error) {
       console.error('Failed to increment completed video counter:', error);
@@ -214,15 +270,37 @@ export class VideoRateLimiterService {
       const redis = getRedisConnection();
       
       // Delete all rate limit keys for this user
+      // Use SCAN instead of KEYS to avoid blocking the Redis server
       const patterns = [
         `video:rate:limit:${userId}:hour:*`,
         `video:rate:limit:${userId}:day:*`,
       ];
       
+      const keysToDelete: string[] = [];
+      
+      // Use SCAN to find matching keys (non-blocking)
       for (const pattern of patterns) {
-        const keys = await redis.keys(pattern);
-        if (keys.length > 0) {
-          await redis.del(...keys);
+        const stream = redis.scanStream({
+          match: pattern,
+          count: 100,
+        });
+        
+        stream.on('data', (keys: string[]) => {
+          keysToDelete.push(...keys);
+        });
+        
+        await new Promise<void>((resolve, reject) => {
+          stream.on('end', resolve);
+          stream.on('error', reject);
+        });
+      }
+      
+      // Delete keys in batches to avoid command size limits
+      if (keysToDelete.length > 0) {
+        // Delete in batches of 100 to avoid command size limits
+        for (let i = 0; i < keysToDelete.length; i += 100) {
+          const batch = keysToDelete.slice(i, i + 100);
+          await redis.del(...batch);
         }
       }
     } catch (error) {
