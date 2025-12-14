@@ -3,7 +3,7 @@
 import { createClient } from '../client';
 import { handleAuthError } from '../errors';
 import type { UserResult, SessionResult } from './types';
-import type { User, Session } from '@supabase/supabase-js';
+import type { User, Session, AuthChangeEvent } from '@supabase/supabase-js';
 
 /**
  * Get the current authenticated user from browser context
@@ -111,7 +111,7 @@ export function ensureAuthState(
   
   const {
     data: { subscription },
-  } = supabase.auth.onAuthStateChange((event, session) => {
+  } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
     callback(event, session);
   });
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import type { PostgrestError } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
 
 interface UseRealtimeFollowsOptions {
@@ -44,7 +45,7 @@ export function useRealtimeFollows({
               .select('follower_count')
               .eq('id', userId)
               .single()
-              .then(({ data, error }) => {
+              .then(({ data, error }: { data: { follower_count: number } | null; error: PostgrestError | null }) => {
                 if (!error && data) {
                   onFollowerCountChange(data.follower_count || 0);
                 }
@@ -68,7 +69,7 @@ export function useRealtimeFollows({
               .select('following_count')
               .eq('id', userId)
               .single()
-              .then(({ data, error }) => {
+              .then(({ data, error }: { data: { following_count: number } | null; error: PostgrestError | null }) => {
                 if (!error && data) {
                   onFollowingCountChange(data.following_count || 0);
                 }
