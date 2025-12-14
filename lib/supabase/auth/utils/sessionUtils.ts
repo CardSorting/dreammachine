@@ -10,13 +10,15 @@
 
 import type { Session, User } from '@supabase/supabase-js';
 import {
-  sessionService,
+  isSessionValid as isSessionValidUtil,
+  hasValidSession as hasValidSessionUtil,
+  getSessionMetadata as getSessionMetadataUtil,
   type SessionMetadata,
-} from '../services/sessionService';
+} from './sessionValidation';
 
 /**
  * Check if a session is valid and not expired
- * Delegates to centralized session service
+ * Delegates to pure utility function from sessionValidation
  * 
  * @param session - Session to check
  * @returns True if session is valid
@@ -29,7 +31,7 @@ import {
  * ```
  */
 export function isSessionValid(session: Session | null): boolean {
-  return sessionService.isSessionValid(session);
+  return isSessionValidUtil(session);
 }
 
 /**
@@ -116,7 +118,7 @@ export function shouldRefreshSession(
 
 /**
  * Check if user has a valid session
- * Delegates to centralized session service
+ * Delegates to pure utility function from sessionValidation
  * 
  * @param user - User to check
  * @param session - Session to check
@@ -133,12 +135,12 @@ export function hasValidSession(
   user: User | null,
   session: Session | null
 ): boolean {
-  return sessionService.hasValidSession(user, session);
+  return hasValidSessionUtil(user, session);
 }
 
 /**
  * Get session metadata for logging/debugging
- * Delegates to centralized session service
+ * Delegates to pure utility function from sessionValidation
  * 
  * @param session - Session to analyze
  * @returns Session metadata object
@@ -150,6 +152,6 @@ export function hasValidSession(
  * ```
  */
 export function getSessionMetadata(session: Session | null): SessionMetadata {
-  return sessionService.getSessionMetadata(session);
+  return getSessionMetadataUtil(session);
 }
 

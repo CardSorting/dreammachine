@@ -11,16 +11,28 @@
  * - Type-safe operations
  * - Consistent error handling
  * 
- * ⚠️ SERVER-ONLY: This module must only be used in server-side code.
+ * ⚠️ NOTE: This module can be used in middleware and server components.
+ * For pure utility functions, use sessionValidation.ts instead.
  */
-
-import 'server-only';
 
 import type { TypedSupabaseClient } from '../../shared/types';
 import type { User, Session, AuthError } from '@supabase/supabase-js';
 import { createSessionObservability } from '../observability/sessionObservability';
+import {
+  getSessionMetadata as getSessionMetadataUtil,
+  isSessionValid as isSessionValidUtil,
+  hasValidSession as hasValidSessionUtil,
+  type SessionMetadata,
+} from '../utils/sessionValidation';
 
-export interface SessionResult {
+// Re-export SessionMetadata for backward compatibility
+export type { SessionMetadata };
+
+/**
+ * Result type for session service operations
+ * Includes both user and session for comprehensive session management
+ */
+export interface SessionServiceResult {
   user: User | null;
   session: Session | null;
   error: AuthError | null;
@@ -31,14 +43,6 @@ export interface VerifiedSession {
   session: Session;
   userId: string;
   email?: string;
-}
-
-export interface SessionMetadata {
-  isValid: boolean;
-  isExpired: boolean;
-  expiresAt: Date | null;
-  timeUntilExpiry: number | null;
-  shouldRefresh: boolean;
 }
 
 /**
@@ -54,7 +58,7 @@ class SessionService {
    * @param client - Supabase client instance
    * @returns Session result with user, session, and error
    */
-  async getSession(client: TypedSupabaseClient): Promise<SessionResult> {
+  async getSession(client: TypedSupabaseClient): Promise<SessionServiceResult> {
     const operationId = this.observability.startOperation('getSession');
     
     try {
@@ -71,7 +75,7 @@ class SessionService {
       // Determine the primary error (prefer getUser error as it's more reliable)
       const error = getUserError || sessionError || null;
 
-      const result: SessionResult = {
+      const result: SessionServiceResult = {
         user: user ?? null,
         session: session ?? null,
         error,
@@ -197,73 +201,36 @@ class SessionService {
 
   /**
    * Get session metadata for observability and debugging
+   * Delegates to pure utility function from sessionValidation
    * 
    * @param session - Session to analyze
    * @returns Session metadata
    */
   getSessionMetadata(session: Session | null): SessionMetadata {
-    if (!session) {
-      return {
-        isValid: false,
-        isExpired: true,
-        expiresAt: null,
-        timeUntilExpiry: null,
-        shouldRefresh: false,
-      };
-    }
-
-    const expiresAt = session.expires_at
-      ? new Date(session.expires_at * 1000)
-      : null;
-
-    const now = Math.floor(Date.now() / 1000);
-    const isExpired = session.expires_at ? session.expires_at <= now : false;
-    const isValid = !isExpired;
-    const timeUntilExpiry = session.expires_at
-      ? Math.max(0, session.expires_at - now)
-      : null;
-
-    // Refresh if less than 5 minutes remaining
-    const shouldRefresh = timeUntilExpiry !== null && timeUntilExpiry < 300;
-
-    return {
-      isValid,
-      isExpired,
-      expiresAt,
-      timeUntilExpiry,
-      shouldRefresh,
-    };
+    return getSessionMetadataUtil(session);
   }
 
   /**
    * Check if session is valid and not expired
+   * Delegates to pure utility function from sessionValidation
    * 
    * @param session - Session to check
    * @returns True if session is valid
    */
   isSessionValid(session: Session | null): boolean {
-    if (!session) {
-      return false;
-    }
-
-    if (session.expires_at) {
-      const now = Math.floor(Date.now() / 1000);
-      return session.expires_at > now;
-    }
-
-    // If no expires_at, assume session is valid if it exists
-    return true;
+    return isSessionValidUtil(session);
   }
 
   /**
    * Check if user has a valid session
+   * Delegates to pure utility function from sessionValidation
    * 
    * @param user - User to check
    * @param session - Session to check
    * @returns True if user has valid session
    */
   hasValidSession(user: User | null, session: Session | null): boolean {
-    return user !== null && this.isSessionValid(session);
+    return hasValidSessionUtil(user, session);
   }
 }
 
@@ -273,30 +240,13 @@ export const sessionService = new SessionService();
 // Export convenience functions for backward compatibility
 export async function getSession(
   client: TypedSupabaseClient
-): Promise<SessionResult> {
+): Promise<SessionServiceResult> {
   return sessionService.getSession(client);
 }
 
-export async function verifySession(
-  client: TypedSupabaseClient,
-  expectedUserId?: string
-): Promise<VerifiedSession> {
-  return sessionService.verifySession(client, expectedUserId);
-}
+// verifySession is exported via the server-only wrapper in utils/verifySession.ts
+// This keeps server-only code separate from client-safe code
 
-export function getSessionMetadata(
-  session: Session | null
-): SessionMetadata {
-  return sessionService.getSessionMetadata(session);
-}
-
-export function isSessionValid(session: Session | null): boolean {
-  return sessionService.isSessionValid(session);
-}
-
-export function hasValidSession(
-  user: User | null,
-  session: Session | null
-): boolean {
-  return sessionService.hasValidSession(user, session);
-}
+// Note: Pure utility functions (getSessionMetadata, isSessionValid, hasValidSession)
+// are exported via utils/sessionUtils and utils/sessionValidation
+// to avoid conflicts and keep server-only code separate from client-safe code
