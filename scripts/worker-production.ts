@@ -24,6 +24,25 @@
  *   HEALTH_PORT   - Port for health HTTP server (default: 8080)
  */
 
+// IMPORTANT: Mock 'server-only' before any imports
+// The 'server-only' package throws errors when imported outside Next.js
+// We need to mock it since we're running as a standalone Node.js script
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
+const serverOnlyPath = require.resolve('server-only');
+require.cache[serverOnlyPath] = {
+  id: serverOnlyPath,
+  filename: serverOnlyPath,
+  loaded: true,
+  exports: {},
+  children: [],
+  isPreloading: false,
+  parent: null,
+  path: serverOnlyPath.substring(0, serverOnlyPath.lastIndexOf('/')),
+  paths: [],
+  require: require,
+} as NodeJS.Module;
+
 import type { Server } from 'http';
 import {
   bootstrapWorkers,
