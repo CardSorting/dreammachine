@@ -52,15 +52,40 @@ export async function createStory(storyData: {
   audioId?: string;
   pages: Omit<StoryPage, 'pageNumber'>[];
 }): Promise<string> {
+  console.log('[storyService.createStory] Starting story creation:', {
+    title: storyData.title,
+    hasStyleId: !!storyData.styleId,
+    hasAudioId: !!storyData.audioId,
+  });
+
   const storyInsert = convertStoryToInsert({
     title: storyData.title,
     styleId: storyData.styleId,
     audioId: storyData.audioId,
   });
 
-  const story = await storyQueries.createStory(storyInsert);
+  console.log('[storyService.createStory] Converted to insert format:', {
+    title: storyInsert.title,
+    style_id: storyInsert.style_id,
+    audio_id: storyInsert.audio_id ? 'exists' : 'null',
+    is_public: storyInsert.is_public,
+  });
 
-  return story.id;
+  try {
+    const story = await storyQueries.createStory(storyInsert);
+    console.log('[storyService.createStory] ✅ Story created successfully:', {
+      id: story.id,
+      title: story.title,
+    });
+    return story.id;
+  } catch (error) {
+    console.error('[storyService.createStory] ❌ Error creating story:', error);
+    console.error('[storyService.createStory] Error details:', {
+      message: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined,
+    });
+    throw error;
+  }
 }
 
 /**

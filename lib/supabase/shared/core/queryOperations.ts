@@ -235,6 +235,38 @@ export async function createStoryOperation(
     audio_id: insertData.audio_id ? 'exists' : 'null',
   });
 
+  // Before insert, verify session one more time and log detailed info
+  const { data: { session: preInsertSession }, error: preInsertSessionError } = await client.auth.getSession();
+  const { data: { user: preInsertUser }, error: preInsertUserError } = await client.auth.getUser();
+  
+  console.log('[createStoryOperation] Pre-insert session check:', {
+    hasSession: !!preInsertSession,
+    sessionUserId: preInsertSession?.user?.id,
+    sessionExpiresAt: preInsertSession?.expires_at,
+    hasUser: !!preInsertUser,
+    userUserId: preInsertUser?.id,
+    sessionError: preInsertSessionError?.message,
+    userError: preInsertUserError?.message,
+    expectedUserId: userId,
+    authUserVerifiedId: authUser.id,
+  });
+
+  // Verify auth.uid() will work for RLS
+  if (!preInsertSession || !preInsertUser) {
+    console.error('[createStoryOperation] CRITICAL: Session or user is missing before insert!');
+    console.error('[createStoryOperation] This will cause RLS policy to fail');
+    console.error('[createStoryOperation] Session exists:', !!preInsertSession);
+    console.error('[createStoryOperation] User exists:', !!preInsertUser);
+    throw new Error('Session verification failed: No active session found before database insert');
+  }
+
+  if (preInsertUser.id !== userId) {
+    console.error('[createStoryOperation] CRITICAL: User ID mismatch!');
+    console.error('[createStoryOperation] Session user ID:', preInsertUser.id);
+    console.error('[createStoryOperation] Expected user ID:', userId);
+    throw new Error(`User ID mismatch: Session user (${preInsertUser.id}) does not match expected user (${userId})`);
+  }
+
   const { data, error } = await client
     .from('stories')
     .insert(insertData)
@@ -249,11 +281,15 @@ export async function createStoryOperation(
       hint: error.hint,
       userId,
       authUserId: authUser.id,
+      insertData: {
+        ...insertData,
+        audio_id: insertData.audio_id ? 'exists' : 'null',
+      },
     });
 
     // Check for RLS policy violations
     if (error.code === '42501' || error.message?.includes('permission denied') || error.message?.includes('row-level security')) {
-      console.error('[createStoryOperation] RLS POLICY VIOLATION DETECTED');
+      console.error('[createStoryOperation] ⚠️ RLS POLICY VIOLATION DETECTED ⚠️');
       console.error('[createStoryOperation] This means auth.uid() does not match user_id in the insert');
       console.error('[createStoryOperation] Possible causes:');
       console.error('[createStoryOperation] 1. Session is not properly loaded from cookies');
@@ -262,11 +298,14 @@ export async function createStoryOperation(
       console.error('[createStoryOperation] 4. Server client is not using the authenticated session');
       
       // Try to get session to debug
-      const { data: { session } } = await client.auth.getSession();
-      console.error('[createStoryOperation] Current session:', {
-        exists: !!session,
-        userId: session?.user?.id,
-        expiresAt: session?.expires_at,
+      const { data: { session: postErrorSession } } = await client.auth.getSession();
+      const { data: { user: postErrorUser } } = await client.auth.getUser();
+      console.error('[createStoryOperation] Post-error session check:', {
+        hasSession: !!postErrorSession,
+        sessionUserId: postErrorSession?.user?.id,
+        hasUser: !!postErrorUser,
+        userUserId: postErrorUser?.id,
+        expectedUserId: userId,
       });
     }
 

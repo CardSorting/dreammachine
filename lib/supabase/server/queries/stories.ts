@@ -135,8 +135,38 @@ export async function createStory(
   storyData: Omit<StoryInsert, 'user_id' | 'created_at' | 'updated_at'>,
   client?: TypedSupabaseClient
 ): Promise<StoryRow> {
+  console.log('[createStory query] Starting story creation');
   const supabase = client ?? await createClient();
+  console.log('[createStory query] Client created');
+  
   const userId = await requireServerUserId();
+  console.log('[createStory query] User ID obtained:', userId);
+  
+  // Verify session is available before calling operation
+  const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  
+  console.log('[createStory query] Pre-operation session check:', {
+    hasSession: !!session,
+    sessionUserId: session?.user?.id,
+    hasUser: !!user,
+    userUserId: user?.id,
+    expectedUserId: userId,
+    sessionError: sessionError?.message,
+    userError: userError?.message,
+  });
+  
+  if (!session || !user) {
+    console.error('[createStory query] ❌ CRITICAL: No session or user before operation!');
+    throw new Error(`Session verification failed: ${sessionError?.message || userError?.message || 'No session found'}`);
+  }
+  
+  if (user.id !== userId) {
+    console.error('[createStory query] ❌ CRITICAL: User ID mismatch!');
+    throw new Error(`User ID mismatch: Session user (${user.id}) does not match expected (${userId})`);
+  }
+  
+  console.log('[createStory query] Session verified, calling createStoryOperation');
   return createStoryOperation(supabase, storyData, userId);
 }
 

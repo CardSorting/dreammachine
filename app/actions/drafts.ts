@@ -139,8 +139,10 @@ export async function createDraftAction(data: {
   audioId?: string;
 }): Promise<CreateResult> {
   try {
+    console.log('[createDraftAction] Starting draft creation with data:', data);
+    
     const userId = await requireServerUserId();
-    console.log('[createDraftAction] Creating draft for user:', userId, 'data:', data);
+    console.log('[createDraftAction] User ID obtained:', userId);
 
     // Use centralized validation service
     const validation = draftValidationService.validateCreateData(data);
@@ -150,6 +152,13 @@ export async function createDraftAction(data: {
     }
 
     console.log('[createDraftAction] Validation passed, creating story...');
+    console.log('[createDraftAction] Calling storyService.createStory with:', {
+      title: data.title,
+      styleId: data.styleId,
+      audioId: data.audioId,
+      userId,
+    });
+    
     const draftId = await storyService.createStory({
       title: data.title,
       styleId: data.styleId,
@@ -157,12 +166,17 @@ export async function createDraftAction(data: {
       pages: [], // Videos don't have pages
     });
 
-    console.log('[createDraftAction] Draft created successfully:', draftId);
+    console.log('[createDraftAction] ✅ Draft created successfully with ID:', draftId);
     revalidateDraftPaths();
 
     return { success: true, data: { id: draftId } };
   } catch (error: unknown) {
-    console.error('[createDraftAction] Error creating draft:', error);
+    console.error('[createDraftAction] ❌ Error creating draft:', error);
+    console.error('[createDraftAction] Error details:', {
+      message: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined,
+      name: error instanceof Error ? error.name : typeof error,
+    });
     return { success: false, error: getErrorMessage(error) };
   }
 }
