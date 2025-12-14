@@ -125,8 +125,22 @@ export async function getDraftStoriesOperation(
     .range(offset, offset + limit - 1);
 
   if (error) {
+    console.error('[getDraftStoriesOperation] Database error:', error);
     throw handleDatabaseError(error);
   }
+
+  console.log('[getDraftStoriesOperation] Query result:', {
+    userId,
+    count: data?.length || 0,
+    drafts: data?.map(s => ({ 
+      id: s.id, 
+      title: s.title, 
+      is_public: s.is_public,
+      has_video: s.has_video,
+      video_url: s.video_url ? 'exists' : 'missing',
+      video_thumbnail_url: s.video_thumbnail_url ? 'exists' : 'missing'
+    }))
+  });
 
   return data || [];
 }

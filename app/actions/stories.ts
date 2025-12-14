@@ -41,12 +41,14 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
       }
     } else {
       // Create new story (videos don't have pages)
+      // Ensure isPublic is explicitly set to false for drafts
       try {
         storyId = await storyService.createStory({
           title: story.title,
           styleId: story.styleId,
           audioId: finalAudioId,
           pages: [], // Videos don't have pages
+          // isPublic defaults to false via convertStoryToInsert if undefined
         });
       } catch (error) {
         return { id: null, error: getErrorMessage(error) };

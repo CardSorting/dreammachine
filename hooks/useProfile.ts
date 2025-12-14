@@ -89,19 +89,34 @@ export function useProfile(userId: string): UseProfileReturn {
    * Load drafts (only for own profile)
    */
   const loadDrafts = useCallback(async () => {
-    if (!isOwnProfile) return;
+    if (!isOwnProfile) {
+      console.log('[useProfile] Skipping draft load - not own profile');
+      return;
+    }
 
     try {
+      console.log('[useProfile] Loading drafts for user:', userId);
       const draftsResult = await getUserDraftsAction();
+      
       if (draftsResult.error) {
-        console.error('Failed to load drafts:', draftsResult.error);
+        console.error('[useProfile] Failed to load drafts:', draftsResult.error);
+        setDrafts([]);
       } else {
+        console.log('[useProfile] Loaded drafts:', draftsResult.stories?.length || 0, 'drafts');
+        console.log('[useProfile] Draft details:', draftsResult.stories?.map(s => ({ 
+          id: s.id, 
+          title: s.title, 
+          isPublic: s.isPublic,
+          hasVideo: s.hasVideo,
+          videoUrl: s.videoUrl ? 'exists' : 'missing'
+        })));
         setDrafts(draftsResult.stories || []);
       }
     } catch (err: any) {
-      console.error('Failed to load drafts:', err);
+      console.error('[useProfile] Error loading drafts:', err);
+      setDrafts([]);
     }
-  }, [isOwnProfile]);
+  }, [isOwnProfile, userId]);
 
   /**
    * Load images (for all profiles)
@@ -142,10 +157,14 @@ export function useProfile(userId: string): UseProfileReturn {
 
   useEffect(() => {
     // Load drafts if viewing own profile
-    if (isOwnProfile) {
+    if (isOwnProfile && user?.id) {
+      console.log('[useProfile] Loading drafts - isOwnProfile:', isOwnProfile, 'userId:', user.id);
       loadDrafts();
+    } else {
+      console.log('[useProfile] Skipping draft load - isOwnProfile:', isOwnProfile, 'user:', user?.id);
+      setDrafts([]); // Clear drafts if not own profile
     }
-  }, [isOwnProfile, loadDrafts]);
+  }, [isOwnProfile, loadDrafts, user?.id]);
 
   useEffect(() => {
     // Load images for all profiles

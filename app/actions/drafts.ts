@@ -394,9 +394,20 @@ export async function saveDraftAction(
  */
 export async function getUserDraftsAction(): Promise<{ stories: Story[]; error: string | null }> {
   try {
+    console.log('[getUserDraftsAction] Fetching draft stories...');
     const stories = await storyService.getDraftStories();
+    console.log('[getUserDraftsAction] Found', stories.length, 'draft stories');
+    console.log('[getUserDraftsAction] Draft details:', stories.map(s => ({ 
+      id: s.id, 
+      title: s.title, 
+      isPublic: s.isPublic,
+      hasVideo: s.hasVideo,
+      videoUrl: s.videoUrl,
+      videoThumbnailUrl: s.videoThumbnailUrl
+    })));
     return { stories, error: null };
   } catch (error: unknown) {
+    console.error('[getUserDraftsAction] Error fetching drafts:', error);
     return { stories: [], error: getErrorMessage(error) };
   }
 }
