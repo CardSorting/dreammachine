@@ -2,7 +2,7 @@
  * Bookmark Repository
  *
  * Data access layer for story bookmark operations.
- * Handles all database queries related to story bookmarks.
+ * Refactored to use base abstractions and eliminate duplication.
  */
 
 import { createClient } from '../../../../server';
@@ -17,19 +17,131 @@ import {
   type BookmarkWithStory,
   type NormalizedPaginationOptions,
 } from '../types';
-import { normalizePaginationOptions, calculateQueryRange } from '../utils';
+import { buildPaginatedQuery, transformNestedData } from '../core/queryBuilder';
+import type { IToggleRepository, ICountRepository, ObservabilityContext } from '../core/interfaces';
+import { withObservability } from '../core/observability';
 
 // =============================================================================
-// Repository Functions
+// Bookmark Repository Implementation
+// =============================================================================
+
+/**
+ * Bookmark Repository Class
+ * Implements toggle and count repository interfaces
+ */
+export class BookmarkRepository implements IToggleRepository<string>, ICountRepository {
+  constructor(private context: ObservabilityContext) {}
+
+  getContext(): ObservabilityContext {
+    return this.context;
+  }
+
+  /**
+   * Check if bookmark exists
+   */
+  async checkExists(conditions: Record<string, unknown>): Promise<{ exists: boolean; id: string | null }> {
+    return withObservability(
+      this.context,
+      'bookmark.checkExists',
+      async () => {
+        return checkRelationshipExists('story_bookmarks', conditions);
+      }
+    );
+  }
+
+  /**
+   * Create bookmark
+   */
+  async create(data: Record<string, unknown>): Promise<string> {
+    return withObservability(
+      this.context,
+      'bookmark.create',
+      async () => {
+        const supabase = await createClient();
+        // Type assertion needed for Supabase strict typing
+        const { data: result, error } = await supabase
+          .from('story_bookmarks')
+          .insert(data as any)
+          .select('id')
+          .single();
+
+        if (error) {
+          throw handleDatabaseError(error);
+        }
+
+        if (!result) {
+          throw new Error('Failed to create bookmark');
+        }
+
+        return result.id;
+      }
+    );
+  }
+
+  /**
+   * Delete bookmark
+   */
+  async delete(id: string): Promise<void> {
+    return withObservability(
+      this.context,
+      'bookmark.delete',
+      async () => {
+        const supabase = await createClient();
+        const { error } = await supabase
+          .from('story_bookmarks')
+          .delete()
+          .eq('id', id);
+
+        if (error) {
+          throw handleDatabaseError(error);
+        }
+      }
+    );
+  }
+
+  /**
+   * Get bookmark count (not applicable for bookmarks, but required by interface)
+   */
+  async getCount(resourceId: string): Promise<number> {
+    // Bookmarks don't have a count field on the story
+    // This is handled by RPC functions
+    return 0;
+  }
+
+  /**
+   * Increment bookmark count
+   */
+  async increment(resourceId: string): Promise<void> {
+    return withObservability(
+      this.context,
+      'bookmark.increment',
+      async () => {
+        await incrementStoryBookmarks(resourceId);
+      }
+    );
+  }
+
+  /**
+   * Decrement bookmark count
+   */
+  async decrement(resourceId: string): Promise<void> {
+    return withObservability(
+      this.context,
+      'bookmark.decrement',
+      async () => {
+        await decrementStoryBookmarks(resourceId);
+      }
+    );
+  }
+}
+
+// =============================================================================
+// Legacy Function Exports (for backward compatibility)
 // =============================================================================
 
 /**
  * Checks if a bookmark exists
- *
- * @param storyId - Story ID
- * @param userId - User ID
- * @returns true if bookmarked, false otherwise
- * @throws {DatabaseError} If query fails
+ * @deprecated Use BookmarkRepository class instead
  */
 export async function checkBookmarkExists(
   storyId: string,
@@ -44,11 +156,7 @@ export async function checkBookmarkExists(
 
 /**
  * Gets the bookmark ID if it exists
- *
- * @param storyId - Story ID
- * @param userId - User ID
- * @returns Bookmark ID, or null if not found
- * @throws {DatabaseError} If query fails
+ * @deprecated Use BookmarkRepository class instead
  */
 export async function getBookmarkId(
   storyId: string,
@@ -63,10 +171,7 @@ export async function getBookmarkId(
 
 /**
  * Creates a bookmark
- *
- * @param storyId - Story ID
- * @param userId - User ID
- * @throws {DatabaseError} If creation fails
+ * @deprecated Use BookmarkRepository class instead
  */
 export async function createBookmark(storyId: string, userId: string): Promise<void> {
   const supabase = await createClient();
@@ -83,9 +188,7 @@ export async function createBookmark(storyId: string, userId: string): Promise<v
 
 /**
  * Deletes a bookmark
- *
- * @param bookmarkId - Bookmark ID
- * @throws {DatabaseError} If deletion fails
+ * @deprecated Use BookmarkRepository class instead
  */
 export async function deleteBookmark(bookmarkId: string): Promise<void> {
   const supabase = await createClient();
@@ -99,31 +202,30 @@ export async function deleteBookmark(bookmarkId: string): Promise<void> {
 
 /**
  * Gets bookmarked stories for a user
- *
- * @param userId - User ID
- * @param options - Pagination options
- * @returns Array of bookmarks with story information
- * @throws {DatabaseError} If query fails
  */
 export async function getBookmarks(
   userId: string,
   options: NormalizedPaginationOptions
 ): Promise<BookmarkWithStory[]> {
   const supabase = await createClient();
-  const [start, end] = calculateQueryRange(options.offset, options.limit);
-
-  const { data, error } = await supabase
+  
+  const query = supabase
     .from('story_bookmarks')
     .select(BOOKMARK_WITH_STORY_SELECT)
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false })
-    .range(start, end);
+    .eq('user_id', userId);
+
+  const builtQuery = buildPaginatedQuery(query, {
+    pagination: options,
+    orderBy: { column: 'created_at', ascending: false },
+  });
+
+  const { data, error } = await builtQuery;
 
   if (error) {
     throw handleDatabaseError(error);
   }
 
-  return (data || []).map((bookmark: any) => ({
+  return transformNestedData(data, (bookmark: any) => ({
     ...bookmark,
     story: bookmark.stories,
   })) as BookmarkWithStory[];
@@ -131,9 +233,7 @@ export async function getBookmarks(
 
 /**
  * Increments bookmark count for a story
- *
- * @param storyId - Story ID
- * @throws {DatabaseError} If operation fails
+ * @deprecated Use BookmarkRepository class instead
  */
 export async function incrementBookmarkCount(storyId: string): Promise<void> {
   await incrementStoryBookmarks(storyId);
@@ -141,9 +241,7 @@ export async function incrementBookmarkCount(storyId: string): Promise<void> {
 
 /**
  * Decrements bookmark count for a story
- *
- * @param storyId - Story ID
- * @throws {DatabaseError} If operation fails
+ * @deprecated Use BookmarkRepository class instead
  */
 export async function decrementBookmarkCount(storyId: string): Promise<void> {
   await decrementStoryBookmarks(storyId);

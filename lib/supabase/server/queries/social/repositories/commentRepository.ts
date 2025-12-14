@@ -14,7 +14,8 @@ import {
   type CommentWithReplies,
   type NormalizedPaginationOptions,
 } from '../types';
-import { normalizePaginationOptions, calculateQueryRange } from '../utils';
+import { normalizePaginationOptions } from '../utils';
+import { buildPaginatedQuery, transformProfileJoin } from '../core/queryBuilder';
 
 // =============================================================================
 // Repository Functions
@@ -58,11 +59,8 @@ export async function createComment(
   }
 
   // Transform the response to match our type
-  const comment = data as any;
-  return {
-    ...comment,
-    user: comment.profiles,
-  } as CommentWithUser;
+  const transformed = transformProfileJoin(data, 'user');
+  return transformed?.[0] as CommentWithUser;
 }
 
 /**
@@ -78,25 +76,26 @@ export async function getTopLevelComments(
   options: NormalizedPaginationOptions
 ): Promise<CommentWithUser[]> {
   const supabase = await createClient();
-  const [start, end] = calculateQueryRange(options.offset, options.limit);
 
-  const { data, error } = await supabase
+  const query = supabase
     .from('story_comments')
     .select(COMMENT_WITH_PROFILE_SELECT)
     .eq('story_id', storyId)
-    .is('parent_id', null)
-    .order('created_at', { ascending: false })
-    .range(start, end);
+    .is('parent_id', null);
+
+  const builtQuery = buildPaginatedQuery(query, {
+    pagination: options,
+    orderBy: { column: 'created_at', ascending: false },
+  });
+
+  const { data, error } = await builtQuery;
 
   if (error) {
     throw handleDatabaseError(error);
   }
 
   // Transform the response
-  return (data || []).map((comment: any) => ({
-    ...comment,
-    user: comment.profiles,
-  })) as CommentWithUser[];
+  return transformProfileJoin(data, 'user') as CommentWithUser[];
 }
 
 /**
@@ -125,17 +124,16 @@ export async function getCommentReplies(
     throw handleDatabaseError(error);
   }
 
-  // Group replies by parent comment
+  // Transform and group replies by parent comment
+  const transformedReplies = transformProfileJoin(data, 'user') as CommentWithUser[];
   const repliesByParent = new Map<string, CommentWithUser[]>();
-  (data || []).forEach((reply: any) => {
-    const parentId = reply.parent_id;
+  
+  transformedReplies.forEach((reply) => {
+    const parentId = reply.parent_id!;
     if (!repliesByParent.has(parentId)) {
       repliesByParent.set(parentId, []);
     }
-    repliesByParent.get(parentId)!.push({
-      ...reply,
-      user: reply.profiles,
-    } as CommentWithUser);
+    repliesByParent.get(parentId)!.push(reply);
   });
 
   return repliesByParent;
@@ -165,11 +163,8 @@ export async function getCommentById(commentId: string): Promise<CommentWithUser
     return null;
   }
 
-  const comment = data as any;
-  return {
-    ...comment,
-    user: comment.profiles,
-  } as CommentWithUser;
+  const transformed = transformProfileJoin(data, 'user');
+  return transformed?.[0] as CommentWithUser | null;
 }
 
 /**
@@ -205,11 +200,8 @@ export async function updateComment(
     throw new NotFoundError('Comment not found', 'comment', commentId);
   }
 
-  const comment = data as any;
-  return {
-    ...comment,
-    user: comment.profiles,
-  } as CommentWithUser;
+  const transformed = transformProfileJoin(data, 'user');
+  return transformed?.[0] as CommentWithUser;
 }
 
 /**

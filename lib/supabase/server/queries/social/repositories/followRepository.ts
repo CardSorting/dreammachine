@@ -2,7 +2,7 @@
  * Follow Repository
  *
  * Data access layer for user follow operations.
- * Handles all database queries related to user follows.
+ * Refactored to use base abstractions and eliminate duplication.
  */
 
 import { createClient } from '../../../../server';
@@ -20,19 +20,103 @@ import {
   type ProfileWithFollowTimestamp,
   type NormalizedPaginationOptions,
 } from '../types';
-import { normalizePaginationOptions, calculateQueryRange } from '../utils';
+import { buildPaginatedQuery, transformNestedData } from '../core/queryBuilder';
+import type { IToggleRepository, ObservabilityContext } from '../core/interfaces';
+import { withObservability } from '../core/observability';
 
 // =============================================================================
-// Repository Functions
+// Follow Repository Implementation
+// =============================================================================
+
+/**
+ * Follow Repository Class
+ * Implements toggle repository interface
+ */
+export class FollowRepository implements IToggleRepository<string> {
+  constructor(private context: ObservabilityContext) {}
+
+  getContext(): ObservabilityContext {
+    return this.context;
+  }
+
+  /**
+   * Check if follow relationship exists
+   */
+  async checkExists(conditions: Record<string, unknown>): Promise<{ exists: boolean; id: string | null }> {
+    return withObservability(
+      this.context,
+      'follow.checkExists',
+      async () => {
+        return checkRelationshipExists('user_follows', conditions);
+      }
+    );
+  }
+
+  /**
+   * Create follow relationship
+   */
+  async create(data: Record<string, unknown>): Promise<string> {
+    return withObservability(
+      this.context,
+      'follow.create',
+      async () => {
+        const followerId = data.follower_id as string;
+        const followingId = data.following_id as string;
+
+        if (followerId === followingId) {
+          throw new DatabaseError('Cannot follow yourself');
+        }
+
+        const supabase = await createClient();
+        // Type assertion needed for Supabase strict typing
+        const { data: result, error } = await supabase
+          .from('user_follows')
+          .insert(data as any)
+          .select('id')
+          .single();
+
+        if (error) {
+          throw handleDatabaseError(error);
+        }
+
+        if (!result) {
+          throw new Error('Failed to create follow relationship');
+        }
+
+        return result.id;
+      }
+    );
+  }
+
+  /**
+   * Delete follow relationship
+   */
+  async delete(id: string): Promise<void> {
+    return withObservability(
+      this.context,
+      'follow.delete',
+      async () => {
+        const supabase = await createClient();
+        const { error } = await supabase
+          .from('user_follows')
+          .delete()
+          .eq('id', id);
+
+        if (error) {
+          throw handleDatabaseError(error);
+        }
+      }
+    );
+  }
+}
+
+// =============================================================================
+// Legacy Function Exports (for backward compatibility)
 // =============================================================================
 
 /**
  * Checks if a follow relationship exists
- *
- * @param followerId - User ID of the follower
- * @param followingId - User ID of the user being followed
- * @returns true if following, false otherwise
- * @throws {DatabaseError} If query fails
+ * @deprecated Use FollowRepository class instead
  */
 export async function checkFollowExists(
   followerId: string,
@@ -47,11 +131,7 @@ export async function checkFollowExists(
 
 /**
  * Gets the follow relationship ID if it exists
- *
- * @param followerId - User ID of the follower
- * @param followingId - User ID of the user being followed
- * @returns Follow relationship ID, or null if not found
- * @throws {DatabaseError} If query fails
+ * @deprecated Use FollowRepository class instead
  */
 export async function getFollowId(
   followerId: string,
@@ -66,10 +146,7 @@ export async function getFollowId(
 
 /**
  * Creates a follow relationship
- *
- * @param followerId - User ID of the follower
- * @param followingId - User ID of the user being followed
- * @throws {DatabaseError} If creation fails
+ * @deprecated Use FollowRepository class instead
  */
 export async function createFollow(
   followerId: string,
@@ -93,9 +170,7 @@ export async function createFollow(
 
 /**
  * Deletes a follow relationship
- *
- * @param followId - Follow relationship ID
- * @throws {DatabaseError} If deletion fails
+ * @deprecated Use FollowRepository class instead
  */
 export async function deleteFollow(followId: string): Promise<void> {
   const supabase = await createClient();
@@ -109,31 +184,30 @@ export async function deleteFollow(followId: string): Promise<void> {
 
 /**
  * Gets followers of a user
- *
- * @param userId - User ID
- * @param options - Pagination options
- * @returns Array of follower profiles with follow timestamp
- * @throws {DatabaseError} If query fails
  */
 export async function getFollowers(
   userId: string,
   options: NormalizedPaginationOptions
 ): Promise<ProfileWithFollowTimestamp[]> {
   const supabase = await createClient();
-  const [start, end] = calculateQueryRange(options.offset, options.limit);
-
-  const { data, error } = await supabase
+  
+  const query = supabase
     .from('user_follows')
     .select(FOLLOW_WITH_FOLLOWER_SELECT)
-    .eq('following_id', userId)
-    .order('created_at', { ascending: false })
-    .range(start, end);
+    .eq('following_id', userId);
+
+  const builtQuery = buildPaginatedQuery(query, {
+    pagination: options,
+    orderBy: { column: 'created_at', ascending: false },
+  });
+
+  const { data, error } = await builtQuery;
 
   if (error) {
     throw handleDatabaseError(error);
   }
 
-  return (data || []).map((follow: any) => ({
+  return transformNestedData(data, (follow: any) => ({
     ...follow.profiles,
     followed_at: follow.created_at,
   })) as ProfileWithFollowTimestamp[];
@@ -141,31 +215,30 @@ export async function getFollowers(
 
 /**
  * Gets users that a user is following
- *
- * @param userId - User ID
- * @param options - Pagination options
- * @returns Array of followed user profiles with follow timestamp
- * @throws {DatabaseError} If query fails
  */
 export async function getFollowing(
   userId: string,
   options: NormalizedPaginationOptions
 ): Promise<ProfileWithFollowTimestamp[]> {
   const supabase = await createClient();
-  const [start, end] = calculateQueryRange(options.offset, options.limit);
-
-  const { data, error } = await supabase
+  
+  const query = supabase
     .from('user_follows')
     .select(FOLLOW_WITH_FOLLOWING_SELECT)
-    .eq('follower_id', userId)
-    .order('created_at', { ascending: false })
-    .range(start, end);
+    .eq('follower_id', userId);
+
+  const builtQuery = buildPaginatedQuery(query, {
+    pagination: options,
+    orderBy: { column: 'created_at', ascending: false },
+  });
+
+  const { data, error } = await builtQuery;
 
   if (error) {
     throw handleDatabaseError(error);
   }
 
-  return (data || []).map((follow: any) => ({
+  return transformNestedData(data, (follow: any) => ({
     ...follow.profiles,
     followed_at: follow.created_at,
   })) as ProfileWithFollowTimestamp[];
@@ -173,9 +246,7 @@ export async function getFollowing(
 
 /**
  * Increments follower count for a user
- *
- * @param userId - User ID
- * @throws {DatabaseError} If operation fails
+ * @deprecated Use RPCService instead
  */
 export async function incrementFollowerCount(userId: string): Promise<void> {
   await incrementUserFollowers(userId);
@@ -183,9 +254,7 @@ export async function incrementFollowerCount(userId: string): Promise<void> {
 
 /**
  * Decrements follower count for a user
- *
- * @param userId - User ID
- * @throws {DatabaseError} If operation fails
+ * @deprecated Use RPCService instead
  */
 export async function decrementFollowerCount(userId: string): Promise<void> {
   await decrementUserFollowers(userId);
@@ -193,9 +262,7 @@ export async function decrementFollowerCount(userId: string): Promise<void> {
 
 /**
  * Increments following count for a user
- *
- * @param userId - User ID
- * @throws {DatabaseError} If operation fails
+ * @deprecated Use RPCService instead
  */
 export async function incrementFollowingCount(userId: string): Promise<void> {
   await incrementUserFollowing(userId);
@@ -203,9 +270,7 @@ export async function incrementFollowingCount(userId: string): Promise<void> {
 
 /**
  * Decrements following count for a user
- *
- * @param userId - User ID
- * @throws {DatabaseError} If operation fails
+ * @deprecated Use RPCService instead
  */
 export async function decrementFollowingCount(userId: string): Promise<void> {
   await decrementUserFollowing(userId);

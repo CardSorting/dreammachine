@@ -2,29 +2,24 @@
  * Follow Service
  *
  * Business logic layer for user follow operations.
- * Composes repository functions with business rules.
+ * Refactored to use toggle service pattern and observability.
  */
 
 import {
-  checkFollowExists,
-  getFollowId,
-  createFollow,
-  deleteFollow,
+  FollowRepository,
   getFollowers,
   getFollowing,
-  incrementFollowerCount,
-  decrementFollowerCount,
-  incrementFollowingCount,
-  decrementFollowingCount,
 } from '../repositories/followRepository';
 import { normalizePaginationOptions } from '../utils';
 import type {
   ProfileWithFollowTimestamp,
   SocialPaginationOptions,
 } from '../types';
+import { createToggleService, createObservabilityContext, generateOperationId, createRPCService } from '../core';
+import { SOCIAL_RPC_FUNCTIONS } from '../constants';
 
 // =============================================================================
-// Service Functions
+// Service Functions (Refactored)
 // =============================================================================
 
 /**
@@ -39,28 +34,67 @@ export async function toggleFollow(
   followerId: string,
   followingId: string
 ): Promise<boolean> {
-  // Check if already following
-  const followId = await getFollowId(followerId, followingId);
+  const context = createObservabilityContext(
+    generateOperationId(),
+    undefined,
+    undefined,
+    followerId,
+    followingId
+  );
 
-  if (followId) {
-    // Unfollow: delete the relationship
-    await deleteFollow(followId);
+  const repository = new FollowRepository(context);
+  const rpcService = createRPCService(context);
 
-    // Decrement counts
-    await decrementFollowerCount(followingId);
-    await decrementFollowingCount(followerId);
+  const toggleService = createToggleService(repository, context, {
+    increment: async (resourceId: string) => {
+      // Increment follower count for the user being followed
+      await rpcService.increment(
+        {
+          functionName: SOCIAL_RPC_FUNCTIONS.INCREMENT_USER_FOLLOWERS,
+          paramName: 'user_id_param',
+          resourceType: 'user',
+        },
+        resourceId
+      );
+      // Increment following count for the follower
+      await rpcService.increment(
+        {
+          functionName: SOCIAL_RPC_FUNCTIONS.INCREMENT_USER_FOLLOWING,
+          paramName: 'user_id_param',
+          resourceType: 'user',
+        },
+        followerId
+      );
+    },
+    decrement: async (resourceId: string) => {
+      // Decrement follower count for the user being followed
+      await rpcService.decrement(
+        {
+          functionName: SOCIAL_RPC_FUNCTIONS.DECREMENT_USER_FOLLOWERS,
+          paramName: 'user_id_param',
+          resourceType: 'user',
+        },
+        resourceId
+      );
+      // Decrement following count for the follower
+      await rpcService.decrement(
+        {
+          functionName: SOCIAL_RPC_FUNCTIONS.DECREMENT_USER_FOLLOWING,
+          paramName: 'user_id_param',
+          resourceType: 'user',
+        },
+        followerId
+      );
+    },
+    getResourceId: (conditions: Record<string, unknown>) => {
+      return conditions.following_id as string;
+    },
+  });
 
-    return false;
-  } else {
-    // Follow: create the relationship
-    await createFollow(followerId, followingId);
-
-    // Increment counts
-    await incrementFollowerCount(followingId);
-    await incrementFollowingCount(followerId);
-
-    return true;
-  }
+  return toggleService.toggle({
+    follower_id: followerId,
+    following_id: followingId,
+  });
 }
 
 /**
@@ -75,7 +109,21 @@ export async function isFollowing(
   followerId: string,
   followingId: string
 ): Promise<boolean> {
-  return checkFollowExists(followerId, followingId);
+  const context = createObservabilityContext(
+    generateOperationId(),
+    undefined,
+    undefined,
+    followerId,
+    followingId
+  );
+
+  const repository = new FollowRepository(context);
+  const toggleService = createToggleService(repository, context);
+
+  return toggleService.exists({
+    follower_id: followerId,
+    following_id: followingId,
+  });
 }
 
 /**

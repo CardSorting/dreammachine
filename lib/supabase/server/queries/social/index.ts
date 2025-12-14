@@ -133,3 +133,38 @@ export {
 // =============================================================================
 
 export * from './repositories';
+
+// =============================================================================
+// Core Module Exports (for advanced use cases)
+// =============================================================================
+
+export {
+  // Interfaces
+  type ILogger,
+  type IMetricsCollector,
+  type ObservabilityContext,
+  type OperationMetrics,
+  type IToggleRepository,
+  type IToggleService,
+  type ICountRepository,
+  type ICountService,
+  type IRPCService,
+  type RPCOperationConfig,
+  type ToggleResult,
+  // Observability
+  createObservabilityContext,
+  withObservability,
+  generateOperationId,
+  defaultLogger,
+  defaultMetrics,
+  // Services
+  createRPCService,
+  RPCService,
+  createToggleService,
+  ToggleService,
+  // Query Builders
+  buildPaginatedQuery,
+  transformProfileJoin,
+  transformNestedData,
+  type QueryOptions,
+} from './core';

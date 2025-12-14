@@ -2,23 +2,20 @@
  * Bookmark Service
  *
  * Business logic layer for story bookmark operations.
- * Composes repository functions with business rules.
+ * Refactored to use toggle service pattern and observability.
  */
 
 import {
-  checkBookmarkExists,
-  getBookmarkId,
-  createBookmark,
-  deleteBookmark,
+  BookmarkRepository,
   getBookmarks,
-  incrementBookmarkCount,
-  decrementBookmarkCount,
 } from '../repositories/bookmarkRepository';
 import { normalizePaginationOptions } from '../utils';
 import type { BookmarkWithStory, SocialPaginationOptions } from '../types';
+import { createToggleService, createObservabilityContext, generateOperationId, createRPCService } from '../core';
+import { SOCIAL_RPC_FUNCTIONS } from '../constants';
 
 // =============================================================================
-// Service Functions
+// Service Functions (Refactored)
 // =============================================================================
 
 /**
@@ -33,26 +30,47 @@ export async function toggleStoryBookmark(
   storyId: string,
   userId: string
 ): Promise<boolean> {
-  // Check if already bookmarked
-  const bookmarkId = await getBookmarkId(storyId, userId);
+  const context = createObservabilityContext(
+    generateOperationId(),
+    undefined,
+    undefined,
+    userId,
+    storyId
+  );
 
-  if (bookmarkId) {
-    // Unbookmark: delete the bookmark
-    await deleteBookmark(bookmarkId);
+  const repository = new BookmarkRepository(context);
+  const rpcService = createRPCService(context);
 
-    // Decrement count
-    await decrementBookmarkCount(storyId);
+  const toggleService = createToggleService(repository, context, {
+    increment: async (resourceId: string) => {
+      await rpcService.increment(
+        {
+          functionName: SOCIAL_RPC_FUNCTIONS.INCREMENT_STORY_BOOKMARKS,
+          paramName: 'story_id_param',
+          resourceType: 'story',
+        },
+        resourceId
+      );
+    },
+    decrement: async (resourceId: string) => {
+      await rpcService.decrement(
+        {
+          functionName: SOCIAL_RPC_FUNCTIONS.DECREMENT_STORY_BOOKMARKS,
+          paramName: 'story_id_param',
+          resourceType: 'story',
+        },
+        resourceId
+      );
+    },
+    getResourceId: (conditions: Record<string, unknown>) => {
+      return conditions.story_id as string;
+    },
+  });
 
-    return false;
-  } else {
-    // Bookmark: create the bookmark
-    await createBookmark(storyId, userId);
-
-    // Increment count
-    await incrementBookmarkCount(storyId);
-
-    return true;
-  }
+  return toggleService.toggle({
+    story_id: storyId,
+    user_id: userId,
+  });
 }
 
 /**
@@ -67,7 +85,21 @@ export async function hasUserBookmarkedStory(
   storyId: string,
   userId: string
 ): Promise<boolean> {
-  return checkBookmarkExists(storyId, userId);
+  const context = createObservabilityContext(
+    generateOperationId(),
+    undefined,
+    undefined,
+    userId,
+    storyId
+  );
+
+  const repository = new BookmarkRepository(context);
+  const toggleService = createToggleService(repository, context);
+
+  return toggleService.exists({
+    story_id: storyId,
+    user_id: userId,
+  });
 }
 
 /**
