@@ -4,7 +4,7 @@
  * Extracts common upload logic from orchestrators for DRY compliance
  * 
  * Key Features:
- * - Uploads temporary Replicate URLs to permanent Supabase storage
+ * - Uploads temporary Replicate URLs to permanent Backblaze B2 storage
  * - Updates Redis cache with permanent URLs for future lookups
  * - Provides finality guarantee - once uploaded, image is permanently available
  * 

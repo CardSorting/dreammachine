@@ -8,7 +8,8 @@
  * when loading from client-accessible code paths.
  */
 
-import { supabaseConfig } from '@/lib/supabase/config';
+import { backblazeConfig } from '../core/backblaze-config';
+import { uploadToB2, deleteFromB2, fileExistsInB2, getB2FileUrl } from '../core/backblaze-client';
 import { StorageError, ValidationError } from '@/lib/supabase/errors';
 
 /**
@@ -68,14 +69,8 @@ export class VideoValidation {
  * Base video repository implementation
  */
 export class VideoRepository implements IVideoRepository {
-  protected async getSupabaseClient() {
-    // Dynamic import to avoid importing server-only code in client components
-    const { createClient } = await import('@/lib/supabase/server');
-    return createClient();
-  }
-
   protected getStorageBucket(): string {
-    return supabaseConfig.storage.videos;
+    return backblazeConfig.storage.videos;
   }
 
   /**
@@ -91,31 +86,23 @@ export class VideoRepository implements IVideoRepository {
     VideoValidation.validateInputs(storyId, userId);
     await VideoValidation.validateUserAuth(userId);
 
-    const supabase = await this.getSupabaseClient();
+    const bucketFolder = this.getStorageBucket();
     const filePath = `${userId}/${storyId}/${fileName}`;
-    const fullPath = `${this.getStorageBucket()}/${filePath}`;
 
-    const { error: uploadError } = await supabase.storage
-      .from(this.getStorageBucket())
-      .upload(fullPath, blob, {
-        cacheControl: '3600',
-        upsert: true,
+    try {
+      const publicUrl = await uploadToB2(bucketFolder, filePath, blob, {
         contentType: 'video/mp4',
+        cacheControl: '3600',
       });
 
-    if (uploadError) {
+      return publicUrl;
+    } catch (error: any) {
       throw new StorageError(
-        `Failed to upload video: ${uploadError.message}`,
-        (uploadError as any).statusCode,
-        uploadError
+        `Failed to upload video: ${error.message || String(error)}`,
+        error.statusCode || error.$metadata?.httpStatusCode || 500,
+        error
       );
     }
-
-    const {
-      data: { publicUrl },
-    } = supabase.storage.from(this.getStorageBucket()).getPublicUrl(fullPath);
-
-    return publicUrl;
   }
 
   /**
@@ -128,35 +115,24 @@ export class VideoRepository implements IVideoRepository {
   ): Promise<string | null> {
     VideoValidation.validateInputs(storyId, userId);
 
-    const supabase = await this.getSupabaseClient();
+    const bucketFolder = this.getStorageBucket();
     const filePath = `${userId}/${storyId}/${fileName}`;
-    const fullPath = `${this.getStorageBucket()}/${filePath}`;
 
-    // Check if file exists
-    const { data, error } = await supabase.storage
-      .from(this.getStorageBucket())
-      .list(`${userId}/${storyId}`, {
-        limit: 1,
-        search: fileName,
-      });
+    try {
+      const exists = await fileExistsInB2(bucketFolder, filePath);
+      
+      if (!exists) {
+        return null;
+      }
 
-    if (error) {
+      return getB2FileUrl(bucketFolder, filePath);
+    } catch (error: any) {
       throw new StorageError(
-        `Failed to check video: ${error.message}`,
-        (error as any).statusCode,
+        `Failed to check video: ${error.message || String(error)}`,
+        error.statusCode || error.$metadata?.httpStatusCode || 500,
         error
       );
     }
-
-    if (!data || data.length === 0) {
-      return null;
-    }
-
-    const {
-      data: { publicUrl },
-    } = supabase.storage.from(this.getStorageBucket()).getPublicUrl(fullPath);
-
-    return publicUrl;
   }
 
   /**
@@ -170,19 +146,20 @@ export class VideoRepository implements IVideoRepository {
     VideoValidation.validateInputs(storyId, userId);
     await VideoValidation.validateUserAuth(userId);
 
-    const supabase = await this.getSupabaseClient();
+    const bucketFolder = this.getStorageBucket();
     const filePath = `${userId}/${storyId}/${fileName}`;
 
-    const { error: deleteError } = await supabase.storage
-      .from(this.getStorageBucket())
-      .remove([filePath]);
-
-    if (deleteError) {
-      throw new StorageError(
-        `Failed to delete video: ${deleteError.message}`,
-        (deleteError as any).statusCode,
-        deleteError
-      );
+    try {
+      await deleteFromB2(bucketFolder, filePath);
+    } catch (error: any) {
+      // Ignore 404 errors (file doesn't exist)
+      if (error.$metadata?.httpStatusCode !== 404) {
+        throw new StorageError(
+          `Failed to delete video: ${error.message || String(error)}`,
+          error.statusCode || error.$metadata?.httpStatusCode || 500,
+          error
+        );
+      }
     }
   }
 
@@ -198,31 +175,23 @@ export class VideoRepository implements IVideoRepository {
     VideoValidation.validateInputs(storyId, userId);
     await VideoValidation.validateUserAuth(userId);
 
-    const supabase = await this.getSupabaseClient();
-    const fileName = `${userId}/${storyId}/thumbnail.png`;
-    const filePath = `${this.getStorageBucket()}/${fileName}`;
+    const bucketFolder = this.getStorageBucket();
+    const filePath = `${userId}/${storyId}/thumbnail.png`;
 
-    const { error: uploadError } = await supabase.storage
-      .from(this.getStorageBucket())
-      .upload(filePath, thumbnailBlob, {
-        cacheControl: '3600',
-        upsert: true,
+    try {
+      const publicUrl = await uploadToB2(bucketFolder, filePath, thumbnailBlob, {
         contentType: 'image/png',
+        cacheControl: '3600',
       });
 
-    if (uploadError) {
+      return publicUrl;
+    } catch (error: any) {
       throw new StorageError(
-        `Failed to upload thumbnail: ${uploadError.message}`,
-        (uploadError as any).statusCode,
-        uploadError
+        `Failed to upload thumbnail: ${error.message || String(error)}`,
+        error.statusCode || error.$metadata?.httpStatusCode || 500,
+        error
       );
     }
-
-    const {
-      data: { publicUrl },
-    } = supabase.storage.from(this.getStorageBucket()).getPublicUrl(filePath);
-
-    return publicUrl;
   }
 
   /**

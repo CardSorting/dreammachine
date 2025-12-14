@@ -1,13 +1,13 @@
 /**
  * Server-side storage operations for user avatars
  * 
- * This module handles all Supabase Storage operations for user avatar images.
- * All operations are server-side only and use the server client with proper authentication.
+ * This module handles all Backblaze B2 storage operations for user avatar images.
+ * All operations are server-side only and use proper authentication.
  */
 
-import { createClient } from '@/lib/supabase/server';
 import { requireServerUserId } from '@/lib/supabase/auth/server';
-import { supabaseConfig } from '@/lib/supabase/config';
+import { backblazeConfig } from './core/backblaze-config';
+import { uploadToB2, deleteFromB2 } from './core/backblaze-client';
 import { StorageError, ValidationError } from '@/lib/supabase/errors';
 
 /**
@@ -62,7 +62,7 @@ function validateImageFile(file: File): void {
 
 
 /**
- * Upload avatar image to Supabase Storage
+ * Upload avatar image to Backblaze B2 Storage
  * 
  * @param file - Image file to upload
  * @param userId - User ID (must match authenticated user)
@@ -87,8 +87,6 @@ export async function uploadAvatar(
   // Validate file
   validateImageFile(file);
 
-  const supabase = await createClient();
-
   // Verify user is authenticated and matches userId
   const authenticatedUserId = await requireServerUserId();
   if (authenticatedUserId !== userId) {
@@ -105,36 +103,28 @@ export async function uploadAvatar(
   const fileExt = mimeToExt[file.type] || 'jpg';
 
   // Create unique filename: userId/avatar.{ext}
-  // Use upsert to replace existing avatar
   const fileName = `avatar.${fileExt}`;
   const filePath = `${userId}/${fileName}`;
+  const bucketFolder = backblazeConfig.storage.avatars;
 
   // Convert File to Blob for upload
   const blob = await file.arrayBuffer();
   const fileBlob = new Blob([blob], { type: file.type });
 
-  const { error: uploadError } = await supabase.storage
-    .from('avatars')
-    .upload(filePath, fileBlob, {
-      cacheControl: '3600',
-      upsert: true, // Replace existing avatar
+  try {
+    const publicUrl = await uploadToB2(bucketFolder, filePath, fileBlob, {
       contentType: file.type,
+      cacheControl: '3600',
     });
 
-  if (uploadError) {
+    return publicUrl;
+  } catch (error: any) {
     throw new StorageError(
-      `Failed to upload avatar: ${uploadError.message}`,
-      (uploadError as any).statusCode,
-      uploadError
+      `Failed to upload avatar: ${error.message || String(error)}`,
+      error.statusCode || error.$metadata?.httpStatusCode || 500,
+      error
     );
   }
-
-  // Get public URL
-  const {
-    data: { publicUrl },
-  } = supabase.storage.from('avatars').getPublicUrl(filePath);
-
-  return publicUrl;
 }
 
 /**
@@ -149,19 +139,21 @@ export async function uploadAvatar(
  * ```
  */
 export async function deleteAvatar(userId: string): Promise<void> {
-  const supabase = await createClient();
-
   // Verify user is authenticated and matches userId
   const authenticatedUserId = await requireServerUserId();
   if (authenticatedUserId !== userId) {
     throw new StorageError('Unauthorized: User does not match', 401);
   }
 
+  const bucketFolder = backblazeConfig.storage.avatars;
+
   // Try to delete all possible avatar formats
   const extensions = ['png', 'jpg', 'jpeg', 'webp'];
   const deletePromises = extensions.map((ext) => {
     const filePath = `${userId}/avatar.${ext}`;
-    return supabase.storage.from('avatars').remove([filePath]);
+    return deleteFromB2(bucketFolder, filePath).catch(() => {
+      // Ignore errors if file doesn't exist
+    });
   });
 
   await Promise.all(deletePromises);

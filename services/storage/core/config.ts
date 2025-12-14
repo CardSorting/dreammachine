@@ -5,7 +5,7 @@
  * @module services/storage/core/config
  */
 
-import { supabaseConfig } from '@/lib/supabase/config';
+import { backblazeConfig } from './backblaze-config';
 
 /**
  * File size limits in bytes
@@ -13,8 +13,8 @@ import { supabaseConfig } from '@/lib/supabase/config';
 export const FILE_SIZE_LIMITS = {
   /** Maximum audio file size: 50MB */
   AUDIO: 50 * 1024 * 1024,
-  /** Maximum image file size: 10MB */
-  IMAGE: 10 * 1024 * 1024,
+  /** Maximum image file size: 50MB (increased to support large dimension generated images up to 4096x4096) */
+  IMAGE: 50 * 1024 * 1024,
   /** Maximum video file size: 500MB */
   VIDEO: 500 * 1024 * 1024,
 } as const;
@@ -84,13 +84,14 @@ export const AUDIO_EXTENSIONS = ['mp3', 'wav', 'ogg', 'webm', 'mpeg'] as const;
 export const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp'] as const;
 
 /**
- * Storage bucket names - re-exported for convenience
+ * Storage bucket folder names - re-exported for convenience
+ * These are folder prefixes within the single Backblaze B2 bucket
  */
 export const STORAGE_BUCKETS = {
-  AUDIO: supabaseConfig.storage.audio,
-  IMAGES: supabaseConfig.storage.images,
-  VIDEOS: supabaseConfig.storage.videos,
-  AVATARS: supabaseConfig.storage.avatars,
+  AUDIO: backblazeConfig.storage.audio,
+  IMAGES: backblazeConfig.storage.images,
+  VIDEOS: backblazeConfig.storage.videos,
+  AVATARS: backblazeConfig.storage.avatars,
 } as const;
 
 /**

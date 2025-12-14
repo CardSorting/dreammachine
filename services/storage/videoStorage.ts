@@ -1,13 +1,13 @@
 /**
  * Server-side storage operations for story videos
  * 
- * This module handles all Supabase Storage operations for video files.
- * All operations are server-side only and use the server client with proper authentication.
+ * This module handles all Backblaze B2 storage operations for video files.
+ * All operations are server-side only and use proper authentication.
  */
 
-import { createClient } from '@/lib/supabase/server';
 import { requireServerUserId } from '@/lib/supabase/auth/server';
-import { supabaseConfig } from '@/lib/supabase/config';
+import { backblazeConfig } from './core/backblaze-config';
+import { uploadToB2, deleteFromB2, fileExistsInB2, listFilesInB2, getB2FileUrl } from './core/backblaze-client';
 import { StorageError, ValidationError } from '@/lib/supabase/errors';
 
 /**
@@ -23,7 +23,7 @@ const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
 const ALLOWED_THUMBNAIL_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
 
 /**
- * Upload video file to Supabase Storage
+ * Upload video file to Backblaze B2 Storage
  * 
  * @param blob - Video blob to upload
  * @param storyId - Story ID
@@ -56,44 +56,34 @@ export async function uploadVideo(
     throw new ValidationError('Story ID and User ID are required');
   }
 
-  const supabase = await createClient();
-
   // Verify user is authenticated and matches userId
   const authenticatedUserId = await requireServerUserId();
   if (authenticatedUserId !== userId) {
     throw new StorageError('Unauthorized: User does not match', 401);
   }
 
-  const fileName = `${userId}/${storyId}/video.mp4`;
-  // Note: filePath should NOT include bucket name, only the path within the bucket
-  const filePath = fileName;
+  const filePath = `${userId}/${storyId}/video.mp4`;
+  const bucketFolder = backblazeConfig.storage.videos;
 
-  const { error: uploadError } = await supabase.storage
-    .from(supabaseConfig.storage.videos)
-    .upload(filePath, blob, {
-      cacheControl: '31536000', // 1 year - videos rarely change
-      upsert: true,
+  try {
+    const publicUrl = await uploadToB2(bucketFolder, filePath, blob, {
       contentType: 'video/mp4',
+      cacheControl: '31536000', // 1 year - videos rarely change
     });
 
-  if (uploadError) {
+    return publicUrl;
+  } catch (error: any) {
     throw new StorageError(
-      `Failed to upload video: ${uploadError.message}`,
-      (uploadError as any).statusCode,
-      uploadError
+      `Failed to upload video: ${error.message || String(error)}`,
+      error.statusCode || error.$metadata?.httpStatusCode || 500,
+      error
     );
   }
-
-  const {
-    data: { publicUrl },
-  } = supabase.storage.from(supabaseConfig.storage.videos).getPublicUrl(filePath);
-
-  return publicUrl;
 }
 
 
 /**
- * Upload video thumbnail to Supabase Storage
+ * Upload video thumbnail to Backblaze B2 Storage
  * 
  * @param thumbnailBlob - Thumbnail image blob
  * @param storyId - Story ID
@@ -121,38 +111,29 @@ export async function uploadVideoThumbnail(
     throw new ValidationError('Story ID and User ID are required');
   }
 
-  const supabase = await createClient();
-
   // Verify user is authenticated and matches userId
   const authenticatedUserId = await requireServerUserId();
   if (authenticatedUserId !== userId) {
     throw new StorageError('Unauthorized: User does not match', 401);
   }
 
-  const fileName = `${userId}/${storyId}/thumbnail.png`;
-  const filePath = `${supabaseConfig.storage.videos}/${fileName}`;
+  const filePath = `${userId}/${storyId}/thumbnail.png`;
+  const bucketFolder = backblazeConfig.storage.videos;
 
-  const { error: uploadError } = await supabase.storage
-    .from(supabaseConfig.storage.videos)
-    .upload(filePath, thumbnailBlob, {
-      cacheControl: '3600',
-      upsert: true,
+  try {
+    const publicUrl = await uploadToB2(bucketFolder, filePath, thumbnailBlob, {
       contentType: 'image/png',
+      cacheControl: '3600',
     });
 
-  if (uploadError) {
+    return publicUrl;
+  } catch (error: any) {
     throw new StorageError(
-      `Failed to upload thumbnail: ${uploadError.message}`,
-      (uploadError as any).statusCode,
-      uploadError
+      `Failed to upload thumbnail: ${error.message || String(error)}`,
+      error.statusCode || error.$metadata?.httpStatusCode || 500,
+      error
     );
   }
-
-  const {
-    data: { publicUrl },
-  } = supabase.storage.from(supabaseConfig.storage.videos).getPublicUrl(filePath);
-
-  return publicUrl;
 }
 
 /**
@@ -176,36 +157,24 @@ export async function getVideoUrl(
     throw new ValidationError('Story ID and User ID are required');
   }
 
-  const supabase = await createClient();
+  const filePath = `${userId}/${storyId}/video.mp4`;
+  const bucketFolder = backblazeConfig.storage.videos;
 
-  const fileName = `${userId}/${storyId}/video.mp4`;
-  const filePath = `${supabaseConfig.storage.videos}/${fileName}`;
+  try {
+    const exists = await fileExistsInB2(bucketFolder, filePath);
+    
+    if (!exists) {
+      return null;
+    }
 
-  // Check if file exists
-  const { data, error } = await supabase.storage
-    .from(supabaseConfig.storage.videos)
-    .list(`${userId}/${storyId}`, {
-      limit: 1,
-      search: 'video.mp4',
-    });
-
-  if (error) {
+    return getB2FileUrl(bucketFolder, filePath);
+  } catch (error: any) {
     throw new StorageError(
-      `Failed to check video: ${error.message}`,
-      (error as any).statusCode,
+      `Failed to check video: ${error.message || String(error)}`,
+      error.statusCode || error.$metadata?.httpStatusCode || 500,
       error
     );
   }
-
-  if (!data || data.length === 0) {
-    return null;
-  }
-
-  const {
-    data: { publicUrl },
-  } = supabase.storage.from(supabaseConfig.storage.videos).getPublicUrl(filePath);
-
-  return publicUrl;
 }
 
 /**
@@ -224,36 +193,24 @@ export async function getVideoThumbnailUrl(
     throw new ValidationError('Story ID and User ID are required');
   }
 
-  const supabase = await createClient();
+  const filePath = `${userId}/${storyId}/thumbnail.png`;
+  const bucketFolder = backblazeConfig.storage.videos;
 
-  const fileName = `${userId}/${storyId}/thumbnail.png`;
-  const filePath = `${supabaseConfig.storage.videos}/${fileName}`;
+  try {
+    const exists = await fileExistsInB2(bucketFolder, filePath);
+    
+    if (!exists) {
+      return null;
+    }
 
-  // Check if file exists
-  const { data, error } = await supabase.storage
-    .from(supabaseConfig.storage.videos)
-    .list(`${userId}/${storyId}`, {
-      limit: 1,
-      search: 'thumbnail.png',
-    });
-
-  if (error) {
+    return getB2FileUrl(bucketFolder, filePath);
+  } catch (error: any) {
     throw new StorageError(
-      `Failed to check thumbnail: ${error.message}`,
-      (error as any).statusCode,
+      `Failed to check thumbnail: ${error.message || String(error)}`,
+      error.statusCode || error.$metadata?.httpStatusCode || 500,
       error
     );
   }
-
-  if (!data || data.length === 0) {
-    return null;
-  }
-
-  const {
-    data: { publicUrl },
-  } = supabase.storage.from(supabaseConfig.storage.videos).getPublicUrl(filePath);
-
-  return publicUrl;
 }
 
 /**
@@ -273,26 +230,31 @@ export async function deleteVideo(storyId: string, userId: string): Promise<void
     throw new ValidationError('Story ID and User ID are required');
   }
 
-  const supabase = await createClient();
-
   // Verify user is authenticated and matches userId
   const authenticatedUserId = await requireServerUserId();
   if (authenticatedUserId !== userId) {
     throw new StorageError('Unauthorized: User does not match', 401);
   }
 
+  const bucketFolder = backblazeConfig.storage.videos;
   const videoPath = `${userId}/${storyId}/video.mp4`;
   const thumbnailPath = `${userId}/${storyId}/thumbnail.png`;
 
-  const { error: deleteError } = await supabase.storage
-    .from(supabaseConfig.storage.videos)
-    .remove([videoPath, thumbnailPath]);
-
-  if (deleteError) {
+  try {
+    // Delete both files
+    await Promise.all([
+      deleteFromB2(bucketFolder, videoPath).catch(() => {
+        // Ignore errors if file doesn't exist
+      }),
+      deleteFromB2(bucketFolder, thumbnailPath).catch(() => {
+        // Ignore errors if file doesn't exist
+      }),
+    ]);
+  } catch (error: any) {
     throw new StorageError(
-      `Failed to delete video: ${deleteError.message}`,
-      (deleteError as any).statusCode,
-      deleteError
+      `Failed to delete video: ${error.message || String(error)}`,
+      error.statusCode || error.$metadata?.httpStatusCode || 500,
+      error
     );
   }
 }

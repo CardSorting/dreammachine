@@ -66,15 +66,15 @@ export class ImageRepository implements IImageRepository {
     // Validate downloaded image
     validateImageFile(size, contentType);
 
-    // Authenticate using getUser (for images we use direct user check)
-    const { client } = await getAuthenticatedClientWithUser(userId);
+    // Authenticate user
+    await getAuthenticatedClientWithUser(userId);
 
     // Build path with correct extension
     const extension = options.format || getExtensionFromContentType(contentType) as 'png' | 'jpg' | 'webp';
     const storagePath = buildImagePath(userId, storyId, pageId, extension);
 
     // Upload to storage
-    const result = await uploadToStorage(client, storagePath, blob, {
+    const result = await uploadToStorage(storagePath, blob, {
       contentType,
       cacheControl: options.cacheControl || CACHE_CONTROL.STANDARD,
       upsert: options.upsert ?? true,
@@ -117,8 +117,8 @@ export class ImageRepository implements IImageRepository {
     // Validate image
     validateImageFile(blob.size, contentType);
 
-    // Authenticate
-    const { client } = await getAuthenticatedClientWithUser(userId);
+    // Authenticate user
+    await getAuthenticatedClientWithUser(userId);
 
     // Build path
     const extension = options.format || getExtensionFromContentType(contentType) as 'png' | 'jpg' | 'webp';
@@ -130,7 +130,7 @@ export class ImageRepository implements IImageRepository {
       size: blob.size,
     });
 
-    return uploadToStorage(client, storagePath, blob, {
+    return uploadToStorage(storagePath, blob, {
       contentType,
       cacheControl: options.cacheControl || CACHE_CONTROL.STANDARD,
       upsert: options.upsert ?? true,
@@ -160,8 +160,8 @@ export class ImageRepository implements IImageRepository {
     const contentType = options.contentType || blob.type || 'image/png';
     validateImageFile(blob.size, contentType);
 
-    // Authenticate
-    const { client } = await getAuthenticatedClientWithUser(userId);
+    // Authenticate user
+    await getAuthenticatedClientWithUser(userId);
 
     // Build path
     const extension = options.format || getExtensionFromContentType(contentType) as 'png' | 'jpg' | 'webp';
@@ -173,7 +173,7 @@ export class ImageRepository implements IImageRepository {
       size: blob.size,
     });
 
-    return uploadToStorage(client, storagePath, blob, {
+    return uploadToStorage(storagePath, blob, {
       contentType,
       cacheControl: options.cacheControl || CACHE_CONTROL.STANDARD,
       upsert: options.upsert ?? true,
@@ -196,13 +196,14 @@ export class ImageRepository implements IImageRepository {
   ): Promise<string | null> {
     validateRequiredParams({ userId, storyId, pageId }, ['userId', 'storyId', 'pageId']);
 
-    const { client } = await getAuthenticatedClientWithUser(userId);
+    // Authenticate user
+    await getAuthenticatedClientWithUser(userId);
 
     // Try all possible extensions
     const possiblePaths = getPossibleImagePaths(userId, storyId, pageId);
     
     for (const storagePath of possiblePaths) {
-      const url = await getPublicUrlIfExists(client, storagePath);
+      const url = await getPublicUrlIfExists(storagePath);
       if (url) return url;
     }
 
@@ -224,7 +225,8 @@ export class ImageRepository implements IImageRepository {
   ): Promise<DeleteResult> {
     validateRequiredParams({ storyId, pageId, userId }, ['storyId', 'pageId', 'userId']);
 
-    const { client } = await getAuthenticatedClient(userId);
+    // Authenticate user
+    await getAuthenticatedClient(userId);
     
     logger.info('Deleting image', { storyId, pageId });
 
@@ -233,7 +235,7 @@ export class ImageRepository implements IImageRepository {
     const pathsToDelete = possiblePaths.map(p => p.path);
 
     // Delete will silently ignore non-existent files
-    return deleteFromStorage(client, STORAGE_BUCKETS.IMAGES, pathsToDelete);
+    return deleteFromStorage(STORAGE_BUCKETS.IMAGES, pathsToDelete);
   }
 
   /**
@@ -246,13 +248,14 @@ export class ImageRepository implements IImageRepository {
   async deleteAllForStory(storyId: string, userId: string): Promise<DeleteResult> {
     validateRequiredParams({ storyId, userId }, ['storyId', 'userId']);
 
-    const { client } = await getAuthenticatedClient(userId);
+    // Authenticate user
+    await getAuthenticatedClient(userId);
     const directory = buildStoryDirectory(userId, storyId);
 
     logger.info('Deleting all images for story', { storyId, directory });
 
     // List all files in the directory
-    const files = await listFiles(client, STORAGE_BUCKETS.IMAGES, directory);
+    const files = await listFiles(STORAGE_BUCKETS.IMAGES, directory);
     
     if (files.length === 0) {
       return {
@@ -263,7 +266,7 @@ export class ImageRepository implements IImageRepository {
     }
 
     const pathsToDelete = files.map(f => `${directory}/${f.name}`);
-    return deleteFromStorage(client, STORAGE_BUCKETS.IMAGES, pathsToDelete);
+    return deleteFromStorage(STORAGE_BUCKETS.IMAGES, pathsToDelete);
   }
 }
 

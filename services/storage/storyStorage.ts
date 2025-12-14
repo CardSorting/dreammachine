@@ -20,7 +20,7 @@ import { getStoryStorageRepository } from './repositories/StoryStorageRepository
 export { StorageError, ValidationError } from '@/lib/supabase/errors';
 
 /**
- * Upload audio file to Supabase Storage
+ * Upload audio file to Backblaze B2 Storage
  * 
  * @param file - Audio file to upload
  * @param storyId - Story ID
@@ -53,7 +53,7 @@ export async function uploadAudio(
 }
 
 /**
- * Upload audio from Blob to Supabase Storage
+ * Upload audio from Blob to Backblaze B2 Storage
  * 
  * @param blob - Audio blob to upload
  * @param storyId - Story ID
@@ -86,8 +86,8 @@ export async function uploadAudioFromBlob(
 }
 
 /**
- * Upload image URL to Supabase Storage
- * Downloads the image from the URL and uploads it to Supabase
+ * Upload image URL to Backblaze B2 Storage
+ * Downloads the image from the URL and uploads it to Backblaze B2
  * 
  * @param imageUrl - URL of the image to download and upload
  * @param storyId - Story ID
@@ -112,7 +112,7 @@ export async function uploadImageFromUrl(
 }
 
 /**
- * Upload image to Supabase Storage
+ * Upload image to Backblaze B2 Storage
  * 
  * @param base64Data - Base64 encoded image data
  * @param storyId - Story ID

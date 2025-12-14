@@ -52,8 +52,8 @@ export class AudioRepository implements IAudioRepository {
     const contentType = options.contentType || file.type;
     validateAudioFile(file.size, contentType);
 
-    // Authenticate
-    const { client } = await getAuthenticatedClient(userId);
+    // Authenticate user
+    await getAuthenticatedClient(userId);
 
     // Build path
     const extension = options.fileExtension || file.name.split('.').pop() || 'mp3';
@@ -66,7 +66,7 @@ export class AudioRepository implements IAudioRepository {
     });
 
     // Upload with long cache (audio rarely changes)
-    return uploadToStorage(client, storagePath, file, {
+    return uploadToStorage(storagePath, file, {
       contentType,
       cacheControl: options.cacheControl || CACHE_CONTROL.IMMUTABLE,
       upsert: options.upsert ?? true,
@@ -94,8 +94,8 @@ export class AudioRepository implements IAudioRepository {
     const contentType = options.contentType || blob.type || 'audio/mpeg';
     validateAudioFile(blob.size, contentType);
 
-    // Authenticate
-    const { client } = await getAuthenticatedClient(userId);
+    // Authenticate user
+    await getAuthenticatedClient(userId);
 
     // Build path
     const extension = options.fileExtension || getExtensionFromContentType(contentType);
@@ -107,7 +107,7 @@ export class AudioRepository implements IAudioRepository {
       size: blob.size,
     });
 
-    return uploadToStorage(client, storagePath, blob, {
+    return uploadToStorage(storagePath, blob, {
       contentType,
       cacheControl: options.cacheControl || CACHE_CONTROL.IMMUTABLE,
       upsert: options.upsert ?? true,
@@ -130,13 +130,14 @@ export class AudioRepository implements IAudioRepository {
   ): Promise<string | null> {
     validateRequiredParams({ userId, storyId }, ['userId', 'storyId']);
 
-    const { client } = await getAuthenticatedClient(userId);
+    // Authenticate user
+    await getAuthenticatedClient(userId);
     const directory = buildStoryDirectory(userId, storyId);
 
     // If specific extension provided, try it first
     if (options.fileExtension) {
       const storagePath = buildAudioPath(userId, storyId, options.fileExtension);
-      const url = await getPublicUrlIfExists(client, storagePath);
+      const url = await getPublicUrlIfExists(storagePath);
       if (url) return url;
     }
 
@@ -144,19 +145,19 @@ export class AudioRepository implements IAudioRepository {
     const possiblePaths = getPossibleAudioPaths(userId, storyId);
     
     for (const storagePath of possiblePaths) {
-      const url = await getPublicUrlIfExists(client, storagePath);
+      const url = await getPublicUrlIfExists(storagePath);
       if (url) return url;
     }
 
     // Fallback: list directory and find audio file
     const audioPath = buildAudioPath(userId, storyId, 'mp3'); // Use any extension for bucket reference
-    const files = await listFiles(client, audioPath.bucket, directory, { limit: 10 });
+    const files = await listFiles(audioPath.bucket, directory, { limit: 10 });
     const audioFile = files.find(f => f.name.startsWith('audio.'));
     
     if (audioFile) {
       const extension = audioFile.name.split('.').pop() || 'mp3';
       const finalPath = buildAudioPath(userId, storyId, extension);
-      return getPublicUrl(client, finalPath);
+      return getPublicUrl(finalPath);
     }
 
     return null;
@@ -172,14 +173,15 @@ export class AudioRepository implements IAudioRepository {
   async delete(storyId: string, userId: string): Promise<DeleteResult> {
     validateRequiredParams({ storyId, userId }, ['storyId', 'userId']);
 
-    const { client } = await getAuthenticatedClient(userId);
+    // Authenticate user
+    await getAuthenticatedClient(userId);
     const directory = buildStoryDirectory(userId, storyId);
 
     logger.info('Deleting audio files', { storyId, directory });
 
     // List all files in the story directory
     const storagePath = buildAudioPath(userId, storyId, 'mp3'); // Use any extension for bucket reference
-    const files = await listFiles(client, storagePath.bucket, directory);
+    const files = await listFiles(storagePath.bucket, directory);
     
     // Filter for audio files only
     const audioPaths = files
@@ -194,7 +196,7 @@ export class AudioRepository implements IAudioRepository {
       };
     }
 
-    return deleteFromStorage(client, storagePath.bucket, audioPaths);
+    return deleteFromStorage(storagePath.bucket, audioPaths);
   }
 }
 

@@ -5,12 +5,13 @@
  * @module services/storage/core/operations
  */
 
-import type { StorageClient, StoragePath, UploadResult, DeleteResult, FileMetadata } from './types';
+import type { StoragePath, UploadResult, DeleteResult, FileMetadata } from './types';
 import { UploadError, DownloadError, DeleteError, FileNotFoundError } from './errors';
 import { withRetry, withTiming } from './resilience';
 import { validateImageFile, validateAudioFile, getExtensionFromContentType } from './validation';
 import { CACHE_CONTROL } from './config';
 import { createLogger } from '@/services/shared/logging';
+import { uploadToB2, deleteFromB2, deleteMultipleFromB2, fileExistsInB2, listFilesInB2, getB2FileUrl } from './backblaze-client';
 
 const logger = createLogger('StorageOperations');
 
@@ -30,16 +31,14 @@ export interface CoreUploadOptions {
 
 /**
  * Core upload operation
- * Handles the actual Supabase storage upload with retry and logging
+ * Handles the actual Backblaze B2 storage upload with retry and logging
  * 
- * @param client - Supabase client
  * @param storagePath - Storage path components
  * @param data - File data (Blob, File, or Buffer)
  * @param options - Upload options
  * @returns Upload result
  */
 export async function uploadToStorage(
-  client: StorageClient,
   storagePath: StoragePath,
   data: Blob | File | Buffer,
   options: CoreUploadOptions
@@ -55,27 +54,33 @@ export async function uploadToStorage(
   });
 
   const uploadOperation = async () => {
-    const { error: uploadError } = await client.storage
-      .from(storagePath.bucket)
-      .upload(storagePath.path, data, {
-        cacheControl: options.cacheControl || CACHE_CONTROL.STANDARD,
-        upsert: options.upsert ?? true,
-        contentType: options.contentType,
-      });
+    try {
+      // Convert File to Blob if needed
+      let blobData: Blob | Buffer;
+      if (data instanceof File) {
+        blobData = await data.arrayBuffer().then(buf => new Blob([buf], { type: data.type }));
+      } else {
+        blobData = data;
+      }
 
-    if (uploadError) {
+      // Upload to Backblaze B2
+      const publicUrl = await uploadToB2(
+        storagePath.bucket,
+        storagePath.path,
+        blobData,
+        {
+          contentType: options.contentType,
+          cacheControl: options.cacheControl || CACHE_CONTROL.STANDARD,
+        }
+      );
+
+      return publicUrl;
+    } catch (error: any) {
       throw new UploadError(
-        `Failed to upload: ${uploadError.message}`,
-        (uploadError as any).statusCode || 500
+        `Failed to upload: ${error.message || String(error)}`,
+        error.statusCode || error.$metadata?.httpStatusCode || 500
       );
     }
-
-    // Get public URL
-    const { data: { publicUrl } } = client.storage
-      .from(storagePath.bucket)
-      .getPublicUrl(storagePath.path);
-
-    return publicUrl;
   };
 
   try {
@@ -181,13 +186,11 @@ export function base64ToBlob(base64Data: string, contentType: string = 'image/pn
 /**
  * Delete files from storage
  * 
- * @param client - Supabase client
- * @param bucket - Bucket name
+ * @param bucket - Bucket folder name
  * @param paths - Array of file paths to delete
  * @returns Delete result
  */
 export async function deleteFromStorage(
-  client: StorageClient,
   bucket: string,
   paths: string[]
 ): Promise<DeleteResult> {
@@ -205,15 +208,10 @@ export async function deleteFromStorage(
   });
 
   try {
-    const { error } = await client.storage
-      .from(bucket)
-      .remove(paths);
-
-    if (error) {
-      throw new DeleteError(
-        `Failed to delete files: ${error.message}`,
-        (error as any).statusCode || 500
-      );
+    if (paths.length === 1) {
+      await deleteFromB2(bucket, paths[0]);
+    } else {
+      await deleteMultipleFromB2(bucket, paths);
     }
 
     logger.info('Delete completed', {
@@ -226,107 +224,100 @@ export async function deleteFromStorage(
       filesDeleted: paths.length,
       deletedPaths: paths,
     };
-  } catch (error) {
+  } catch (error: any) {
     logger.error('Delete failed', error, { bucket, paths });
-    throw error;
+    throw new DeleteError(
+      `Failed to delete files: ${error.message || String(error)}`,
+      error.statusCode || error.$metadata?.httpStatusCode || 500
+    );
   }
 }
 
 /**
  * List files in a directory
  * 
- * @param client - Supabase client
- * @param bucket - Bucket name
+ * @param bucket - Bucket folder name
  * @param directory - Directory path
  * @param options - List options
  * @returns Array of file metadata
  */
 export async function listFiles(
-  client: StorageClient,
   bucket: string,
   directory: string,
   options: { limit?: number; search?: string } = {}
 ): Promise<FileMetadata[]> {
   const { limit = 100, search } = options;
 
-  const { data, error } = await client.storage
-    .from(bucket)
-    .list(directory, { limit, search });
+  try {
+    const files = await listFilesInB2(bucket, directory, { limit });
 
-  if (error) {
+    // Filter by search term if provided
+    let filteredFiles = files;
+    if (search) {
+      filteredFiles = files.filter(f => f.key.includes(search));
+    }
+
+    // Extract filename from full key
+    return filteredFiles.map(file => {
+      const keyParts = file.key.split('/');
+      const filename = keyParts[keyParts.length - 1];
+      
+      return {
+        name: filename,
+        size: file.size,
+        contentType: 'application/octet-stream', // Backblaze doesn't provide this in list
+        createdAt: file.lastModified.toISOString(),
+        updatedAt: file.lastModified.toISOString(),
+      };
+    });
+  } catch (error: any) {
     // Directory doesn't exist is not an error - return empty array
-    if ((error as any).statusCode === 404 || error.message?.includes('not found')) {
+    if (error.name === 'NotFound' || error.$metadata?.httpStatusCode === 404) {
       return [];
     }
-    throw new Error(`Failed to list files: ${error.message}`);
+    throw new Error(`Failed to list files: ${error.message || String(error)}`);
   }
-
-  return (data || []).map(file => ({
-    name: file.name,
-    size: file.metadata?.size || 0,
-    contentType: file.metadata?.mimetype || 'application/octet-stream',
-    createdAt: file.created_at || new Date().toISOString(),
-    updatedAt: file.updated_at || file.created_at || new Date().toISOString(),
-  }));
 }
 
 /**
  * Check if a file exists
  * 
- * @param client - Supabase client
  * @param storagePath - Storage path components
  * @returns Boolean indicating if file exists
  */
 export async function fileExists(
-  client: StorageClient,
   storagePath: StoragePath
 ): Promise<boolean> {
-  const directory = storagePath.path.substring(0, storagePath.path.lastIndexOf('/'));
-  const filename = storagePath.path.substring(storagePath.path.lastIndexOf('/') + 1);
-
-  const files = await listFiles(client, storagePath.bucket, directory, {
-    limit: 1,
-    search: filename,
-  });
-
-  return files.some(f => f.name === filename);
+  return fileExistsInB2(storagePath.bucket, storagePath.path);
 }
 
 /**
  * Get public URL for a file
  * Does not verify file existence
  * 
- * @param client - Supabase client
  * @param storagePath - Storage path components
  * @returns Public URL
  */
 export function getPublicUrl(
-  client: StorageClient,
   storagePath: StoragePath
 ): string {
-  const { data: { publicUrl } } = client.storage
-    .from(storagePath.bucket)
-    .getPublicUrl(storagePath.path);
-
-  return publicUrl;
+  return getB2FileUrl(storagePath.bucket, storagePath.path);
 }
 
 /**
  * Get public URL if file exists
  * 
- * @param client - Supabase client
  * @param storagePath - Storage path components
  * @returns Public URL or null if file doesn't exist
  */
 export async function getPublicUrlIfExists(
-  client: StorageClient,
   storagePath: StoragePath
 ): Promise<string | null> {
-  const exists = await fileExists(client, storagePath);
+  const exists = await fileExists(storagePath);
   
   if (!exists) {
     return null;
   }
 
-  return getPublicUrl(client, storagePath);
+  return getPublicUrl(storagePath);
 }
