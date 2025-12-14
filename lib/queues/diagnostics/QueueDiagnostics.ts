@@ -75,10 +75,9 @@ export class QueueDiagnostics {
       events: `${keyPrefix}events`,
     };
 
-    // Check if queue exists (meta key should exist)
-    const exists = await redis.exists(keys.meta);
-
-    // Get job counts
+    // Get job counts and meta in parallel
+    // Optimized: Use hgetall to check existence (returns empty object if not exists)
+    // This eliminates the separate EXISTS call
     const [waiting, active, completed, failed, delayed, prioritized, paused, stalled, meta] = await Promise.all([
       redis.llen(keys.wait),
       redis.llen(keys.active),
@@ -86,10 +85,13 @@ export class QueueDiagnostics {
       redis.zcard(keys.failed),
       redis.zcard(keys.delayed),
       redis.zcard(keys.prioritized),
-      redis.exists(keys.paused),
+      redis.exists(keys.paused), // Keep EXISTS for paused as it's a simple boolean check
       redis.scard(keys.stalled),
       redis.hgetall(keys.meta),
     ]);
+    
+    // Check if queue exists (meta key should have data)
+    const exists = Object.keys(meta).length > 0 ? 1 : 0;
 
     // Get recent job IDs (first 10 in each state)
     const [waitingJobs, activeJobs, completedJobs, failedJobs] = await Promise.all([

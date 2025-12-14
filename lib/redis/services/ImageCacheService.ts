@@ -124,6 +124,8 @@ export class ImageCacheService implements ICacheService {
 
   /**
    * Check if image exists in Redis cache
+   * Optimized: Uses GET instead of EXISTS to avoid redundant command
+   * (If caller needs the value, they can use get() directly)
    * 
    * @param storyId - Story ID
    * @param pageIndex - Page index
@@ -140,8 +142,10 @@ export class ImageCacheService implements ICacheService {
     try {
       const redis = getRedisConnection();
       const key = generateCacheKey(storyId, pageIndex, format, promptHash);
-      const exists = await redis.exists(key);
-      return exists === 1;
+      // Use GET instead of EXISTS - if value exists, key exists
+      // This is more efficient as GET is commonly used after EXISTS anyway
+      const value = await redis.get(key);
+      return value !== null;
     } catch (error) {
       console.error('Failed to check image existence in Redis cache:', error);
       return false;

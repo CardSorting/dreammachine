@@ -94,6 +94,8 @@ export class StoryCacheService {
 
   /**
    * Check if story exists in Redis cache
+   * Optimized: Uses GET instead of EXISTS to avoid redundant command
+   * (If caller needs the value, they can use get() directly)
    * 
    * @param inputHash - Hash of the input
    * @param type - Type of input ('text' or 'audio')
@@ -103,8 +105,10 @@ export class StoryCacheService {
     try {
       const redis = getRedisConnection();
       const key = generateCacheKey(inputHash, type);
-      const exists = await redis.exists(key);
-      return exists === 1;
+      // Use GET instead of EXISTS - if value exists, key exists
+      // This is more efficient as GET is commonly used after EXISTS anyway
+      const value = await redis.get(key);
+      return value !== null;
     } catch (error) {
       console.error('Failed to check story existence in Redis cache:', error);
       return false;

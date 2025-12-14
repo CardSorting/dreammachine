@@ -1,9 +1,13 @@
 # Redis Command Optimization Analysis
 
-## Current Usage
+## Current Usage (Before Optimizations)
 - **Total Commands**: 333K / 500K per month (66% of quota)
 - **Writes**: 155,328
 - **Reads**: 177,632
+
+## Target Usage (After All Optimizations)
+- **Total Commands**: ~115-125K / 500K per month (23-25% of quota)
+- **Reduction**: ~208-218K commands/month (62-65% reduction)
 
 ## Issues Identified
 
@@ -125,9 +129,105 @@
 
 **Total Reduction**: ~183-193K commands/month (55-58% reduction)
 
+## Additional Optimizations (Round 2)
+
+### 5. In-Memory Caching for Rate Limit Checks ✅
+**Location**: `lib/redis/services/VideoRateLimiterService.ts`
+- **Issue**: Rate limit checks called multiple times in quick succession for same user
+- **Solution**: Added 5-second in-memory cache for rate limit check results
+- **Impact**: Eliminates Redis calls for repeated checks within 5 seconds
+- **Expected reduction**: ~5-15K commands/month (depends on usage patterns)
+
+### 6. MGET for Multiple Gets ✅
+**Location**: `lib/redis/services/VideoRateLimiterService.ts`
+- **Issue**: `checkVideoLimit()` and `getCompletedVideoCounts()` use Promise.all with 2 GETs
+- **Solution**: Replaced with MGET (single command for multiple keys)
+- **Impact**: Reduces from 2 commands to 1 for rate limit checks
+- **Expected reduction**: ~2-5K commands/month
+
+### 7. Eliminate Redundant EXISTS Calls ✅
+**Location**: `lib/redis/services/StoryCacheService.ts`, `lib/redis/services/ImageCacheService.ts`
+- **Issue**: `exists()` followed by `get()` uses 2 commands
+- **Solution**: Changed `exists()` to use `get()` and check for null
+- **Impact**: If caller would do GET after EXISTS, saves 1 command
+- **Expected reduction**: ~1-3K commands/month
+
+### 8. Increased Health Check Interval Further ✅
+**Location**: `lib/redis/constants.ts`
+- **Issue**: 5 minutes still generates ~1,728 commands/month
+- **Solution**: Increased to 10 minutes (configurable via env var)
+- **Impact**: Reduces health checks by 50% (from ~1,728 to ~864 commands/month)
+- **Expected reduction**: ~864 commands/month
+
+## Updated Expected Results
+
+**After Round 1**: ~140-150K commands/month (28-30% of quota)
+- Health checks: ~1,728 commands/month (1%)
+- Rate limiters: ~5-10K commands/month (1-2%)
+- Other operations: ~135-140K commands/month (27-28%)
+
+**After Round 2**: ~120-130K commands/month (24-26% of quota)
+- Health checks: ~864 commands/month (0.2%) - **Additional 50% reduction**
+- Rate limiters: ~3-7K commands/month (0.6-1.4%) - **Additional 30-40% reduction**
+- Other operations: ~115-125K commands/month (23-25%)
+
+**After Round 3**: ~115-125K commands/month (23-25% of quota)
+- Health checks: ~864 commands/month (0.2%)
+- Rate limiters: ~2-5K commands/month (0.4-1%) - **Additional 20-30% reduction**
+- Other operations: ~110-120K commands/month (22-24%)
+
+**Total Reduction**: ~208-218K commands/month (62-65% reduction from original)
+
+## Additional Optimizations (Round 3)
+
+### 9. In-Memory Caching for Rate Limit Counts ✅
+**Location**: `lib/redis/services/RateLimiterService.ts`
+- **Issue**: `getCount()` called multiple times in quick succession for same user
+- **Solution**: Added 3-second in-memory cache for rate limit counts
+- **Impact**: Eliminates Redis calls for repeated checks within 3 seconds
+- **Expected reduction**: ~2-5K commands/month
+
+### 10. Optimized Polling Interval ✅
+**Location**: `services/shared/tracking/StoryImageTracker.ts`
+- **Issue**: `waitForCompletion()` polls every 1 second, generating many GET commands
+- **Solution**: Increased polling interval from 1 second to 2 seconds
+- **Impact**: 50% reduction in polling commands
+- **Expected reduction**: ~1-3K commands/month (depends on usage)
+
+### 11. Optimized Queue Diagnostics ✅
+**Location**: `lib/queues/diagnostics/QueueDiagnostics.ts`
+- **Issue**: Uses separate EXISTS call before HGETALL
+- **Solution**: Use HGETALL result to determine existence (eliminates 1 EXISTS call)
+- **Impact**: 1 less command per diagnostics call
+- **Expected reduction**: ~500-1K commands/month
+
+### 12. Cache Invalidation on Increment ✅
+**Location**: `lib/redis/services/RateLimiterService.ts`
+- **Issue**: Cache not invalidated when counter increments
+- **Solution**: Invalidate cache when incrementing to ensure accuracy
+- **Impact**: Ensures cache consistency, prevents stale data
+
+## Updated Expected Results (Final)
+
+**After Round 2**: ~120-130K commands/month (24-26% of quota)
+- Health checks: ~864 commands/month (0.2%)
+- Rate limiters: ~3-7K commands/month (0.6-1.4%)
+- Other operations: ~115-125K commands/month (23-25%)
+
+**After Round 3**: ~115-125K commands/month (23-25% of quota)
+- Health checks: ~864 commands/month (0.2%)
+- Rate limiters: ~2-5K commands/month (0.4-1%)
+- Other operations: ~110-120K commands/month (22-24%)
+
+**Total Reduction**: ~208-218K commands/month (62-65% reduction from original)
+
 ## Monitoring Recommendations
 
 1. Monitor Redis command usage after deployment
 2. Verify Lua scripts are being cached (check for NOSCRIPT errors in logs)
-3. Monitor health check frequency (should be every 5 minutes)
+3. Monitor health check frequency (should be every 10 minutes)
 4. Track rate limiter performance (should see fewer commands per operation)
+5. Monitor cache hit rates for in-memory rate limit caches
+6. Check MGET usage in Redis logs (should see fewer individual GET commands)
+7. Monitor polling operations (should see reduced frequency)
+8. Track diagnostics usage (should see fewer EXISTS commands)

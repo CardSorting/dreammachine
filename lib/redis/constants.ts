@@ -19,10 +19,13 @@ export const REDIS_CONSTANTS = {
 
   /**
    * Health check interval in milliseconds
-   * Increased from 30s to 5 minutes to reduce Redis command usage
+   * Increased from 30s to 10 minutes to further reduce Redis command usage
    * Health checks are for monitoring only and don't trigger reconnections
+   * Can be overridden via REDIS_HEALTH_CHECK_INTERVAL_MS environment variable
    */
-  HEALTH_CHECK_INTERVAL_MS: 300000, // 5 minutes (was 30 seconds)
+  HEALTH_CHECK_INTERVAL_MS: process.env.REDIS_HEALTH_CHECK_INTERVAL_MS
+    ? parseInt(process.env.REDIS_HEALTH_CHECK_INTERVAL_MS, 10)
+    : 600000, // 10 minutes (was 5 minutes, originally 30 seconds)
 
   /**
    * Default connection timeout in milliseconds

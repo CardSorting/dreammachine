@@ -33,8 +33,20 @@ const INCR_WITH_TTL_SCRIPT = `
  * Handles rate limiting using Redis fixed window counter
  * Optimized to reduce Redis commands using Lua scripts
  */
+/**
+ * In-memory cache entry for rate limit counts
+ */
+interface RateLimitCountCacheEntry {
+  count: number;
+  timestamp: number;
+}
+
 export class RateLimiterService {
   private incrWithTtlScript?: string;
+  // In-memory cache for rate limit counts (3 second TTL)
+  // Reduces Redis calls when same user checks counts multiple times quickly
+  private readonly countCache = new Map<string, RateLimitCountCacheEntry>();
+  private readonly COUNT_CACHE_TTL_MS = 3000; // 3 seconds
 
   /**
    * Load Lua script for increment with TTL
@@ -89,6 +101,11 @@ export class RateLimiterService {
       try {
         const scriptSha = await this.loadIncrWithTtlScript(redis);
         const count = await redis.evalsha(scriptSha, 1, key, windowMinutes * 60) as number;
+        
+        // Invalidate cache for this user to ensure next getCount is accurate
+        const cacheKey = `${userId}:${callType}:${windowStart}`;
+        this.countCache.delete(cacheKey);
+        
         return count;
       } catch (error) {
         // If script not loaded (e.g., Redis restart), fall back to loading it
@@ -114,6 +131,7 @@ export class RateLimiterService {
 
   /**
    * Get current rate limit count for user
+   * Uses in-memory cache to reduce Redis calls for repeated checks
    * 
    * @param userId - User ID
    * @param callType - Type of call ('text' or 'audio')
@@ -122,12 +140,36 @@ export class RateLimiterService {
    */
   async getCount(userId: string, callType: 'text' | 'audio', windowMinutes: number): Promise<number> {
     try {
+      const now = Date.now();
+      const windowStart = Math.floor(now / (windowMinutes * 60 * 1000));
+      const cacheKey = `${userId}:${callType}:${windowStart}`;
+      
+      // Check in-memory cache first (3 second TTL)
+      const cached = this.countCache.get(cacheKey);
+      if (cached && (now - cached.timestamp) < this.COUNT_CACHE_TTL_MS) {
+        return cached.count;
+      }
+      
       const redis = getRedisConnection();
-      const windowStart = Math.floor(Date.now() / (windowMinutes * 60 * 1000));
       const key = `rate:limit:${userId}:${callType}:${windowStart}`;
       
-      const count = await redis.get(key);
-      return count ? parseInt(count, 10) : 0;
+      const countStr = await redis.get(key);
+      const count = countStr ? parseInt(countStr, 10) : 0;
+      
+      // Cache the result
+      this.countCache.set(cacheKey, { count, timestamp: now });
+      
+      // Clean up old cache entries (keep cache size reasonable)
+      if (this.countCache.size > 1000) {
+        const cutoff = now - this.COUNT_CACHE_TTL_MS;
+        for (const [key, entry] of this.countCache.entries()) {
+          if (entry.timestamp < cutoff) {
+            this.countCache.delete(key);
+          }
+        }
+      }
+      
+      return count;
     } catch (error) {
       console.error('Failed to get rate limit count:', error);
       return 0;

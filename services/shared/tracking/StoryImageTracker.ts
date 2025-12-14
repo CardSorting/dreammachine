@@ -163,13 +163,14 @@ export class StoryImageTracker {
   /**
    * Wait for all images in a story to complete
    * Returns the final status or null on timeout
+   * Optimized: Uses 2 second polling interval to reduce Redis commands
    */
   async waitForCompletion(
     storyId: string,
     timeoutMs: number = 300000 // 5 minutes default
   ): Promise<StoryCompletionStatus | null> {
     const startTime = Date.now();
-    const pollInterval = 1000; // 1 second
+    const pollInterval = 2000; // 2 seconds (increased from 1 second to reduce Redis calls)
 
     while (Date.now() - startTime < timeoutMs) {
       const status = await this.getStatus(storyId);

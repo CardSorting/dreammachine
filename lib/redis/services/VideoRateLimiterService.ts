@@ -62,9 +62,21 @@ export interface VideoRateLimitResult {
  * Video Rate Limiter Service
  * Handles rate limiting for completed videos using Redis fixed window counter
  */
+/**
+ * In-memory cache entry for rate limit checks
+ */
+interface RateLimitCacheEntry {
+  result: VideoRateLimitResult;
+  timestamp: number;
+}
+
 export class VideoRateLimiterService {
   private readonly config: VideoRateLimitConfig;
   private incrWithTtlMultiScript?: string;
+  // In-memory cache for rate limit checks (5 second TTL)
+  // Reduces Redis calls when same user checks limits multiple times quickly
+  private readonly checkCache = new Map<string, RateLimitCacheEntry>();
+  private readonly CACHE_TTL_MS = 5000; // 5 seconds
 
   constructor(config?: Partial<VideoRateLimitConfig>) {
     // Get limits from environment variables or use defaults
@@ -99,28 +111,33 @@ export class VideoRateLimiterService {
   /**
    * Check if user can generate another video
    * Returns detailed result including counts and reset times
+   * Uses in-memory cache to reduce Redis calls for repeated checks
    * 
    * @param userId - User ID
    * @returns Rate limit check result
    */
   async checkVideoLimit(userId: string): Promise<VideoRateLimitResult> {
     try {
-      const redis = getRedisConnection();
-      
       const now = Date.now();
+      
+      // Check in-memory cache first (5 second TTL)
+      const cacheKey = `${userId}:${this.getHourlyWindowStart(now)}:${this.getDailyWindowStart(now)}`;
+      const cached = this.checkCache.get(cacheKey);
+      if (cached && (now - cached.timestamp) < this.CACHE_TTL_MS) {
+        return cached.result;
+      }
+      
+      const redis = getRedisConnection();
       
       // Calculate window boundaries
       const hourlyWindowStart = this.getHourlyWindowStart(now);
       const dailyWindowStart = this.getDailyWindowStart(now);
       
-      // Get current counts
+      // Get current counts using MGET to reduce from 2 commands to 1
       const hourlyKey = `video:rate:limit:${userId}:hour:${hourlyWindowStart}`;
       const dailyKey = `video:rate:limit:${userId}:day:${dailyWindowStart}`;
       
-      const [hourlyCountStr, dailyCountStr] = await Promise.all([
-        redis.get(hourlyKey),
-        redis.get(dailyKey),
-      ]);
+      const [hourlyCountStr, dailyCountStr] = await redis.mget(hourlyKey, dailyKey);
       
       const hourlyCount = hourlyCountStr ? parseInt(hourlyCountStr, 10) : 0;
       const dailyCount = dailyCountStr ? parseInt(dailyCountStr, 10) : 0;
@@ -134,7 +151,7 @@ export class VideoRateLimiterService {
       const nextResetHour = this.getNextHourlyReset(now);
       const nextResetDay = this.getNextDailyReset(now);
       
-      return {
+      const result: VideoRateLimitResult = {
         allowed: !exceeded,
         exceeded,
         hourlyCount,
@@ -144,6 +161,21 @@ export class VideoRateLimiterService {
         nextResetHour,
         nextResetDay,
       };
+      
+      // Cache the result
+      this.checkCache.set(cacheKey, { result, timestamp: now });
+      
+      // Clean up old cache entries (keep cache size reasonable)
+      if (this.checkCache.size > 1000) {
+        const cutoff = now - this.CACHE_TTL_MS;
+        for (const [key, entry] of this.checkCache.entries()) {
+          if (entry.timestamp < cutoff) {
+            this.checkCache.delete(key);
+          }
+        }
+      }
+      
+      return result;
     } catch (error) {
       console.error('Failed to check video rate limit:', error);
       // Fail open - allow request if Redis is unavailable
@@ -173,6 +205,10 @@ export class VideoRateLimiterService {
       // Calculate window boundaries
       const hourlyWindowStart = this.getHourlyWindowStart(now);
       const dailyWindowStart = this.getDailyWindowStart(now);
+      
+      // Invalidate cache for this user to ensure next check is accurate
+      const cacheKey = `${userId}:${hourlyWindowStart}:${dailyWindowStart}`;
+      this.checkCache.delete(cacheKey);
       
       // Increment counters
       const hourlyKey = `video:rate:limit:${userId}:hour:${hourlyWindowStart}`;
@@ -245,10 +281,8 @@ export class VideoRateLimiterService {
       const hourlyKey = `video:rate:limit:${userId}:hour:${hourlyWindowStart}`;
       const dailyKey = `video:rate:limit:${userId}:day:${dailyWindowStart}`;
       
-      const [hourlyCountStr, dailyCountStr] = await Promise.all([
-        redis.get(hourlyKey),
-        redis.get(dailyKey),
-      ]);
+      // Use MGET to reduce from 2 commands to 1
+      const [hourlyCountStr, dailyCountStr] = await redis.mget(hourlyKey, dailyKey);
       
       return {
         hourly: hourlyCountStr ? parseInt(hourlyCountStr, 10) : 0,
