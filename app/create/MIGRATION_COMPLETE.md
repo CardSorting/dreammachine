@@ -18,10 +18,9 @@ The `/create` route has been fully migrated to modern React Query implementation
 ## Modern Implementation
 
 ### Current Hooks
-- ✅ `useJobStatusQuery` - React Query hook for job status polling
-- ✅ `useStoryGenerationMutation` - React Query mutation for story generation
-- ✅ `useStoryGeneration` - Orchestrates React Query hooks
-- ✅ `useStoryGenerationState` - Local UI state management
+- ✅ `useVideoGeneration` - Video generation orchestration
+- ✅ `useVideoGenerationState` - Video generation state management
+- ✅ `useCreatePage` - Unified facade hook for create page
 
 ### Architecture
 - **Server State**: Managed by React Query (`useQuery`, `useMutation`)
@@ -65,37 +64,26 @@ The `/create` route has been fully migrated to modern React Query implementation
 ### Hooks Available
 
 ```typescript
-// Job status polling (React Query)
-import { useJobStatusQuery } from '@/app/create';
+// Main facade hook (recommended)
+import { useCreatePage } from '@/app/create';
 
-// Story generation mutation (React Query)
-import { useStoryGenerationMutation } from '@/app/create';
-
-// Main orchestration hook
-import { useStoryGeneration } from '@/app/create';
-
-// Query keys
-import { jobStatusKeys, storyGenerationKeys } from '@/app/create';
+// Video generation hooks
+import { useVideoGeneration, useVideoGenerationState } from '@/app/create';
 ```
 
 ### Usage Example
 
 ```typescript
-// Job status polling
-const { data: jobStatus, isLoading } = useJobStatusQuery(jobId, {
-  enabled: jobId !== null,
-  onSuccess: (data) => {
-    // Handle success
-  },
-});
-
-// Story generation
-const mutation = useStoryGenerationMutation();
-mutation.mutate({
-  type: 'text',
-  data: 'Story text...',
-  useQueue: true,
-});
+// Main usage (recommended)
+const {
+  appState,
+  videoResult,
+  loadingStatus,
+  loadingProgress,
+  error,
+  generateVideo,
+  resetVideo,
+} = useCreatePage();
 ```
 
 ## Next Steps

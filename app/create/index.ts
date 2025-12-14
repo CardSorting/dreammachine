@@ -47,16 +47,6 @@ export { useAppStateMachine } from './hooks/useAppStateMachine';
 export { useCreatePageAuth } from './hooks/useCreatePageAuth';
 export { useErrorBoundary } from './hooks/useErrorBoundary';
 
-// Legacy hooks (deprecated - use useVideoGeneration instead)
-// @deprecated
-export { useJobStatusQuery } from './hooks/useJobStatusQuery';
-// @deprecated
-export { useStoryGeneration } from './hooks/useStoryGeneration';
-// @deprecated
-export { useStoryGenerationMutation } from './hooks/useStoryGenerationMutation';
-// @deprecated
-export { useStoryGenerationState } from './hooks/useStoryGenerationState';
-
 // ============================================================================
 // Types
 // ============================================================================

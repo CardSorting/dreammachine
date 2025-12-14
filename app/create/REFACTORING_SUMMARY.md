@@ -6,12 +6,10 @@ The `/create` page has been comprehensively refactored following world-class sof
 ## Key Improvements
 
 ### 1. **Separation of Concerns**
-- **Before**: Single monolithic hook (`useStoryGeneration`) handling state, polling, and business logic
+- **Before**: Mixed concerns in single hooks
 - **After**: Split into focused, single-responsibility hooks:
-  - `useStoryGenerationState` - State management only
-  - `useJobStatusQuery` - Job status polling with React Query
-  - `useStoryGenerationMutation` - Story generation mutation with React Query
-  - `useStoryGeneration` - Orchestration and coordination
+  - `useVideoGenerationState` - Video generation state management
+  - `useVideoGeneration` - Video generation orchestration
   - `useAppStateMachine` - State machine pattern for app state transitions
   - `useCreatePageAuth` - Authentication logic
   - `useCreatePage` - Unified facade hook combining all logic
@@ -78,13 +76,11 @@ app/create/
 │   └── CreatePageLoadingState.tsx
 ├── hooks/              # Custom hooks
 │   ├── useAppStateMachine.ts
-│   ├── useCreatePage.ts (NEW - Unified hook)
+│   ├── useCreatePage.ts (Unified facade hook)
 │   ├── useCreatePageAuth.ts
-│   ├── useErrorBoundary.ts (NEW)
-│   ├── useJobStatusQuery.ts (NEW - React Query polling)
-│   ├── useStoryGeneration.ts (MOVED from hooks/)
-│   ├── useStoryGenerationMutation.ts (NEW - React Query mutation)
-│   └── useStoryGenerationState.ts
+│   ├── useErrorBoundary.ts
+│   ├── useVideoGeneration.ts (Video generation orchestration)
+│   └── useVideoGenerationState.ts (Video generation state)
 ├── utils/              # Utility functions
 │   ├── storyGenerationUtils.ts
 │   ├── validation.ts (NEW)

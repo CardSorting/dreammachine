@@ -10,8 +10,7 @@ import { VideoGenerationResult } from '@/services/video-generation';
 import { ApiSelectionModal } from '@/components/ApiSelectionModal';
 import { InputSection } from '@/components/InputSection';
 import { VideoPreview } from '@/components/VideoPreview';
-import { LoadingState } from '@/components/LoadingState';
-import { ProcessingState } from '@/components/ProcessingState';
+import { ProgressDisplay } from '@/components/ui/ProgressDisplay';
 import { CreatePageErrorState } from './CreatePageErrorState';
 import { ANIMATION_CLASSES } from '../constants';
 import type { StoryGenerationHandler } from '../types';
@@ -51,15 +50,36 @@ export const STATE_COMPONENT_REGISTRY: Record<AppState, StateComponentRenderer> 
   ),
 
   [AppState.PROCESSING_TEXT]: ({ loadingStatus, loadingProgress }) => (
-    <ProcessingState status={loadingStatus} progress={loadingProgress} />
+    <ProgressDisplay
+      status={loadingStatus}
+      progress={loadingProgress}
+      variant="bar"
+      size="lg"
+      showPlayfulMessages
+      showTimeEstimate
+    />
   ),
 
   [AppState.PROCESSING_IMAGES]: ({ loadingStatus, loadingProgress }) => (
-    <ProcessingState status={loadingStatus} progress={loadingProgress} />
+    <ProgressDisplay
+      status={loadingStatus}
+      progress={loadingProgress}
+      variant="bar"
+      size="lg"
+      showPlayfulMessages
+      showTimeEstimate
+    />
   ),
 
   [AppState.GENERATING_VIDEO]: ({ loadingStatus, loadingProgress }) => (
-    <ProcessingState status={loadingStatus} progress={loadingProgress} />
+    <ProgressDisplay
+      status={loadingStatus}
+      progress={loadingProgress}
+      variant="bar"
+      size="lg"
+      showPlayfulMessages
+      showTimeEstimate
+    />
   ),
 
   [AppState.VIDEO_READY]: ({ videoResult, onResetVideo }) => {

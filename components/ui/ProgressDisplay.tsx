@@ -318,42 +318,4 @@ export const ProgressDisplay: React.FC<ProgressDisplayProps> = ({
   );
 };
 
-// ============================================================================
-// Convenience Exports
-// ============================================================================
-
-/**
- * Loading spinner (backwards compatible with LoadingState)
- */
-export const LoadingSpinner: React.FC<{
-  status?: string;
-  message?: string;
-  progress?: number;
-}> = ({ status = 'Loading...', message, progress }) => (
-  <ProgressDisplay
-    progress={progress}
-    status={status}
-    message={message}
-    variant="spinner"
-    size="lg"
-  />
-);
-
-/**
- * Processing bar (backwards compatible with ProcessingState)
- */
-export const ProcessingBar: React.FC<{
-  status?: string;
-  progress?: number;
-}> = ({ status = 'Processing...', progress = 0 }) => (
-  <ProgressDisplay
-    progress={progress}
-    status={status}
-    variant="bar"
-    size="lg"
-    showPlayfulMessages
-    showTimeEstimate
-  />
-);
-
 export default ProgressDisplay;
