@@ -1,13 +1,13 @@
 'use client';
 
 import React from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from '@/hooks/useSafeTranslations';
 import { SectionHeader } from './SectionHeader';
 import { SectionWrapper } from './SectionWrapper';
 import { StepCard } from './StepCard';
 
 export const HowItWorksSection: React.FC = () => {
-  const t = useTranslations('steps');
+  const t = useSafeTranslations('steps');
 
   const steps = [
     {

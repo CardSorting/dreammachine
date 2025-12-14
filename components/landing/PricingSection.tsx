@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from '@/hooks/useSafeTranslations';
 import { Button } from '../Button';
 import { SectionHeader } from './SectionHeader';
 import { SectionWrapper } from './SectionWrapper';
@@ -9,7 +9,7 @@ import { useLandingPageContext } from '../../contexts/LandingPageContext';
 
 export const PricingSection: React.FC = () => {
   const { handleGetStarted } = useLandingPageContext();
-  const t = useTranslations('pricing');
+  const t = useSafeTranslations('pricing');
 
   const pricingTiers = [
     {

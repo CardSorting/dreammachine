@@ -25,7 +25,7 @@ function AuthContent() {
   const [urlError, setUrlError] = useState<string | null>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, loading, error: authError } = useAuth();
+  const { user, session, loading, error: authError } = useAuth();
 
   // Get mode and error from URL params
   useEffect(() => {
@@ -52,21 +52,63 @@ function AuthContent() {
     }
   }, [searchParams, router]);
 
-  // Redirect if already authenticated (only when not loading)
+  // Redirect if already authenticated (only when not loading AND has session)
+  // User without session means email confirmation is pending - don't redirect
   useEffect(() => {
-    if (!loading && user) {
+    // #region agent log
+    const logData = {location:'app/auth/AuthPageClient.tsx:56',message:'auth redirect useEffect triggered',data:{hasUser:!!user,hasSession:!!session,userEmail:user?.email,loading,willRedirect:!loading && !!user && !!session},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'};
+    console.log('[DEBUG]', logData);
+    fetch('http://127.0.0.1:7242/ingest/f615ceba-2f94-4e1a-a539-c292a1b556f5',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(logData)}).catch(()=>{});
+    // #endregion agent log
+    
+    // Only redirect if user has a valid session (not just a user object)
+    // After signup with email confirmation, user exists but session is null
+    if (!loading && user && session) {
       const returnTo = searchParams.get('returnTo');
       const redirectPath = getAuthenticatedRedirect('/feed', returnTo);
+      // #region agent log
+      const logData2 = {location:'app/auth/AuthPageClient.tsx:65',message:'redirecting authenticated user from useEffect',data:{hasUser:true,hasSession:true,userEmail:user?.email,redirectPath},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'};
+      console.log('[DEBUG]', logData2);
+      fetch('http://127.0.0.1:7242/ingest/f615ceba-2f94-4e1a-a539-c292a1b556f5',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(logData2)}).catch(()=>{});
+      // #endregion agent log
       router.replace(redirectPath);
+    } else if (!loading && user && !session) {
+      // #region agent log
+      const logData3 = {location:'app/auth/AuthPageClient.tsx:72',message:'user exists but no session (email confirmation pending), not redirecting',data:{hasUser:true,hasSession:false,userEmail:user?.email},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'};
+      console.log('[DEBUG]', logData3);
+      fetch('http://127.0.0.1:7242/ingest/f615ceba-2f94-4e1a-a539-c292a1b556f5',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(logData3)}).catch(()=>{});
+      // #endregion agent log
     }
-  }, [user, loading, router, searchParams]);
+  }, [user, session, loading, router, searchParams]);
 
   const handleSuccess = useCallback(() => {
+    // #region agent log
+    const logData = {location:'app/auth/AuthPageClient.tsx:64',message:'handleSuccess called',data:{hasUser:!!user,userEmail:user?.email,loading,redirecting:true},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'};
+    console.log('[DEBUG]', logData);
+    fetch('http://127.0.0.1:7242/ingest/f615ceba-2f94-4e1a-a539-c292a1b556f5',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(logData)}).catch(()=>{});
+    // #endregion agent log
+    
+    // Only redirect if user is actually authenticated with a session
+    // After signup with email confirmation, user exists but session is null
+    if (!user || !session) {
+      // #region agent log
+      const logData2 = {location:'app/auth/AuthPageClient.tsx:70',message:'handleSuccess: user not authenticated or no session, not redirecting',data:{hasUser:!!user,hasSession:!!session,loading},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'};
+      console.log('[DEBUG]', logData2);
+      fetch('http://127.0.0.1:7242/ingest/f615ceba-2f94-4e1a-a539-c292a1b556f5',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(logData2)}).catch(()=>{});
+      // #endregion agent log
+      return; // Stay on auth page until user verifies email and gets a session
+    }
+    
     // Check for returnTo parameter and redirect user to their intended destination
     const returnTo = searchParams.get('returnTo');
     const redirectPath = getAuthenticatedRedirect('/feed', returnTo);
+      // #region agent log
+      const logData3 = {location:'app/auth/AuthPageClient.tsx:78',message:'handleSuccess: redirecting authenticated user',data:{hasUser:true,hasSession:true,userEmail:user?.email,redirectPath},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'};
+      console.log('[DEBUG]', logData3);
+      fetch('http://127.0.0.1:7242/ingest/f615ceba-2f94-4e1a-a539-c292a1b556f5',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(logData3)}).catch(()=>{});
+      // #endregion agent log
     router.replace(redirectPath);
-  }, [router, searchParams]);
+  }, [router, searchParams, user, session, loading]);
 
   const updateMode = useCallback((newMode: AuthMode) => {
     setMode(newMode);
@@ -85,8 +127,9 @@ function AuthContent() {
     );
   }
 
-  // Don't render auth form if user is authenticated (redirect will happen)
-  if (user) {
+  // Don't render auth form if user is authenticated with session (redirect will happen)
+  // User without session means email confirmation is pending - show auth form
+  if (user && session) {
     return (
       <div className="min-h-screen bg-stone-50 flex items-center justify-center">
         <LoadingState status="Redirecting..." />

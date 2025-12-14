@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from '@/hooks/useSafeTranslations';
 import { Link } from '@/i18n/routing';
 import { SectionWrapper } from './SectionWrapper';
 import { SectionHeader } from './SectionHeader';
@@ -11,7 +11,7 @@ import type { Story } from '@/types';
 import { Button } from '../Button';
 
 export const FeaturedStoriesSection: React.FC = () => {
-  const t = useTranslations('featuredStories');
+  const t = useSafeTranslations('featuredStories');
   const [stories, setStories] = useState<Story[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 

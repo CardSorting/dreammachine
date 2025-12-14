@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, Suspense } from 'react';
-import { useTranslations } from 'next-intl';
+import { useSafeTranslations } from '@/hooks/useSafeTranslations';
 import { useSearchParams } from 'next/navigation';
 import { useRouter } from '@/i18n/routing';
 import { useAuth } from '../../hooks/useAuth';
@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic';
  * Must be wrapped in Suspense boundary per Next.js 16 requirements
  */
 function HomeContent() {
-  const t = useTranslations('common');
+  const t = useSafeTranslations('common');
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -68,13 +68,13 @@ function HomeContent() {
  * for useSearchParams()
  */
 export default function Home() {
-  const t = useTranslations('common');
+  const t = useSafeTranslations('common');
   
   return (
     <Suspense
       fallback={
         <div className="h-screen flex items-center justify-center bg-stone-50">
-          <LoadingState status={t('loading')} />
+          <LoadingState status={t('loading', { defaultValue: 'Loading...' })} />
         </div>
       }
     >

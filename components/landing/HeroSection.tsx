@@ -1,14 +1,14 @@
 'use client';
 
 import React from 'react';
-import { useTranslations } from 'next-intl';
+import { useSafeTranslations } from '@/hooks/useSafeTranslations';
 import { Button } from '../Button';
 import { SectionWrapper } from './SectionWrapper';
 import { useLandingPageContext } from '../../contexts/LandingPageContext';
 
 export const HeroSection: React.FC = () => {
   const { handleGetStarted, scrollToSection } = useLandingPageContext();
-  const t = useTranslations('hero');
+  const t = useSafeTranslations('hero');
 
   const stats = [
     { value: '10K+', label: t('trustIndicators.stats.videosCreated') },

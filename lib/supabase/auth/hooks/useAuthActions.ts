@@ -25,7 +25,7 @@ import type { OAuthProvider } from '../types';
 // Runtime guards are not needed here as React hooks cannot be used on the server anyway
 export interface AuthActions {
   signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
-  signUp: (email: string, password: string, fullName?: string) => Promise<{ error: AuthError | null }>;
+  signUp: (email: string, password: string, fullName?: string) => Promise<{ error: AuthError | null; data?: { user: import('@supabase/supabase-js').User | null; session: import('@supabase/supabase-js').Session | null } }>;
   signOut: () => Promise<{ error: AuthError | null }>;
   signInWithOAuth: (provider: OAuthProvider, redirectTo?: string) => Promise<{ error: AuthError | null }>;
   resetPassword: (email: string) => Promise<{ error: AuthError | null }>;
@@ -106,7 +106,7 @@ export function useAuthActions(
     async (email: string, password: string, fullName?: string) => {
       setIsLoading(true);
       try {
-        const { error } = await authService.signUp(email, password, fullName);
+        const { error, data } = await authService.signUp(email, password, fullName);
         
         if (error) {
           const authError = normalizeAuthError(error);
@@ -115,7 +115,7 @@ export function useAuthActions(
         }
         
         onSignUpSuccess?.();
-        return { error: null };
+        return { error: null, data: data || undefined };
       } catch (err) {
         const error = normalizeAuthError(err);
         onError?.(error);

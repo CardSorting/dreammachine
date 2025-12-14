@@ -1,13 +1,13 @@
 'use client';
 
 import React from 'react';
-import { useTranslations } from 'next-intl';
+import { useSafeTranslations } from '@/hooks/useSafeTranslations';
 import { SectionHeader } from './SectionHeader';
 import { SectionWrapper } from './SectionWrapper';
 import { FeatureCard } from './FeatureCard';
 
 export const FeaturesSection: React.FC = () => {
-  const t = useTranslations('features');
+  const t = useSafeTranslations('features');
 
   const features = [
     {

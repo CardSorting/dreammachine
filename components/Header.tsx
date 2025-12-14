@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useTranslations } from 'next-intl';
+import { useSafeTranslations } from '@/hooks/useSafeTranslations';
 import { Link } from '@/i18n/routing';
 import { UserMenu } from './auth/UserMenu';
 import { useAuth } from '../hooks/useAuth';
@@ -12,7 +12,7 @@ import { LanguageSwitcher } from './LanguageSwitcher';
 export const Header: React.FC = () => {
   const { user } = useAuth();
   const { navigateToAuth } = useAuthNavigation();
-  const t = useTranslations('common');
+  const t = useSafeTranslations('common');
 
   return (
     <nav className="w-full bg-white/80 backdrop-blur-md border-b border-stone-200 sticky top-0 z-40">

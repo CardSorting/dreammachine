@@ -1,12 +1,12 @@
 'use client';
 
 import React from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from '@/hooks/useSafeTranslations';
 import { SectionWrapper } from './SectionWrapper';
 import { SectionHeader } from './SectionHeader';
 
 export const SocialProofSection: React.FC = () => {
-  const t = useTranslations('socialProof');
+  const t = useSafeTranslations('socialProof');
 
   const stats = [
     { value: '10,000+', label: t('stats.videosCreated') },

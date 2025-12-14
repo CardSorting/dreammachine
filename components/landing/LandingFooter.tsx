@@ -1,13 +1,13 @@
 'use client';
 
 import React from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from '@/hooks/useSafeTranslations';
 import Link from 'next/link';
 import { useLandingPageContext } from '../../contexts/LandingPageContext';
 
 export const LandingFooter: React.FC = () => {
   const { scrollToSection } = useLandingPageContext();
-  const t = useTranslations('footer');
+  const t = useSafeTranslations('footer');
   const currentYear = new Date().getFullYear();
 
   return (

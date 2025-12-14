@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from '@/hooks/useSafeTranslations';
 import { SectionWrapper } from './SectionWrapper';
 import { SectionHeader } from './SectionHeader';
 
@@ -44,7 +44,7 @@ const FAQItem: React.FC<FAQItemProps> = ({ question, answer, isOpen, onToggle })
 };
 
 export const FAQSection: React.FC = () => {
-  const t = useTranslations('faq');
+  const t = useSafeTranslations('faq');
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   const handleToggle = (index: number) => {

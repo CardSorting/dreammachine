@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations } from '@/hooks/useSafeTranslations';
 import { SectionWrapper } from './SectionWrapper';
 import { SectionHeader } from './SectionHeader';
 
@@ -30,7 +30,7 @@ const segmentColors = {
 };
 
 export const UseCasesSection: React.FC = () => {
-  const t = useTranslations('useCases');
+  const t = useSafeTranslations('useCases');
 
   const useCases = [
     {

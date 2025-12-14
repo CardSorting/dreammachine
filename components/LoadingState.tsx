@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useTranslations } from 'next-intl';
+import { useSafeTranslations } from '@/hooks/useSafeTranslations';
 
 interface LoadingStateProps {
   status: string;
@@ -10,7 +10,7 @@ interface LoadingStateProps {
 }
 
 export const LoadingState: React.FC<LoadingStateProps> = ({ status, progress, message }) => {
-  const t = useTranslations('common');
+  const t = useSafeTranslations('common');
   const defaultMessage = message || t('processingDefault', { defaultValue: 'Processing...' });
 
   return (

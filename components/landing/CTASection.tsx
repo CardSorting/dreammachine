@@ -1,14 +1,14 @@
 'use client';
 
 import React from 'react';
-import { useTranslations } from 'next-intl';
+import { useSafeTranslations } from '@/hooks/useSafeTranslations';
 import { Button } from '../Button';
 import { SectionWrapper } from './SectionWrapper';
 import { useLandingPageContext } from '../../contexts/LandingPageContext';
 
 export const CTASection: React.FC = () => {
   const { handleGetStarted, scrollToSection } = useLandingPageContext();
-  const t = useTranslations('cta.primary');
+  const t = useSafeTranslations('cta.primary');
 
   return (
     <SectionWrapper variant="gradient" containerClassName="max-w-4xl">

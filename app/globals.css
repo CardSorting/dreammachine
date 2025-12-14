@@ -118,3 +118,9 @@ h1, h2, h3, h4, h5, h6, .font-serif {
   animation: progress-bounce 0.3s ease-out;
 }
 
+/* Override Next.js dev tools portal positioning */
+nextjs-portal[data-cursor-element-id] {
+  left: unset !important;
+  top: unset !important;
+}
+

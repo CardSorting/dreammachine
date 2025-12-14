@@ -28,7 +28,12 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({
     setIsLoading(true);
 
     try {
-      const { error } = await signUp(email, password, fullName || undefined);
+      const { error, data } = await signUp(email, password, fullName || undefined);
+      // #region agent log
+      const logData = {location:'components/auth/SignUpForm.tsx:31',message:'signUp result',data:{hasError:!!error,errorMessage:error?.message,hasData:!!data,hasUser:!!data?.user,hasSession:!!data?.session,userEmail:data?.user?.email},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'};
+      console.log('[DEBUG]', logData);
+      fetch('http://127.0.0.1:7242/ingest/f615ceba-2f94-4e1a-a539-c292a1b556f5',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(logData)}).catch(()=>{});
+      // #endregion agent log
 
       if (error) {
         setError(error.message);
@@ -36,10 +41,26 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({
       } else {
         setSuccess(true);
         setIsLoading(false);
-        // Show success message and wait a bit before calling onSuccess
-        setTimeout(() => {
-          onSuccess?.();
-        }, 2000);
+        // Only call onSuccess if user is actually authenticated (has session)
+        // After signup with email confirmation, session will be null until email is verified
+        if (data?.session) {
+          // #region agent log
+          const logData2 = {location:'components/auth/SignUpForm.tsx:43',message:'signUp success with session, calling onSuccess',data:{hasSession:true,userEmail:data.user?.email},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'};
+          console.log('[DEBUG]', logData2);
+          fetch('http://127.0.0.1:7242/ingest/f615ceba-2f94-4e1a-a539-c292a1b556f5',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(logData2)}).catch(()=>{});
+          // #endregion agent log
+          // Show success message and wait a bit before calling onSuccess
+          setTimeout(() => {
+            onSuccess?.();
+          }, 2000);
+        } else {
+          // #region agent log
+          const logData3 = {location:'components/auth/SignUpForm.tsx:50',message:'signUp success but no session (email confirmation required), not calling onSuccess',data:{hasSession:false,hasUser:!!data?.user,userEmail:data?.user?.email},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'};
+          console.log('[DEBUG]', logData3);
+          fetch('http://127.0.0.1:7242/ingest/f615ceba-2f94-4e1a-a539-c292a1b556f5',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(logData3)}).catch(()=>{});
+          // #endregion agent log
+          // User needs to verify email - don't redirect, stay on auth page
+        }
       }
     } catch (err) {
       // Handle unexpected errors (e.g., client creation failures)
