@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
       }
 
       // Check resource cache first (fastest)
-      const resourceCacheData = getCachedResource(cacheKey);
+      const resourceCacheData = getCachedResource<string>(cacheKey);
       if (resourceCacheData) {
         results[cacheKey] = resourceCacheData;
         continue;

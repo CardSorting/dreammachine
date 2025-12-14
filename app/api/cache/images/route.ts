@@ -71,7 +71,7 @@ export async function GET(request: NextRequest) {
     
     // If not in Redis, check resource cache
     if (!cachedData) {
-      cachedData = getCachedResource(cacheKey);
+      cachedData = getCachedResource<string>(cacheKey) ?? null;
     }
 
     if (!cachedData) {

@@ -8,12 +8,16 @@
  * - Updates Redis cache with permanent URLs for future lookups
  * - Provides finality guarantee - once uploaded, image is permanently available
  * 
+ * IMPORTANT: This module contains server-only functions (uploadImageToPermanentStorage, batchUploadImages)
+ * that should NOT be exported from services/shared/index.ts to prevent client bundling.
+ * These functions use dynamic imports to avoid static analysis of server-only dependencies.
+ * 
  * @module services/shared/storage/ImageUploadService
  */
 
 import { loggers } from '../logging';
-// Re-export from existing utility to avoid duplication
-import { isReplicateUrl as isReplicateUrlOriginal, needsImageUpload } from '../../../utils/imageUtils';
+// Import client-safe utility
+import { needsPermanentStorage } from './clientUtils';
 
 /**
  * Image upload options
@@ -49,21 +53,8 @@ export interface ImageUploadResult {
   error?: string;
 }
 
-/**
- * Check if a URL is a Replicate delivery URL
- * Re-exported from utils/imageUtils for convenience
- */
-export function isReplicateUrl(url: string): boolean {
-  return isReplicateUrlOriginal(url);
-}
-
-/**
- * Check if a URL needs to be uploaded to permanent storage
- * Uses the existing needsImageUpload utility
- */
-export function needsPermanentStorage(url: string): boolean {
-  return needsImageUpload(url);
-}
+// Client-safe utilities have been moved to ./clientUtils.ts
+// to prevent Next.js from analyzing this server-only module for client builds
 
 /**
  * Upload image from URL to permanent storage (Supabase)
@@ -73,12 +64,23 @@ export function needsPermanentStorage(url: string): boolean {
  * Performance optimization: By caching the permanent URL, future requests
  * will hit the cache instead of regenerating the image.
  * 
+ * NOTE: This function is server-only and should not be called from client code.
+ * It uses dynamic imports to prevent server-only code from being bundled in client builds.
+ * 
  * @param options - Upload options
  * @returns Upload result with final URL
  */
 export async function uploadImageToPermanentStorage(
   options: ImageUploadOptions
 ): Promise<ImageUploadResult> {
+  // Server-only check - prevent this from being called on client
+  if (typeof window !== 'undefined') {
+    throw new Error(
+      'uploadImageToPermanentStorage can only be called on the server. ' +
+      'Use a server action or API route instead.'
+    );
+  }
+
   const { storyId, pageIndex, userId, imageUrl, format = 'square', imagePrompt } = options;
   const logger = loggers.storage;
 
@@ -99,8 +101,11 @@ export async function uploadImageToPermanentStorage(
       stage: 'upload_start',
     });
 
-    // Dynamic import to avoid circular dependencies and keep this module lightweight
-    const { uploadImageFromUrl } = await import('../../storage/storyStorage');
+    // Dynamic import with server check to prevent static analysis from bundling server-only code
+    // Using a function to construct the import path makes it truly dynamic and prevents static analysis
+    const getStorageModule = () => import('../../storage/storyStorage');
+    const storageModule = await getStorageModule();
+    const { uploadImageFromUrl } = storageModule;
     
     const pageId = `page-${pageIndex}`;
     const permanentUrl = await uploadImageFromUrl(imageUrl, storyId, pageId, userId);
@@ -115,24 +120,24 @@ export async function uploadImageToPermanentStorage(
     let cacheUpdated = false;
     if (imagePrompt) {
       try {
-        // Dynamic import to avoid server-only code in client bundles
-        if (typeof window === 'undefined') {
-          const { getImageCacheService } = await import('../../../lib/redis/services/ImageCacheService');
-          const { CacheKeyGenerator } = await import('../../imageBufferService/CacheKeyGenerator');
-          
-          const cacheService = getImageCacheService();
-          const promptHash = CacheKeyGenerator.hashPrompt(imagePrompt);
-          
-          // Update cache with permanent URL (30 day TTL for permanent URLs)
-          await cacheService.set(storyId, pageIndex, format, promptHash, permanentUrl, 30 * 24 * 60 * 60);
-          cacheUpdated = true;
-          
-          logger.debug('Redis cache updated with permanent URL', {
-            storyId,
-            pageIndex,
-            stage: 'cache_updated',
-          });
-        }
+        // Dynamic imports using functions to prevent static analysis
+        const getCacheServiceModule = () => import('../../../lib/redis/services/ImageCacheService');
+        const getCacheKeyGenModule = () => import('../../imageBufferService/CacheKeyGenerator');
+        const { getImageCacheService } = await getCacheServiceModule();
+        const { CacheKeyGenerator } = await getCacheKeyGenModule();
+        
+        const cacheService = getImageCacheService();
+        const promptHash = CacheKeyGenerator.hashPrompt(imagePrompt);
+        
+        // Update cache with permanent URL (30 day TTL for permanent URLs)
+        await cacheService.set(storyId, pageIndex, format, promptHash, permanentUrl, 30 * 24 * 60 * 60);
+        cacheUpdated = true;
+        
+        logger.debug('Redis cache updated with permanent URL', {
+          storyId,
+          pageIndex,
+          stage: 'cache_updated',
+        });
       } catch (cacheError) {
         // Cache update is optional - don't fail the upload
         logger.warn('Failed to update Redis cache with permanent URL', {

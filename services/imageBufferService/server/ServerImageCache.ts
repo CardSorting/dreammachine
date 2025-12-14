@@ -52,8 +52,8 @@ export class ServerImageCache implements IUnifiedImageCache {
     }
     
     // If not in Redis, check resource cache
-    const resourceCacheData = getCachedResource(cacheKey);
-    return resourceCacheData || null;
+    const resourceCacheData = getCachedResource<string>(cacheKey);
+    return resourceCacheData ?? null;
   }
 
   /**

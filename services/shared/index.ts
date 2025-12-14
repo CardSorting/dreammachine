@@ -35,9 +35,9 @@ export {
 } from './logging';
 
 // Storage utilities
+// NOTE: uploadImageToPermanentStorage and batchUploadImages are server-only
+// and should be imported directly from './storage' when needed on the server
 export {
-  uploadImageToPermanentStorage,
-  batchUploadImages,
   isReplicateUrl,
   needsPermanentStorage,
   type ImageUploadOptions,

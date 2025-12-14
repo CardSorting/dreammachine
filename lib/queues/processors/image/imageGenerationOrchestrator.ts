@@ -15,10 +15,9 @@ import { createServerImageService } from '../../../../services/image-generation/
 import { UnifiedImageGenerationOrchestrator } from '../../../../services/image-generation/core/UnifiedImageGenerationOrchestrator';
 import { QueueProgressReporter } from '../../../../services/shared/progress/QueueProgressReporter';
 import { extractErrorMessage } from '../../../../services/shared/errors/VideoGenerationErrors';
-import { 
-  uploadImageToPermanentStorage,
-  needsPermanentStorage,
-} from '../../../../services/shared/storage';
+import { needsPermanentStorage } from '../../../../services/shared/storage';
+// Server-only function - import directly to avoid client bundling
+import { uploadImageToPermanentStorage } from '../../../../services/shared/storage/ImageUploadService';
 import { loggers } from '../../../../services/shared/logging';
 import { getStoryImageTracker } from '../../../../services/shared/tracking';
 import type { Job } from 'bullmq';
