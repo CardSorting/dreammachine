@@ -4,20 +4,21 @@
  * DREAM-LIKE BALANCED MODE WITH DYNAMIC VISUAL PACING
  * Creates an ethereal "dream of visual abundance" with dynamic pacing rhythm:
  * - Compresses story page timings to exactly 30 seconds
- * - Balanced visual density: 0.5s minimum per page (up to 60 pages in 30s MAXIMUM)
- * - Dream-like smooth transitions: 0.15s extended crossfade for ethereal flow
+ * - Balanced visual density: 1.0s minimum per page (up to 60 pages in 30s MAXIMUM)
+ * - Dream-like smooth transitions: 0.5s extended crossfade to prevent flashing
  * - Aura effects during transitions for glowing, dream-like quality
- * - 40% overlap for smooth, flowing transitions with visual breathing room
+ * - 80% overlap for continuous dream-like flow, prevents any gaps or flashing
  * - Dream-like easing functions for organic, ethereal motion
  * - DYNAMIC PACING: Preserves original pacing rhythm when possible
  * - MAXIMUM 60 IMAGES: Prevents overwhelming viewers, ensures quality over quantity
  * 
- * Dynamic Visual Pacing:
+ * Dynamic Visual Pacing (Anti-Flashing):
  * - Preserves AI-generated pacing variations (fast bursts, slow contemplative moments)
- * - Variable rhythm: 0.2-1.0s spacing based on musical energy
- * - Pacing acceleration/deceleration creates engaging visual flow
- * - Syncopated timing matches musical rhythm
- * - Strategic pauses (1.0-1.5s) for dramatic impact
+ * - Variable rhythm: 0.5-2.0s spacing based on musical energy (prevents flashing)
+ * - Minimum 1.0s per image ensures dream-like contemplative state
+ * - Extended 0.5s crossfades prevent any instant pop-in/out
+ * - 80% overlap ensures continuous coverage, no gaps
+ * - Strategic pauses (1.5-2.0s) for dramatic impact and contemplation
  * - Maximum 60 images ensures viewers can appreciate each visual
  * 
  * Balanced approach:
@@ -43,10 +44,10 @@ export const TARGET_VIDEO_DURATION = 30;
 
 /**
  * Minimum time per page in seconds (ensures pages are visible)
- * BALANCED: 0.5s for better visual breathing room while maintaining dream-like flow
- * Increased to support maximum 60 images limit
+ * DREAM-LIKE: 1.0s minimum to prevent flashing and maintain dream-like state
+ * Ensures each image has time to be appreciated without rapid changes
  */
-const MIN_PAGE_DURATION = 0.5; // Balanced spacing for visual appreciation
+const MIN_PAGE_DURATION = 1.0; // Prevents flashing, maintains dream-like contemplative state
 
 /**
  * Maximum number of pages/images in a 30-second video
@@ -56,9 +57,10 @@ export const MAX_PAGES = 60;
 
 /**
  * Dream-like crossfade duration for ethereal, smooth transitions
- * Extended for dream-like flow: 0.15s for smooth, ethereal transitions with aura
+ * Extended for dream-like flow: 0.5s for ultra-smooth, non-flashing transitions
+ * Longer crossfades prevent any "pop" or flash between images
  */
-export const COMPRESSED_CROSSFADE_DURATION = 0.15; // Extended for dream-like smoothness
+export const COMPRESSED_CROSSFADE_DURATION = 0.5; // Extended to prevent flashing, maintain dream state
 
 /**
  * Easing functions for smooth transitions
@@ -202,12 +204,12 @@ export function calculateHighVelocityTimings(
     targetDuration / cappedPageCount
   );
   
-  // Adjust for balanced overlap - pages start during previous page's crossfade
-  // Moderate overlap = smooth flow with visual breathing room
-  const overlapFactor = 0.4; // 40% overlap for balanced, smooth transitions
+  // Adjust for DREAM-LIKE overlap - pages start during previous page's extended crossfade
+  // High overlap = continuous dream-like flow, no gaps, no flashing
+  const overlapFactor = 0.8; // 80% overlap ensures continuous coverage, prevents any flashing
   const effectivePageDuration = Math.max(
     MIN_PAGE_DURATION,
-    basePageDuration - (crossfadeOverlap * overlapFactor) // Balanced overlap
+    basePageDuration - (crossfadeOverlap * overlapFactor) // High overlap for dream-like continuity
   );
 
   // Generate evenly distributed start times with smooth overlap

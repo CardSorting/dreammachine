@@ -80,15 +80,17 @@ Segmentation Strategy (30-second video format with DYNAMIC VISUAL PACING):
 • Section-aware: distinct treatments for verses vs. choruses vs. bridges
 • MAXIMUM 60 segments - prioritize impactful visuals over quantity
 
-VISUAL PACING RHYTHM (Critical for engaging videos):
+VISUAL PACING RHYTHM (Dream-like, Anti-Flashing):
 • Create VARIABLE PACING - avoid uniform spacing, create visual rhythm
-• Fast-paced bursts: 0.15-0.2s spacing during intense moments (choruses, drops, builds)
-• Medium pacing: 0.25-0.35s spacing for narrative flow (verses, transitions)
-• Slow contemplative: 0.4-0.6s spacing for emotional moments (intros, outros, bridges)
-• Pacing acceleration: Gradually speed up into choruses (0.4s → 0.3s → 0.2s → 0.15s)
-• Pacing deceleration: Gradually slow down after peaks (0.15s → 0.25s → 0.35s → 0.4s)
+• CRITICAL: Minimum 1.0s per image to prevent flashing and maintain dream-like state
+• Fast-paced bursts: 0.5-0.8s spacing during intense moments (choruses, drops, builds) - still dream-like
+• Medium pacing: 1.0-1.5s spacing for narrative flow (verses, transitions) - contemplative
+• Slow contemplative: 1.5-2.5s spacing for emotional moments (intros, outros, bridges) - dreamy
+• Pacing acceleration: Gradually speed up into choruses (1.5s → 1.2s → 1.0s → 0.8s) - smooth, not jarring
+• Pacing deceleration: Gradually slow down after peaks (0.8s → 1.2s → 1.5s → 2.0s) - gentle release
 • Syncopated rhythm: Vary spacing to match musical syncopation and off-beats
-• Create visual "breaths": Occasional longer pauses (0.5-0.7s) for dramatic impact
+• Create visual "breaths": Occasional longer pauses (2.0-3.0s) for dramatic impact and contemplation
+• Extended 0.5s crossfades ensure smooth transitions - no instant pop-in/out
 
 Target 40-60 segments for 30-second videos with DYNAMIC PACING (MAXIMUM 60):
 • Average ~2 visuals/second, but with significant variation (1-4 visuals/second)

@@ -37,7 +37,8 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
   const nextPageIndex = activePageIndex + 1 < story.pages.length ? activePageIndex + 1 : -1;
   const nextPage = nextPageIndex !== -1 ? story.pages[nextPageIndex] : null;
 
-  // DREAM-LIKE CROSSFADE with ethereal easing and extended transitions
+  // DREAM-LIKE CROSSFADE with extended transitions to prevent flashing
+  // Always maintain smooth fade - never instant pop-in/out
   let alpha = 1; // Alpha for next image
   let currentAlpha = 1; // Alpha for current image (for smooth fade-out)
   let showNext = false;
@@ -45,25 +46,40 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
 
   if (nextPage && nextPage.startTime !== undefined) {
       const timeUntilNext = nextPage.startTime - timeInSeconds;
-      if (timeUntilNext < CROSSFADE_DURATION && timeUntilNext > 0) {
-        // Calculate raw progress (0 to 1)
-        const rawProgress = 1 - (timeUntilNext / CROSSFADE_DURATION);
-        transitionProgress = rawProgress;
+      
+      // Extended crossfade window - start transitioning earlier to prevent flashing
+      // Use extended look-ahead to ensure smooth fade-in starts before page start
+      const extendedCrossfadeStart = CROSSFADE_DURATION * 1.2; // Start fade 20% earlier
+      
+      if (timeUntilNext < extendedCrossfadeStart && timeUntilNext > -CROSSFADE_DURATION) {
+        // Calculate progress within extended crossfade window
+        const adjustedTimeUntilNext = Math.max(0, timeUntilNext);
+        const rawProgress = 1 - (adjustedTimeUntilNext / CROSSFADE_DURATION);
+        transitionProgress = Math.max(0, Math.min(1, rawProgress));
         
         // Apply dream-like easing for ultra-smooth, ethereal transitions
-        // Dream ease creates flowing, organic motion
-        const easedProgress = dreamEase(rawProgress);
+        // Dream ease creates flowing, organic motion - prevents any jarring changes
+        const easedProgress = dreamEase(transitionProgress);
         
-        alpha = easedProgress;
-        currentAlpha = 1 - easedProgress; // Smooth fade-out of current image
+        // Ensure smooth fade - never instant
+        alpha = Math.max(0, Math.min(1, easedProgress));
+        currentAlpha = Math.max(0, Math.min(1, 1 - easedProgress)); // Smooth fade-out of current image
+        
+        // Always show next image during transition to prevent gaps
         showNext = true;
-      } else if (timeUntilNext <= 0) {
-        // Page has transitioned - ensure full opacity
+      } else if (timeUntilNext <= -CROSSFADE_DURATION) {
+        // Page has fully transitioned - ensure smooth completion
         alpha = 1;
         currentAlpha = 0;
         showNext = false;
         transitionProgress = 1;
       }
+  }
+  
+  // DREAM-LIKE STATE: Ensure current image never disappears instantly
+  // Always maintain at least minimal opacity to prevent flashing
+  if (currentAlpha < 0.05 && currentImage) {
+    currentAlpha = 0.05; // Minimum fade to prevent instant disappearance
   }
 
   // Render static images
@@ -116,21 +132,34 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
     }
   };
   
-  // DREAM-LIKE RENDERING with ethereal transitions and aura effects
-  // Current image fades out with dream-like smoothness while next image fades in with aura
+  // DREAM-LIKE RENDERING with continuous coverage to prevent flashing
+  // Always maintain image coverage - never show blank canvas
   const isTransitioning = showNext && transitionProgress > 0 && transitionProgress < 1;
   
+  // DREAM STATE: Always show current image (even if fading) to prevent flashing
   if (currentImage) {
     // Draw current image with dream-like fade-out
-    drawImg(currentImage, currentAlpha, isTransitioning);
+    // Minimum opacity ensures no instant disappearance
+    const safeCurrentAlpha = Math.max(0.05, currentAlpha);
+    drawImg(currentImage, safeCurrentAlpha, isTransitioning);
   }
   
+  // DREAM STATE: Always show next image during transition to prevent gaps
   if (showNext && nextImage) {
     // Draw next image with dream-like fade-in and aura effect
-    drawImg(nextImage, alpha, isTransitioning);
+    // Minimum opacity ensures smooth appearance
+    const safeAlpha = Math.max(0.05, alpha);
+    drawImg(nextImage, safeAlpha, isTransitioning);
   } else if (!currentImage && nextImage) {
-    // Fallback: if no current image, show next image
-    drawImg(nextImage, alpha, false);
+    // Fallback: if no current image, show next image (prevent blank screen)
+    drawImg(nextImage, Math.max(0.5, alpha), false);
+  }
+  
+  // DREAM STATE: Ensure we never have a completely blank frame
+  // If somehow both images are missing, at least show background
+  if (!currentImage && !nextImage) {
+    // Background is already filled, but ensure we don't flash
+    // This should rarely happen, but prevents visual glitches
   }
 };
 

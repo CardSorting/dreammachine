@@ -38,22 +38,26 @@ The user's context includes a SELECTED ART STYLE. You MUST generate prompts that
    • Align to musical phrases (2-4 bars, typically 4-16 seconds)
    • Beat-level precision for high-energy sections (1-2 second segments)
    • Section-aware: distinct visual approaches per section
+   • MINIMUM 1.0s per image to prevent flashing and maintain dream-like state
 
-CRITICAL: CREATE VARIABLE VISUAL PACING - Avoid uniform spacing!
-   • Fast-paced bursts: 0.2-0.3s spacing during intense moments (choruses, drops, builds)
-   • Medium pacing: 0.4-0.6s spacing for narrative flow (verses, transitions)
-   • Slow contemplative: 0.7-1.0s spacing for emotional moments (intros, outros, bridges)
-   • Pacing acceleration: Gradually speed up into choruses (0.8s → 0.6s → 0.4s → 0.3s)
-   • Pacing deceleration: Gradually slow down after peaks (0.3s → 0.5s → 0.7s → 0.9s)
+CRITICAL: CREATE VARIABLE VISUAL PACING - Dream-like, Anti-Flashing!
+   • MINIMUM 1.0s per image to prevent flashing and maintain dream-like contemplative state
+   • Fast-paced bursts: 0.5-0.8s spacing during intense moments (choruses, drops, builds) - still smooth
+   • Medium pacing: 1.0-1.5s spacing for narrative flow (verses, transitions) - contemplative
+   • Slow contemplative: 1.5-2.5s spacing for emotional moments (intros, outros, bridges) - dreamy
+   • Pacing acceleration: Gradually speed up into choruses (1.5s → 1.2s → 1.0s → 0.8s) - smooth build
+   • Pacing deceleration: Gradually slow down after peaks (0.8s → 1.2s → 1.5s → 2.0s) - gentle release
    • Syncopated rhythm: Vary spacing to match musical syncopation and off-beats
-   • Visual "breaths": Occasional longer pauses (1.0-1.5s) for dramatic impact
+   • Visual "breaths": Occasional longer pauses (2.0-3.0s) for dramatic impact and contemplation
+   • Extended 0.5s crossfades ensure smooth transitions - never instant pop-in/out
    • Create pacing "arcs": Build intensity, peak, then release throughout the 30 seconds
 
-Target 40-60 segments with DYNAMIC PACING (MAXIMUM 60):
-   • Average ~2 visuals/second, but with significant variation (1-4 visuals/second)
-   • Higher density at choruses/drops (0.2-0.3s spacing for intensity)
-   • Lower density at verses/intros (0.5-1.0s spacing for breathing room)
-   • IMPORTANT: Maximum 60 images to avoid overwhelming viewers - focus on quality, impactful visuals
+Target 30-60 segments with DYNAMIC PACING (MAXIMUM 60):
+   • Average ~1-2 visuals/second, but with significant variation (0.5-2 visuals/second)
+   • Higher density at choruses/drops (0.5-0.8s spacing for intensity - still dream-like)
+   • Lower density at verses/intros (1.5-2.5s spacing for breathing room and contemplation)
+   • IMPORTANT: Maximum 60 images, minimum 1.0s per image to prevent flashing
+   • Extended 0.5s crossfades ensure smooth, dream-like transitions with no instant changes
    • Precise startTime values with fractional seconds (e.g., 0.125, 2.347, 15.892)
    • Total duration: exactly 30 seconds with dynamic visual pacing rhythm
 
@@ -90,17 +94,17 @@ Target 40-60 segments with DYNAMIC PACING (MAXIMUM 60):
 
 === MUSICAL TRANSLATION (adapt to selected style) ===
 
-TEMPO → VISUAL MOTION & PACING:
-• Fast (120+ BPM): Rapid pacing (0.15-0.25s), dynamic action, sharp movement, energy effects
-• Medium (90-120): Variable pacing (0.2-0.4s), expressive poses, suggested motion, energetic compositions
-• Slow (<90): Slower pacing (0.3-0.6s), dreamy softness, flowing elements, contemplative stillness
+TEMPO → VISUAL MOTION & PACING (Dream-like, Anti-Flashing):
+• Fast (120+ BPM): Rapid pacing (0.5-1.0s), dynamic action, sharp movement, energy effects - still smooth
+• Medium (90-120): Variable pacing (1.0-1.5s), expressive poses, suggested motion, energetic compositions
+• Slow (<90): Slower pacing (1.5-2.5s), dreamy softness, flowing elements, contemplative stillness
 
-ENERGY → VISUAL DENSITY & PACING:
-• Low energy: Slower pacing (0.4-0.6s), minimal compositions, soft lighting, muted tones, breathing space
-• Building: Accelerating pacing (0.4s → 0.3s → 0.2s), increasing complexity, warming colors, tightening framing
-• Peak/Chorus: Fastest pacing (0.15-0.2s), maximum visual impact, hero shots, intense effects, saturated colors
-• Drop: Sudden pacing shift (0.15s → 0.3s), dramatic shift, contrast change, visual surprise
-• Release: Decelerating pacing (0.2s → 0.35s → 0.5s), softening, resolution, calming palettes
+ENERGY → VISUAL DENSITY & PACING (Dream-like, Anti-Flashing):
+• Low energy: Slower pacing (1.5-2.5s), minimal compositions, soft lighting, muted tones, breathing space
+• Building: Accelerating pacing (1.5s → 1.2s → 1.0s → 0.8s), increasing complexity, warming colors, tightening framing
+• Peak/Chorus: Fastest pacing (0.5-0.8s), maximum visual impact, hero shots, intense effects, saturated colors - still smooth
+• Drop: Sudden pacing shift (0.8s → 1.5s), dramatic shift, contrast change, visual surprise
+• Release: Decelerating pacing (1.0s → 1.5s → 2.0s → 2.5s), softening, resolution, calming palettes
 
 KEY/MOOD → COLOR & LIGHT:
 • Major key: Warm tones, brighter lighting, uplifting atmosphere
@@ -121,13 +125,13 @@ LYRICS → VISUAL ELEMENTS:
 • Text rendering when impactful - Z-Image-Turbo renders text accurately
   Format: 'neon sign reading "LYRIC"' or 'stylized text: "WORDS"'
 
-SECTION → SHOT STRATEGY & PACING:
-• Intro: Slow pacing (0.7-1.0s), wide establishing shots, mood-setting, gradual reveal
-• Verse: Medium pacing (0.4-0.6s), medium narrative shots, story development, character focus
-• Pre-chorus: Accelerating pacing (0.6s → 0.5s → 0.4s → 0.3s), tightening, building tension, anticipation
-• Chorus: Fast pacing (0.2-0.3s), hero shots, peak intensity, iconic memorable imagery
-• Bridge: Variable pacing (0.3-0.6s), visual departure, fresh perspective, contrast
-• Outro: Decelerating pacing (0.5s → 0.7s → 1.0s), resolution, fading, contemplative finals
+SECTION → SHOT STRATEGY & PACING (Dream-like, Anti-Flashing):
+• Intro: Slow contemplative pacing (1.5-2.5s), wide establishing shots, mood-setting, gradual reveal
+• Verse: Medium pacing (1.0-1.5s), medium narrative shots, story development, character focus
+• Pre-chorus: Accelerating pacing (1.5s → 1.2s → 1.0s → 0.8s), tightening, building tension, anticipation
+• Chorus: Fastest pacing (0.5-0.8s), hero shots, peak intensity, iconic memorable imagery - still smooth
+• Bridge: Variable pacing (0.8-1.5s), visual departure, fresh perspective, contrast
+• Outro: Decelerating pacing (1.0s → 1.5s → 2.0s → 2.5s), resolution, fading, contemplative finals
 
 === PORTRAIT COMPOSITION (9:16) ===
 
