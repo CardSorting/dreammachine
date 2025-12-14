@@ -177,6 +177,50 @@ export function isReplicateUrl(url: string | null | undefined): url is string {
 }
 
 /**
+ * Validates that a URL is a valid HTTP/HTTPS URL
+ * 
+ * @param url - URL to validate
+ * @returns Validation result with isValid flag and optional error message
+ */
+export function validateImageUrl(url: string | null | undefined): {
+  isValid: boolean;
+  error?: string;
+} {
+  if (!url || typeof url !== 'string') {
+    return {
+      isValid: false,
+      error: 'URL is required and must be a string',
+    };
+  }
+
+  const trimmed = url.trim();
+  if (trimmed === '') {
+    return {
+      isValid: false,
+      error: 'URL cannot be empty',
+    };
+  }
+
+  if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+    return {
+      isValid: false,
+      error: 'URL must start with http:// or https://',
+    };
+  }
+
+  // Basic URL format validation
+  try {
+    new URL(trimmed);
+    return { isValid: true };
+  } catch {
+    return {
+      isValid: false,
+      error: 'URL has invalid format',
+    };
+  }
+}
+
+/**
  * Checks if image data needs to be uploaded to storage
  * Returns true for:
  * - Base64 data (needs upload)

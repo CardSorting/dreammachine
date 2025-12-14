@@ -18,6 +18,7 @@
 import { loggers } from '../logging';
 // Import client-safe utility
 import { needsPermanentStorage } from './clientUtils';
+import { validateImageUrl } from '../../../utils/imageUtils';
 
 /**
  * Image upload options
@@ -84,8 +85,44 @@ export async function uploadImageToPermanentStorage(
   const { storyId, pageIndex, userId, imageUrl, format = 'square', imagePrompt } = options;
   const logger = loggers.storage;
 
-  // Skip upload if not a Replicate URL
+  // Input validation
+  if (!storyId || !userId || pageIndex === undefined || pageIndex === null) {
+    const error = 'Missing required parameters: storyId, userId, or pageIndex';
+    logger.error(error, { storyId, userId, pageIndex });
+    return {
+      success: false,
+      finalUrl: imageUrl || '',
+      wasUploaded: false,
+      cacheUpdated: false,
+      error,
+    };
+  }
+
+  // Validate URL using utility function
+  const urlValidation = validateImageUrl(imageUrl);
+  if (!urlValidation.isValid) {
+    logger.error('Invalid image URL', {
+      storyId,
+      pageIndex,
+      error: urlValidation.error,
+      imageUrl: imageUrl?.substring(0, 100),
+    });
+    return {
+      success: false,
+      finalUrl: imageUrl || '',
+      wasUploaded: false,
+      cacheUpdated: false,
+      error: urlValidation.error || 'Invalid image URL',
+    };
+  }
+
+  // Skip upload if not a Replicate URL (already permanent)
   if (!needsPermanentStorage(imageUrl)) {
+    logger.debug('Skipping upload: URL is already permanent', {
+      storyId,
+      pageIndex,
+      imageUrl: imageUrl.substring(0, 100),
+    });
     return {
       success: true,
       finalUrl: imageUrl,
@@ -110,10 +147,20 @@ export async function uploadImageToPermanentStorage(
     const pageId = `page-${pageIndex}`;
     const permanentUrl = await uploadImageFromUrl(imageUrl, storyId, pageId, userId);
 
+    // Validate the returned URL
+    if (!permanentUrl || typeof permanentUrl !== 'string' || permanentUrl.trim() === '') {
+      throw new Error('Upload succeeded but returned empty URL');
+    }
+
+    if (!permanentUrl.startsWith('http://') && !permanentUrl.startsWith('https://')) {
+      throw new Error(`Upload succeeded but returned invalid URL format: ${permanentUrl.substring(0, 100)}`);
+    }
+
     logger.info('Image uploaded successfully', {
       storyId,
       pageIndex,
       stage: 'upload_complete',
+      permanentUrl: permanentUrl.substring(0, 100),
     });
 
     // Update Redis cache with permanent URL for future lookups

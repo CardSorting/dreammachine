@@ -51,16 +51,51 @@ export async function imageGenerationProcessor(
     format: jobData.format,
   };
 
+  // Input validation
+  if (!jobData.storyId || !jobData.userId || jobData.pageIndex === undefined || jobData.pageIndex === null) {
+    const error = 'Invalid job data: missing storyId, userId, or pageIndex';
+    logger.error(error, context);
+    return {
+      success: false,
+      error,
+      pageIndex: jobData.pageIndex ?? -1,
+    };
+  }
+
+  if (!jobData.imagePrompt || typeof jobData.imagePrompt !== 'string' || jobData.imagePrompt.trim() === '') {
+    const error = 'Invalid job data: missing or empty imagePrompt';
+    logger.error(error, context);
+    return {
+      success: false,
+      error,
+      pageIndex: jobData.pageIndex,
+    };
+  }
+
   logger.info('Processing image generation job', context);
   
   // Step 1: Check for duplicate job
-  const dedupResult = await deduplicator.checkAndRegister(
-    jobData.storyId,
-    jobData.pageIndex,
-    jobData.imagePrompt,
-    jobData.format,
-    job.id || ''
-  );
+  let dedupResult;
+  try {
+    dedupResult = await deduplicator.checkAndRegister(
+      jobData.storyId,
+      jobData.pageIndex,
+      jobData.imagePrompt,
+      jobData.format,
+      job.id || ''
+    );
+  } catch (dedupError) {
+    logger.warn('Deduplication check failed, proceeding anyway', {
+      ...context,
+      error: dedupError instanceof Error ? dedupError.message : String(dedupError),
+    });
+    // Create a dummy dedup result to allow processing to continue
+    dedupResult = {
+      isNew: true,
+      deduplicationKey: `image:${jobData.storyId}:${jobData.pageIndex}:${jobData.format}`,
+      existingJobId: null,
+    };
+  }
 
   if (!dedupResult.isNew) {
     // This is a duplicate job - skip processing
@@ -100,13 +135,38 @@ export async function imageGenerationProcessor(
     const result = await orchestrator.execute(jobData);
     
     // Clear deduplication on completion (allow future regeneration if needed)
-    await deduplicator.clear(dedupResult.deduplicationKey);
+    try {
+      await deduplicator.clear(dedupResult.deduplicationKey);
+    } catch (clearError) {
+      // Non-critical - log but don't fail
+      logger.warn('Failed to clear deduplication key', {
+        ...context,
+        error: clearError instanceof Error ? clearError.message : String(clearError),
+      });
+    }
+    
+    // Validate result before returning
+    if (result.success && result.imageUrl) {
+      // Validate URL format
+      if (!result.imageUrl.startsWith('http://') && !result.imageUrl.startsWith('https://')) {
+        logger.error('Job completed but returned invalid URL format', {
+          ...context,
+          invalidUrl: result.imageUrl.substring(0, 100),
+        });
+        return {
+          success: false,
+          error: 'Generated URL has invalid format',
+          pageIndex: result.pageIndex,
+        };
+      }
+    }
     
     logger.info('Job processing completed', {
       ...context,
       success: result.success,
       hasImageUrl: !!result.imageUrl,
       error: result.error,
+      imageUrl: result.imageUrl ? result.imageUrl.substring(0, 100) : undefined,
     });
 
     return result;
@@ -115,12 +175,20 @@ export async function imageGenerationProcessor(
     logger.error('Unexpected error processing job', error, context);
     
     // Clear deduplication on error (allow retry)
-    await deduplicator.clear(dedupResult.deduplicationKey);
+    try {
+      await deduplicator.clear(dedupResult.deduplicationKey);
+    } catch (clearError) {
+      // Non-critical - log but don't fail
+      logger.warn('Failed to clear deduplication key on error', {
+        ...context,
+        error: clearError instanceof Error ? clearError.message : String(clearError),
+      });
+    }
     
     return {
       success: false,
       error: errorMessage,
-      pageIndex: jobData.pageIndex,
+      pageIndex: jobData.pageIndex ?? -1,
     };
   }
 }

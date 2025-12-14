@@ -22,6 +22,7 @@ import { loggers } from '../../../../services/shared/logging';
 import { getStoryImageTracker } from '../../../../services/shared/tracking';
 import { buildImagePrompt } from '../../../../services/imageBufferService/core/ImageGenerationCore';
 import { createImageGenerationRepository } from './repositories/imageGenerationRepository';
+import { validateImageUrl } from '../../../../utils/imageUtils';
 import type { Job } from 'bullmq';
 
 const logger = loggers.imageGeneration;
@@ -71,6 +72,27 @@ export class ImageGenerationOrchestrator {
     const { storyId, pageIndex, imagePrompt, styleModifier, format, userId } = jobData;
     const context = { storyId, pageIndex, jobId: this.job.id, format };
 
+    // Input validation
+    if (!storyId || !userId || pageIndex === undefined || pageIndex === null) {
+      const error = 'Missing required job data: storyId, userId, or pageIndex';
+      logger.error(error, context);
+      return {
+        success: false,
+        error,
+        pageIndex: pageIndex ?? -1,
+      };
+    }
+
+    if (!imagePrompt || typeof imagePrompt !== 'string' || imagePrompt.trim() === '') {
+      const error = 'Invalid or empty imagePrompt';
+      logger.error(error, context);
+      return {
+        success: false,
+        error,
+        pageIndex,
+      };
+    }
+
     logger.info('Starting image generation workflow', context);
 
     // Track generation start time for performance metrics
@@ -93,49 +115,116 @@ export class ImageGenerationOrchestrator {
         }
       );
 
-      if (!result.success || !result.imageUrl) {
-        logger.error('Image generation failed', new Error(result.error), context);
+      if (!result.success) {
+        const errorMessage = result.error || 'Image generation failed';
+        logger.error('Image generation failed', new Error(errorMessage), context);
         return {
           success: false,
-          error: result.error || 'Image generation failed',
+          error: errorMessage,
+          pageIndex,
+        };
+      }
+
+      // Validate generated image URL
+      if (!result.imageUrl) {
+        const error = 'Image generation succeeded but returned no URL';
+        logger.error(error, context);
+        return {
+          success: false,
+          error,
+          pageIndex,
+        };
+      }
+
+      const urlValidation = validateImageUrl(result.imageUrl);
+      if (!urlValidation.isValid) {
+        const error = `Image generation returned invalid URL: ${urlValidation.error || 'unknown error'}`;
+        logger.error(error, {
+          ...context,
+          imageUrl: result.imageUrl.substring(0, 100),
+        });
+        return {
+          success: false,
+          error,
           pageIndex,
         };
       }
 
       const generationTimeMs = Date.now() - generationStartTime;
-      logger.info('Image generated successfully', { ...context, stage: 'generation_complete', generationTimeMs });
+      logger.info('Image generated successfully', { 
+        ...context, 
+        stage: 'generation_complete', 
+        generationTimeMs,
+        imageUrl: result.imageUrl.substring(0, 100),
+      });
 
       // Step 2: Upload to permanent storage if needed
       // Also updates Redis cache with permanent URL for future lookups
-      let finalImageUrl = result.imageUrl;
+      // result.imageUrl is guaranteed to be defined at this point due to validation above
+      let finalImageUrl: string = result.imageUrl;
       let uploadResult: ImageUploadResult | null = null;
       
       if (needsPermanentStorage(result.imageUrl) && userId && storyId) {
-        uploadResult = await uploadImageToPermanentStorage({
-          storyId,
-          pageIndex,
-          userId,
-          imageUrl: result.imageUrl,
-          format,
-          imagePrompt, // Pass prompt for cache key generation
-        });
-        
-        finalImageUrl = uploadResult.finalUrl;
-        
-        if (uploadResult.wasUploaded) {
-          logger.info('Image uploaded to permanent storage', { 
-            ...context, 
-            stage: 'storage_complete',
-            cacheUpdated: uploadResult.cacheUpdated,
+        try {
+          uploadResult = await uploadImageToPermanentStorage({
+            storyId,
+            pageIndex,
+            userId,
+            imageUrl: result.imageUrl,
+            format,
+            imagePrompt, // Pass prompt for cache key generation
           });
-        } else if (uploadResult.error) {
-          // Log warning if upload failed - temporary URLs will expire
-          logger.warn('Image upload failed, using temporary URL (will expire)', {
+          
+          // Validate upload result
+          if (uploadResult.success && uploadResult.finalUrl) {
+            // Validate the final URL
+            if (uploadResult.finalUrl.startsWith('http://') || uploadResult.finalUrl.startsWith('https://')) {
+              finalImageUrl = uploadResult.finalUrl;
+              
+              if (uploadResult.wasUploaded) {
+                logger.info('Image uploaded to permanent storage', { 
+                  ...context, 
+                  stage: 'storage_complete',
+                  cacheUpdated: uploadResult.cacheUpdated,
+                  permanentUrl: finalImageUrl.substring(0, 100),
+                });
+              } else {
+                logger.debug('Upload skipped (already permanent)', {
+                  ...context,
+                  imageUrl: finalImageUrl.substring(0, 100),
+                });
+              }
+            } else {
+              logger.warn('Upload returned invalid URL format, using original', {
+                ...context,
+                invalidUrl: uploadResult.finalUrl.substring(0, 100),
+              });
+              // Keep original URL
+            }
+          } else if (uploadResult.error) {
+            // Log warning if upload failed - temporary URLs will expire
+            logger.warn('Image upload failed, using temporary URL (will expire)', {
+              ...context,
+              error: uploadResult.error,
+              isReplicateUrl: result.imageUrl.includes('replicate.delivery') || result.imageUrl.includes('replicate.com'),
+            });
+            // Keep original URL (may be temporary)
+          }
+        } catch (uploadError) {
+          // Catch any unexpected errors during upload
+          logger.warn('Unexpected error during upload, using original URL', {
             ...context,
-            error: uploadResult.error,
-            isReplicateUrl: result.imageUrl.includes('replicate.delivery') || result.imageUrl.includes('replicate.com'),
+            error: uploadError instanceof Error ? uploadError.message : String(uploadError),
           });
+          // Keep original URL
         }
+      } else {
+        logger.debug('Skipping upload: URL is already permanent or missing required data', {
+          ...context,
+          needsUpload: needsPermanentStorage(result.imageUrl),
+          hasUserId: !!userId,
+          hasStoryId: !!storyId,
+        });
       }
 
       // Step 3: Save prompt to database for audit trail and analytics
@@ -188,8 +277,37 @@ export class ImageGenerationOrchestrator {
       // Step 4: Track completion for story-level finality
       await tracker.markPageCompleted(storyId, pageIndex, finalImageUrl);
 
-      // Step 5: Return successful result
-      logger.info('Image generation workflow completed', context);
+      // Step 5: Validate final result before returning
+      if (!finalImageUrl || typeof finalImageUrl !== 'string') {
+        const error = 'Workflow completed but final image URL is missing';
+        logger.error(error, context);
+        return {
+          success: false,
+          error,
+          pageIndex,
+        };
+      }
+
+      const finalUrlValidation = validateImageUrl(finalImageUrl);
+      if (!finalUrlValidation.isValid) {
+        const error = `Workflow completed but final image URL is invalid: ${finalUrlValidation.error || 'unknown error'}`;
+        logger.error(error, {
+          ...context,
+          finalUrl: finalImageUrl.substring(0, 100),
+        });
+        return {
+          success: false,
+          error,
+          pageIndex,
+        };
+      }
+
+      // Step 6: Return successful result
+      logger.info('Image generation workflow completed successfully', {
+        ...context,
+        finalUrl: finalImageUrl.substring(0, 100),
+        wasUploaded: uploadResult?.wasUploaded ?? false,
+      });
       
       return {
         success: true,
