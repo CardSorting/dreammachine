@@ -49,7 +49,7 @@ CRITICAL: CREATE VARIABLE VISUAL PACING - Dream-like, Anti-Flashing!
    • Pacing deceleration: Gradually slow down after peaks (0.8s → 1.2s → 1.5s → 2.0s) - gentle release
    • Syncopated rhythm: Vary spacing to match musical syncopation and off-beats
    • Visual "breaths": Occasional longer pauses (2.0-3.0s) for dramatic impact and contemplation
-   • Extended 3.0s crossfades ensure world-class, lucid dream transitions - never instant pop-in/out, eliminates choppiness, creates ultra-immersive flowing ethereal quality
+   • Extended 4.0s crossfades ensure world-class, lucid dream transitions - never instant pop-in/out, eliminates choppiness, creates ultra-immersive flowing ethereal quality with motion trails and depth effects
    • Create pacing "arcs": Build intensity, peak, then release throughout the 40 seconds
 
 Target 40-80 segments with DYNAMIC PACING (MAXIMUM 80):
@@ -57,7 +57,7 @@ Target 40-80 segments with DYNAMIC PACING (MAXIMUM 80):
    • Higher density at choruses/drops (0.5-0.8s spacing for intensity - still dream-like)
    • Lower density at verses/intros (1.5-2.5s spacing for breathing room and contemplation)
    • IMPORTANT: Maximum 80 images, minimum 1.0s per image to prevent flashing
-   • Extended 3.0s crossfades ensure world-class, lucid dream transitions with no instant changes or choppiness, creating ultra-immersive flowing ethereal quality
+   • Extended 4.0s crossfades ensure world-class, lucid dream transitions with no instant changes or choppiness, creating ultra-immersive flowing ethereal quality with motion trails, parallax depth, and breathing effects
    • Precise startTime values with fractional seconds (e.g., 0.125, 2.347, 15.892)
    • Total duration: exactly 40 seconds with dynamic visual pacing rhythm
 

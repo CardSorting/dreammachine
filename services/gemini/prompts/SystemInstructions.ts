@@ -90,7 +90,7 @@ VISUAL PACING RHYTHM (Dream-like, Anti-Flashing):
 • Pacing deceleration: Gradually slow down after peaks (0.8s → 1.2s → 1.5s → 2.0s) - gentle release
 • Syncopated rhythm: Vary spacing to match musical syncopation and off-beats
 • Create visual "breaths": Occasional longer pauses (2.0-3.0s) for dramatic impact and contemplation
-• Extended 3.0s crossfades ensure world-class, lucid dream transitions - no instant pop-in/out, eliminates choppiness, creates ultra-immersive flowing ethereal quality
+• Extended 4.0s crossfades ensure world-class, lucid dream transitions - no instant pop-in/out, eliminates choppiness, creates ultra-immersive flowing ethereal quality with motion trails, parallax depth, and breathing effects
 
 Target 40-80 segments for 40-second videos with DYNAMIC PACING (MAXIMUM 80):
 • Average ~2 visuals/second, but with significant variation (1-4 visuals/second)

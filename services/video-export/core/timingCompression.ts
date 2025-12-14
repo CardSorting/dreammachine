@@ -5,9 +5,9 @@
  * Creates an ethereal "dream of visual abundance" with dynamic pacing rhythm:
  * - Compresses story page timings to exactly 40 seconds
  * - Balanced visual density: 1.0s minimum per page (up to 80 pages in 40s MAXIMUM)
- * - Lucid dream smooth transitions: 3.0s extended crossfade for world-class, ultra-immersive transitions
+ * - Lucid dream smooth transitions: 4.0s extended crossfade for world-class, ultra-immersive transitions
  * - Aura effects during transitions for glowing, dream-like quality
- * - 90% overlap for continuous lucid dream flow, prevents any gaps or flashing, creates world-class immersive transitions
+ * - 95% overlap for continuous lucid dream flow, prevents any gaps or flashing, creates world-class immersive transitions
  * - Dream-like easing functions for organic, ethereal motion
  * - DYNAMIC PACING: Preserves original pacing rhythm when possible
  * - MAXIMUM 80 IMAGES: Prevents overwhelming viewers, ensures quality over quantity
@@ -16,8 +16,8 @@
  * - Preserves AI-generated pacing variations (fast bursts, slow contemplative moments)
  * - Variable rhythm: 0.5-2.0s spacing based on musical energy (prevents flashing)
  * - Minimum 1.0s per image ensures dream-like contemplative state
- * - Extended 3.0s crossfades prevent any instant pop-in/out and eliminate choppiness, creating lucid dream immersion
- * - 90% overlap ensures continuous coverage, no gaps, world-class lucid dream flow
+ * - Extended 4.0s crossfades prevent any instant pop-in/out and eliminate choppiness, creating ultimate lucid dream immersion
+ * - 95% overlap ensures continuous coverage, no gaps, world-class lucid dream flow
  * - Strategic pauses (1.5-2.0s) for dramatic impact and contemplation
  * - Maximum 80 images ensures viewers can appreciate each visual
  * 
@@ -57,11 +57,11 @@ export const MAX_PAGES = 80;
 
 /**
  * Dream-like crossfade duration for ethereal, smooth transitions
- * Extended for lucid dream flow: 3.0s for world-class, ultra-immersive transitions
+ * Extended for lucid dream flow: 4.0s for world-class, ultra-immersive transitions
  * Longer crossfades prevent any "pop" or flash between images and eliminate choppiness
  * Creates flowing, ethereal transitions that feel like a lucid dream
  */
-export const COMPRESSED_CROSSFADE_DURATION = 3.0; // Extended for lucid dream quality, maximum immersion, world-class flow
+export const COMPRESSED_CROSSFADE_DURATION = 4.0; // Extended for ultimate lucid dream quality, maximum immersion, world-class flow
 
 /**
  * Easing functions for smooth transitions
@@ -147,6 +147,28 @@ export function lucidDreamEase(t: number): number {
   // Creates a more natural, breathing motion
   const organic = Math.sin(base * Math.PI * 0.5); // Gentle sine curve
   return base * 0.7 + organic * 0.3; // Blend for ultimate smoothness
+}
+
+/**
+ * Breathing ease - adds organic pulsing motion for living, breathing transitions
+ * Creates a subtle breathing effect that makes transitions feel alive
+ */
+export function breathingEase(t: number, phase: number = 0): number {
+  const base = lucidDreamEase(t);
+  // Add subtle breathing pulse (very gentle, 2% variation)
+  const breath = Math.sin((t + phase) * Math.PI * 2) * 0.02;
+  return Math.max(0, Math.min(1, base + breath));
+}
+
+/**
+ * Parallax ease - creates depth perception through asymmetric motion
+ * Mimics natural depth perception for more immersive transitions
+ */
+export function parallaxEase(t: number, depth: number = 0.5): number {
+  // Background elements move slower (more depth)
+  // Foreground elements move faster (less depth)
+  const depthFactor = 1 - depth * 0.3; // 0-30% speed variation
+  return lucidDreamEase(t * depthFactor);
 }
 
 /**
@@ -259,8 +281,8 @@ export function calculateHighVelocityTimings(
   
   // Adjust for LUCID DREAM overlap - pages start during previous page's extended crossfade
   // High overlap = continuous lucid dream flow, no gaps, no flashing
-  // Increased to 90% for maximum continuous, immersive flow
-  const overlapFactor = 0.90; // 90% overlap ensures maximum continuous coverage, prevents any flashing, creates world-class lucid dream flow
+  // Increased to 95% for ultimate continuous, immersive flow
+  const overlapFactor = 0.95; // 95% overlap ensures ultimate continuous coverage, prevents any flashing, creates world-class lucid dream flow
   const effectivePageDuration = Math.max(
     MIN_PAGE_DURATION,
     basePageDuration - (crossfadeOverlap * overlapFactor) // High overlap for dream-like continuity

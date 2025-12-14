@@ -12,7 +12,9 @@ import {
   dreamEase,
   dreamEaseAsymmetric,
   dreamEaseUltra,
-  lucidDreamEase
+  lucidDreamEase,
+  breathingEase,
+  parallaxEase
 } from '../services/video-export/core/timingCompression';
 
 // Video export uses 9:16 portrait aspect ratio
@@ -53,8 +55,8 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
       
       // Extended crossfade window - start transitioning earlier to prevent flashing
       // Use extended look-ahead to ensure smooth fade-in starts well before page start
-      // Increased to 1.8x for maximum immersive, lucid dream transitions
-      const extendedCrossfadeStart = CROSSFADE_DURATION * 1.8; // Start fade 80% earlier for world-class lucid dream transitions
+      // Increased to 2.0x for ultimate immersive, lucid dream transitions
+      const extendedCrossfadeStart = CROSSFADE_DURATION * 2.0; // Start fade 100% earlier for world-class lucid dream transitions
       
       if (timeUntilNext < extendedCrossfadeStart && timeUntilNext > -CROSSFADE_DURATION) {
         // Calculate progress within extended crossfade window
@@ -64,16 +66,17 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
         const rawProgress = Math.max(0, Math.min(1, normalizedTime));
         transitionProgress = rawProgress;
         
-        // Apply lucid dream easing for world-class immersive transitions
-        // Use ultimate lucid dream easing for maximum immersion
-        const easedProgress = lucidDreamEase(transitionProgress);
+        // Apply lucid dream easing with breathing effect for world-class immersive transitions
+        // Use ultimate lucid dream easing with organic breathing motion for maximum immersion
+        const timePhase = timeInSeconds * 0.5; // Slow breathing phase
+        const easedProgress = breathingEase(transitionProgress, timePhase);
         
-        // ASYMMETRIC FADE CURVES for organic, lucid dream transitions:
-        // - Slower, more contemplative fade-out (lingers longer, more immersive)
-        // - Smoother, more flowing fade-in (appears more naturally)
-        // This creates a more organic, less mechanical transition with lucid dream quality
-        const fadeOutProgress = dreamEaseAsymmetric(transitionProgress, true); // Slower fade-out
-        const fadeInProgress = lucidDreamEase(transitionProgress); // Ultimate smooth fade-in
+        // ASYMMETRIC FADE CURVES with parallax depth for organic, lucid dream transitions:
+        // - Slower, more contemplative fade-out with depth (lingers longer, more immersive)
+        // - Smoother, more flowing fade-in with depth (appears more naturally)
+        // Parallax creates depth perception for more immersive transitions
+        const fadeOutProgress = parallaxEase(transitionProgress, 0.7); // Slower fade-out with depth
+        const fadeInProgress = parallaxEase(transitionProgress, 0.3); // Smoother fade-in with less depth
         
         // Ensure smooth fade - never instant, with organic curves
         // Use asymmetric curves for more natural, dream-like flow
@@ -95,8 +98,8 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
   // Always maintain at least minimal opacity to prevent flashing and choppiness
   // Increased minimum opacity for smoother, more immersive lucid dream transitions
   // Higher threshold for maximum continuous, flowing appearance
-  if (currentAlpha < 0.2 && currentImage && showNext) {
-    currentAlpha = 0.2; // Higher minimum fade to prevent instant disappearance, reduce choppiness, create world-class lucid dream flow
+  if (currentAlpha < 0.25 && currentImage && showNext) {
+    currentAlpha = 0.25; // Higher minimum fade to prevent instant disappearance, reduce choppiness, create world-class lucid dream flow
   }
 
   // Render static images
@@ -106,7 +109,7 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
     (process.env.NODE_ENV === 'test' || process.env.VITEST === 'true');
   
   // LUCID DREAM DRAWING with advanced visual effects for immersive flow
-  // Enhanced with soft focus, subtle zoom, and color temperature shifts
+  // Enhanced with soft focus, subtle zoom, color temperature shifts, motion trails, and parallax
   const drawImg = (img: HTMLImageElement | null, opacity: number, isTransitioning: boolean = false, isFadingOut: boolean = false) => {
     if (!img || !img.width || img.width === 0) {
       return;
@@ -122,60 +125,98 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
     let finalY = y;
     let finalWidth = scaledWidth;
     let finalHeight = scaledHeight;
+    let rotation = 0;
     
     if (isTransitioning && transitionProgress > 0 && transitionProgress < 1) {
-      // Calculate effect intensities using ultra-smooth curves
+      // Calculate effect intensities using ultra-smooth curves with breathing
+      const timePhase = timeInSeconds * 0.5;
       const auraIntensity = Math.sin(transitionProgress * Math.PI); // 0-1 curve
-      const smoothAuraIntensity = lucidDreamEase(auraIntensity); // Apply lucid dream easing
+      const smoothAuraIntensity = breathingEase(auraIntensity, timePhase); // Apply breathing ease
       
-      // SOFT FOCUS EFFECT - creates depth-of-field for lucid dream quality
+      // ENHANCED SOFT FOCUS EFFECT - creates sophisticated depth-of-field
       // Fade-out images get softer focus (more dream-like)
       // Fade-in images start soft and sharpen (more immersive)
       const blurAmount = isFadingOut 
-        ? smoothAuraIntensity * 2.5 // Fade-out: increase blur (2.5px max)
-        : (1 - smoothAuraIntensity) * 1.5; // Fade-in: decrease blur (1.5px max)
+        ? smoothAuraIntensity * 3.5 // Fade-out: increase blur (3.5px max for more depth)
+        : (1 - smoothAuraIntensity) * 2.0; // Fade-in: decrease blur (2.0px max)
       
       // Apply subtle blur for smooth effect
       if (blurAmount > 0.1) {
         ctx.filter = `blur(${blurAmount}px)`;
       }
       
-      // SUBTLE ZOOM EFFECT - creates immersive depth
-      // Fade-out: slight zoom out (receding)
-      // Fade-in: slight zoom in (approaching)
-      const zoomFactor = isFadingOut
-        ? 1 - smoothAuraIntensity * 0.03 // 3% zoom out
-        : 1 + (1 - smoothAuraIntensity) * 0.02; // 2% zoom in
+      // ENHANCED ZOOM EFFECT with parallax - creates immersive depth
+      // Fade-out: slight zoom out with parallax (receding into depth)
+      // Fade-in: slight zoom in with parallax (approaching from depth)
+      const parallaxDepth = isFadingOut ? 0.7 : 0.3;
+      const parallaxZoom = parallaxEase(transitionProgress, parallaxDepth);
+      const baseZoom = isFadingOut
+        ? 1 - smoothAuraIntensity * 0.04 // 4% zoom out (increased)
+        : 1 + (1 - smoothAuraIntensity) * 0.03; // 3% zoom in (increased)
+      
+      const zoomFactor = baseZoom * (0.98 + parallaxZoom * 0.04); // Parallax variation
+      
+      // SUBTLE ROTATION - adds organic, living motion
+      const rotationAmount = isFadingOut
+        ? smoothAuraIntensity * 0.5 // Slight rotation as it fades (0.5 degrees max)
+        : (1 - smoothAuraIntensity) * 0.3; // Slight rotation as it appears (0.3 degrees max)
+      rotation = Math.sin(transitionProgress * Math.PI * 2) * rotationAmount;
       
       finalWidth = scaledWidth * zoomFactor;
       finalHeight = scaledHeight * zoomFactor;
       finalX = x + (scaledWidth - finalWidth) / 2;
       finalY = y + (scaledHeight - finalHeight) / 2;
       
+      // MOTION TRAILS/GHOSTING - creates dream-like persistence
+      // Draw multiple semi-transparent copies for motion blur effect
+      const trailCount = 3;
+      for (let i = trailCount; i > 0; i--) {
+        const trailOpacity = opacity * 0.15 * (i / trailCount) * smoothAuraIntensity;
+        const trailOffset = i * 2; // 2px offset per trail
+        const trailX = finalX + (isFadingOut ? -trailOffset : trailOffset);
+        const trailY = finalY;
+        
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = trailOpacity;
+        ctx.drawImage(img, trailX, trailY, finalWidth, finalHeight);
+      }
+      
       // MULTI-LAYER AURA for enhanced lucid dream quality:
       // Layer 1: Soft screen blend for glowing effect (warm, ethereal)
       ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = opacity * 0.12 * smoothAuraIntensity; // Refined glow
+      ctx.globalAlpha = opacity * 0.15 * smoothAuraIntensity; // Enhanced glow
       ctx.drawImage(img, finalX, finalY, finalWidth, finalHeight);
       
       // Layer 2: Overlay blend for organic color blending (more natural)
       ctx.globalCompositeOperation = 'overlay';
-      ctx.globalAlpha = opacity * 0.06 * smoothAuraIntensity; // Subtle overlay
+      ctx.globalAlpha = opacity * 0.08 * smoothAuraIntensity; // Enhanced overlay
       ctx.drawImage(img, finalX, finalY, finalWidth, finalHeight);
       
       // Layer 3: Soft lighten blend for extra luminosity (lucid dream brightness)
       ctx.globalCompositeOperation = 'lighten';
-      ctx.globalAlpha = opacity * 0.05 * smoothAuraIntensity; // Subtle luminosity
+      ctx.globalAlpha = opacity * 0.06 * smoothAuraIntensity; // Enhanced luminosity
       ctx.drawImage(img, finalX, finalY, finalWidth, finalHeight);
       
       // Layer 4: Color temperature shift (warm to cool during transition)
       ctx.globalCompositeOperation = 'color-dodge';
-      ctx.globalAlpha = opacity * 0.03 * smoothAuraIntensity; // Very subtle color shift
+      ctx.globalAlpha = opacity * 0.04 * smoothAuraIntensity; // Enhanced color shift
+      ctx.drawImage(img, finalX, finalY, finalWidth, finalHeight);
+      
+      // Layer 5: Soft light for additional depth
+      ctx.globalCompositeOperation = 'soft-light';
+      ctx.globalAlpha = opacity * 0.03 * smoothAuraIntensity; // Subtle depth
       ctx.drawImage(img, finalX, finalY, finalWidth, finalHeight);
       
       // Reset filters and blend mode
       ctx.filter = 'none';
       ctx.globalCompositeOperation = 'source-over';
+    }
+    
+    // Apply rotation if transitioning
+    if (isTransitioning && rotation !== 0) {
+      ctx.translate(x + scaledWidth / 2, y + scaledHeight / 2);
+      ctx.rotate(rotation * Math.PI / 180);
+      ctx.translate(-(x + scaledWidth / 2), -(y + scaledHeight / 2));
     }
     
     // Draw main image with smooth opacity
@@ -200,7 +241,7 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
   if (currentImage) {
     // Draw current image with lucid dream fade-out
     // Higher minimum opacity ensures no instant disappearance and smoother, more immersive transitions
-    const safeCurrentAlpha = isTransitioning ? Math.max(0.2, currentAlpha) : currentAlpha;
+    const safeCurrentAlpha = isTransitioning ? Math.max(0.25, currentAlpha) : currentAlpha;
     drawImg(currentImage, safeCurrentAlpha, isTransitioning, true); // isFadingOut = true
   }
   
@@ -209,7 +250,7 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
   if (showNext && nextImage) {
     // Draw next image with lucid dream fade-in and advanced visual effects
     // Higher minimum opacity ensures smooth appearance, eliminates choppiness, creates world-class lucid dream flow
-    const safeAlpha = isTransitioning ? Math.max(0.2, alpha) : alpha;
+    const safeAlpha = isTransitioning ? Math.max(0.25, alpha) : alpha;
     drawImg(nextImage, safeAlpha, isTransitioning, false); // isFadingOut = false
   } else if (!currentImage && nextImage) {
     // Fallback: if no current image, show next image (prevent blank screen)
