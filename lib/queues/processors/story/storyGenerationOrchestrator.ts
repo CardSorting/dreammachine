@@ -2,23 +2,27 @@
  * Story Generation Orchestrator
  * Coordinates all services to handle story generation workflow
  * Follows the Orchestrator pattern for complex multi-step processes
+ * 
+ * @module lib/queues/processors/story/storyGenerationOrchestrator
  */
 
 import type { Story } from '@/types';
 import type {
   StoryGenerationJobData,
   StoryGenerationJobResult,
-  GenerateStoryTextJobData,
-  GenerateStoryAudioJobData,
 } from '../../types';
 import type { IGeminiService } from '@/services/gemini/interfaces';
-import { StoryRepository, type IStoryRepository } from './repositories/storyRepository';
+import { type IStoryRepository } from './repositories/storyRepository';
 import { StoryImageService } from './services/storyImageService';
 import { StoryProgressService } from './services/progressService';
 import { getStoryCacheService } from '@/lib/redis/services';
 import { StoryCacheKeyGenerator } from '@/lib/redis/utils/StoryCacheKeyGenerator';
 import { enqueueImage } from '../../queueService';
 import { getStylePromptModifier } from '@/data/styles/registry';
+import { extractErrorMessage } from '@/services/shared/errors/VideoGenerationErrors';
+import { loggers } from '@/services/shared/logging';
+
+const logger = loggers.storyGeneration;
 
 /**
  * Dependencies for the orchestrator
@@ -42,17 +46,30 @@ export class StoryGenerationOrchestrator {
 
   /**
    * Execute the full story generation workflow
+   * 
+   * Flow:
+   * 1. Validate input
+   * 2. Generate story structure with Gemini
+   * 3. Save to database
+   * 4. Enqueue image generation jobs for all pages
+   * 5. Return success result
    */
   async execute(jobData: StoryGenerationJobData): Promise<StoryGenerationJobResult> {
     const { userId, type, input } = jobData;
+    const context = { userId, type };
+
+    logger.info('Starting story generation workflow', context);
 
     try {
       // Stage 1: Validation
       this.progressService.validating();
+      logger.debug('Validating input', context);
 
       // Stage 2: Generate story structure
       this.progressService.generating();
+      logger.info('Generating story structure with Gemini', context);
       const generatedStory = await this.generateStoryStructure(jobData);
+      logger.info('Story structure generated', { ...context, pageCount: generatedStory.pages.length });
 
       // Attach metadata
       this.attachMetadata(generatedStory, type, input);
@@ -60,8 +77,10 @@ export class StoryGenerationOrchestrator {
       // Stage 3: Save to database
       this.progressService.generatingComplete();
       this.progressService.saving();
+      logger.debug('Saving story to database', context);
 
       const storyId = await this.saveStory(generatedStory, userId);
+      logger.info('Story saved to database', { ...context, storyId });
 
       // Stage 4: Enqueue image generation jobs for all pages
       this.progressService.saving();
@@ -69,6 +88,7 @@ export class StoryGenerationOrchestrator {
 
       // Stage 5: Complete
       this.progressService.complete();
+      logger.info('Story generation workflow completed', { ...context, storyId });
 
       return {
         success: true,
@@ -76,8 +96,8 @@ export class StoryGenerationOrchestrator {
         storyId,
       };
     } catch (error) {
-      const errorMessage = this.extractErrorMessage(error);
-      console.error('Story generation failed:', error);
+      const errorMessage = extractErrorMessage(error);
+      logger.error('Story generation failed', error, context);
 
       return {
         success: false,
@@ -107,10 +127,12 @@ export class StoryGenerationOrchestrator {
         // Check cache first
         const cachedStory = await cacheService.get(inputHash, 'text');
         if (cachedStory) {
+          logger.info('Cache hit for text story', { cacheKey: inputHash });
           return cachedStory;
         }
         
         // Cache miss - generate story
+        logger.debug('Cache miss, generating story from text');
         const story = await this.dependencies.geminiService.generateFromText({
           text: jobData.input.text,
           context: jobData.input.context,
@@ -118,8 +140,7 @@ export class StoryGenerationOrchestrator {
         
         // Cache the result (non-blocking)
         cacheService.set(inputHash, 'text', story).catch((error) => {
-          console.error('Failed to cache story:', error);
-          // Don't throw - caching is optional
+          logger.warn('Failed to cache story', { cacheKey: inputHash });
         });
         
         return story;
@@ -136,10 +157,12 @@ export class StoryGenerationOrchestrator {
         // Check cache first
         const cachedStory = await cacheService.get(inputHash, 'audio');
         if (cachedStory) {
+          logger.info('Cache hit for audio story', { cacheKey: inputHash });
           return cachedStory;
         }
         
         // Cache miss - generate story
+        logger.debug('Cache miss, generating story from audio');
         const story = await this.dependencies.geminiService.generateFromAudio({
           audioBase64: jobData.input.audioBase64,
           mimeType: jobData.input.mimeType,
@@ -148,8 +171,7 @@ export class StoryGenerationOrchestrator {
         
         // Cache the result (non-blocking)
         cacheService.set(inputHash, 'audio', story).catch((error) => {
-          console.error('Failed to cache story:', error);
-          // Don't throw - caching is optional
+          logger.warn('Failed to cache story', { cacheKey: inputHash });
         });
         
         return story;
@@ -197,7 +219,7 @@ export class StoryGenerationOrchestrator {
       story.id = storyId;
       return storyId;
     } catch (error) {
-      console.error('Failed to save story:', error);
+      logger.error('Failed to save story', error, { userId, title: story.title });
       throw error;
     }
   }
@@ -206,6 +228,9 @@ export class StoryGenerationOrchestrator {
   /**
    * Enqueue image generation jobs for all story pages
    * This triggers the Replicate API to generate images for each page
+   * 
+   * Image generation jobs are processed asynchronously by the queue worker.
+   * This method only enqueues the jobs; it does not wait for completion.
    */
   private async enqueueImageGenerationJobs(
     story: Story,
@@ -213,13 +238,17 @@ export class StoryGenerationOrchestrator {
     userId: string,
     styleId?: string
   ): Promise<void> {
+    const context = { storyId, pageCount: story.pages.length };
+
     try {
       // Get style modifier from styleId (use story.styleId as fallback)
       const effectiveStyleId = styleId || story.styleId;
       const styleModifier = getStylePromptModifier(effectiveStyleId);
 
-      console.log(`[StoryGeneration] Starting to enqueue image generation jobs for story ${storyId}`);
-      console.log(`[StoryGeneration] Story has ${story.pages.length} pages, styleId: ${effectiveStyleId || 'none'}, styleModifier: "${styleModifier}"`);
+      logger.info('Starting to enqueue image generation jobs', {
+        ...context,
+        styleId: effectiveStyleId || 'none',
+      });
 
       // Enqueue image generation jobs for all pages with image prompts
       const enqueuePromises: Promise<string>[] = [];
@@ -231,7 +260,6 @@ export class StoryGenerationOrchestrator {
         // Only enqueue if the page has an image prompt
         if (page.imagePrompt) {
           pagesWithPrompts++;
-          console.log(`[StoryGeneration] Enqueuing image generation for page ${pageIndex}: "${page.imagePrompt.substring(0, 50)}..."`);
           
           const jobPromise = enqueueImage({
             userId,
@@ -243,74 +271,55 @@ export class StoryGenerationOrchestrator {
             priority: 'medium',
           })
           .then((jobId) => {
-            console.log(`[StoryGeneration] Successfully enqueued image generation job ${jobId} for page ${pageIndex}`);
+            logger.debug('Image generation job enqueued', { storyId, pageIndex, jobId });
             return jobId;
           })
           .catch((error) => {
             // Log but don't fail - individual image generation failures shouldn't break story creation
-            console.error(`[StoryGeneration] Failed to enqueue image generation for page ${pageIndex}:`, error);
-            if (error instanceof Error) {
-              console.error(`[StoryGeneration] Error details: ${error.message}`, error.stack);
-            }
+            logger.error('Failed to enqueue image generation job', error, { storyId, pageIndex });
             return ''; // Return empty string to indicate failure
           });
 
           enqueuePromises.push(jobPromise);
         } else {
-          console.warn(`[StoryGeneration] Page ${pageIndex} has no imagePrompt, skipping image generation`);
+          logger.warn('Page has no imagePrompt, skipping', { storyId, pageIndex });
         }
       }
 
       if (pagesWithPrompts === 0) {
-        console.warn(`[StoryGeneration] No pages with image prompts found for story ${storyId}`);
+        logger.warn('No pages with image prompts found', context);
         return;
       }
 
       // Wait for all jobs to be enqueued (but don't wait for completion)
-      console.log(`[StoryGeneration] Waiting for ${enqueuePromises.length} image generation jobs to be enqueued...`);
+      logger.debug('Waiting for jobs to be enqueued', { ...context, jobCount: enqueuePromises.length });
       const jobIds = await Promise.allSettled(enqueuePromises);
       
       const successfulJobs = jobIds.filter(result => result.status === 'fulfilled' && result.value !== '').length;
       const failedJobs = jobIds.length - successfulJobs;
       
-      console.log(`[StoryGeneration] Enqueued ${successfulJobs}/${pagesWithPrompts} image generation jobs for story ${storyId}`);
+      logger.info('Image generation jobs enqueued', {
+        ...context,
+        successfulJobs,
+        failedJobs,
+        totalJobs: pagesWithPrompts,
+      });
       
       if (failedJobs > 0) {
-        console.warn(`[StoryGeneration] ${failedJobs} image generation jobs failed to enqueue for story ${storyId}`);
-        
         // Log details of failed jobs
         jobIds.forEach((result, index) => {
           if (result.status === 'rejected' || (result.status === 'fulfilled' && result.value === '')) {
-            console.error(`[StoryGeneration] Failed job details - Page ${index}:`, 
-              result.status === 'rejected' ? result.reason : 'Returned empty jobId'
+            logger.error('Job enqueue failed', 
+              result.status === 'rejected' ? result.reason : new Error('Returned empty jobId'),
+              { storyId, pageIndex: index }
             );
           }
         });
       }
     } catch (error) {
       // Log error but don't throw - image generation is not critical for story creation
-      console.error(`[StoryGeneration] Error in enqueueImageGenerationJobs for story ${storyId}:`, error);
-      if (error instanceof Error) {
-        console.error(`[StoryGeneration] Error stack:`, error.stack);
-      }
+      logger.error('Error in enqueueImageGenerationJobs', error, context);
     }
-  }
-
-  /**
-   * Extract error message from unknown error type
-   * Modern error handling pattern
-   */
-  private extractErrorMessage(error: unknown): string {
-    if (error instanceof Error) {
-      return error.message;
-    }
-    if (typeof error === 'string') {
-      return error;
-    }
-    if (error && typeof error === 'object' && 'message' in error) {
-      return String(error.message);
-    }
-    return 'Unknown error occurred';
   }
 }
 

@@ -13,10 +13,20 @@ import type {
 } from '../../types';
 import { ImageGenerationOrchestrator } from './imageGenerationOrchestrator';
 import { createServerImageService } from '../../../../services/image-generation/server';
+import { extractErrorMessage } from '../../../../services/shared/errors/VideoGenerationErrors';
+import { loggers } from '../../../../services/shared/logging';
+
+const logger = loggers.imageProcessor;
 
 /**
  * Process an image generation job
  * This is the entry point for BullMQ workers
+ * 
+ * Follows the Processor pattern:
+ * 1. Extract job data
+ * 2. Create dependencies
+ * 3. Delegate to orchestrator
+ * 4. Return result
  * 
  * @param job - BullMQ job containing image generation data
  * @returns Image generation result
@@ -25,36 +35,39 @@ export async function imageGenerationProcessor(
   job: Job<ImageGenerationJobData, ImageGenerationJobResult>
 ): Promise<ImageGenerationJobResult> {
   const { data: jobData } = job;
-
-  console.log(`[ImageGenerationProcessor] Processing job ${job.id} for story ${jobData.storyId}, page ${jobData.pageIndex}`);
-  console.log(`[ImageGenerationProcessor] Job data:`, {
+  const context = {
+    jobId: job.id,
     storyId: jobData.storyId,
     pageIndex: jobData.pageIndex,
     format: jobData.format,
-    priority: jobData.priority,
+  };
+
+  logger.info('Processing image generation job', context);
+  logger.debug('Job data', {
+    ...context,
     imagePrompt: jobData.imagePrompt?.substring(0, 50) + '...',
     styleModifier: jobData.styleModifier,
+    priority: jobData.priority,
   });
 
   try {
-    // Create dependencies
+    // Create dependencies using factory
     const imageService = createServerImageService();
-    console.log(`[ImageGenerationProcessor] Image service created successfully`);
+    logger.debug('Image service created', context);
 
     // Create orchestrator with dependencies
     const orchestrator = new ImageGenerationOrchestrator(
-      {
-        imageService,
-      },
+      { imageService },
       job
     );
 
-    console.log(`[ImageGenerationProcessor] Orchestrator created, executing workflow...`);
+    logger.debug('Orchestrator created, executing workflow', context);
     
     // Execute the workflow
     const result = await orchestrator.execute(jobData);
     
-    console.log(`[ImageGenerationProcessor] Job ${job.id} completed:`, {
+    logger.info('Job processing completed', {
+      ...context,
       success: result.success,
       hasImageUrl: !!result.imageUrl,
       error: result.error,
@@ -62,14 +75,12 @@ export async function imageGenerationProcessor(
 
     return result;
   } catch (error) {
-    console.error(`[ImageGenerationProcessor] Unexpected error processing job ${job.id}:`, error);
-    if (error instanceof Error) {
-      console.error(`[ImageGenerationProcessor] Error stack:`, error.stack);
-    }
+    const errorMessage = extractErrorMessage(error);
+    logger.error('Unexpected error processing job', error, context);
     
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error occurred',
+      error: errorMessage,
       pageIndex: jobData.pageIndex,
     };
   }

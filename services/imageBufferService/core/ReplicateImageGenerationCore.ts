@@ -22,6 +22,9 @@ import {
 } from '../ReplicateRateLimitHandler';
 import { CacheKeyGenerator } from '../CacheKeyGenerator';
 import type { RateLimiter } from '../RateLimiter';
+import { loggers } from '../../shared/logging';
+
+const logger = loggers.replicate;
 
 /**
  * Parameters for Replicate image generation
@@ -97,72 +100,48 @@ export async function generateImageWithReplicate(
   // Create rate-limited call wrapper
   const rateLimitedCall = createRateLimitedReplicateCall(rateLimiter);
 
+  const context = { storyId, pageIndex, format };
+
   try {
-    console.log(`[Replicate] Starting image generation for prompt: "${imagePrompt.substring(0, 50)}..."`);
-    console.log(`[Replicate] Format: ${format}, StoryId: ${storyId}, PageIndex: ${pageIndex}`);
+    logger.info('Starting image generation', context);
     
     // Wrap Replicate API call with rate limiting and retry logic
     const output = await rateLimitedCall(
       async () => {
-        console.log(`[Replicate] Calling Replicate API with model: prunaai/z-image-turbo`);
+        logger.debug('Calling Replicate API', { ...context, model: 'prunaai/z-image-turbo' });
         try {
           const result = await replicate.run("prunaai/z-image-turbo", {
             input: replicateInput,
           });
-          console.log(`[Replicate] API call successful, output type: ${typeof result}`);
+          logger.debug('API call successful', context);
           return result;
         } catch (apiError) {
-          console.error(`[Replicate] API call failed:`, apiError);
+          logger.error('API call failed', apiError, context);
           throw apiError;
         }
       },
       {
         maxRetries: 3,
         onRetry: (retryCount: number, error: unknown) => {
-          const err = error instanceof Error ? error : new Error(String(error));
-          console.warn(
-            `[Replicate] Retrying image generation (attempt ${retryCount}/3)...`,
-            err.message
-          );
-          if (isRateLimitError(err)) {
-            console.warn(`[Replicate] Rate limit error detected`);
-          }
+          logger.warn(`Retrying image generation (attempt ${retryCount}/3)`, {
+            ...context,
+            isRateLimit: error instanceof Error && isRateLimitError(error),
+          });
         }
       }
     );
 
-    console.log(`[Replicate] Extracting image URL from output...`);
-    console.log(`[Replicate] Output type: ${typeof output}, isArray: ${Array.isArray(output)}`);
-    
-    // Try to inspect output structure safely
-    if (output && typeof output === 'object') {
-      try {
-        const keys = Object.keys(output);
-        console.log(`[Replicate] Output keys: ${keys.join(', ')}`);
-        if ('url' in output) {
-          console.log(`[Replicate] Output has 'url' property, type: ${typeof (output as { url?: unknown }).url}`);
-        }
-      } catch (e) {
-        console.warn(`[Replicate] Could not inspect output structure:`, e);
-      }
-    }
+    logger.debug('Extracting image URL from output', context);
     
     // Extract image URL using core utility
     const imageUrl = extractImageUrl(output);
 
     if (!imageUrl || typeof imageUrl !== 'string') {
-      // Try to stringify output for debugging, but handle errors
-      let outputStr = 'Unable to stringify output';
-      try {
-        outputStr = JSON.stringify(output, null, 2);
-      } catch (e) {
-        outputStr = `[Non-serializable object: ${String(output)}]`;
-      }
-      console.error(`[Replicate] Failed to extract image URL. Output:`, outputStr);
+      logger.error('Failed to extract image URL from output', new Error('No valid URL in response'), context);
       throw new Error("Failed to extract image URL from Replicate output");
     }
     
-    console.log(`[Replicate] Image generated successfully: ${imageUrl.substring(0, 50)}...`);
+    logger.info('Image generated successfully', context);
 
     // Cache the result in Redis if storyId and pageIndex are provided
     if (cacheService && storyId !== undefined && pageIndex !== undefined) {
@@ -184,19 +163,15 @@ export async function generateImageWithReplicate(
     // Recover from rate limit if needed
     rateLimiter.recoverFromRateLimit();
     
-    console.error(`[Replicate] Image generation error:`, error);
+    logger.error('Image generation error', error, context);
     
     if (error instanceof Error) {
       // Preserve rate limit errors for better debugging
       if (isRateLimitError(error)) {
-        console.error(`[Replicate] Rate limit error: ${error.message}`);
         throw new Error(`Rate limit exceeded: ${error.message}. Please try again in a moment.`);
       }
-      console.error(`[Replicate] Generation failed: ${error.message}`);
-      console.error(`[Replicate] Error stack:`, error.stack);
       throw new Error(`Image generation failed: ${error.message}`);
     }
-    console.error(`[Replicate] Unknown error type:`, typeof error, error);
     throw new Error("No image generated.");
   }
 }
