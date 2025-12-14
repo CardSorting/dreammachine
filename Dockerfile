@@ -39,10 +39,6 @@ COPY --link package.json package-lock.json* ./
 # Copy configuration files that affect build (grouped for better caching)
 # These files are required for the build to succeed
 COPY --link next.config.ts tsconfig.json tailwind.config.ts postcss.config.js ./
-# Copy i18n files - split into separate commands for better compatibility
-# Ensures directory structure is preserved correctly
-COPY --link i18n.ts ./
-COPY --link i18n/ ./i18n/
 # Copy data directory (required for style registry and other data files)
 COPY --link data/ ./data/
 
@@ -58,7 +54,6 @@ COPY --link utils/ ./utils/
 COPY --link services/ ./services/
 # Static assets and configuration (changes rarely)
 COPY --link public/ ./public/
-COPY --link messages/ ./messages/
 COPY --link middleware.ts instrumentation.ts types.ts ./
 
 # Build-time environment variables for Next.js
@@ -91,7 +86,7 @@ ENV NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL} \
 # Verify critical directories exist before build for better error messages
 RUN --mount=type=cache,target=/app/.next/cache,id=nextjs-cache \
     --mount=type=cache,target=/app/node_modules/.cache,id=node-modules-cache \
-    sh -c 'test -d i18n && test -d data/styles && test -f i18n.ts && npm run build'
+    sh -c 'test -d data/styles && npm run build'
 
 # Production image, copy all the files and run next
 FROM base AS runner
