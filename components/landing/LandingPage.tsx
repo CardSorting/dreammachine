@@ -3,7 +3,6 @@
 import React from 'react';
 import { HeroSection } from './HeroSection';
 import { SocialProofSection } from './SocialProofSection';
-import { FeaturedStoriesSection } from './FeaturedStoriesSection';
 import { FeaturesSection } from './FeaturesSection';
 import { UseCasesSection } from './UseCasesSection';
 import { HowItWorksSection } from './HowItWorksSection';
@@ -21,7 +20,6 @@ const LandingPageContent: React.FC = () => {
     <>
       <HeroSection />
       <SocialProofSection />
-      <FeaturedStoriesSection />
       <FeaturesSection />
       <UseCasesSection />
       <HowItWorksSection />

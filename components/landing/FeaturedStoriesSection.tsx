@@ -61,9 +61,6 @@ export const FeaturedStoriesSection: React.FC = () => {
       ) : (
         <div className="text-center py-12">
           <p className="text-stone-600 mb-4">{t('emptyState.message')}</p>
-          <Link href="/create">
-            <Button>{t('emptyState.cta')}</Button>
-          </Link>
         </div>
       )}
     </SectionWrapper>
