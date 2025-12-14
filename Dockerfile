@@ -18,8 +18,8 @@ WORKDIR /app
 # Using --link for better BuildKit caching (fallback compatible if BuildKit not available)
 COPY --link package.json package-lock.json* ./
 
-# Install dependencies with BuildKit cache mount
-# Added error handling and compatibility flags
+# Install ALL dependencies (including devDependencies for tsx)
+# We need tsx for running TypeScript workers in production
 RUN --mount=type=cache,target=/root/.npm,id=npm-cache \
     --mount=type=cache,target=/app/.npm,id=npm-work \
     npm ci --prefer-offline --no-audit --progress=false --loglevel=error --cache=/app/.npm || \
@@ -117,15 +117,29 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 # Ensure server.js exists (created by Next.js standalone output)
 RUN test -f server.js || (echo "Error: server.js not found in standalone output" && exit 1)
 
+# Copy worker files and dependencies for the worker process
+# These are needed when running the worker in the same container
+COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
+COPY --from=builder --chown=nextjs:nodejs /app/lib ./lib
+COPY --from=builder --chown=nextjs:nodejs /app/services ./services
+COPY --from=builder --chown=nextjs:nodejs /app/utils ./utils
+COPY --from=builder --chown=nextjs:nodejs /app/tsconfig.json ./tsconfig.json
+# Copy full node_modules for worker (includes tsx for TypeScript execution)
+COPY --from=deps --chown=nextjs:nodejs /app/node_modules ./node_modules
+COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
+
 # Switch to non-root user for security
 USER nextjs
 
 EXPOSE 3000
 
 # Add healthcheck for better container orchestration
+# Only applies to the web process
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
     CMD node -e "require('http').get('http://localhost:3000/api/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"
 
+# Default command runs the Next.js web server
+# The worker process is started separately via fly.toml process configuration
 # server.js is created by next build from the standalone output
 # https://nextjs.org/docs/pages/api-reference/next-config-js/output
 # Use exec form for better signal handling

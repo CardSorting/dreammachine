@@ -20,6 +20,7 @@
     "test:queue:upload": "tsx scripts/test-queue-image-upload-flow.ts",
     "generate:mock-video": "NEXT_PUBLIC_SUPABASE_URL=https://test.supabase.co NEXT_PUBLIC_SUPABASE_ANON_KEY=test-anon-key NEXT_PUBLIC_SITE_URL=http://localhost:3000 tsx scripts/generateMockVideo.ts",
     "worker": "tsx scripts/worker.ts",
+    "worker:prod": "tsx scripts/worker-production.ts",
     "generate:types": "npx supabase gen types typescript --project-id $NEXT_PUBLIC_SUPABASE_URL --schema public > lib/supabase/types.ts || node -r tsx/register scripts/generate-types.ts"
   },
   "dependencies": {

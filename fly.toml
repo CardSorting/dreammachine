@@ -1,5 +1,13 @@
 # Fly.io Configuration for Storybook Weaver
 # See https://fly.io/docs/reference/configuration/ for information about how to use this file.
+#
+# ARCHITECTURE:
+# This app runs two separate processes:
+#   1. 'web' - Next.js web server (handles HTTP requests)
+#   2. 'worker' - BullMQ workers (processes background jobs)
+#
+# This separation ensures workers run continuously without being affected by
+# web server scaling/suspension, and allows independent scaling of each process.
 
 app = 'storybook-weaver'
 primary_region = 'sjc'
@@ -47,28 +55,54 @@ primary_region = 'sjc'
     memory = "6gb"
     cpus = 4
 
-# Environment variables (non-sensitive)
+# ============================================================================
+# PROCESS DEFINITIONS
+# ============================================================================
+# Define separate processes for web server and background workers.
+# Each process runs in its own machine(s) and can be scaled independently.
+
+[processes]
+  # Web server process - runs Next.js
+  web = "node server.js"
+  # Worker process - runs BullMQ workers using tsx for TypeScript
+  worker = "node_modules/.bin/tsx scripts/worker-production.ts"
+
+# ============================================================================
+# ENVIRONMENT VARIABLES
+# ============================================================================
+# Non-sensitive environment variables (shared by all processes)
+
 [env]
   PORT = '3000'
   NODE_ENV = 'production'
   NEXT_TELEMETRY_DISABLED = '1'
   HOSTNAME = '0.0.0.0'
+  # Disable workers in Next.js instrumentation (workers run in separate process)
+  DISABLE_EMBEDDED_WORKERS = 'true'
+  # Worker health server port
+  HEALTH_PORT = '8080'
 
-# HTTP service configuration
+# ============================================================================
+# WEB PROCESS CONFIGURATION
+# ============================================================================
+# HTTP service configuration for the web process only
+
 [http_service]
   internal_port = 3000
   force_https = true
+  # Web process can auto-stop since workers handle background jobs separately
   auto_stop_machines = 'suspend'
   auto_start_machines = true
   min_machines_running = 1
-  processes = ['app']
+  # IMPORTANT: Only applies to 'web' process
+  processes = ['web']
 
   [http_service.concurrency]
     type = 'requests'
     hard_limit = 250
     soft_limit = 200
 
-# Health checks (using correct array syntax)
+# Health checks for web process
 [[http_service.checks]]
   grace_period = '30s'
   interval = '15s'
@@ -77,19 +111,45 @@ primary_region = 'sjc'
   port = 3000
   timeout = '10s'
 
-# Machine configuration
+# ============================================================================
+# MACHINE CONFIGURATIONS
+# ============================================================================
+# Define VM resources for each process type
+
+# Web server machine configuration
+[[vm]]
+  memory = '1gb'
+  cpu_kind = 'shared'
+  cpus = 1
+  processes = ['web']
+
+# Worker machine configuration
+# Workers need more resources for processing jobs
 [[vm]]
   memory = '2gb'
   cpu_kind = 'shared'
   cpus = 2
+  processes = ['worker']
 
-# Persistent storage (optional - for caching)
-# Uncomment if you need persistent storage
-# [[mounts]]
-#   source = 'storybook_data'
-#   destination = '/app/data'
+# ============================================================================
+# WORKER HEALTH CHECKS
+# ============================================================================
+# TCP health check for the worker process (checks port 8080)
+# The worker runs an HTTP health server on this port
 
-# Statics configuration (served by Fly's edge)
+[[checks]]
+  port = 8080
+  type = 'tcp'
+  interval = '30s'
+  timeout = '10s'
+  grace_period = '60s'
+  processes = ['worker']
+
+# ============================================================================
+# STATICS CONFIGURATION
+# ============================================================================
+# Static files served by Fly's edge (applies to web process)
+
 [[statics]]
   guest_path = '/app/public'
   url_prefix = '/public'

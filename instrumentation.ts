@@ -5,92 +5,65 @@
  * This file is automatically executed when the Next.js server starts.
  * It's the recommended way to run initialization code in Next.js 13.2+
  * 
+ * ARCHITECTURE:
+ * - Production on Fly.io: Workers run as a separate process (DISABLE_EMBEDDED_WORKERS=true)
+ * - Development: Workers run embedded in the Next.js process
+ * 
  * @see https://nextjs.org/docs/app/building-your-application/optimizing/instrumentation
  */
 
-import type { Worker } from 'bullmq';
-
 export async function register() {
   // Only run on server-side, not during build
-  // Skip if we're in build phase to prevent any blocking operations
   if (process.env.NEXT_PHASE === 'phase-production-build') {
     return;
   }
   
   // Only run on server-side runtime
-  if (process.env.NEXT_RUNTIME === 'nodejs') {
-    try {
-      const { startImageGenerationWorker, startStoryGenerationWorker, startWordTimingWorker } = await import('./lib/queues/workers');
-      const { startLifecycle, registerShutdownHandler } = await import('./lib/queues/lifecycle');
+  if (process.env.NEXT_RUNTIME !== 'nodejs') {
+    return;
+  }
 
-      console.log('🚀 Initializing BullMQ workers on server startup...');
+  // Check if embedded workers are disabled (production uses separate worker process)
+  if (process.env.DISABLE_EMBEDDED_WORKERS === 'true') {
+    console.log('ℹ️ Embedded workers disabled (DISABLE_EMBEDDED_WORKERS=true)');
+    console.log('   Workers run as a separate process in production.');
+    return;
+  }
 
-      // Start lifecycle manager (sets up signal handlers for graceful shutdown)
-      startLifecycle();
+  // Check if Redis URL is configured
+  const redisUrl = process.env.REDIS_URL;
+  if (!redisUrl) {
+    console.warn('⚠️ REDIS_URL not configured. Workers will not start.');
+    console.warn('   Set REDIS_URL to enable background job processing.');
+    return;
+  }
 
-      // Start workers with error handling
-      let imageWorker: Worker | undefined;
-      let storyWorker: Worker | undefined;
-      let wordTimingWorker: Worker | undefined;
+  try {
+    // Dynamic import to avoid loading worker dependencies during build
+    const { bootstrapWorkers, setupShutdownHandlers, webLogger } = await import('./lib/workers');
 
-      try {
-        imageWorker = startImageGenerationWorker();
-      } catch (error: unknown) {
-        console.error('❌ Failed to start image generation worker:', error);
-        // Continue - one worker failure shouldn't stop the app
-      }
+    webLogger.info('Initializing embedded workers');
 
-      try {
-        storyWorker = startStoryGenerationWorker();
-      } catch (error: unknown) {
-        console.error('❌ Failed to start story generation worker:', error);
-        // Continue - one worker failure shouldn't stop the app
-      }
+    // Bootstrap workers with embedded configuration
+    const { shutdown, workers } = await bootstrapWorkers({
+      redisUrl,
+      processType: 'web',
+      // Lower health log frequency for embedded workers
+      healthLogIntervalMs: 300000, // 5 minutes
+    });
 
-      try {
-        wordTimingWorker = startWordTimingWorker();
-      } catch (error: unknown) {
-        console.error('❌ Failed to start word timing worker:', error);
-        // Continue - one worker failure shouldn't stop the app
-      }
+    // Register shutdown handler (don't exit process - just cleanup)
+    setupShutdownHandlers(shutdown, false);
 
-      // Register shutdown handlers (only if workers were created)
-      if (imageWorker || storyWorker || wordTimingWorker) {
-        registerShutdownHandler(async () => {
-          console.log('🛑 Shutting down workers...');
-          const closePromises: Promise<void>[] = [];
-          
-          if (imageWorker) {
-            closePromises.push(imageWorker.close().catch((err: unknown) => {
-              console.error('Error closing image worker:', err);
-            }));
-          }
-          
-          if (storyWorker) {
-            closePromises.push(storyWorker.close().catch((err: unknown) => {
-              console.error('Error closing story worker:', err);
-            }));
-          }
-          
-          if (wordTimingWorker) {
-            closePromises.push(wordTimingWorker.close().catch((err: unknown) => {
-              console.error('Error closing word timing worker:', err);
-            }));
-          }
-          
-          await Promise.allSettled(closePromises);
-          console.log('✅ Workers shut down gracefully');
-        });
-
-        console.log('✅ BullMQ workers initialized and ready');
-      } else {
-        console.warn('⚠️ No workers were started. Check Redis connection and configuration.');
-      }
-    } catch (error: unknown) {
-      // Log error but don't crash the app
-      // Workers are optional - app can still function without them (jobs will queue but not process)
-      console.error('❌ Failed to initialize BullMQ workers:', error);
-      console.warn('⚠️ App will continue without workers. Jobs will queue but not process until workers are started.');
-    }
+    webLogger.info('Embedded workers ready', {
+      workerCount: workers.length,
+      queues: workers.map((w) => w.name),
+    });
+  } catch (error) {
+    // Log error but don't crash the app
+    // Workers are optional - app can still function without them
+    console.error('❌ Failed to initialize embedded workers:', error);
+    console.warn('⚠️ App will continue without workers.');
+    console.warn('   Jobs will queue but not process until workers are available.');
   }
 }

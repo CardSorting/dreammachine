@@ -1,45 +1,76 @@
 #!/usr/bin/env node
 
 /**
- * Standalone worker script for processing BullMQ jobs
+ * Development Worker Script for BullMQ
  * 
  * Run this script separately from your Next.js app to process queue jobs.
+ * Uses the same shared bootstrap module as production for consistency.
  * 
  * Usage:
  *   npm run worker
  * 
  * Or with tsx:
  *   tsx scripts/worker.ts
+ * 
+ * Environment Variables:
+ *   REDIS_URL   - Redis connection URL (required)
+ *   LOG_LEVEL   - Log level: debug, info, warn, error (default: debug in dev)
+ *   HEALTH_PORT - Port for health HTTP server (default: 8080)
  */
 
-import { startImageGenerationWorker, startStoryGenerationWorker, startWordTimingWorker } from '../lib/queues/workers';
-import { startLifecycle, registerShutdownHandler } from '../lib/queues/lifecycle';
+import {
+  bootstrapWorkers,
+  setupShutdownHandlers,
+  createLogger,
+  workerHealthService,
+  createHealthServer,
+  stopHealthServer,
+} from '../lib/workers';
 
-console.log('🚀 Starting BullMQ workers...');
+const logger = createLogger('dev-worker');
 
-// Start lifecycle manager (sets up signal handlers)
-startLifecycle();
+async function main(): Promise<void> {
+  console.log('🚀 Starting BullMQ development workers...\n');
 
-// Start the image generation worker
-const imageWorker = startImageGenerationWorker();
+  const redisUrl = process.env.REDIS_URL;
+  if (!redisUrl) {
+    logger.error('REDIS_URL environment variable is required');
+    console.log('\nPlease set REDIS_URL in your .env.local file.');
+    process.exit(1);
+  }
 
-// Start the story generation worker
-const storyWorker = startStoryGenerationWorker();
+  try {
+    // Bootstrap workers
+    const { shutdown } = await bootstrapWorkers({
+      redisUrl,
+      processType: 'worker',
+      healthLogIntervalMs: 0, // Disable periodic logging in dev
+    });
 
-// Start the word timing worker
-const wordTimingWorker = startWordTimingWorker();
+    // Start health server (optional in dev)
+    const healthPort = parseInt(process.env.HEALTH_PORT ?? '8080', 10);
+    const healthServer = createHealthServer({ port: healthPort });
 
-// Register shutdown handlers for the workers
-registerShutdownHandler(async () => {
-  console.log('Closing workers...');
-  await Promise.all([
-    imageWorker.close(),
-    storyWorker.close(),
-    wordTimingWorker.close(),
-  ]);
-});
+    // Enhanced shutdown
+    const enhancedShutdown = async () => {
+      await stopHealthServer(healthServer);
+      await shutdown();
+    };
 
-console.log('✅ Workers started. Press Ctrl+C to stop.');
+    // Set up shutdown handlers
+    setupShutdownHandlers(enhancedShutdown, true);
 
-// Keep the process alive
-// The lifecycle manager will handle graceful shutdown on SIGTERM/SIGINT
+    // Log status
+    const health = await workerHealthService.getHealthStatus();
+    console.log(`\n✅ Workers started: ${health.workers.map(w => w.name).join(', ')}`);
+    console.log(`📋 Health server: http://localhost:${healthPort}/health`);
+    console.log('\nPress Ctrl+C to stop.\n');
+  } catch (error) {
+    logger.error('Failed to start workers', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+    process.exit(1);
+  }
+}
+
+main();
