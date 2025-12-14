@@ -42,6 +42,24 @@ function isPlaceholderConfig(url: string, key: string): boolean {
 export async function createClient() {
   const cookieStore = await cookies();
 
+  // Diagnostic logging in development
+  if (process.env.NODE_ENV === 'development') {
+    const allCookies = cookieStore.getAll();
+    const sessionCookies = allCookies.filter(
+      (c) => c.name.includes('sb-') || c.name.includes('supabase')
+    );
+    if (sessionCookies.length === 0) {
+      console.warn('[Supabase Server Client] ⚠️ No session cookies found in server action!');
+      console.warn('[Supabase Server Client] This may cause RLS policy violations.');
+      console.warn('[Supabase Server Client] Total cookies:', allCookies.length);
+    } else {
+      console.log('[Supabase Server Client] Found session cookies:', {
+        count: sessionCookies.length,
+        names: sessionCookies.map((c) => c.name),
+      });
+    }
+  }
+
   // Get configuration values
   const url = supabaseConfig.url;
   const anonKey = supabaseConfig.anonKey;

@@ -142,31 +142,87 @@ export async function createStory(
   const userId = await requireServerUserId();
   console.log('[createStory query] User ID obtained:', userId);
   
-  // Verify session is available before calling operation
-  const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  // CRITICAL: Verify session is available before calling operation
+  // This is essential for RLS policies - auth.uid() must be available
+  console.log('[createStory query] Verifying session availability for RLS...');
+  
+  const { data: { session: preInsertSession }, error: sessionError } = await supabase.auth.getSession();
+  const { data: { user: preInsertUser }, error: userError } = await supabase.auth.getUser();
   
   console.log('[createStory query] Pre-operation session check:', {
-    hasSession: !!session,
-    sessionUserId: session?.user?.id,
-    hasUser: !!user,
-    userUserId: user?.id,
+    hasSession: !!preInsertSession,
+    sessionUserId: preInsertSession?.user?.id,
+    sessionExpiresAt: preInsertSession?.expires_at,
+    hasUser: !!preInsertUser,
+    userUserId: preInsertUser?.id,
     expectedUserId: userId,
     sessionError: sessionError?.message,
     userError: userError?.message,
   });
   
-  if (!session || !user) {
-    console.error('[createStory query] ❌ CRITICAL: No session or user before operation!');
-    throw new Error(`Session verification failed: ${sessionError?.message || userError?.message || 'No session found'}`);
+  // Check if session is missing
+  if (!preInsertSession) {
+    console.error('[createStory query] ❌ CRITICAL: No session found!');
+    console.error('[createStory query] This means auth.uid() will return NULL');
+    console.error('[createStory query] RLS policy will REJECT the insert');
+    console.error('[createStory query] Session error:', sessionError?.message || 'No error (session just missing)');
+    
+    // Try to diagnose the issue
+    const { cookies } = await import('next/headers');
+    const cookieStore = await cookies();
+    const allCookies = cookieStore.getAll();
+    const sessionCookies = allCookies.filter(
+      (c) => c.name.includes('sb-') || c.name.includes('supabase')
+    );
+    console.error('[createStory query] Cookie diagnosis:', {
+      totalCookies: allCookies.length,
+      sessionCookies: sessionCookies.length,
+      sessionCookieNames: sessionCookies.map((c) => c.name),
+    });
+    
+    throw new Error(
+      `Session verification failed: No active session found. ` +
+      `This will cause RLS policy violation. ` +
+      `Session cookies found: ${sessionCookies.length}. ` +
+      `Error: ${sessionError?.message || 'No session'}`
+    );
   }
   
-  if (user.id !== userId) {
+  // Check if user is missing
+  if (!preInsertUser) {
+    console.error('[createStory query] ❌ CRITICAL: Session exists but no user!');
+    console.error('[createStory query] Session expires at:', preInsertSession.expires_at);
+    console.error('[createStory query] User error:', userError?.message);
+    throw new Error(
+      `Session exists but user is not available. ` +
+      `This may indicate an expired session. ` +
+      `Error: ${userError?.message || 'No user in session'}`
+    );
+  }
+  
+  // Check if user ID matches
+  if (preInsertUser.id !== userId) {
     console.error('[createStory query] ❌ CRITICAL: User ID mismatch!');
-    throw new Error(`User ID mismatch: Session user (${user.id}) does not match expected (${userId})`);
+    console.error('[createStory query] Session user ID:', preInsertUser.id);
+    console.error('[createStory query] Expected user ID:', userId);
+    throw new Error(
+      `User ID mismatch: Session user (${preInsertUser.id}) does not match expected user (${userId})`
+    );
   }
   
-  console.log('[createStory query] Session verified, calling createStoryOperation');
+  // Verify session is not expired
+  if (preInsertSession.expires_at) {
+    const now = Math.floor(Date.now() / 1000);
+    if (preInsertSession.expires_at <= now) {
+      console.error('[createStory query] ❌ CRITICAL: Session is expired!');
+      console.error('[createStory query] Expires at:', preInsertSession.expires_at);
+      console.error('[createStory query] Current time:', now);
+      throw new Error('Session has expired. Please refresh and try again.');
+    }
+  }
+  
+  console.log('[createStory query] ✅ Session verified - auth.uid() should be available for RLS');
+  console.log('[createStory query] Calling createStoryOperation...');
   return createStoryOperation(supabase, storyData, userId);
 }
 
