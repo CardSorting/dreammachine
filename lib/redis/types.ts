@@ -75,6 +75,7 @@ export interface RedisConfig {
 export interface ParsedRedisUrl {
   host: string;
   port: number;
+  username?: string;
   password?: string;
   tls: boolean;
 }

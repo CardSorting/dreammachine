@@ -2,19 +2,24 @@
  * Worker Bootstrap Module
  * 
  * Provides shared logic for starting and managing BullMQ workers.
- * Used by both the standalone worker process and embedded workers in Next.js.
+ * Uses the unified Redis connection manager for proper connection handling.
  * 
  * @module lib/workers/bootstrap
  */
 
 import { Worker } from 'bullmq';
 import type { Processor, WorkerOptions } from 'bullmq';
-import Redis from 'ioredis';
-import type { RedisOptions } from 'ioredis';
+import type Redis from 'ioredis';
 import { createLogger } from './logger';
 import { workerHealthService } from './health';
 import { QUEUE_NAMES } from '../queues/types';
 import { getWorkerConfig, workerConfigToOptions } from '../queues/config';
+import {
+  getBullMQConnectionAsync,
+  isConnectionReady,
+  setConnectionEventCallbacks,
+  type ConnectionType,
+} from '../redis/core';
 
 const logger = createLogger('bootstrap');
 
@@ -40,7 +45,7 @@ export interface BootstrapResult {
  * Bootstrap configuration
  */
 export interface BootstrapConfig {
-  /** Redis URL (required) */
+  /** Redis URL (for validation, actual connection comes from config) */
   redisUrl: string;
   /** Process type for logging */
   processType?: 'web' | 'worker';
@@ -51,99 +56,45 @@ export interface BootstrapConfig {
 }
 
 /**
- * Create a Redis connection for BullMQ
- * BullMQ requires maxRetriesPerRequest to be null
+ * Get BullMQ Redis connection using unified connection manager
+ * 
+ * @param redisUrl - Redis URL (used for validation only)
+ * @returns Redis connection instance
  */
-export function createBullMQRedisConnection(redisUrl: string): Redis {
-  const usesTls = redisUrl.startsWith('rediss://');
-  const urlForLogging = redisUrl.replace(/:[^:@]+@/, ':****@');
+export async function createBullMQRedisConnection(redisUrl: string): Promise<Redis> {
+  const { redisConfig } = await import('../redis/config');
   
-  logger.info('Connecting to Redis', {
-    url: urlForLogging.split('@')[1] || urlForLogging,
-    tls: usesTls,
-  });
-
-  const options: RedisOptions = {
-    // BullMQ requirement
-    maxRetriesPerRequest: null,
-    enableOfflineQueue: true,
-    // Timeouts
-    connectTimeout: 30000,
-    commandTimeout: 15000,
-    // Retry strategy
-    retryStrategy: (times: number) => {
-      const delay = Math.min(times * 100, 5000);
-      logger.debug('Redis retry', { attempt: times, delayMs: delay });
-      return delay;
-    },
-  };
-
-  if (usesTls) {
-    options.tls = { rejectUnauthorized: false };
+  // Validate that the URL matches config (for security)
+  if (redisConfig.url && redisConfig.url !== redisUrl) {
+    logger.warn('Redis URL mismatch detected', {
+      provided: redisUrl.replace(/:[^:@]+@/, ':****@'),
+      config: redisConfig.url.replace(/:[^:@]+@/, ':****@'),
+    });
+    // Continue anyway - config takes precedence
   }
-
-  const connection = new Redis(redisUrl, options);
-
-  // Set up connection event handlers
-  connection.on('connect', () => {
-    logger.debug('Redis connecting');
-  });
-
-  connection.on('ready', () => {
-    logger.info('Redis ready');
-  });
-
-  connection.on('error', (err) => {
-    logger.error('Redis error', { error: err.message });
-  });
-
-  connection.on('close', () => {
-    logger.warn('Redis connection closed');
-  });
-
-  connection.on('reconnecting', (delay: number) => {
-    logger.info('Redis reconnecting', { delayMs: delay });
-  });
-
-  return connection;
+  
+  return getBullMQConnectionAsync();
 }
 
 /**
  * Wait for Redis connection to be ready
+ * Uses the unified connection manager which handles this internally
+ * 
+ * @param connection - Redis connection instance (unused, kept for compatibility)
+ * @param timeoutMs - Timeout in milliseconds (unused, managed by unified manager)
  */
 export async function waitForRedisReady(
   connection: Redis,
   timeoutMs: number = 30000
 ): Promise<void> {
+  // The unified connection manager already waits for ready
+  // This function is kept for backward compatibility
   if (connection.status === 'ready') {
     return;
   }
 
-  return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      cleanup();
-      reject(new Error(`Redis connection timeout after ${timeoutMs}ms`));
-    }, timeoutMs);
-
-    const onReady = () => {
-      cleanup();
-      resolve();
-    };
-
-    const onError = (err: Error) => {
-      cleanup();
-      reject(err);
-    };
-
-    const cleanup = () => {
-      clearTimeout(timeout);
-      connection.removeListener('ready', onReady);
-      connection.removeListener('error', onError);
-    };
-
-    connection.once('ready', onReady);
-    connection.once('error', onError);
-  });
+  // If not ready, wait using the manager
+  await getBullMQConnectionAsync();
 }
 
 /**
@@ -169,6 +120,23 @@ export function createWorker(
   const worker = new Worker(queueName, processor, workerOptions);
 
   // Set up event handlers with structured logging
+  setupWorkerEventHandlers(worker, queueName);
+
+  // Register with health service
+  workerHealthService.registerWorker(queueName, worker);
+
+  logger.info('Worker created', {
+    queue: queueName,
+    concurrency: workerOptions.concurrency,
+  });
+
+  return worker;
+}
+
+/**
+ * Set up worker event handlers
+ */
+function setupWorkerEventHandlers(worker: Worker, queueName: string): void {
   worker.on('completed', (job) => {
     const duration = job.finishedOn && job.processedOn
       ? job.finishedOn - job.processedOn
@@ -201,16 +169,6 @@ export function createWorker(
   worker.on('active', (job) => {
     logger.debug('Job active', { queue: queueName, jobId: job.id });
   });
-
-  // Register with health service
-  workerHealthService.registerWorker(queueName, worker);
-
-  logger.info('Worker created', {
-    queue: queueName,
-    concurrency: workerOptions.concurrency,
-  });
-
-  return worker;
 }
 
 /**
@@ -218,17 +176,20 @@ export function createWorker(
  */
 async function loadProcessor(queueName: string): Promise<Processor> {
   switch (queueName) {
-    case QUEUE_NAMES.IMAGE_GENERATION:
+    case QUEUE_NAMES.IMAGE_GENERATION: {
       const { imageGenerationProcessor } = await import('../queues/processors/image');
       return imageGenerationProcessor;
+    }
     
-    case QUEUE_NAMES.STORY_GENERATION:
+    case QUEUE_NAMES.STORY_GENERATION: {
       const { storyProcessor } = await import('../queues/processors/story');
       return storyProcessor;
+    }
     
-    case QUEUE_NAMES.WORD_TIMING:
+    case QUEUE_NAMES.WORD_TIMING: {
       const { wordTimingProcessor } = await import('../queues/processors/wordTiming');
       return wordTimingProcessor;
+    }
     
     default:
       throw new Error(`Unknown queue: ${queueName}`);
@@ -249,12 +210,24 @@ export async function bootstrapWorkers(config: BootstrapConfig): Promise<Bootstr
 
   logger.info('Bootstrapping workers', { processType, pid: process.pid });
 
-  // Create Redis connection
-  const redisConnection = createBullMQRedisConnection(redisUrl);
-  
-  // Wait for connection to be ready
-  await waitForRedisReady(redisConnection);
-  
+  // Set up connection event callbacks for monitoring
+  setConnectionEventCallbacks({
+    onReady: (type) => {
+      logger.info('Connection ready', { type });
+    },
+    onError: (type, error) => {
+      logger.error('Connection error', { type, error: error.message });
+    },
+    onReconnecting: (type, attempt) => {
+      logger.warn('Connection reconnecting', { type, attempt });
+    },
+  });
+
+  // Get BullMQ connection using unified manager
+  logger.info('Initializing BullMQ connection...');
+  const redisConnection = await createBullMQRedisConnection(redisUrl);
+  logger.info('BullMQ connection ready');
+
   // Register with health service
   workerHealthService.setRedisConnection(redisConnection);
 
@@ -298,7 +271,7 @@ export async function bootstrapWorkers(config: BootstrapConfig): Promise<Bootstr
 
   // Create shutdown function
   const shutdown = async () => {
-    logger.info('Shutting down workers');
+    logger.info('Shutting down workers...');
 
     // Stop health logging
     workerHealthService.stopHealthLogging();
@@ -320,18 +293,9 @@ export async function bootstrapWorkers(config: BootstrapConfig): Promise<Bootstr
 
     await Promise.allSettled(closePromises);
 
-    // Close Redis connection
-    try {
-      await redisConnection.quit();
-      logger.info('Redis connection closed');
-    } catch (error) {
-      logger.error('Error closing Redis', {
-        error: error instanceof Error ? error.message : 'Unknown error',
-      });
-      redisConnection.disconnect();
-    }
-
-    logger.info('Shutdown complete');
+    // Note: Don't close Redis connection here - it's managed by the unified connection manager
+    // The manager handles cleanup on process shutdown
+    logger.info('Workers closed (Redis managed by unified manager)');
   };
 
   logger.info('Workers bootstrapped successfully', {
@@ -353,7 +317,7 @@ export function setupShutdownHandlers(
 
   const handleShutdown = async (signal: string) => {
     if (isShuttingDown) {
-      logger.warn('Shutdown already in progress');
+      logger.warn('Shutdown already in progress, ignoring signal');
       return;
     }
 
@@ -394,4 +358,3 @@ export function setupShutdownHandlers(
 
   logger.debug('Shutdown handlers registered');
 }
-

@@ -18,10 +18,12 @@
  *   node_modules/.bin/tsx scripts/worker-production.ts
  * 
  * Environment Variables:
- *   REDIS_URL     - Redis connection URL (required)
- *   NODE_ENV      - Should be 'production'
- *   LOG_LEVEL     - Log level: debug, info, warn, error (default: info)
- *   HEALTH_PORT   - Port for health HTTP server (default: 8080)
+ *   REDIS_URL                    - Redis connection URL (preferred)
+ *   UPSTASH_REDIS_REST_URL       - Upstash REST API URL (alternative)
+ *   UPSTASH_REDIS_REST_TOKEN     - Upstash REST API token (alternative)
+ *   NODE_ENV                     - Should be 'production'
+ *   LOG_LEVEL                    - Log level: debug, info, warn, error (default: info)
+ *   HEALTH_PORT                  - Port for health HTTP server (default: 8080)
  */
 
 // IMPORTANT: Mock 'server-only' before any imports
@@ -52,18 +54,49 @@ import {
   createHealthServer,
   stopHealthServer,
 } from '../lib/workers';
+import { redisConfig } from '../lib/redis/config';
 
 const logger = createLogger('main');
+
+/**
+ * Get Redis URL from config (handles Upstash REST credentials)
+ */
+function getRedisUrl(): string {
+  // Use the Redis config module which handles Upstash REST credentials
+  // It will construct REDIS_URL from UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN if needed
+  if (redisConfig.url) {
+    return redisConfig.url;
+  }
+
+  // Fallback: check environment variables directly
+  if (process.env.REDIS_URL) {
+    return process.env.REDIS_URL;
+  }
+
+  // Check if Upstash credentials are available
+  if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
+    throw new Error(
+      'Upstash REST credentials detected but Redis URL could not be constructed. ' +
+      'Please check your UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN values.'
+    );
+  }
+
+  throw new Error(
+    'Redis connection not configured. ' +
+    'Please provide either REDIS_URL or UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN'
+  );
+}
 
 /**
  * Validate required environment variables
  */
 function validateEnvironment(): void {
-  const required = ['REDIS_URL'];
-  const missing = required.filter((key) => !process.env[key]);
-
-  if (missing.length > 0) {
-    logger.error('Missing required environment variables', { missing });
+  try {
+    getRedisUrl();
+  } catch (error) {
+    logger.error('Redis configuration error', {
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
     process.exit(1);
   }
 }
@@ -95,9 +128,12 @@ async function main(): Promise<void> {
   let healthServer: Server | null = null;
 
   try {
+    // Get Redis URL from config (handles Upstash REST credentials)
+    const redisUrl = getRedisUrl();
+    
     // Bootstrap workers using shared module
     const { shutdown } = await bootstrapWorkers({
-      redisUrl: process.env.REDIS_URL!,
+      redisUrl,
       processType: 'worker',
       healthLogIntervalMs: 60000, // Log health every minute
     });
