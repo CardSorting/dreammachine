@@ -10,6 +10,7 @@
 import { Worker } from 'bullmq';
 import type { Processor, WorkerOptions } from 'bullmq';
 import Redis from 'ioredis';
+import type { RedisOptions } from 'ioredis';
 import { createLogger } from './logger';
 import { workerHealthService } from './health';
 import { QUEUE_NAMES } from '../queues/types';
@@ -62,7 +63,7 @@ export function createBullMQRedisConnection(redisUrl: string): Redis {
     tls: usesTls,
   });
 
-  const options: Redis.RedisOptions = {
+  const options: RedisOptions = {
     // BullMQ requirement
     maxRetriesPerRequest: null,
     enableOfflineQueue: true,
