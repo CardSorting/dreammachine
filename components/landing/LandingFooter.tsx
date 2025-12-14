@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useTranslations } from '@/hooks/useSafeTranslations';
-import Link from 'next/link';
+import { Link } from '@/i18n/routing';
 import { useLandingPageContext } from '../../contexts/LandingPageContext';
 
 export const LandingFooter: React.FC = () => {

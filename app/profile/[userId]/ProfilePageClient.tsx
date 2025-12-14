@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import Link from 'next/link';
+import { Link } from '@/i18n/routing';
 import { LoadingState } from '@/components/LoadingState';
 import { PublicStoryCard } from '@/components/PublicStoryCard';
 import { EnhancedStoryCard } from '@/components/dashboard/EnhancedStoryCard';

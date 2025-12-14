@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { Link, usePathname } from '@/i18n/routing';
 import { VerticalFeed } from '@/components/feed/VerticalFeed';
 import { LoadingState } from '@/components/LoadingState';
 import { 
@@ -19,6 +18,11 @@ type FeedTab = 'foryou' | 'following' | 'trending';
 export default function FeedPageClient() {
   const { user, loading: authLoading } = useAuth();
   const pathname = usePathname();
+  
+  // Helper to check if pathname matches a route (accounting for locale prefix)
+  const isActiveRoute = (route: string) => {
+    return pathname === route || pathname.endsWith(route) || pathname.includes(route);
+  };
   const [activeTab, setActiveTab] = useState<FeedTab>('foryou');
   const [stories, setStories] = useState<Story[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -216,7 +220,7 @@ export default function FeedPageClient() {
               href="/feed"
               className={`
                 flex flex-col items-center justify-center flex-1 py-2 transition-colors relative
-                ${pathname === '/feed'
+                ${isActiveRoute('/feed')
                   ? 'text-white'
                   : 'text-stone-500 hover:text-stone-300'
                 }
@@ -224,7 +228,7 @@ export default function FeedPageClient() {
             >
               <svg
                 className="w-6 h-6 mb-1"
-                fill={pathname === '/feed' ? 'currentColor' : 'none'}
+                fill={isActiveRoute('/feed') ? 'currentColor' : 'none'}
                 stroke="currentColor"
                 viewBox="0 0 24 24"
               >
@@ -236,7 +240,7 @@ export default function FeedPageClient() {
                 />
               </svg>
               <span className="text-xs font-medium">Feed</span>
-              {pathname === '/feed' && (
+              {isActiveRoute('/feed') && (
                 <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-1 h-1 bg-white rounded-full" />
               )}
             </Link>
@@ -246,7 +250,7 @@ export default function FeedPageClient() {
               href="/create"
               className={`
                 flex flex-col items-center justify-center flex-1 py-2 transition-colors relative
-                ${pathname === '/create'
+                ${isActiveRoute('/create')
                   ? 'text-white'
                   : 'text-stone-500 hover:text-stone-300'
                 }
@@ -255,7 +259,7 @@ export default function FeedPageClient() {
               <div
                 className={`
                   w-12 h-12 rounded-full flex items-center justify-center mb-1 transition-colors
-                  ${pathname === '/create'
+                  ${isActiveRoute('/create')
                     ? 'bg-white text-black'
                     : 'bg-stone-800 text-stone-400 hover:bg-stone-700'
                   }
@@ -276,7 +280,7 @@ export default function FeedPageClient() {
                 </svg>
               </div>
               <span className="text-xs font-medium">Create</span>
-              {pathname === '/create' && (
+              {isActiveRoute('/create') && (
                 <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-1 h-1 bg-white rounded-full" />
               )}
             </Link>
@@ -286,7 +290,7 @@ export default function FeedPageClient() {
               href="/bookmarks"
               className={`
                 flex flex-col items-center justify-center flex-1 py-2 transition-colors relative
-                ${pathname === '/bookmarks'
+                ${isActiveRoute('/bookmarks')
                   ? 'text-white'
                   : 'text-stone-500 hover:text-stone-300'
                 }
@@ -294,7 +298,7 @@ export default function FeedPageClient() {
             >
               <svg
                 className="w-6 h-6 mb-1"
-                fill={pathname === '/bookmarks' ? 'currentColor' : 'none'}
+                fill={isActiveRoute('/bookmarks') ? 'currentColor' : 'none'}
                 stroke="currentColor"
                 viewBox="0 0 24 24"
               >
@@ -306,7 +310,7 @@ export default function FeedPageClient() {
                 />
               </svg>
               <span className="text-xs font-medium">Saved</span>
-              {pathname === '/bookmarks' && (
+              {isActiveRoute('/bookmarks') && (
                 <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-1 h-1 bg-white rounded-full" />
               )}
             </Link>
@@ -316,7 +320,7 @@ export default function FeedPageClient() {
               href={user ? `/profile/${user.id}` : '/auth'}
               className={`
                 flex flex-col items-center justify-center flex-1 py-2 transition-colors relative
-                ${pathname?.startsWith('/profile')
+                ${pathname?.includes('/profile')
                   ? 'text-white'
                   : 'text-stone-500 hover:text-stone-300'
                 }
@@ -324,7 +328,7 @@ export default function FeedPageClient() {
             >
               <svg
                 className="w-6 h-6 mb-1"
-                fill={pathname?.startsWith('/profile') ? 'currentColor' : 'none'}
+                fill={pathname?.includes('/profile') ? 'currentColor' : 'none'}
                 stroke="currentColor"
                 viewBox="0 0 24 24"
               >
@@ -336,7 +340,7 @@ export default function FeedPageClient() {
                 />
               </svg>
               <span className="text-xs font-medium">Profile</span>
-              {pathname?.startsWith('/profile') && (
+              {pathname?.includes('/profile') && (
                 <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-1 h-1 bg-white rounded-full" />
               )}
             </Link>

@@ -10,7 +10,6 @@ const intlMiddleware = createMiddleware(routing);
 const NON_LOCALIZED_ROUTES = [
   '/auth',
   '/create',
-  '/feed',
   '/bookmarks',
   '/profile',
   '/hashtags',
