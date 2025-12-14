@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
 import type { StoryComment } from '@/types';
 
@@ -37,7 +38,7 @@ export function useRealtimeComments({
           table: 'story_comments',
           filter: `story_id=eq.${storyId}`,
         },
-        async (payload) => {
+        async (payload: RealtimePostgresChangesPayload<Record<string, any>>) => {
           if (payload.eventType === 'INSERT' && onCommentAdded) {
             // Fetch the full comment with user info
             const { data: comment, error } = await supabase
