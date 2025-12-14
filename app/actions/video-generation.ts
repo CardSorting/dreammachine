@@ -13,6 +13,8 @@ import type { Story } from '@/types';
 import { getErrorMessage } from '@/lib/supabase/errors';
 import { base64ToBlob } from '@/utils/blobUtils';
 import { createSerializableError } from '@/services/shared/errors/VideoGenerationErrors';
+import * as storyService from '@/lib/supabase/server/services/storyService';
+import { requireServerUserId } from '@/lib/supabase/auth/server';
 
 /**
  * Server-side result type for story generation
@@ -20,6 +22,7 @@ import { createSerializableError } from '@/services/shared/errors/VideoGeneratio
 export interface StoryGenerationActionResult {
   success: boolean;
   story?: Story;
+  storyId?: string; // ID of saved draft story
   error?: string;
   imageJobIds?: string[]; // Job IDs for tracking image generation progress
   progressStage?: 'audio-analysis' | 'image-generation' | 'complete'; // Progress stage information
@@ -49,6 +52,14 @@ export async function generateVideoFromAudioAction(
   input: Omit<VideoGenerationInput, 'audioBlob'> & { audioBlobBase64: string }
 ): Promise<StoryGenerationActionResult> {
   try {
+    // Get user ID for saving draft (optional - allow anonymous generation)
+    let userId: string | null = null;
+    try {
+      userId = await requireServerUserId();
+    } catch {
+      // User not authenticated - proceed without saving draft
+    }
+
     // Convert base64 audio back to Blob
     const audioBlob = base64ToBlob(input.audioBlobBase64, input.mimeType);
 
@@ -71,9 +82,28 @@ export async function generateVideoFromAudioAction(
       useQueue: true,
     });
 
+    // Save story as draft if user is authenticated
+    let storyId: string | undefined;
+    if (userId && result.story) {
+      try {
+        storyId = await storyService.createStory({
+          title: result.story.title,
+          styleId: result.story.styleId,
+          audioId: result.story.audioId,
+          pages: [], // Videos don't have pages
+        });
+        // Update story object with the database ID
+        result.story.id = storyId;
+      } catch (saveError) {
+        // Log but don't fail - draft saving is non-critical
+        console.error('Failed to save story as draft:', saveError);
+      }
+    }
+
     return {
       success: true,
       story: result.story,
+      storyId, // Return story ID so client can track the draft
       imageJobIds: result.imageJobIds, // Return job IDs for client-side tracking
       progressStage: 'complete' as const,
     };

@@ -1,9 +1,8 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { LoadingState } from '@/components/LoadingState';
 import { PublicStoryCard } from '@/components/PublicStoryCard';
 import { EnhancedStoryCard } from '@/components/dashboard/EnhancedStoryCard';
@@ -12,25 +11,50 @@ import { Button } from '@/components/Button';
 import { useAuth } from '@/hooks/useAuth';
 import { useProfile } from '@/hooks/useProfile';
 import { useProfileStats } from '@/hooks/useProfileStats';
-import { useToast } from '@/hooks/useToast';
+import { useDraftManagement, useDraftClickHandler } from '@/hooks/useDraftManagement';
 import { Avatar, StatsDisplay, EmptyState, ErrorState } from '@/components/ui';
 import { Header } from '@/components/Header';
-import { deleteStoryAction, toggleStoryVisibilityAction, duplicateStoryAction } from '@/app/actions/stories';
 
 type ProfileTab = 'videos' | 'drafts';
 
 export default function ProfilePageClient() {
   const params = useParams();
-  const router = useRouter();
   const userId = params.userId as string;
   const { user } = useAuth();
   const { profile, stories, drafts, isLoading, error, isFollowing, handleFollowChange, refetch, refetchDrafts } = useProfile(userId);
-  const { success, error: showError } = useToast();
   const isOwnProfile = user?.id === userId;
   const [activeTab, setActiveTab] = useState<ProfileTab>(isOwnProfile ? 'drafts' : 'videos');
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [togglingId, setTogglingId] = useState<string | null>(null);
-  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+  
+  // Use centralized draft management hook
+  const {
+    operationState,
+    handleEdit: handleEditDraft,
+    handleDelete: handleDeleteDraft,
+    handleDuplicate: handleDuplicateDraft,
+    handleToggleVisibility,
+  } = useDraftManagement({
+    onRefresh: refetchDrafts,
+    onRefreshPublic: refetch,
+  });
+
+  // Extract operation states for backward compatibility with EnhancedStoryCard
+  const { deletingId, duplicatingId, togglingId } = operationState;
+
+  // Handle tab switch after publishing
+  const handleVisibilityToggle = useCallback(
+    async (storyId: string, isPublic: boolean) => {
+      const success = await handleToggleVisibility(storyId, isPublic);
+      if (success && isPublic) {
+        // Switch to videos tab after publishing
+        setTimeout(() => setActiveTab('videos'), 1000);
+      }
+    },
+    [handleToggleVisibility]
+  );
+
+  // Click handler for draft cards
+  const handleDraftClick = useDraftClickHandler(handleEditDraft);
+
   const stats = useProfileStats({
     storyCount: profile?.storyCount,
     followerCount: profile?.followerCount,
@@ -70,76 +94,6 @@ export default function ProfilePageClient() {
 
   const displayName = profile.fullName || profile.username || 'Anonymous';
   const username = profile.username;
-
-  // Handle draft management actions
-  const handleDeleteDraft = async (storyId: string) => {
-    if (!storyId) return;
-    setDeletingId(storyId);
-    try {
-      const result = await deleteStoryAction(storyId);
-      if (!result.error) {
-        await refetchDrafts();
-        success('Draft deleted successfully');
-      } else {
-        showError(result.error || 'Failed to delete draft');
-      }
-    } catch (err) {
-      showError('An error occurred while deleting the draft');
-      console.error('Error deleting draft:', err);
-    } finally {
-      setDeletingId(null);
-    }
-  };
-
-  const handleToggleVisibility = async (storyId: string, isPublic: boolean) => {
-    if (!storyId) return;
-    setTogglingId(storyId);
-    try {
-      const result = await toggleStoryVisibilityAction(storyId, isPublic);
-      if (!result.error) {
-        // Refresh both drafts and public stories to reflect the change
-        await Promise.all([refetchDrafts(), refetch()]);
-        if (isPublic) {
-          success('Draft published successfully!');
-          // Optionally switch to videos tab after publishing
-          setTimeout(() => setActiveTab('videos'), 1000);
-        } else {
-          success('Story made private');
-        }
-      } else {
-        showError(result.error || 'Failed to update visibility');
-      }
-    } catch (err) {
-      showError('An error occurred while updating visibility');
-      console.error('Error toggling visibility:', err);
-    } finally {
-      setTogglingId(null);
-    }
-  };
-
-  const handleDuplicateDraft = async (storyId: string) => {
-    if (!storyId) return;
-    setDuplicatingId(storyId);
-    try {
-      const result = await duplicateStoryAction(storyId);
-      if (!result.error && result.id) {
-        await refetchDrafts();
-        success('Draft duplicated successfully');
-      } else {
-        showError(result.error || 'Failed to duplicate draft');
-      }
-    } catch (err) {
-      showError('An error occurred while duplicating the draft');
-      console.error('Error duplicating draft:', err);
-    } finally {
-      setDuplicatingId(null);
-    }
-  };
-
-  const handleEditDraft = (storyId: string) => {
-    if (!storyId) return;
-    router.push(`/create?storyId=${storyId}`);
-  };
 
   return (
     <div className="min-h-screen bg-stone-50">
@@ -307,22 +261,13 @@ export default function ProfilePageClient() {
               {drafts.map((story) => (
                 <div
                   key={story.id}
-                  onClick={(e) => {
-                    // Don't navigate if clicking on the menu button or its children
-                    const target = e.target as HTMLElement;
-                    if (target.closest('button') || target.closest('[role="button"]')) {
-                      return;
-                    }
-                    if (story.id) {
-                      handleEditDraft(story.id);
-                    }
-                  }}
+                  onClick={(e) => handleDraftClick(e, story.id!)}
                   className="cursor-pointer transition-transform hover:scale-[1.02]"
                 >
                   <EnhancedStoryCard
                     story={story}
                     onDelete={handleDeleteDraft}
-                    onToggleVisibility={handleToggleVisibility}
+                    onToggleVisibility={handleVisibilityToggle}
                     onDuplicate={handleDuplicateDraft}
                     deletingId={deletingId}
                     togglingId={togglingId}

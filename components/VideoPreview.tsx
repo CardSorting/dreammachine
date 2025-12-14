@@ -1,65 +1,148 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { Button } from './Button';
 import { VideoGenerationResult } from '@/services/video-generation';
 import { useAuth } from '@/hooks/useAuth';
-import { uploadVideoAction } from '@/app/actions/videos';
+import { uploadStoryVideoAction, uploadVideoAction } from '@/app/actions/videos';
+import { publishDraftAction } from '@/app/actions/drafts';
 import { useRouter } from 'next/navigation';
+
+// ============================================================================
+// Types
+// ============================================================================
 
 interface VideoPreviewProps {
   videoResult: VideoGenerationResult;
   onReset: () => void;
 }
 
+type UploadState = 'idle' | 'uploading' | 'success' | 'error';
+
+// ============================================================================
+// Helper Functions
+// ============================================================================
+
+/**
+ * Generate safe filename from title
+ */
+function generateVideoFilename(title: string): string {
+  return `${title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_video.mp4`;
+}
+
+/**
+ * Create form data for video upload
+ */
+function createVideoFormData(
+  videoBlob: Blob,
+  thumbnailBlob: Blob,
+  duration: number,
+  description?: string
+): FormData {
+  const formData = new FormData();
+  formData.append('video', videoBlob, 'video.mp4');
+  formData.append('thumbnail', thumbnailBlob, 'thumbnail.jpg');
+  formData.append('duration', duration.toString());
+  if (description?.trim()) {
+    formData.append('description', description.trim());
+  }
+  return formData;
+}
+
+// ============================================================================
+// Component
+// ============================================================================
+
 export const VideoPreview: React.FC<VideoPreviewProps> = ({ videoResult, onReset }) => {
   const { user } = useAuth();
   const router = useRouter();
   const [description, setDescription] = useState('');
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadSuccess, setUploadSuccess] = useState(false);
+  const [uploadState, setUploadState] = useState<UploadState>('idle');
   const [error, setError] = useState<string | null>(null);
 
-  const handleDownload = () => {
+  // Computed states
+  const isUploading = uploadState === 'uploading';
+  const uploadSuccess = uploadState === 'success';
+
+  /**
+   * Handle video download
+   */
+  const handleDownload = useCallback(() => {
     const a = document.createElement('a');
     a.href = videoResult.videoUrl;
-    a.download = `${videoResult.story.title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_video.mp4`;
+    a.download = generateVideoFilename(videoResult.story.title);
     a.click();
-  };
+  }, [videoResult]);
 
-  const handleUpload = async () => {
+  /**
+   * Upload video and publish draft
+   */
+  const uploadAndPublishDraft = useCallback(
+    async (draftId: string, formData: FormData): Promise<boolean> => {
+      // Upload video to existing draft
+      const uploadResult = await uploadStoryVideoAction(draftId, formData);
+      if (!uploadResult.success) {
+        throw new Error(uploadResult.error || 'Failed to upload video');
+      }
+
+      // Publish the draft
+      const publishResult = await publishDraftAction(draftId);
+      if (!publishResult.success) {
+        throw new Error(publishResult.error || 'Failed to publish video');
+      }
+
+      return true;
+    },
+    []
+  );
+
+  /**
+   * Create new video record (fallback when no draft exists)
+   */
+  const createNewVideo = useCallback(
+    async (formData: FormData): Promise<boolean> => {
+      const result = await uploadVideoAction(formData);
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to upload video');
+      }
+      return true;
+    },
+    []
+  );
+
+  /**
+   * Handle upload to feed
+   */
+  const handleUpload = useCallback(async () => {
     if (!user) {
       setError('Please sign in to upload videos');
       return;
     }
 
-    setIsUploading(true);
+    setUploadState('uploading');
     setError(null);
 
     try {
-      // Create FormData for upload
-      const formData = new FormData();
-      formData.append('video', videoResult.videoBlob, 'video.mp4');
-      formData.append('thumbnail', videoResult.metadata.thumbnail, 'thumbnail.jpg');
-      formData.append('duration', videoResult.metadata.duration.toString());
-      if (description.trim()) {
-        formData.append('description', description.trim());
-      }
+      const formData = createVideoFormData(
+        videoResult.videoBlob,
+        videoResult.metadata.thumbnail,
+        videoResult.metadata.duration,
+        description
+      );
 
-      // Upload video (this will create a video record)
-      const result = await uploadVideoAction(formData);
-
-      if (result.success) {
-        setUploadSuccess(true);
+      // Use draft if available, otherwise create new video
+      if (videoResult.story.id) {
+        await uploadAndPublishDraft(videoResult.story.id, formData);
       } else {
-        setError(result.error || 'Upload failed');
+        await createNewVideo(formData);
       }
+
+      setUploadState('success');
     } catch (err: any) {
       setError(err.message || 'Upload failed');
-    } finally {
-      setIsUploading(false);
+      setUploadState('error');
     }
-  };
+  }, [user, videoResult, description, uploadAndPublishDraft, createNewVideo]);
 
   return (
     <div className="w-full max-w-4xl mx-auto space-y-6">

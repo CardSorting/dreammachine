@@ -1,10 +1,23 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+/**
+ * Profile Hook
+ * 
+ * Manages profile data loading including stories and drafts.
+ * Uses centralized draft management for consistency.
+ * 
+ * @module hooks/useProfile
+ */
+
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { getPublicProfileAction, getUserPublicStoriesAction, isFollowingAction } from '@/app/actions/social';
-import { getUserDraftsAction } from '@/app/actions/stories';
+import { getUserDraftsAction } from '@/app/actions/drafts';
 import { useAuth } from '@/hooks/useAuth';
 import type { UserProfile, Story } from '@/types';
+
+// ============================================================================
+// Types
+// ============================================================================
 
 interface UseProfileReturn {
   profile: UserProfile | null;
@@ -13,10 +26,15 @@ interface UseProfileReturn {
   isLoading: boolean;
   error: string | null;
   isFollowing: boolean;
+  isOwnProfile: boolean;
   refetch: () => Promise<void>;
   refetchDrafts: () => Promise<void>;
   handleFollowChange: (newIsFollowing: boolean) => void;
 }
+
+// ============================================================================
+// Hook Implementation
+// ============================================================================
 
 export function useProfile(userId: string): UseProfileReturn {
   const { user } = useAuth();
@@ -27,6 +45,12 @@ export function useProfile(userId: string): UseProfileReturn {
   const [isFollowing, setIsFollowing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Computed: is viewing own profile
+  const isOwnProfile = useMemo(() => user?.id === userId, [user?.id, userId]);
+
+  /**
+   * Load profile and public stories
+   */
   const loadProfile = useCallback(async () => {
     if (!userId) return;
 
@@ -57,8 +81,11 @@ export function useProfile(userId: string): UseProfileReturn {
     }
   }, [userId]);
 
+  /**
+   * Load drafts (only for own profile)
+   */
   const loadDrafts = useCallback(async () => {
-    if (!userId || !user || user.id !== userId) return;
+    if (!isOwnProfile) return;
 
     try {
       const draftsResult = await getUserDraftsAction();
@@ -70,7 +97,7 @@ export function useProfile(userId: string): UseProfileReturn {
     } catch (err: any) {
       console.error('Failed to load drafts:', err);
     }
-  }, [userId, user]);
+  }, [isOwnProfile]);
 
   const checkFollowing = useCallback(async () => {
     if (!user || user.id === userId) return;
@@ -95,11 +122,14 @@ export function useProfile(userId: string): UseProfileReturn {
 
   useEffect(() => {
     // Load drafts if viewing own profile
-    if (user && user.id === userId) {
+    if (isOwnProfile) {
       loadDrafts();
     }
-  }, [user, userId, loadDrafts]);
+  }, [isOwnProfile, loadDrafts]);
 
+  /**
+   * Handle follow state change with optimistic update
+   */
   const handleFollowChange = useCallback(
     (newIsFollowing: boolean) => {
       setIsFollowing(newIsFollowing);
@@ -115,15 +145,34 @@ export function useProfile(userId: string): UseProfileReturn {
     [profile]
   );
 
-  return {
-    profile,
-    stories,
-    drafts,
-    isLoading,
-    error,
-    isFollowing,
-    refetch: loadProfile,
-    refetchDrafts: loadDrafts,
-    handleFollowChange,
-  };
+  // ============================================================================
+  // Return
+  // ============================================================================
+
+  return useMemo(
+    () => ({
+      profile,
+      stories,
+      drafts,
+      isLoading,
+      error,
+      isFollowing,
+      isOwnProfile,
+      refetch: loadProfile,
+      refetchDrafts: loadDrafts,
+      handleFollowChange,
+    }),
+    [
+      profile,
+      stories,
+      drafts,
+      isLoading,
+      error,
+      isFollowing,
+      isOwnProfile,
+      loadProfile,
+      loadDrafts,
+      handleFollowChange,
+    ]
+  );
 }

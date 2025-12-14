@@ -1,12 +1,41 @@
 'use server';
 
+/**
+ * Video Management Server Actions
+ * 
+ * Centralized video management following DRY principles.
+ * Uses extracted helpers for rate limiting and form parsing.
+ * 
+ * @module app/actions/videos
+ */
+
 import { requireServerUserId } from '@/lib/supabase/auth/server';
 import { getErrorMessage } from '@/lib/supabase/errors';
 import * as storyService from '@/lib/supabase/server/services/storyService';
 import { uploadVideo, uploadVideoThumbnail } from '@/services/storage/videoStorage';
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
-import { getVideoRateLimiterService } from '@/lib/redis/services';
+import {
+  checkVideoRateLimit,
+  incrementVideoCounter,
+  parseVideoFormData,
+} from './helpers/rateLimitHelper';
+
+// ============================================================================
+// Helper Functions
+// ============================================================================
+
+/**
+ * Revalidate video-related paths
+ */
+function revalidateVideoPaths(): void {
+  revalidatePath('/feed');
+  revalidatePath('/profile');
+}
+
+// ============================================================================
+// Video Upload Actions
+// ============================================================================
 
 /**
  * Upload video and update story record.
@@ -23,39 +52,19 @@ export async function uploadStoryVideoAction(
   try {
     const userId = await requireServerUserId();
 
-    // Check rate limit before processing
-    const rateLimiter = getVideoRateLimiterService();
-    const rateLimitResult = await rateLimiter.checkVideoLimit(userId);
-    
-    if (!rateLimitResult.allowed) {
-      const exceededLimits: string[] = [];
-      if (rateLimitResult.hourlyCount >= rateLimitResult.hourlyLimit) {
-        const resetTime = rateLimitResult.nextResetHour 
-          ? new Date(rateLimitResult.nextResetHour).toLocaleTimeString()
-          : 'soon';
-        exceededLimits.push(`${rateLimitResult.hourlyLimit} per hour (resets at ${resetTime})`);
-      }
-      if (rateLimitResult.dailyCount >= rateLimitResult.dailyLimit) {
-        const resetTime = rateLimitResult.nextResetDay
-          ? new Date(rateLimitResult.nextResetDay).toLocaleDateString()
-          : 'tomorrow';
-        exceededLimits.push(`${rateLimitResult.dailyLimit} per day (resets ${resetTime})`);
-      }
-      
-      return {
-        success: false,
-        error: `Rate limit exceeded. You've reached your limit of ${exceededLimits.join(' and ')}. Please try again later.`,
-      };
+    // Check rate limit
+    const rateLimitCheck = await checkVideoRateLimit(userId);
+    if (!rateLimitCheck.allowed) {
+      return { success: false, error: rateLimitCheck.error! };
     }
 
-    const videoFile = formData.get('video') as File;
-    const thumbnailFile = formData.get('thumbnail') as File | null;
-    const videoDescription = formData.get('description') as string | null;
-    const videoDuration = formData.get('duration') ? parseFloat(formData.get('duration') as string) : undefined;
-
-    if (!videoFile) {
-      return { success: false, error: 'Video file is required' };
+    // Parse form data
+    const parseResult = parseVideoFormData(formData);
+    if (!parseResult.success) {
+      return { success: false, error: parseResult.error! };
     }
+
+    const { videoFile, thumbnailFile, description, duration } = parseResult.data!;
 
     // Upload video
     const videoUrl = await uploadVideo(videoFile, storyId, userId);
@@ -70,16 +79,15 @@ export async function uploadStoryVideoAction(
     await storyService.updateStoryVideo(storyId, {
       videoUrl,
       videoThumbnailUrl: thumbnailUrl,
-      videoDescription: videoDescription || undefined,
+      videoDescription: description || undefined,
       hasVideo: true,
-      videoDuration,
+      videoDuration: duration,
     });
 
     // Increment completed video counter
-    await rateLimiter.incrementCompletedVideo(userId);
+    await incrementVideoCounter(userId);
 
-    revalidatePath('/feed');
-    revalidatePath('/feed');
+    revalidateVideoPaths();
 
     return { success: true, error: null };
   } catch (error: unknown) {
@@ -115,8 +123,8 @@ export async function incrementVideoViewsAction(
 }
 
 /**
- * Upload video directly (without story)
- * Creates a video record in the database
+ * Upload video directly (without existing story/draft)
+ * Creates a new public video record in the database
  * 
  * @param formData - FormData containing video, thumbnail (optional), description (optional), and duration
  * @returns Success status, video ID, and error if any
@@ -126,45 +134,24 @@ export async function uploadVideoAction(
 ): Promise<{ success: boolean; videoId: string | null; error: string | null }> {
   try {
     const userId = await requireServerUserId();
-    
-    // Check rate limit before processing
-    const rateLimiter = getVideoRateLimiterService();
-    const rateLimitResult = await rateLimiter.checkVideoLimit(userId);
-    
-    if (!rateLimitResult.allowed) {
-      const exceededLimits: string[] = [];
-      if (rateLimitResult.hourlyCount >= rateLimitResult.hourlyLimit) {
-        const resetTime = rateLimitResult.nextResetHour 
-          ? new Date(rateLimitResult.nextResetHour).toLocaleTimeString()
-          : 'soon';
-        exceededLimits.push(`${rateLimitResult.hourlyLimit} per hour (resets at ${resetTime})`);
-      }
-      if (rateLimitResult.dailyCount >= rateLimitResult.dailyLimit) {
-        const resetTime = rateLimitResult.nextResetDay
-          ? new Date(rateLimitResult.nextResetDay).toLocaleDateString()
-          : 'tomorrow';
-        exceededLimits.push(`${rateLimitResult.dailyLimit} per day (resets ${resetTime})`);
-      }
-      
-      return {
-        success: false,
-        videoId: null,
-        error: `Rate limit exceeded. You've reached your limit of ${exceededLimits.join(' and ')}. Please try again later.`,
-      };
+
+    // Check rate limit
+    const rateLimitCheck = await checkVideoRateLimit(userId);
+    if (!rateLimitCheck.allowed) {
+      return { success: false, videoId: null, error: rateLimitCheck.error! };
     }
-    
+
+    // Parse form data
+    const parseResult = parseVideoFormData(formData);
+    if (!parseResult.success) {
+      return { success: false, videoId: null, error: parseResult.error! };
+    }
+
+    const { videoFile, thumbnailFile, description, duration } = parseResult.data!;
+
     const supabase = await createClient();
 
-    const videoFile = formData.get('video') as File;
-    const thumbnailFile = formData.get('thumbnail') as File | null;
-    const videoDescription = formData.get('description') as string | null;
-    const videoDuration = formData.get('duration') ? parseFloat(formData.get('duration') as string) : undefined;
-
-    if (!videoFile) {
-      return { success: false, videoId: null, error: 'Video file is required' };
-    }
-
-    // Generate video ID using crypto.randomUUID (built-in)
+    // Generate video ID
     const videoId = crypto.randomUUID();
 
     // Upload video to storage
@@ -176,21 +163,19 @@ export async function uploadVideoAction(
       thumbnailUrl = await uploadVideoThumbnail(thumbnailFile, videoId, userId);
     }
 
-    // Create a minimal story record for the video (temporary until we create videos table)
-    // This allows the video to be displayed in feed
-    // Videos don't have pages - the stories table doesn't have a pages column
-    const { data: storyData, error: storyError } = await supabase
+    // Create public video record
+    const { error: storyError } = await supabase
       .from('stories')
       .insert({
         id: videoId,
         user_id: userId,
-        title: videoDescription || 'Untitled Video',
+        title: description || 'Untitled Video',
         is_public: true,
         has_video: true,
         video_url: videoUrl,
         video_thumbnail_url: thumbnailUrl,
-        video_description: videoDescription || undefined,
-        video_duration: videoDuration,
+        video_description: description || undefined,
+        video_duration: duration,
       })
       .select()
       .single();
@@ -200,10 +185,9 @@ export async function uploadVideoAction(
     }
 
     // Increment completed video counter
-    await rateLimiter.incrementCompletedVideo(userId);
+    await incrementVideoCounter(userId);
 
-    revalidatePath('/feed');
-    revalidatePath('/feed');
+    revalidateVideoPaths();
 
     return { success: true, videoId, error: null };
   } catch (error: unknown) {
