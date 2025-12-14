@@ -3,15 +3,22 @@
  *
  * Business logic layer for story like operations.
  * Composes repository functions with business rules.
+ * Refactored to use toggle service pattern and observability.
  */
 
 import {
-  hasStoryLikes,
+  hasUserLikedStory as checkUserLikedStory,
+  getLikeId,
+  createLike,
+  deleteLike,
   incrementLikeCount,
   decrementLikeCount,
   getStoryLikes as getStoryLikesFromRepo,
 } from '../repositories/likeRepository';
 import type { ProfileRow } from '../types';
+import { createObservabilityContext, generateOperationId } from '../core';
+import { createRPCService } from '../core/rpcService';
+import { SOCIAL_RPC_FUNCTIONS } from '../constants';
 
 // =============================================================================
 // Service Functions
@@ -19,10 +26,6 @@ import type { ProfileRow } from '../types';
 
 /**
  * Toggles like on a story
- *
- * Note: story_likes table was removed in migration 009. This function
- * now updates the like_count directly on the stories table using a
- * simple heuristic based on current count.
  *
  * @param storyId - Story ID
  * @param userId - User ID
@@ -33,16 +36,48 @@ export async function toggleStoryLike(
   storyId: string,
   userId: string
 ): Promise<boolean> {
-  // Check current like status using heuristic
-  const isLiked = await hasStoryLikes(storyId);
+  const context = createObservabilityContext(
+    generateOperationId(),
+    undefined,
+    undefined,
+    userId,
+    storyId
+  );
 
-  if (isLiked) {
-    // Decrement like count
-    await decrementLikeCount(storyId);
+  const rpcService = createRPCService(context);
+
+  // Check if already liked
+  const likeId = await getLikeId(storyId, userId);
+
+  if (likeId) {
+    // Unlike: delete the like
+    await deleteLike(likeId);
+
+    // Decrement count
+    await rpcService.decrement(
+      {
+        functionName: SOCIAL_RPC_FUNCTIONS.DECREMENT_STORY_LIKES,
+        paramName: 'story_id_param',
+        resourceType: 'story',
+      },
+      storyId
+    );
+
     return false;
   } else {
-    // Increment like count
-    await incrementLikeCount(storyId);
+    // Like: create the like
+    await createLike(storyId, userId);
+
+    // Increment count
+    await rpcService.increment(
+      {
+        functionName: SOCIAL_RPC_FUNCTIONS.INCREMENT_STORY_LIKES,
+        paramName: 'story_id_param',
+        resourceType: 'story',
+      },
+      storyId
+    );
+
     return true;
   }
 }
@@ -50,31 +85,25 @@ export async function toggleStoryLike(
 /**
  * Checks if user has liked a story
  *
- * Note: story_likes table was removed in migration 009. This function
- * returns false as we can no longer track individual user likes.
- *
  * @param storyId - Story ID
  * @param userId - User ID
- * @returns false (table doesn't exist, can't track individual likes)
+ * @returns true if user has liked the story, false otherwise
+ * @throws {DatabaseError} If query fails
  */
 export async function hasUserLikedStory(
   storyId: string,
   userId: string
 ): Promise<boolean> {
-  // story_likes table doesn't exist, so we can't track individual likes
-  // Return false as a safe default
-  return false;
+  return checkUserLikedStory(storyId, userId);
 }
 
 /**
  * Gets users who liked a story
  *
- * Note: story_likes table was removed in migration 009. This function
- * returns an empty array as we can no longer track individual likes.
- *
  * @param storyId - Story ID
  * @param limit - Maximum number of users to return
- * @returns Empty array (table doesn't exist)
+ * @returns Array of user profiles who liked the story
+ * @throws {DatabaseError} If query fails
  */
 export async function getStoryLikes(
   storyId: string,

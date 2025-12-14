@@ -265,7 +265,7 @@ export async function decrementStoryBookmarks(storyId: string): Promise<void> {
  * @returns Toggle result with existence status and ID
  */
 export async function checkRelationshipExists(
-  table: 'user_follows' | 'story_bookmarks',
+  table: 'user_follows' | 'story_bookmarks' | 'story_likes',
   conditions: Record<string, any>
 ): Promise<ToggleResult> {
   const supabase = await createClient();
