@@ -20,6 +20,8 @@ import { needsPermanentStorage } from '../../../../services/shared/storage';
 import { uploadImageToPermanentStorage } from '../../../../services/shared/storage/ImageUploadService';
 import { loggers } from '../../../../services/shared/logging';
 import { getStoryImageTracker } from '../../../../services/shared/tracking';
+import { buildImagePrompt } from '../../../../services/imageBufferService/core/ImageGenerationCore';
+import { createImageGenerationRepository } from './repositories/imageGenerationRepository';
 import type { Job } from 'bullmq';
 
 const logger = loggers.imageGeneration;
@@ -71,6 +73,9 @@ export class ImageGenerationOrchestrator {
 
     logger.info('Starting image generation workflow', context);
 
+    // Track generation start time for performance metrics
+    const generationStartTime = Date.now();
+
     try {
       // Step 1: Generate image using unified orchestrator
       logger.debug('Generating image with unified orchestrator', context);
@@ -97,7 +102,8 @@ export class ImageGenerationOrchestrator {
         };
       }
 
-      logger.info('Image generated successfully', { ...context, stage: 'generation_complete' });
+      const generationTimeMs = Date.now() - generationStartTime;
+      logger.info('Image generated successfully', { ...context, stage: 'generation_complete', generationTimeMs });
 
       // Step 2: Upload to permanent storage if needed
       // Also updates Redis cache with permanent URL for future lookups
@@ -124,10 +130,39 @@ export class ImageGenerationOrchestrator {
         }
       }
 
-      // Step 3: Track completion for story-level finality
+      // Step 3: Save prompt to database for audit trail and analytics
+      // Non-blocking: Don't fail generation if prompt save fails
+      if (userId && storyId) {
+        try {
+          const finalPrompt = buildImagePrompt(imagePrompt, styleModifier || '');
+          const repository = createImageGenerationRepository();
+          
+          await repository.saveImageGeneration({
+            storyId,
+            userId,
+            pageIndex,
+            imagePrompt,
+            styleModifier: styleModifier || null,
+            finalPrompt,
+            imageUrl: finalImageUrl,
+            format,
+            generationTimeMs,
+          });
+          
+          logger.debug('Image generation prompt saved to database', context);
+        } catch (promptSaveError) {
+          // Log but don't fail - prompt saving is non-critical
+          logger.warn('Failed to save image generation prompt', {
+            ...context,
+            error: promptSaveError instanceof Error ? promptSaveError.message : String(promptSaveError),
+          });
+        }
+      }
+
+      // Step 4: Track completion for story-level finality
       await tracker.markPageCompleted(storyId, pageIndex, finalImageUrl);
 
-      // Step 4: Return successful result
+      // Step 5: Return successful result
       logger.info('Image generation workflow completed', context);
       
       return {
