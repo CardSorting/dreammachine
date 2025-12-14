@@ -5,6 +5,7 @@ import { Story } from '../types';
 import { Button } from './Button';
 import { useVideoExport } from '../hooks/useVideoExport';
 import { useAuth } from '../hooks/useAuth';
+import { useRouter } from '@/i18n/routing';
 
 interface VideoExportModalProps {
   story: Story;
@@ -152,7 +153,7 @@ export const VideoExportModal: React.FC<VideoExportModalProps> = ({ story, onClo
             {exportState === 'completed' && (
               <>
                 <Button variant="secondary" onClick={handleClose}>Close</Button>
-                <Button onClick={() => window.location.href = '/feed'}>
+                <Button onClick={() => router.push('/feed')}>
                   View in Feed
                 </Button>
               </>

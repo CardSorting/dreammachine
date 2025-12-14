@@ -346,12 +346,12 @@ export default function AuthPageClient() {
               >
                 Refresh Page
               </button>
-              <button
-                onClick={() => window.location.href = '/'}
-                className="px-4 py-2 bg-stone-200 text-stone-700 rounded-lg hover:bg-stone-300 transition-colors"
+              <Link
+                href="/"
+                className="px-4 py-2 bg-stone-200 text-stone-700 rounded-lg hover:bg-stone-300 transition-colors inline-block text-center"
               >
                 Go Home
-              </button>
+              </Link>
             </div>
             {process.env.NODE_ENV === 'development' && (
               <p className="mt-4 text-xs text-stone-500">

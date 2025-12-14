@@ -5,6 +5,7 @@ import { Button } from './Button';
 import { VideoGenerationResult } from '@/services/video-generation';
 import { useAuth } from '@/hooks/useAuth';
 import { uploadVideoAction } from '@/app/actions/videos';
+import { useRouter } from '@/i18n/routing';
 
 interface VideoPreviewProps {
   videoResult: VideoGenerationResult;
@@ -13,6 +14,7 @@ interface VideoPreviewProps {
 
 export const VideoPreview: React.FC<VideoPreviewProps> = ({ videoResult, onReset }) => {
   const { user } = useAuth();
+  const router = useRouter();
   const [description, setDescription] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [uploadSuccess, setUploadSuccess] = useState(false);
@@ -114,7 +116,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({ videoResult, onReset
                 </div>
               ) : (
                 <Button
-                  onClick={() => window.location.href = '/feed'}
+                  onClick={() => router.push('/feed')}
                   className="flex-1"
                 >
                   View in Feed

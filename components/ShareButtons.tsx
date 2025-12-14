@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useLocale } from 'next-intl';
 
 interface ShareButtonsProps {
   storyId: string;
@@ -10,8 +11,9 @@ interface ShareButtonsProps {
 
 export const ShareButtons: React.FC<ShareButtonsProps> = ({ storyId, storyTitle, className = '' }) => {
   const [copied, setCopied] = useState(false);
-  // Use feed URL since story routes are removed
-  const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/feed` : '';
+  const locale = useLocale();
+  // Use feed URL with locale since story routes are removed
+  const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/${locale}/feed` : '';
 
   const handleCopyLink = async () => {
     try {
