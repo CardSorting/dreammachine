@@ -61,7 +61,31 @@ export class ImageRepository implements IImageRepository {
     });
 
     // Download image from URL
-    const { blob, contentType, size } = await downloadFromUrl(imageUrl);
+    // If download fails, the error will propagate up and the cache entry will be preserved
+    // by the calling code in ImageUploadService
+    let blob: Blob;
+    let contentType: string;
+    let size: number;
+    
+    try {
+      const downloadResult = await downloadFromUrl(imageUrl);
+      blob = downloadResult.blob;
+      contentType = downloadResult.contentType;
+      size = downloadResult.size;
+    } catch (downloadError) {
+      // Log detailed error for debugging cache purging issues
+      logger.error('Failed to download image from URL', {
+        storyId,
+        pageId,
+        sourceUrl: imageUrl.substring(0, 100),
+        error: downloadError instanceof Error ? downloadError.message : String(downloadError),
+        errorStack: downloadError instanceof Error ? downloadError.stack : undefined,
+        // This error indicates the cache entry should be preserved
+        preserveCache: true,
+      });
+      // Re-throw to allow upstream error handling to preserve cache
+      throw downloadError;
+    }
 
     // Validate downloaded image
     validateImageFile(size, contentType);

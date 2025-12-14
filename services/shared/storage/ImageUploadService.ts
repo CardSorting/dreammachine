@@ -1,7 +1,7 @@
 /**
  * Image Upload Service
- * Consolidated utility for uploading generated images to permanent storage
- * Extracts common upload logic from orchestrators for DRY compliance
+ * High-level API for uploading images to permanent storage
+ * Delegates to UploadManager for actual implementation
  * 
  * Key Features:
  * - Uploads temporary Replicate URLs to permanent Backblaze B2 storage
@@ -16,9 +16,8 @@
  */
 
 import { loggers } from '../logging';
-// Import client-safe utility
-import { needsPermanentStorage } from './clientUtils';
-import { validateImageUrl } from '../../../utils/imageUtils';
+import { createUploadManager, type UploadOptions as ManagerUploadOptions } from './upload';
+import { logUploadResult } from './upload/utils';
 
 /**
  * Image upload options
@@ -58,12 +57,8 @@ export interface ImageUploadResult {
 // to prevent Next.js from analyzing this server-only module for client builds
 
 /**
- * Upload image from URL to permanent storage (Supabase)
- * Also updates Redis cache with the permanent URL for future lookups
- * Gracefully handles failures by returning the original URL
- * 
- * Performance optimization: By caching the permanent URL, future requests
- * will hit the cache instead of regenerating the image.
+ * Upload image from URL to permanent storage
+ * High-level API that delegates to UploadManager
  * 
  * NOTE: This function is server-only and should not be called from client code.
  * It uses dynamic imports to prevent server-only code from being bundled in client builds.
@@ -82,149 +77,54 @@ export async function uploadImageToPermanentStorage(
     );
   }
 
-  const { storyId, pageIndex, userId, imageUrl, format = 'square', imagePrompt } = options;
   const logger = loggers.storage;
-
-  // Input validation
-  if (!storyId || !userId || pageIndex === undefined || pageIndex === null) {
-    const error = 'Missing required parameters: storyId, userId, or pageIndex';
-    logger.error(error, { storyId, userId, pageIndex });
-    return {
-      success: false,
-      finalUrl: imageUrl || '',
-      wasUploaded: false,
-      cacheUpdated: false,
-      error,
-    };
-  }
-
-  // Validate URL using utility function
-  const urlValidation = validateImageUrl(imageUrl);
-  if (!urlValidation.isValid) {
-    logger.error('Invalid image URL', {
-      storyId,
-      pageIndex,
-      error: urlValidation.error,
-      imageUrl: imageUrl?.substring(0, 100),
-    });
-    return {
-      success: false,
-      finalUrl: imageUrl || '',
-      wasUploaded: false,
-      cacheUpdated: false,
-      error: urlValidation.error || 'Invalid image URL',
-    };
-  }
-
-  // Skip upload if not a Replicate URL (already permanent)
-  if (!needsPermanentStorage(imageUrl)) {
-    logger.debug('Skipping upload: URL is already permanent', {
-      storyId,
-      pageIndex,
-      imageUrl: imageUrl.substring(0, 100),
-    });
-    return {
-      success: true,
-      finalUrl: imageUrl,
-      wasUploaded: false,
-      cacheUpdated: false,
-    };
-  }
+  const context = {
+    storyId: options.storyId,
+    pageIndex: options.pageIndex,
+    userId: options.userId,
+    format: options.format || 'square',
+    imageUrl: options.imageUrl.substring(0, 100),
+  };
 
   try {
-    logger.info('Uploading image to permanent storage', {
-      storyId,
-      pageIndex,
-      stage: 'upload_start',
-    });
+    // Create upload manager instance
+    const uploadManager = createUploadManager();
 
-    // Dynamic import with server check to prevent static analysis from bundling server-only code
-    // Using a function to construct the import path makes it truly dynamic and prevents static analysis
-    const getStorageModule = () => import('../../storage/storyStorage');
-    const storageModule = await getStorageModule();
-    const { uploadImageFromUrl } = storageModule;
-    
-    const pageId = `page-${pageIndex}`;
-    const permanentUrl = await uploadImageFromUrl(imageUrl, storyId, pageId, userId);
-
-    // Validate the returned URL
-    if (!permanentUrl || typeof permanentUrl !== 'string' || permanentUrl.trim() === '') {
-      throw new Error('Upload succeeded but returned empty URL');
-    }
-
-    if (!permanentUrl.startsWith('http://') && !permanentUrl.startsWith('https://')) {
-      throw new Error(`Upload succeeded but returned invalid URL format: ${permanentUrl.substring(0, 100)}`);
-    }
-
-    logger.info('Image uploaded successfully', {
-      storyId,
-      pageIndex,
-      stage: 'upload_complete',
-      permanentUrl: permanentUrl.substring(0, 100),
-    });
-
-    // Update Redis cache with permanent URL for future lookups
-    let cacheUpdated = false;
-    if (imagePrompt) {
-      try {
-        // Dynamic imports using functions to prevent static analysis
-        const getCacheServiceModule = () => import('../../../lib/redis/services/ImageCacheService');
-        const getCacheKeyGenModule = () => import('../../imageBufferService/CacheKeyGenerator');
-        const { getImageCacheService } = await getCacheServiceModule();
-        const { CacheKeyGenerator } = await getCacheKeyGenModule();
-        
-        const cacheService = getImageCacheService();
-        const promptHash = CacheKeyGenerator.hashPrompt(imagePrompt);
-        
-        // Update cache with permanent URL (30 day TTL for permanent URLs)
-        await cacheService.set(storyId, pageIndex, format, promptHash, permanentUrl, 30 * 24 * 60 * 60);
-        cacheUpdated = true;
-        
-        logger.debug('Redis cache updated with permanent URL', {
-          storyId,
-          pageIndex,
-          stage: 'cache_updated',
-        });
-      } catch (cacheError) {
-        // Cache update is optional - don't fail the upload
-        logger.warn('Failed to update Redis cache with permanent URL', {
-          storyId,
-          pageIndex,
-          error: cacheError instanceof Error ? cacheError.message : 'Unknown error',
-        });
-      }
-    }
-
-    return {
-      success: true,
-      finalUrl: permanentUrl,
-      wasUploaded: true,
-      cacheUpdated,
+    // Convert to manager options
+    const managerOptions: ManagerUploadOptions = {
+      storyId: options.storyId,
+      pageIndex: options.pageIndex,
+      userId: options.userId,
+      imageUrl: options.imageUrl,
+      format: options.format || 'square',
+      imagePrompt: options.imagePrompt,
+      skipIfPermanent: true, // Skip if already permanent
     };
-  } catch (error) {
-    // Log detailed error information for debugging
-    const errorMessage = error instanceof Error ? error.message : 'Unknown upload error';
-    const errorStack = error instanceof Error ? error.stack : undefined;
-    
-    logger.warn('Failed to upload image to permanent storage, using original URL', {
-      storyId,
-      pageIndex,
-      stage: 'upload_failed',
-      error: errorMessage,
-      errorStack,
-      originalUrl: imageUrl.substring(0, 100),
-      // Log if this is a Replicate URL that will expire
-      isReplicateUrl: imageUrl.includes('replicate.delivery') || imageUrl.includes('replicate.com'),
-    });
 
-    // WARNING: Returning original URL means temporary Replicate URLs will be saved to database
-    // These URLs will expire and images will break. Consider:
-    // 1. Retrying the upload
-    // 2. Using a background job to retry failed uploads
-    // 3. Alerting when uploads fail
+    // Execute upload
+    const result = await uploadManager.upload(managerOptions);
+
+    // Convert to service result format
+    const serviceResult: ImageUploadResult = {
+      success: result.success,
+      finalUrl: result.finalUrl,
+      wasUploaded: result.wasUploaded,
+      cacheUpdated: result.cacheUpdated,
+      error: result.error,
+    };
+
+    // Log result
+    logUploadResult(result, context);
+
+    return serviceResult;
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown upload error';
+    
+    logger.error('Upload service error', error, context);
+
     return {
       success: false,
-      finalUrl: imageUrl, // Fall back to original URL (may be temporary!)
+      finalUrl: options.imageUrl || '',
       wasUploaded: false,
       cacheUpdated: false,
       error: errorMessage,
