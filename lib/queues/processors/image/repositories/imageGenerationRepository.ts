@@ -41,9 +41,30 @@ export class ImageGenerationRepository implements IImageGenerationRepository {
   /**
    * Save an image generation record to the database
    * Non-blocking: Logs errors but doesn't throw to avoid breaking image generation flow
+   * Validates imageUrl before saving to prevent invalid data
    */
   async saveImageGeneration(data: ImageGenerationInsertData): Promise<void> {
     try {
+      // Validate imageUrl before saving
+      if (!data.imageUrl || typeof data.imageUrl !== 'string' || data.imageUrl.trim() === '') {
+        console.error('Cannot save image generation: imageUrl is empty or invalid', {
+          storyId: data.storyId,
+          pageIndex: data.pageIndex,
+          imageUrl: data.imageUrl,
+        });
+        return;
+      }
+
+      // Validate URL format - must be a valid HTTP/HTTPS URL
+      if (!data.imageUrl.startsWith('http://') && !data.imageUrl.startsWith('https://')) {
+        console.error('Cannot save image generation: imageUrl is not a valid HTTP URL', {
+          storyId: data.storyId,
+          pageIndex: data.pageIndex,
+          imageUrl: data.imageUrl.substring(0, 100),
+        });
+        return;
+      }
+
       const supabase = await createClient();
 
       const insertData = {
@@ -66,15 +87,27 @@ export class ImageGenerationRepository implements IImageGenerationRepository {
 
       if (error) {
         // Log error but don't throw - saving prompt is non-critical
-        console.error('Failed to save image generation prompt:', {
+        console.error('Failed to save image generation to database:', {
           error: error.message,
+          errorCode: error.code,
           storyId: data.storyId,
           pageIndex: data.pageIndex,
+          imageUrl: data.imageUrl.substring(0, 100),
+        });
+      } else {
+        console.debug('Image generation saved to database successfully', {
+          storyId: data.storyId,
+          pageIndex: data.pageIndex,
+          imageUrl: data.imageUrl.substring(0, 100),
         });
       }
     } catch (error) {
       // Log error but don't throw - saving prompt is non-critical
-      console.error('Error saving image generation prompt:', error);
+      console.error('Error saving image generation to database:', {
+        error: error instanceof Error ? error.message : String(error),
+        storyId: data.storyId,
+        pageIndex: data.pageIndex,
+      });
     }
   }
 }

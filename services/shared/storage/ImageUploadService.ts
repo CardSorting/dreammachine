@@ -155,19 +155,32 @@ export async function uploadImageToPermanentStorage(
       cacheUpdated,
     };
   } catch (error) {
-    // Log but don't fail - original URL still works (temporarily)
+    // Log detailed error information for debugging
+    const errorMessage = error instanceof Error ? error.message : 'Unknown upload error';
+    const errorStack = error instanceof Error ? error.stack : undefined;
+    
     logger.warn('Failed to upload image to permanent storage, using original URL', {
       storyId,
       pageIndex,
       stage: 'upload_failed',
+      error: errorMessage,
+      errorStack,
+      originalUrl: imageUrl.substring(0, 100),
+      // Log if this is a Replicate URL that will expire
+      isReplicateUrl: imageUrl.includes('replicate.delivery') || imageUrl.includes('replicate.com'),
     });
 
+    // WARNING: Returning original URL means temporary Replicate URLs will be saved to database
+    // These URLs will expire and images will break. Consider:
+    // 1. Retrying the upload
+    // 2. Using a background job to retry failed uploads
+    // 3. Alerting when uploads fail
     return {
       success: false,
-      finalUrl: imageUrl, // Fall back to original URL
+      finalUrl: imageUrl, // Fall back to original URL (may be temporary!)
       wasUploaded: false,
       cacheUpdated: false,
-      error: error instanceof Error ? error.message : 'Unknown upload error',
+      error: errorMessage,
     };
   }
 }

@@ -100,7 +100,28 @@ export function mapToFeedStoryWithScore(
  * @param image - Raw image data from database
  * @returns FeedImagePost with normalized fields
  */
-export function mapToFeedImagePost(image: RawImageWithProfile): FeedImagePost {
+export function mapToFeedImagePost(image: RawImageWithProfile): FeedImagePost | null {
+  // Validate image URL before mapping
+  if (!image.image_url || typeof image.image_url !== 'string' || image.image_url.trim() === '') {
+    console.warn('Image has invalid URL, skipping:', {
+      id: image.id,
+      storyId: image.story_id,
+      pageIndex: image.page_index,
+    });
+    return null;
+  }
+  
+  // Basic URL validation - must start with http:// or https://
+  if (!image.image_url.startsWith('http://') && !image.image_url.startsWith('https://')) {
+    console.warn('Image has non-HTTP URL, skipping:', {
+      id: image.id,
+      storyId: image.story_id,
+      pageIndex: image.page_index,
+      imageUrl: image.image_url.substring(0, 50),
+    });
+    return null;
+  }
+
   const creatorInfo = mapCreatorInfo(image.profiles, image.user_id);
 
   return {
@@ -125,9 +146,30 @@ export function mapToFeedImagePost(image: RawImageWithProfile): FeedImagePost {
  * Maps RPC image result to FeedImagePost
  *
  * @param image - Image data from RPC function
- * @returns FeedImagePost with normalized fields
+ * @returns FeedImagePost with normalized fields, or null if URL is invalid
  */
-export function mapRpcToFeedImagePost(image: RpcImageResult): FeedImagePost {
+export function mapRpcToFeedImagePost(image: RpcImageResult): FeedImagePost | null {
+  // Validate image URL before mapping
+  if (!image.image_url || typeof image.image_url !== 'string' || image.image_url.trim() === '') {
+    console.warn('RPC image has invalid URL, skipping:', {
+      id: image.id,
+      storyId: image.story_id,
+      pageIndex: image.page_index,
+    });
+    return null;
+  }
+  
+  // Basic URL validation - must start with http:// or https://
+  if (!image.image_url.startsWith('http://') && !image.image_url.startsWith('https://')) {
+    console.warn('RPC image has non-HTTP URL, skipping:', {
+      id: image.id,
+      storyId: image.story_id,
+      pageIndex: image.page_index,
+      imageUrl: image.image_url.substring(0, 50),
+    });
+    return null;
+  }
+
   return {
     id: image.id,
     storyId: image.story_id,
@@ -154,20 +196,24 @@ export function mapRpcToFeedImagePost(image: RpcImageResult): FeedImagePost {
  * Maps an array of raw images to FeedImagePost array
  *
  * @param images - Array of raw images with profiles
- * @returns Array of FeedImagePost objects
+ * @returns Array of FeedImagePost objects (invalid images are filtered out)
  */
 export function mapToFeedImagePosts(images: RawImageWithProfile[]): FeedImagePost[] {
-  return images.map(mapToFeedImagePost);
+  return images
+    .map(mapToFeedImagePost)
+    .filter((img): img is FeedImagePost => img !== null);
 }
 
 /**
  * Maps an array of RPC image results to FeedImagePost array
  *
  * @param images - Array of images from RPC function
- * @returns Array of FeedImagePost objects
+ * @returns Array of FeedImagePost objects (invalid images are filtered out)
  */
 export function mapRpcToFeedImagePosts(images: RpcImageResult[]): FeedImagePost[] {
-  return images.map(mapRpcToFeedImagePost);
+  return images
+    .map(mapRpcToFeedImagePost)
+    .filter((img): img is FeedImagePost => img !== null);
 }
 
 // =============================================================================

@@ -17,7 +17,7 @@ import { QueueProgressReporter } from '../../../../services/shared/progress/Queu
 import { extractErrorMessage } from '../../../../services/shared/errors/VideoGenerationErrors';
 import { needsPermanentStorage } from '../../../../services/shared/storage';
 // Server-only function - import directly to avoid client bundling
-import { uploadImageToPermanentStorage } from '../../../../services/shared/storage/ImageUploadService';
+import { uploadImageToPermanentStorage, type ImageUploadResult } from '../../../../services/shared/storage/ImageUploadService';
 import { loggers } from '../../../../services/shared/logging';
 import { getStoryImageTracker } from '../../../../services/shared/tracking';
 import { buildImagePrompt } from '../../../../services/imageBufferService/core/ImageGenerationCore';
@@ -108,9 +108,10 @@ export class ImageGenerationOrchestrator {
       // Step 2: Upload to permanent storage if needed
       // Also updates Redis cache with permanent URL for future lookups
       let finalImageUrl = result.imageUrl;
+      let uploadResult: ImageUploadResult | null = null;
       
       if (needsPermanentStorage(result.imageUrl) && userId && storyId) {
-        const uploadResult = await uploadImageToPermanentStorage({
+        uploadResult = await uploadImageToPermanentStorage({
           storyId,
           pageIndex,
           userId,
@@ -127,35 +128,60 @@ export class ImageGenerationOrchestrator {
             stage: 'storage_complete',
             cacheUpdated: uploadResult.cacheUpdated,
           });
+        } else if (uploadResult.error) {
+          // Log warning if upload failed - temporary URLs will expire
+          logger.warn('Image upload failed, using temporary URL (will expire)', {
+            ...context,
+            error: uploadResult.error,
+            isReplicateUrl: result.imageUrl.includes('replicate.delivery') || result.imageUrl.includes('replicate.com'),
+          });
         }
       }
 
       // Step 3: Save prompt to database for audit trail and analytics
       // Non-blocking: Don't fail generation if prompt save fails
-      if (userId && storyId) {
+      // Only save if we have a valid URL
+      if (userId && storyId && finalImageUrl) {
         try {
-          const finalPrompt = buildImagePrompt(imagePrompt, styleModifier || '');
-          const repository = createImageGenerationRepository();
-          
-          await repository.saveImageGeneration({
-            storyId,
-            userId,
-            pageIndex,
-            imagePrompt,
-            styleModifier: styleModifier || null,
-            finalPrompt,
-            imageUrl: finalImageUrl,
-            format,
-            generationTimeMs,
-          });
-          
-          logger.debug('Image generation prompt saved to database', context);
+          // Validate URL before saving
+          if (!finalImageUrl.startsWith('http://') && !finalImageUrl.startsWith('https://')) {
+            logger.warn('Skipping database save: invalid image URL format', {
+              ...context,
+              imageUrl: finalImageUrl.substring(0, 100),
+            });
+          } else {
+            const finalPrompt = buildImagePrompt(imagePrompt, styleModifier || '');
+            const repository = createImageGenerationRepository();
+            
+            await repository.saveImageGeneration({
+              storyId,
+              userId,
+              pageIndex,
+              imagePrompt,
+              styleModifier: styleModifier || null,
+              finalPrompt,
+              imageUrl: finalImageUrl,
+              format,
+              generationTimeMs,
+            });
+            
+            logger.debug('Image generation saved to database', {
+              ...context,
+              wasUploaded: uploadResult?.wasUploaded ?? false,
+              imageUrl: finalImageUrl.substring(0, 100),
+            });
+          }
         } catch (promptSaveError) {
           // Log but don't fail - prompt saving is non-critical
-          logger.warn('Failed to save image generation prompt', {
+          logger.warn('Failed to save image generation to database', {
             ...context,
             error: promptSaveError instanceof Error ? promptSaveError.message : String(promptSaveError),
+            imageUrl: finalImageUrl.substring(0, 100),
           });
+        }
+      } else {
+        if (!finalImageUrl) {
+          logger.warn('Skipping database save: no image URL available', context);
         }
       }
 

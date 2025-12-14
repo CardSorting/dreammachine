@@ -1,7 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
+import { isImageUrl } from '@/utils/imageUtils';
 
 export interface ImagePost {
   id: string;
@@ -24,7 +25,22 @@ interface ImagePostCardProps {
 }
 
 export const ImagePostCard: React.FC<ImagePostCardProps> = ({ image }) => {
+  const [imageError, setImageError] = useState(false);
+  const [imageLoading, setImageLoading] = useState(true);
   const aspectRatio = image.format === 'portrait' ? 'aspect-[9/16]' : 'aspect-square';
+  
+  // Validate imageUrl
+  const hasValidUrl = image.imageUrl && isImageUrl(image.imageUrl);
+
+  const handleImageError = () => {
+    console.warn('Image failed to load:', image.imageUrl?.substring(0, 100));
+    setImageError(true);
+    setImageLoading(false);
+  };
+
+  const handleImageLoad = () => {
+    setImageLoading(false);
+  };
 
   return (
     <Link
@@ -33,12 +49,43 @@ export const ImagePostCard: React.FC<ImagePostCardProps> = ({ image }) => {
     >
       {/* Image */}
       <div className={`relative w-full ${aspectRatio} bg-stone-100 overflow-hidden`}>
-        <img
-          src={image.imageUrl}
-          alt={image.imagePrompt || 'Generated image'}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-          loading="lazy"
-        />
+        {!hasValidUrl || imageError ? (
+          // Fallback UI when image URL is invalid or failed to load
+          <div className="w-full h-full flex flex-col items-center justify-center bg-stone-200 text-stone-400">
+            <svg
+              className="w-12 h-12 mb-2"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+              />
+            </svg>
+            <p className="text-xs text-center px-2">Image unavailable</p>
+          </div>
+        ) : (
+          <>
+            {imageLoading && (
+              <div className="absolute inset-0 flex items-center justify-center bg-stone-100">
+                <div className="w-8 h-8 border-2 border-stone-300 border-t-stone-600 rounded-full animate-spin" />
+              </div>
+            )}
+            <img
+              src={image.imageUrl}
+              alt={image.imagePrompt || 'Generated image'}
+              className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-200 ${
+                imageLoading ? 'opacity-0' : 'opacity-100'
+              }`}
+              loading="lazy"
+              onError={handleImageError}
+              onLoad={handleImageLoad}
+            />
+          </>
+        )}
         {/* Overlay on hover */}
         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
       </div>

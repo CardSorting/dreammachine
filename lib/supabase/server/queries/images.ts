@@ -65,19 +65,42 @@ export async function getUserImagePosts(
     throw handleDatabaseError(error);
   }
 
-  return (images || []).map((img: any) => ({
-    id: img.id,
-    storyId: img.story_id,
-    userId: img.user_id,
-    pageIndex: img.page_index,
-    imagePrompt: img.image_prompt,
-    styleModifier: img.style_modifier,
-    finalPrompt: img.final_prompt,
-    imageUrl: img.image_url,
-    format: img.format as 'square' | 'portrait',
-    model: img.model,
-    generationTimeMs: img.generation_time_ms,
-    createdAt: img.created_at,
-    storyTitle: img.stories?.title || undefined,
-  })) as ImagePost[];
+  return (images || [])
+    .map((img: any) => ({
+      id: img.id,
+      storyId: img.story_id,
+      userId: img.user_id,
+      pageIndex: img.page_index,
+      imagePrompt: img.image_prompt,
+      styleModifier: img.style_modifier,
+      finalPrompt: img.final_prompt,
+      imageUrl: img.image_url,
+      format: img.format as 'square' | 'portrait',
+      model: img.model,
+      generationTimeMs: img.generation_time_ms,
+      createdAt: img.created_at,
+      storyTitle: img.stories?.title || undefined,
+    }))
+    // Filter out images with invalid or missing URLs
+    .filter((img: ImagePost) => {
+      if (!img.imageUrl || typeof img.imageUrl !== 'string' || img.imageUrl.trim() === '') {
+        console.warn('Image post has invalid URL, filtering out:', {
+          id: img.id,
+          storyId: img.storyId,
+          pageIndex: img.pageIndex,
+        });
+        return false;
+      }
+      // Basic URL validation - must start with http:// or https://
+      if (!img.imageUrl.startsWith('http://') && !img.imageUrl.startsWith('https://')) {
+        console.warn('Image post has non-HTTP URL, filtering out:', {
+          id: img.id,
+          storyId: img.storyId,
+          pageIndex: img.pageIndex,
+          imageUrl: img.imageUrl.substring(0, 50),
+        });
+        return false;
+      }
+      return true;
+    }) as ImagePost[];
 }
