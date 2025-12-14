@@ -38,13 +38,23 @@ export type { StateComponentProps } from './components/stateComponentRegistry';
 // Main facade hook (recommended for most use cases)
 export { useCreatePage } from './hooks/useCreatePage';
 
+// Video generation hooks (current implementation)
+export { useVideoGeneration } from './hooks/useVideoGeneration';
+export { useVideoGenerationState } from './hooks/useVideoGenerationState';
+
 // Individual hooks (for advanced usage or custom compositions)
 export { useAppStateMachine } from './hooks/useAppStateMachine';
 export { useCreatePageAuth } from './hooks/useCreatePageAuth';
 export { useErrorBoundary } from './hooks/useErrorBoundary';
+
+// Legacy hooks (deprecated - use useVideoGeneration instead)
+// @deprecated
 export { useJobStatusQuery } from './hooks/useJobStatusQuery';
+// @deprecated
 export { useStoryGeneration } from './hooks/useStoryGeneration';
+// @deprecated
 export { useStoryGenerationMutation } from './hooks/useStoryGenerationMutation';
+// @deprecated
 export { useStoryGenerationState } from './hooks/useStoryGenerationState';
 
 // ============================================================================

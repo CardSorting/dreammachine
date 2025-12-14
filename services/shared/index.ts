@@ -5,6 +5,71 @@
  * @module services/shared
  */
 
+// Lifecycle Management
+export {
+  // Types (IDisposable is exported from memory below)
+  type IInitializable,
+  type IService,
+  type ServiceStatus,
+  // Container
+  ServiceContainer,
+  getServiceContainer,
+  resetServiceContainer,
+  type ServiceFactory,
+  type ServiceRegistration,
+  // Hooks
+  useService,
+  useServiceStatus,
+  ServiceProvider,
+  type ServiceProviderProps,
+  // Utilities
+  withCleanup,
+  createManagedService,
+  createSingletonService,
+} from './lifecycle';
+
+// Observability (metrics, tracing, logging)
+export {
+  // Types
+  type IObserver,
+  type ISpan,
+  type IMetrics,
+  type ILogger,
+  type SpanContext,
+  type SpanStatus,
+  type MetricLabels,
+  type LogContext,
+  type ObservabilityConfig,
+  // Tracing
+  Span,
+  SpanKind,
+  createSpan,
+  withSpan,
+  withAsyncSpan,
+  getCurrentSpan,
+  setCurrentSpan,
+  // Metrics
+  MetricsCollector,
+  Counter,
+  Histogram,
+  Gauge,
+  getMetrics,
+  resetMetrics,
+  // Logger
+  ObservabilityLogger,
+  createObservabilityLogger,
+  getLogger,
+  // Flow Observer
+  FlowObserver,
+  type FlowStage,
+  createFlowObserver,
+  withFlowObservation,
+  // Facade
+  Observability,
+  getObservability,
+  initObservability,
+} from './observability';
+
 // Error handling utilities
 export {
   VideoGenerationError,

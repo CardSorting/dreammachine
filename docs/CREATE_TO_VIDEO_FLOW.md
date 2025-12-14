@@ -4,6 +4,13 @@
 
 This document describes the complete, centralized flow from the `/create` page to a finished video. The flow crosses server and client boundaries with clear separation of concerns.
 
+## Architecture Principles
+
+1. **Atomic Observability**: Every operation is traced with metrics, logging, and distributed tracing
+2. **Separation of Concerns**: Clear boundaries between UI, hooks, services, and server actions
+3. **DRY Compliance**: Single source of truth for types, constants, and error handling
+4. **Industry-Standard Patterns**: OpenTelemetry-compatible observability, adapter pattern for progress
+
 ## High-Level Flow Diagram
 
 ```
@@ -316,13 +323,115 @@ function CreatePage() {
 }
 ```
 
+## Observability Infrastructure
+
+### Location
+`services/shared/observability/`
+
+### Components
+
+| Component | Purpose |
+|-----------|---------|
+| `Span` / `withAsyncSpan` | Distributed tracing for operations |
+| `MetricsCollector` | Counters, histograms, gauges |
+| `ObservabilityLogger` | Structured logging with trace context |
+| `FlowObserver` | Multi-stage flow observation |
+| `Observability` | Unified facade for all observability features |
+
+### Usage
+
+```typescript
+import { getObservability, withAsyncSpan, createFlowObserver } from '@/services/shared/observability';
+
+// Simple operation tracing
+const result = await withAsyncSpan('fetchData', async (span) => {
+  span.setAttribute('key', 'value');
+  return await fetch('/api/data');
+});
+
+// Flow observation
+const observer = createFlowObserver('video-generation', [
+  { name: 'audio-analysis', displayName: 'Audio Analysis', progressMin: 0, progressMax: 10 },
+  { name: 'image-generation', displayName: 'Image Generation', progressMin: 10, progressMax: 50 },
+]);
+
+observer.startFlow({ inputType: 'audio' });
+await observer.executeStage('audio-analysis', async (updateProgress) => {
+  updateProgress(50, 'Analyzing...');
+  // ... operation
+});
+observer.completeFlow();
+```
+
+## Progress Reporting Architecture
+
+### Single System with Adapters
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    IProgressReporter Interface                   │
+│                                                                  │
+│  update(stage, progress, message)                               │
+│  complete(message)                                               │
+│  error(error)                                                    │
+└─────────────────────────────────────────────────────────────────┘
+                              │
+        ┌─────────────────────┼─────────────────────┐
+        ▼                     ▼                     ▼
+┌───────────────┐    ┌───────────────┐    ┌───────────────┐
+│ Callback      │    │ Queue         │    │ NoOp          │
+│ Reporter      │    │ Reporter      │    │ Reporter      │
+└───────────────┘    └───────────────┘    └───────────────┘
+        │
+        ▼
+┌───────────────────────────────────────────────────────────────┐
+│                    ProgressAdapter                             │
+│                                                                │
+│  - Throttles updates                                          │
+│  - Maps stage progress to overall progress                    │
+│  - Creates child adapters for sub-stages                      │
+└───────────────────────────────────────────────────────────────┘
+```
+
+### Location
+`services/shared/progress/`
+
+## UI Components
+
+### Unified ProgressDisplay
+
+Single component for all progress states:
+
+```typescript
+import { ProgressDisplay } from '@/components/ui/ProgressDisplay';
+
+// Spinner variant
+<ProgressDisplay status="Loading..." variant="spinner" />
+
+// Bar variant with full features
+<ProgressDisplay
+  progress={75}
+  status="Rendering video"
+  variant="bar"
+  size="lg"
+  showTimeEstimate
+  showPlayfulMessages
+/>
+```
+
+### Backwards Compatibility
+
+Legacy components re-export from unified component:
+- `LoadingState` → Uses `LoadingSpinner` 
+- `ProcessingState` → Uses stage-aware progress
+
 ## Migration Notes
 
 If updating this flow:
 
 1. **Add new stage**: 
    - Add to `VideoGenerationStage` enum
-   - Update `VideoGenerationProgressReporter.calculateAggregatedProgress()`
+   - Add to `FLOW_STAGES` in `flowConstants.ts`
    - Update `stageDetection.ts` with new keywords
 
 2. **Add new AppState**:
@@ -331,5 +440,10 @@ If updating this flow:
    - Update state transitions in `useVideoGenerationState.ts`
 
 3. **Modify progress thresholds**:
-   - Update `VideoGenerationConfig.progressStages`
-   - No other changes needed (config-driven)
+   - Update `PROGRESS_THRESHOLDS` in `flowConstants.ts`
+   - Config-driven - no other changes needed
+
+4. **Add observability**:
+   - Use `FlowObserver` for multi-stage flows
+   - Use `withAsyncSpan` for single operations
+   - Use `getMetrics()` for custom metrics

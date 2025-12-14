@@ -1,9 +1,11 @@
 /**
  * State management hook for story generation
- * Separated from business logic for better testability and maintainability
  * 
- * Optimized with proper memoization to prevent unnecessary re-renders.
- * State updates are batched and only trigger when values actually change.
+ * @deprecated This hook is deprecated. Use `useVideoGenerationState` instead
+ * for the video generation flow.
+ * 
+ * @see useVideoGenerationState for the current implementation
+ * @see docs/CREATE_TO_VIDEO_FLOW.md for flow documentation
  */
 
 import { useState, useCallback, useMemo } from 'react';

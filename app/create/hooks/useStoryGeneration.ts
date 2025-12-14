@@ -1,15 +1,12 @@
 /**
- * Main hook for story generation
- * Orchestrates state management, polling, and story generation logic
- * Refactored to use React Query for server state management
+ * Main hook for story generation (Legacy)
  * 
- * This hook coordinates:
- * - Local UI state (via useStoryGenerationState)
- * - Server state polling (via useJobStatusQuery)
- * - Story generation mutations (via useStoryGenerationMutation)
- * - Error handling (via useErrorBoundary)
+ * @deprecated This hook is deprecated. Use `useVideoGeneration` instead
+ * for the video generation flow. This hook is kept for backwards compatibility
+ * and queue-based story generation workflows.
  * 
- * All orchestration logic is simplified and optimized for performance.
+ * @see useVideoGeneration for the current video generation flow
+ * @see docs/CREATE_TO_VIDEO_FLOW.md for flow documentation
  */
 
 import { useCallback, useMemo } from 'react';
