@@ -139,14 +139,17 @@ export async function createDraftAction(data: {
   audioId?: string;
 }): Promise<CreateResult> {
   try {
-    await requireServerUserId();
+    const userId = await requireServerUserId();
+    console.log('[createDraftAction] Creating draft for user:', userId, 'data:', data);
 
     // Use centralized validation service
     const validation = draftValidationService.validateCreateData(data);
     if (!validation.valid) {
+      console.error('[createDraftAction] Validation failed:', validation.error);
       return { success: false, error: validation.error || 'Validation failed' };
     }
 
+    console.log('[createDraftAction] Validation passed, creating story...');
     const draftId = await storyService.createStory({
       title: data.title,
       styleId: data.styleId,
@@ -154,10 +157,12 @@ export async function createDraftAction(data: {
       pages: [], // Videos don't have pages
     });
 
+    console.log('[createDraftAction] Draft created successfully:', draftId);
     revalidateDraftPaths();
 
     return { success: true, data: { id: draftId } };
   } catch (error: unknown) {
+    console.error('[createDraftAction] Error creating draft:', error);
     return { success: false, error: getErrorMessage(error) };
   }
 }

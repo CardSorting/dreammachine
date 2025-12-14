@@ -163,26 +163,94 @@ export async function uploadVideoAction(
       thumbnailUrl = await uploadVideoThumbnail(thumbnailFile, videoId, userId);
     }
 
+    // Verify auth user matches userId for RLS policy
+    const { data: { user: authUser }, error: authError } = await supabase.auth.getUser();
+    
+    if (authError) {
+      console.error('[uploadVideoAction] Auth error when getting user:', {
+        message: authError.message,
+        status: authError.status,
+      });
+      return { success: false, videoId: null, error: `Authentication failed: ${authError.message}` };
+    }
+
+    if (!authUser) {
+      console.error('[uploadVideoAction] No authenticated user found. RLS policy will reject insert.');
+      return { success: false, videoId: null, error: 'No authenticated user found. Please ensure you are logged in.' };
+    }
+
+    console.log('[uploadVideoAction] Auth check:', {
+      authUserId: authUser.id,
+      userId,
+      match: authUser.id === userId,
+    });
+
+    if (authUser.id !== userId) {
+      console.error('[uploadVideoAction] User ID mismatch:', {
+        authUserId: authUser.id,
+        providedUserId: userId,
+      });
+      return { success: false, videoId: null, error: 'User ID mismatch: authenticated user does not match provided user ID' };
+    }
+
     // Create public video record
-    const { error: storyError } = await supabase
+    const insertData = {
+      id: videoId,
+      user_id: userId,
+      title: description || 'Untitled Video',
+      is_public: true,
+      has_video: true,
+      video_url: videoUrl,
+      video_thumbnail_url: thumbnailUrl,
+      video_description: description || undefined,
+      video_duration: duration,
+    };
+
+    console.log('[uploadVideoAction] Inserting story:', {
+      ...insertData,
+      video_url: videoUrl ? 'exists' : 'missing',
+      video_thumbnail_url: thumbnailUrl ? 'exists' : 'missing',
+    });
+
+    const { data: insertedStory, error: storyError } = await supabase
       .from('stories')
-      .insert({
-        id: videoId,
-        user_id: userId,
-        title: description || 'Untitled Video',
-        is_public: true,
-        has_video: true,
-        video_url: videoUrl,
-        video_thumbnail_url: thumbnailUrl,
-        video_description: description || undefined,
-        video_duration: duration,
-      })
+      .insert(insertData)
       .select()
       .single();
 
     if (storyError) {
+      console.error('[uploadVideoAction] Insert error:', {
+        message: storyError.message,
+        code: storyError.code,
+        details: storyError.details,
+        hint: storyError.hint,
+        authUserId: authUser.id,
+        userId,
+      });
+
+      // Check for RLS policy violations
+      if (storyError.code === '42501' || storyError.message?.includes('permission denied') || storyError.message?.includes('row-level security')) {
+        console.error('[uploadVideoAction] RLS POLICY VIOLATION DETECTED');
+        console.error('[uploadVideoAction] This means auth.uid() does not match user_id in the insert');
+        
+        // Try to get session to debug
+        const { data: { session } } = await supabase.auth.getSession();
+        console.error('[uploadVideoAction] Current session:', {
+          exists: !!session,
+          userId: session?.user?.id,
+          expiresAt: session?.expires_at,
+        });
+      }
+
       return { success: false, videoId: null, error: getErrorMessage(storyError) };
     }
+
+    if (!insertedStory) {
+      console.error('[uploadVideoAction] No data returned from insert');
+      return { success: false, videoId: null, error: 'Failed to create story record' };
+    }
+
+    console.log('[uploadVideoAction] Story created successfully:', insertedStory.id);
 
     // Increment completed video counter
     await incrementVideoCounter(userId);

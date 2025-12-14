@@ -18,6 +18,12 @@ function isAudioUrl(audioId: string | undefined): boolean {
 export async function saveStoryAction(story: Story): Promise<{ id: string | null; error: string | null }> {
   try {
     const userId = await requireServerUserId();
+    console.log('[saveStoryAction] Saving story for user:', userId, 'story:', { 
+      id: story.id, 
+      title: story.title,
+      hasAudioId: !!story.audioId,
+      isPublic: story.isPublic 
+    });
 
     let storyId: string;
     let finalAudioId = story.audioId;
@@ -43,6 +49,11 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
       // Create new story (videos don't have pages)
       // Ensure isPublic is explicitly set to false for drafts
       try {
+        console.log('[saveStoryAction] Creating new story:', {
+          title: story.title,
+          styleId: story.styleId,
+          hasAudioId: !!finalAudioId,
+        });
         storyId = await storyService.createStory({
           title: story.title,
           styleId: story.styleId,
@@ -50,15 +61,19 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
           pages: [], // Videos don't have pages
           // isPublic defaults to false via convertStoryToInsert if undefined
         });
+        console.log('[saveStoryAction] Story created successfully:', storyId);
       } catch (error) {
+        console.error('[saveStoryAction] Error creating story:', error);
         return { id: null, error: getErrorMessage(error) };
       }
     }
 
     revalidatePath('/feed');
 
+    console.log('[saveStoryAction] Story saved successfully:', storyId);
     return { id: storyId, error: null };
   } catch (error: unknown) {
+    console.error('[saveStoryAction] Unexpected error:', error);
     return { id: null, error: getErrorMessage(error) };
   }
 }
