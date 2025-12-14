@@ -199,9 +199,12 @@ export async function fetchDiscoveryStories(
 /**
  * Fetches liked stories for a user (to determine style preferences)
  *
+ * Note: story_likes table was removed in migration 009. This function
+ * returns an empty array to gracefully handle the missing table.
+ *
  * @param userId - User ID
  * @param limit - Maximum number of liked stories to fetch
- * @returns Array of style IDs from liked stories
+ * @returns Array of style IDs from liked stories (empty if table doesn't exist)
  */
 export async function fetchUserLikedStyleIds(
   userId: string,
@@ -220,7 +223,12 @@ export async function fetchUserLikedStyleIds(
     .eq('user_id', userId)
     .limit(limit);
 
+  // Handle missing table gracefully (PGRST205 = table not found)
   if (error) {
+    if (error.code === 'PGRST205' || error.message?.includes('story_likes')) {
+      // Table doesn't exist, return empty array
+      return [];
+    }
     throw handleDatabaseError(error);
   }
 

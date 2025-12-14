@@ -20,6 +20,8 @@ const nextConfig: NextConfig = {
     serverActions: {
       bodySizeLimit: '350mb', // Supports video uploads up to 200MB with buffer
     },
+    // Configure middleware body size limit to handle large request bodies
+    middlewareClientMaxBodySize: '350mb',
     // Optimize build performance
     optimizePackageImports: [
       '@supabase/supabase-js',
