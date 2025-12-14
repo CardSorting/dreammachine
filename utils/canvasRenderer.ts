@@ -3,11 +3,13 @@ import { Story, StoryPage } from '../types';
 import {
   drawImageToCanvas,
   fillCanvasBackground,
+  calculateImageScale,
 } from './renderUtils';
 import { findActivePageIndex } from './pageIndexUtils';
 import { 
   COMPRESSED_CROSSFADE_DURATION,
-  easeInOutCubic 
+  easeInOutCubic,
+  dreamEase
 } from '../services/video-export/core/timingCompression';
 
 // Video export uses 9:16 portrait aspect ratio
@@ -35,20 +37,22 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
   const nextPageIndex = activePageIndex + 1 < story.pages.length ? activePageIndex + 1 : -1;
   const nextPage = nextPageIndex !== -1 ? story.pages[nextPageIndex] : null;
 
-  // SMOOTH CROSSFADE LOGIC with easing for natural transitions
+  // DREAM-LIKE CROSSFADE with ethereal easing and extended transitions
   let alpha = 1; // Alpha for next image
   let currentAlpha = 1; // Alpha for current image (for smooth fade-out)
   let showNext = false;
+  let transitionProgress = 0; // Track transition progress for effects
 
   if (nextPage && nextPage.startTime !== undefined) {
       const timeUntilNext = nextPage.startTime - timeInSeconds;
       if (timeUntilNext < CROSSFADE_DURATION && timeUntilNext > 0) {
         // Calculate raw progress (0 to 1)
         const rawProgress = 1 - (timeUntilNext / CROSSFADE_DURATION);
+        transitionProgress = rawProgress;
         
-        // Apply easing for smooth, natural transition
-        // Ease-in-out creates smooth acceleration and deceleration
-        const easedProgress = easeInOutCubic(rawProgress);
+        // Apply dream-like easing for ultra-smooth, ethereal transitions
+        // Dream ease creates flowing, organic motion
+        const easedProgress = dreamEase(rawProgress);
         
         alpha = easedProgress;
         currentAlpha = 1 - easedProgress; // Smooth fade-out of current image
@@ -58,6 +62,7 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
         alpha = 1;
         currentAlpha = 0;
         showNext = false;
+        transitionProgress = 1;
       }
   }
 
@@ -67,34 +72,65 @@ export const drawFrame = async ({ ctx, story, timeInSeconds, currentImage, nextI
   const isTestMode = typeof process !== 'undefined' && 
     (process.env.NODE_ENV === 'test' || process.env.VITEST === 'true');
   
-  const drawImg = (img: HTMLImageElement | null, opacity: number) => {
-    if (!drawImageToCanvas(ctx, img, opacity)) {
-      // Debug: Log why image isn't being drawn
-      if (!isTestMode && timeInSeconds < 0.1) {
-        console.warn(`⚠️  Cannot draw image: ${img ? `width=${img.width}, height=${img.height}` : 'image is null'}`);
-      }
+  // DREAM-LIKE DRAWING with aura effects during transitions
+  const drawImg = (img: HTMLImageElement | null, opacity: number, isTransitioning: boolean = false) => {
+    if (!img || !img.width || img.width === 0) {
       return;
     }
+
+    const { x, y, scaledWidth, scaledHeight } = calculateImageScale(img.width, img.height);
     
-    // Debug: Log drawing attempt for first frame
+    // Save context state for dream-like effects
+    ctx.save();
+    
+    // Apply dream-like aura effects during transitions
+    if (isTransitioning && transitionProgress > 0 && transitionProgress < 1) {
+      // Create ethereal aura effect using soft blending
+      // Aura intensity peaks at mid-transition for dream-like glow
+      const auraIntensity = Math.sin(transitionProgress * Math.PI); // 0-1 curve
+      
+      // Draw aura layer with soft screen blend for glowing effect
+      ctx.globalCompositeOperation = 'screen'; // Soft, glowing blend mode
+      ctx.globalAlpha = opacity * 0.25 * auraIntensity; // Subtle aura that peaks mid-transition
+      ctx.drawImage(img, x, y, scaledWidth, scaledHeight);
+      
+      // Add second aura layer with lighter blend for extra glow
+      ctx.globalCompositeOperation = 'lighten'; // Additional glow layer
+      ctx.globalAlpha = opacity * 0.15 * auraIntensity;
+      ctx.drawImage(img, x, y, scaledWidth, scaledHeight);
+      
+      // Reset for main image
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    
+    // Draw main image with smooth opacity
+    ctx.globalAlpha = opacity;
+    ctx.drawImage(img, x, y, scaledWidth, scaledHeight);
+    
+    // Restore context
+    ctx.restore();
+    
+    // Debug logging
     if (!isTestMode && timeInSeconds < 0.1 && img) {
-      const { calculateImageScale } = require('./renderUtils');
-      const { x, y, scaledWidth, scaledHeight } = calculateImageScale(img.width, img.height);
-      console.log(`🎨 Drawing image: ${img.width}x${img.height} at (${x}, ${y}) scaled to ${scaledWidth}x${scaledHeight}, opacity=${opacity}`);
-      console.log(`   ctx.drawImage type: ${typeof ctx.drawImage}, is function: ${typeof ctx.drawImage === 'function'}`);
+      console.log(`✨ Dream-like drawing: ${img.width}x${img.height} at (${x}, ${y}) scaled to ${scaledWidth}x${scaledHeight}, opacity=${opacity.toFixed(2)}`);
     }
   };
   
-  // Render with smooth alpha blending for seamless transitions
-  // Current image fades out smoothly while next image fades in
+  // DREAM-LIKE RENDERING with ethereal transitions and aura effects
+  // Current image fades out with dream-like smoothness while next image fades in with aura
+  const isTransitioning = showNext && transitionProgress > 0 && transitionProgress < 1;
+  
   if (currentImage) {
-    drawImg(currentImage, currentAlpha);
+    // Draw current image with dream-like fade-out
+    drawImg(currentImage, currentAlpha, isTransitioning);
   }
+  
   if (showNext && nextImage) {
-    drawImg(nextImage, alpha);
+    // Draw next image with dream-like fade-in and aura effect
+    drawImg(nextImage, alpha, isTransitioning);
   } else if (!currentImage && nextImage) {
     // Fallback: if no current image, show next image
-    drawImg(nextImage, alpha);
+    drawImg(nextImage, alpha, false);
   }
 };
 

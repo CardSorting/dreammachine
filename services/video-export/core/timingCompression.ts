@@ -1,13 +1,20 @@
 /**
  * Video Timing Compression Utilities
  * 
- * ULTRA-AGGRESSIVE HIGH-VELOCITY MODE
- * Creates a "rocket of visual abundance" effect:
+ * DREAM-LIKE HIGH-DENSITY MODE
+ * Creates an ethereal "dream of visual abundance" effect:
  * - Compresses story page timings to exactly 30 seconds
- * - Maximum visual density: 0.1s minimum per page (up to 300 pages in 30s!)
- * - Lightning-fast transitions: 0.1s crossfade for instant visual impact
- * - Overlapping transitions for continuous visual flow
- * - Optimized for maximum visuals per second
+ * - Ultra-high visual density: 0.08s minimum per page (up to 375 pages in 30s!)
+ * - Dream-like smooth transitions: 0.15s extended crossfade for ethereal flow
+ * - Aura effects during transitions for glowing, dream-like quality
+ * - 70% overlap for continuous, flowing visual experience
+ * - Dream-like easing functions for organic, ethereal motion
+ * 
+ * Dream-like features:
+ * - Extended crossfades for smooth, flowing transitions
+ * - Aura/glow effects using soft blending modes
+ * - Ultra-smooth easing (dreamEase) for organic motion
+ * - Maximum visual density with ethereal quality
  * 
  * Performance optimizations:
  * - Reduced yields and GC hints for faster rendering
@@ -24,15 +31,15 @@ export const TARGET_VIDEO_DURATION = 30;
 
 /**
  * Minimum time per page in seconds (ensures pages are visible)
- * Ultra-aggressive: 0.1s for maximum visual density - rocket of visual abundance
+ * DREAM-LIKE: Ultra-dense 0.08s for maximum visual abundance and dream-like flow
  */
-const MIN_PAGE_DURATION = 0.1;
+const MIN_PAGE_DURATION = 0.08; // Reduced for even higher density
 
 /**
- * Compressed crossfade duration for high-velocity transitions
- * Lightning-fast: 0.1s for instant visual impact
+ * Dream-like crossfade duration for ethereal, smooth transitions
+ * Extended for dream-like flow: 0.15s for smooth, ethereal transitions with aura
  */
-export const COMPRESSED_CROSSFADE_DURATION = 0.1; // Ultra-fast transitions for maximum impact
+export const COMPRESSED_CROSSFADE_DURATION = 0.15; // Extended for dream-like smoothness
 
 /**
  * Easing functions for smooth transitions
@@ -47,6 +54,25 @@ export function easeInOutCubic(t: number): number {
   return t < 0.5
     ? 4 * t * t * t
     : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+/**
+ * Dream-like easing: Ultra-smooth quintic function
+ * Creates the smoothest, most ethereal transitions
+ */
+export function easeInOutQuintic(t: number): number {
+  return t < 0.5
+    ? 16 * t * t * t * t * t
+    : 1 - Math.pow(-2 * t + 2, 5) / 2;
+}
+
+/**
+ * Dream-like easing: Smooth step with extra smoothness
+ * Creates flowing, ethereal motion
+ */
+export function dreamEase(t: number): number {
+  // Ultra-smooth curve for dream-like flow
+  return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
 /**
@@ -142,22 +168,23 @@ export function calculateHighVelocityTimings(
     return [];
   }
 
-  // SMOOTHED DISTRIBUTION: Calculate optimal spacing for seamless flow
-  // Pages overlap during crossfade for continuous visual flow
+  // DREAM-LIKE DISTRIBUTION: Ultra-dense with extended smooth transitions
+  // Pages overlap significantly during crossfade for continuous ethereal flow
   const crossfadeOverlap = COMPRESSED_CROSSFADE_DURATION;
   
-  // Calculate time per page with overlap consideration
-  // For maximum density with smooth flow, pages start closer together
-  // Each page gets minimum duration, but transitions overlap smoothly
+  // Calculate time per page with dream-like overlap consideration
+  // For maximum density with dream-like flow, pages start very close together
+  // Extended crossfades create continuous visual flow
   const basePageDuration = Math.max(
     MIN_PAGE_DURATION,
     targetDuration / pageCount
   );
   
-  // Adjust for smooth overlap - pages can start during previous page's crossfade
+  // Adjust for dream-like overlap - pages start during previous page's extended crossfade
+  // More overlap = more dream-like, continuous flow
   const effectivePageDuration = Math.max(
     MIN_PAGE_DURATION,
-    basePageDuration - (crossfadeOverlap / 2) // Allow half overlap for smoother flow
+    basePageDuration - (crossfadeOverlap * 0.7) // 70% overlap for dream-like continuity
   );
 
   // Generate evenly distributed start times with smooth overlap
