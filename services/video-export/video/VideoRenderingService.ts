@@ -3,6 +3,9 @@
  * Handles frame rendering orchestration with image loading and page management
  * 
  * MEMORY-CONSCIOUS: Uses streaming approach to avoid loading all images at once
+ * Includes throttling and yielding to prevent OOM and UI freezes
+ * 
+ * @module services/video-export/video/VideoRenderingService
  */
 
 import { Story } from '../../../types';
@@ -11,6 +14,17 @@ import { ImageBufferService } from '../../imageBufferService';
 import { VideoResourceCoordinator } from '../../videoResourceCoordinator';
 import { PageIndexCache } from '../../../utils/pageIndexUtils';
 import { IVideoRenderingService } from '../core/interfaces';
+import {
+  yieldToMain,
+  yieldUnderPressure,
+  adaptiveDelay,
+  hintGC,
+  AdaptiveRateLimiter,
+  getMemoryPressureMonitor,
+} from '../../shared/memory';
+import { createLogger } from '../../shared/logging';
+
+const logger = createLogger('VideoRenderingService');
 
 /**
  * Maximum images to prefetch at initialization
@@ -19,7 +33,18 @@ import { IVideoRenderingService } from '../core/interfaces';
 const MAX_INITIAL_PREFETCH = 2;
 
 /**
+ * How often to yield to main thread during rendering (every N frames)
+ */
+const YIELD_INTERVAL = 5;
+
+/**
+ * How often to hint GC (every N page transitions)
+ */
+const GC_HINT_INTERVAL = 10;
+
+/**
  * Video rendering service implementation
+ * Includes throttling for memory-conscious rendering
  */
 export class VideoRenderingService implements IVideoRenderingService {
   private imageBuffer: ImageBufferService | null = null;
@@ -27,10 +52,17 @@ export class VideoRenderingService implements IVideoRenderingService {
   private pageIndexCache: PageIndexCache | null = null;
   private story: Story | null = null;
   private lastRenderedIndex = -1;
+  private frameCount = 0;
+  private readonly rateLimiter = new AdaptiveRateLimiter({
+    baseIntervalMs: 5,
+    warningMultiplier: 3,
+    criticalMultiplier: 8,
+  });
+  private readonly memoryMonitor = getMemoryPressureMonitor();
 
   /**
    * Initialize rendering service with story data
-   * MEMORY-CONSCIOUS: Only prefetches a minimal number of images
+   * MEMORY-CONSCIOUS: Only prefetches a minimal number of images with throttling
    */
   async initialize(
     story: Story,
@@ -42,21 +74,28 @@ export class VideoRenderingService implements IVideoRenderingService {
     this.imageBuffer = imageBuffer;
     this.videoCoordinator = videoCoordinator;
     this.pageIndexCache = new PageIndexCache(story.pages);
+    this.frameCount = 0;
 
     // Note: Video coordinator is initialized by the orchestrator before this service is initialized
     // We just need to verify it's ready (or handle gracefully if not)
     if (!isTestMode && !videoCoordinator.isInitialized()) {
-      console.warn('Video coordinator not initialized - rendering will fallback to static images');
+      logger.warn('Video coordinator not initialized - rendering will fallback to static images');
     }
 
-    // MEMORY-CONSCIOUS: Only prefetch first 2 images to start quickly
-    // Additional images are loaded on-demand during rendering
+    // MEMORY-CONSCIOUS: Only prefetch first 2 images with delays between each
     const prefetchWindow = Math.min(MAX_INITIAL_PREFETCH, story.pages.length);
-    const prefetchPromises: Promise<HTMLImageElement | null>[] = [];
     for (let i = 0; i < prefetchWindow; i++) {
-      prefetchPromises.push(imageBuffer.getImage(i));
+      // Yield between each prefetch to avoid blocking
+      await yieldToMain();
+      await imageBuffer.getImage(i);
+      // Add small delay between prefetches
+      await adaptiveDelay(20);
     }
-    await Promise.all(prefetchPromises);
+
+    logger.debug('VideoRenderingService initialized', {
+      storyId: story.id,
+      prefetchedImages: prefetchWindow,
+    });
   }
 
   /**
@@ -90,6 +129,7 @@ export class VideoRenderingService implements IVideoRenderingService {
   /**
    * Get images for a frame at a specific time
    * MEMORY-CONSCIOUS: Only loads needed images, releases old ones
+   * Includes throttling and GC hints on page transitions
    */
   async getFrameImages(timeInSeconds: number): Promise<{
     currentImage: HTMLImageElement | null;
@@ -99,11 +139,32 @@ export class VideoRenderingService implements IVideoRenderingService {
       throw new Error('Rendering service not initialized');
     }
 
+    this.frameCount++;
+
+    // Yield periodically to prevent UI freeze
+    if (this.frameCount % YIELD_INTERVAL === 0) {
+      await yieldUnderPressure(5);
+    }
+
+    // Apply rate limiting under memory pressure
+    const pressureLevel = this.memoryMonitor.getCurrentLevel();
+    if (pressureLevel !== 'normal') {
+      await this.rateLimiter.throttle();
+    }
+
     const activePageIndex = this.pageIndexCache.findActivePage(timeInSeconds);
 
-    // Track page transitions for potential cleanup
-    if (activePageIndex !== this.lastRenderedIndex) {
+    // Track page transitions for cleanup and GC hints
+    const isPageTransition = activePageIndex !== this.lastRenderedIndex;
+    if (isPageTransition) {
       this.lastRenderedIndex = activePageIndex;
+
+      // Hint GC every N page transitions
+      if (activePageIndex > 0 && activePageIndex % GC_HINT_INTERVAL === 0) {
+        hintGC();
+        await yieldToMain();
+        logger.debug('GC hint triggered at page transition', { pageIndex: activePageIndex });
+      }
     }
 
     // Fetch current image (on-demand loading via ImageBufferService)
@@ -115,6 +176,10 @@ export class VideoRenderingService implements IVideoRenderingService {
       const nextPage = this.story.pages[activePageIndex + 1];
       const nextStartTime = nextPage.startTime;
       if (nextStartTime && nextStartTime - timeInSeconds < 2.0) {
+        // Add small delay before loading next image under pressure
+        if (pressureLevel !== 'normal') {
+          await adaptiveDelay(10);
+        }
         nextImage = await this.imageBuffer.getImage(activePageIndex + 1);
       }
     }
@@ -136,7 +201,11 @@ export class VideoRenderingService implements IVideoRenderingService {
     this.pageIndexCache = null;
     this.story = null;
     this.lastRenderedIndex = -1;
+    this.frameCount = 0;
+
+    // Hint GC after clearing
+    hintGC();
     
-    console.log('🧹 VideoRenderingService disposed');
+    logger.info('VideoRenderingService disposed');
   }
 }

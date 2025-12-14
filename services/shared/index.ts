@@ -171,4 +171,18 @@ export {
   resetBackpressureControllers,
   type BackpressureConfig,
   type BackpressureStats,
+  // Throttle utilities
+  yieldToMain,
+  sleep,
+  yieldEvery,
+  yieldUnderPressure,
+  hintGC,
+  getAdaptiveDelay,
+  adaptiveDelay,
+  RateLimiter,
+  AdaptiveRateLimiter,
+  processBatchWithThrottle,
+  createThrottledFunction,
+  createDebouncedFunction,
+  FramePacer,
 } from './memory';

@@ -75,6 +75,31 @@ export {
 } from './BackpressureController';
 
 // ============================================
+// Throttle Utilities
+// ============================================
+export {
+  // Core utilities
+  yieldToMain,
+  sleep,
+  yieldEvery,
+  yieldUnderPressure,
+  hintGC,
+  // Adaptive delays
+  getAdaptiveDelay,
+  adaptiveDelay,
+  // Rate limiting
+  RateLimiter,
+  AdaptiveRateLimiter,
+  // Batch processing
+  processBatchWithThrottle,
+  // Function wrappers
+  createThrottledFunction,
+  createDebouncedFunction,
+  // Frame pacing
+  FramePacer,
+} from './ThrottleUtils';
+
+// ============================================
 // Eviction Strategies
 // ============================================
 export {

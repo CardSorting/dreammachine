@@ -17,10 +17,23 @@ import { IVideoEncodingService } from '../core/interfaces';
 import {
   getVideoRenderingBackpressure,
   getMemoryPressureMonitor,
+  yieldToMain,
+  yieldEvery,
+  hintGC,
 } from '../../shared/memory';
 import { createLogger } from '../../shared/logging';
 
 const logger = createLogger('VideoEncodingService');
+
+/**
+ * How often to yield to main thread (every N frames)
+ */
+const YIELD_INTERVAL = 3;
+
+/**
+ * How often to hint GC (every N frames, scaled by FPS)
+ */
+const GC_HINT_FRAMES = 60; // Approximately every second at 30fps
 
 /**
  * Video encoding service implementation
@@ -60,6 +73,9 @@ export class VideoEncodingService implements IVideoEncodingService {
         throw new Error('VideoEncoder closed unexpectedly');
       }
 
+      // Yield periodically to prevent UI freeze
+      await yieldEvery(frameIdx, YIELD_INTERVAL);
+
       // Apply backpressure control
       await this.applyBackpressure(encoderManager, frameIdx);
 
@@ -93,6 +109,13 @@ export class VideoEncodingService implements IVideoEncodingService {
       // Report progress
       if (onProgress) {
         onProgress((frameIdx + 1) / totalFrames);
+      }
+
+      // Hint GC periodically to help browser reclaim memory
+      if (frameIdx > 0 && frameIdx % GC_HINT_FRAMES === 0) {
+        hintGC();
+        // Extra yield after GC hint
+        await yieldToMain();
       }
 
       // Log progress periodically with memory info

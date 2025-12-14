@@ -6,6 +6,7 @@
  * Architecture:
  * - Uses unified memory management infrastructure
  * - Implements sliding window approach for memory efficiency
+ * - Includes throttling and yielding for OOM prevention
  * - Provides observability through metrics
  * 
  * @module services/videoResourceCoordinator
@@ -18,10 +19,25 @@ import {
   BufferConfig,
   MemoryConfig,
   type IMetricsSnapshot,
+  yieldToMain,
+  adaptiveDelay,
+  hintGC,
+  getMemoryPressureMonitor,
+  AdaptiveRateLimiter,
 } from './shared/memory';
 import { createLogger } from './shared/logging';
 
 const logger = createLogger('VideoResourceCoordinator');
+
+/**
+ * Delay between image loads during initialization (ms)
+ */
+const INIT_DELAY_MS = 30;
+
+/**
+ * How often to hint GC during initialization
+ */
+const GC_HINT_INTERVAL = 5;
 
 /**
  * Static image renderer wrapper
@@ -84,13 +100,21 @@ interface IImageBuffer {
 /**
  * Coordinator that manages video resources for story rendering
  * Uses memory-conscious streaming approach with unified cache infrastructure
+ * Includes throttling and yielding for OOM prevention
  */
 export class VideoResourceCoordinator {
   private readonly cache: RendererCache;
+  private readonly memoryMonitor = getMemoryPressureMonitor();
+  private readonly rateLimiter = new AdaptiveRateLimiter({
+    baseIntervalMs: 15,
+    warningMultiplier: 3,
+    criticalMultiplier: 6,
+  });
   private initialized = false;
   private story: Story | null = null;
   private imageBuffer: IImageBuffer | null = null;
   private signal: AbortSignal | undefined;
+  private loadCount = 0;
 
   constructor() {
     this.cache = new RendererCache();
@@ -98,7 +122,7 @@ export class VideoResourceCoordinator {
 
   /**
    * Initialize video resources for a story
-   * MEMORY-CONSCIOUS: Only loads a small initial batch, loads rest on-demand
+   * MEMORY-CONSCIOUS: Only loads a small initial batch with throttling
    */
   async initializeForStory(
     story: Story,
@@ -117,6 +141,7 @@ export class VideoResourceCoordinator {
     this.story = story;
     this.imageBuffer = imageBuffer;
     this.signal = signal;
+    this.loadCount = 0;
 
     logger.info('Initializing video resources', { 
       totalPages, 
@@ -132,15 +157,29 @@ export class VideoResourceCoordinator {
         throw new Error('Initialization aborted');
       }
 
+      // Yield to main thread before each load
+      await yieldToMain();
+
       try {
-        const currentImage = await imageBuffer.getImage(i, signal);
+        // Load with throttling
+        const currentImage = await this.loadWithThrottle(i, signal);
+        
+        // Add delay between loads
+        await adaptiveDelay(INIT_DELAY_MS);
+        
         const nextImage = i + 1 < totalPages 
-          ? await imageBuffer.getImage(i + 1, signal) 
+          ? await this.loadWithThrottle(i + 1, signal)
           : null;
         
         this.cache.set(i, new StaticImageRenderer(currentImage, nextImage));
         if (currentImage !== null) {
           successfulLoads++;
+        }
+
+        // Hint GC periodically
+        if (i > 0 && i % GC_HINT_INTERVAL === 0) {
+          hintGC();
+          await adaptiveDelay(INIT_DELAY_MS);
         }
       } catch (error) {
         logger.warn('Failed to preload image', { pageIndex: i });
@@ -160,13 +199,34 @@ export class VideoResourceCoordinator {
   }
 
   /**
+   * Load an image with throttling
+   */
+  private async loadWithThrottle(
+    index: number,
+    signal?: AbortSignal
+  ): Promise<HTMLImageElement | null> {
+    this.loadCount++;
+
+    // Apply rate limiting under pressure
+    const pressureLevel = this.memoryMonitor.getCurrentLevel();
+    if (pressureLevel !== 'normal') {
+      await this.rateLimiter.throttle();
+    }
+
+    return this.imageBuffer!.getImage(index, signal);
+  }
+
+  /**
    * Get or load a renderer for a page index
-   * Loads on-demand if not already cached, with automatic cleanup
+   * Loads on-demand if not already cached, with automatic cleanup and throttling
    */
   async getOrLoadRenderer(pageIndex: number): Promise<StaticImageRenderer | null> {
     if (!this.initialized || !this.imageBuffer || !this.story) {
       return null;
     }
+
+    // Yield periodically to prevent blocking
+    await yieldToMain();
 
     // Trigger cleanup based on current position
     this.cache.cleanup({ currentPosition: pageIndex });
@@ -177,18 +237,24 @@ export class VideoResourceCoordinator {
       return cached;
     }
 
-    // Load on-demand
+    // Load on-demand with throttling
     try {
-      const currentImage = await this.imageBuffer.getImage(pageIndex, this.signal);
+      const currentImage = await this.loadWithThrottle(pageIndex, this.signal);
+      
+      // Add delay before loading next image
+      await adaptiveDelay(10);
+      
       const nextImage = pageIndex + 1 < this.story.pages.length 
-        ? await this.imageBuffer.getImage(pageIndex + 1, this.signal) 
+        ? await this.loadWithThrottle(pageIndex + 1, this.signal)
         : null;
       
       const renderer = new StaticImageRenderer(currentImage, nextImage);
       this.cache.set(pageIndex, renderer);
 
-      // Prefetch next pages in background
-      this.prefetchAhead(pageIndex);
+      // Prefetch next pages in background only if not under pressure
+      if (this.memoryMonitor.getCurrentLevel() === 'normal') {
+        this.prefetchAhead(pageIndex);
+      }
 
       return renderer;
     } catch (error) {
@@ -198,19 +264,32 @@ export class VideoResourceCoordinator {
   }
 
   /**
-   * Prefetch upcoming pages in background
+   * Prefetch upcoming pages in background with throttling
    */
   private prefetchAhead(currentIndex: number): void {
     if (!this.imageBuffer || !this.story) return;
 
+    // Skip prefetch under memory pressure
+    if (this.memoryMonitor.getCurrentLevel() !== 'normal') {
+      return;
+    }
+
     const totalPages = this.story.pages.length;
     
-    // Use IndexedCacheManager's prefetch capability
+    // Use IndexedCacheManager's prefetch capability with throttled loader
     this.cache.prefetchAround(
       currentIndex,
       BufferConfig.lookaheadBuffer,
       async (index) => {
         if (index >= totalPages) return null;
+
+        // Check pressure before each prefetch
+        if (this.memoryMonitor.getCurrentLevel() !== 'normal') {
+          return null;
+        }
+
+        // Add delay between prefetches
+        await adaptiveDelay(50);
         
         const currentImage = await this.imageBuffer!.getImage(index, this.signal);
         if (!currentImage) return null;
@@ -238,6 +317,11 @@ export class VideoResourceCoordinator {
     this.story = null;
     this.imageBuffer = null;
     this.initialized = false;
+    this.loadCount = 0;
+
+    // Hint GC after cleanup
+    hintGC();
+
     logger.info('VideoResourceCoordinator disposed');
   }
 
