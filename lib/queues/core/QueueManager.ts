@@ -258,8 +258,9 @@ class QueueManager {
       const repository = await this.getRepository(queueName);
       const count = await repository.clean(options);
 
-      this.metrics.increment(`queue.${queueName}.jobs.cleaned`, count, { queueName, status: options.status });
-      span.addEvent('jobs.cleaned', { queueName, count, status: options.status });
+      const status = options.status || 'completed';
+      this.metrics.increment(`queue.${queueName}.jobs.cleaned`, count, { queueName, status });
+      span.addEvent('jobs.cleaned', { queueName, count, status });
 
       return count;
     } catch (error) {
@@ -310,6 +311,3 @@ export function getQueueManager(): QueueManager {
 export function createQueueManager(config: QueueManagerConfig): QueueManager {
   return new QueueManager(config);
 }
-
-// Re-export config type
-export type { QueueManagerConfig };

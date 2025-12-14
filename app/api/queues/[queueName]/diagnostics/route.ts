@@ -16,10 +16,10 @@ import { QueueDiagnostics } from '@/lib/queues/diagnostics/QueueDiagnostics';
  */
 export async function GET(
   request: NextRequest,
-  { params }: { params: { queueName: string } }
+  { params }: { params: Promise<{ queueName: string }> }
 ) {
   try {
-    const { queueName } = params;
+    const { queueName } = await params;
 
     if (!queueName) {
       return NextResponse.json(
