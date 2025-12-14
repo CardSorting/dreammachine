@@ -58,8 +58,7 @@ next-env.d.ts
 !README.md
 docs/
 
-# Scripts (not needed in production)
-scripts/
+# Note: scripts/ is now needed in production for the worker process
 
 # Tests
 tests/
