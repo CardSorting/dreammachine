@@ -19,6 +19,9 @@ import type Redis from 'ioredis';
 import { getConnectionAsync, getConnectionSync, isConnectionReady } from '../redis/core';
 import { getQueueConfig, type QueueConfig } from './config';
 import { getQueueRegistry } from './core/QueueRegistry';
+import { getQueueEventManager } from './events/QueueEventManager';
+import { getLogger } from './observability';
+import { QueueCreationError } from './errors';
 
 /**
  * Queue registry entry
@@ -35,6 +38,8 @@ interface QueueRegistryEntry<TData = any, TResult = any> {
  */
 class QueueFactory {
   private queues: Map<string, QueueRegistryEntry> = new Map();
+  private readonly eventManager = getQueueEventManager();
+  private readonly logger = getLogger();
 
   /**
    * Get Redis connection for BullMQ (async)
@@ -56,7 +61,7 @@ class QueueFactory {
     } catch {
       // Start async initialization for future calls
       this.getRedisConnectionAsync().catch((err) => {
-        console.error('[QueueFactory] Failed to initialize BullMQ connection:', err);
+        this.logger.error('Failed to initialize BullMQ connection', err as Error);
       });
       // Re-throw - caller should use async method or wait
       throw new Error(
@@ -135,8 +140,8 @@ class QueueFactory {
       ...config.queueOptions,
     });
 
-    // Set up event listeners
-    this.setupQueueEvents(queue, queueName);
+    // Set up event listeners using event manager
+    this.eventManager.setupQueueEvents(queue, queueName);
 
     // Register queue
     this.queues.set(queueName, {
@@ -157,7 +162,7 @@ class QueueFactory {
       }
     );
 
-    console.log(`✅ Queue created: ${queueName}`);
+    this.logger.info(`Queue created: ${queueName}`, { queueName });
 
     return queue;
   }
@@ -209,34 +214,19 @@ class QueueFactory {
   }
 
   /**
-   * Set up event listeners for queue monitoring
+   * Create queue with error handling
    */
-  private setupQueueEvents(queue: Queue, queueName: string): void {
-    queue.on('error', (error) => {
-      console.error(`❌ Queue error [${queueName}]:`, error.message);
-    });
-
-    queue.on('waiting', (job) => {
-      const jobId = typeof job === 'string' ? job : job.id;
-      console.log(`⏳ Job waiting [${queueName}]: ${jobId}`);
-    });
-
-    queue.on('progress', (job, progress) => {
-      const jobId = typeof job === 'string' ? job : (job as any).id;
-      console.log(`📊 Job progress [${queueName}]: ${jobId} - ${progress}%`);
-    });
-
-    queue.on('paused', () => {
-      console.log(`⏸️ Queue paused [${queueName}]`);
-    });
-
-    queue.on('resumed', () => {
-      console.log(`▶️ Queue resumed [${queueName}]`);
-    });
-
-    queue.on('cleaned', (jobs, type) => {
-      console.log(`🧹 Queue cleaned [${queueName}]: ${jobs.length} ${type} jobs`);
-    });
+  private async createQueueWithErrorHandling<TData = any, TResult = any>(
+    queueName: string,
+    options?: Partial<JobsOptions>
+  ): Promise<Queue<TData, TResult>> {
+    try {
+      return await this.createQueueAsync<TData, TResult>(queueName, options);
+    } catch (error) {
+      const err = error instanceof Error ? error : new Error(String(error));
+      this.logger.error(`Failed to create queue: ${queueName}`, err, { queueName });
+      throw new QueueCreationError(queueName, err);
+    }
   }
 
   /**
@@ -258,9 +248,10 @@ class QueueFactory {
         // Ignore registry errors
       }
       
-      console.log(`✅ Queue closed: ${queueName}`);
+      this.logger.info(`Queue closed: ${queueName}`, { queueName });
     } catch (error) {
-      console.error(`❌ Error closing queue [${queueName}]:`, error);
+      const err = error instanceof Error ? error : new Error(String(error));
+      this.logger.error(`Error closing queue: ${queueName}`, err, { queueName });
       this.queues.delete(queueName);
     }
   }
@@ -273,7 +264,7 @@ class QueueFactory {
       this.closeQueue(name)
     );
     await Promise.allSettled(closePromises);
-    console.log('✅ All queues closed');
+    this.logger.info('All queues closed');
   }
 
   /**

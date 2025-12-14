@@ -8,9 +8,11 @@
 
 import { healthCheck } from '../../redis/server';
 import { getQueueManager } from '../core/QueueManager';
-import { getQueueNames } from '../factory';
+import { getQueueNames, getQueue } from '../factory';
 import { getWorkerNames, getWorkerRegistryEntry } from '../workerFactory';
 import { formatErrorForLogging } from '../errors';
+import { getHealthChecker } from '../health';
+import { getLogger } from '../observability';
 import type {
   QueueMetrics,
   WorkerMetrics,
@@ -46,9 +48,12 @@ export interface QueueHealthCheck {
 /**
  * Unified Queue Monitoring
  * Single implementation for all queue metrics and health checking
+ * Now uses health checker abstraction for better separation of concerns
  */
 export class UnifiedQueueMonitoring {
   private readonly queueManager = getQueueManager();
+  private readonly healthChecker = getHealthChecker();
+  private readonly logger = getLogger();
 
   /**
    * Get queue metrics for a specific queue
@@ -146,74 +151,54 @@ export class UnifiedQueueMonitoring {
 
   /**
    * Perform comprehensive health check for queue system
+   * Uses health checker abstraction for better separation of concerns
    * 
    * @returns Health check result
    */
   async checkQueueHealth(): Promise<QueueHealthCheck> {
-    const result: QueueHealthCheck = {
-      healthy: true,
-      redis: { healthy: false },
-      queues: [],
-    };
-
     // Check Redis health
+    let redisHealth: { healthy: boolean; error?: string };
     try {
-      const redisHealth = await healthCheck();
-      result.redis = {
-        healthy: redisHealth.healthy,
-        error: redisHealth.error,
+      const health = await healthCheck();
+      redisHealth = {
+        healthy: health.healthy,
+        error: health.error,
       };
-      if (!redisHealth.healthy) {
-        result.healthy = false;
-      }
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
-      result.redis = {
+      redisHealth = {
         healthy: false,
         error: err.message,
       };
-      result.healthy = false;
     }
 
-    // Check all queues using unified metrics
+    // Get all queues and check their health using health checker
     const queueNames = getQueueNames();
-    for (const queueName of queueNames) {
-      try {
-        const metrics = await this.getQueueMetrics(queueName);
-        if (!metrics) {
-          result.queues.push({
-            name: queueName,
-            healthy: false,
-            error: 'Queue not found or metrics unavailable',
-          });
-          result.healthy = false;
-          continue;
-        }
+    const queues = queueNames
+      .map((name) => {
+        const queue = getQueue(name);
+        return queue ? { queue, name } : null;
+      })
+      .filter((q): q is { queue: any; name: string } => q !== null);
 
-        result.queues.push({
-          name: queueName,
-          healthy: true,
-          stats: {
-            waiting: metrics.waiting,
-            active: metrics.active,
-            completed: metrics.completed,
-            failed: metrics.failed,
-            delayed: metrics.delayed,
-            paused: metrics.paused,
-          },
-        });
-      } catch (error) {
-        const err = error instanceof Error ? error : new Error(String(error));
-        result.queues.push({
-          name: queueName,
-          healthy: false,
-          error: err.message,
-        });
-        result.healthy = false;
-      }
-    }
+    // Use health checker for system health check
+    const systemHealth = await this.healthChecker.checkSystem(queues, {
+      healthy: redisHealth.healthy,
+      timestamp: Date.now(),
+      error: redisHealth.error,
+    });
 
-    return result;
+    // Convert to QueueHealthCheck format
+    return {
+      healthy: systemHealth.healthy,
+      redis: redisHealth,
+      queues: systemHealth.queues.map((q) => ({
+        name: q.queueName,
+        healthy: q.healthy,
+        stats: q.stats,
+        error: q.error,
+      })),
+    };
   }
 
   /**
@@ -224,7 +209,8 @@ export class UnifiedQueueMonitoring {
    */
   async getDetailedQueueStats(queueName: string) {
     const stats = await this.queueManager.getStats(queueName);
-    const queue = this.queueManager.getRepositoryForQueue(queueName).queue;
+    const repository = await this.queueManager.getRepositoryForQueue(queueName);
+    const queue = repository.queue;
 
     // Get additional job details
     const jobs = await queue.getJobs(['waiting', 'active'], 0, 100);
