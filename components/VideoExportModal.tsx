@@ -14,6 +14,7 @@ interface VideoExportModalProps {
 
 export const VideoExportModal: React.FC<VideoExportModalProps> = ({ story, onClose }) => {
   const { user } = useAuth();
+  const router = useRouter();
   const [description, setDescription] = useState('');
   
   const {
