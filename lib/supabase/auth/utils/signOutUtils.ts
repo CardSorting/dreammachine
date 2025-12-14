@@ -3,6 +3,9 @@
  * 
  * Centralized configuration and helpers for signout operations.
  * Follows DRY principles by consolidating signout-related constants.
+ * 
+ * ⚠️ NOTE: `performSignOutRedirect` is client-only as it uses `window`.
+ * Other utilities are environment-agnostic.
  */
 
 /**
@@ -60,11 +63,22 @@ export const DEFAULT_SIGN_OUT_OPTIONS: Required<Omit<SignOutOptions, 'onBeforeRe
 } as const;
 
 /**
- * Perform redirect after signout
+ * Perform redirect after signout (CLIENT-ONLY)
+ * 
+ * ⚠️ This function is client-only as it uses `window`.
+ * For server-side redirects, use Next.js `redirect()` function.
  * 
  * @param options - Signout options
+ * @throws Error if called on server
  */
 export function performSignOutRedirect(options: SignOutOptions = {}): void {
+  // Runtime guard: Ensure this is only used on the client
+  if (typeof window === 'undefined') {
+    throw new Error(
+      'performSignOutRedirect cannot be used on the server. Use Next.js redirect() function instead.'
+    );
+  }
+
   const {
     redirectTo = DEFAULT_SIGN_OUT_OPTIONS.redirectTo,
     redirectDelay = DEFAULT_SIGN_OUT_OPTIONS.redirectDelay,

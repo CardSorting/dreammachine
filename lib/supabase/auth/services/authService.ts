@@ -5,10 +5,14 @@
  * using the browser Supabase client. All operations use shared core
  * implementations to eliminate code duplication.
  * 
+ * ⚠️ CLIENT-ONLY: This module must only be used in client components.
+ * Use server-side services for server components, route handlers, and server actions.
+ * 
  * Best practices:
  * - Uses shared core operations (DRY principle)
  * - Consistent error handling
  * - Type-safe operations
+ * - Runtime guards to prevent server-side usage
  */
 
 'use client';
@@ -28,6 +32,19 @@ import {
 import { getErrorMessage } from '../../errors';
 
 /**
+ * Runtime guard helper: Ensure function is only called on the client
+ * This is called inside each function, not at module level, to avoid
+ * throwing during SSR module evaluation (which is expected for 'use client' modules)
+ */
+function assertClientSide(functionName: string): void {
+  if (typeof window === 'undefined' && process.env.NODE_ENV !== 'test') {
+    throw new Error(
+      `Client auth service function ${functionName} cannot be used on the server. Use @/lib/supabase/server/services/authService instead.`
+    );
+  }
+}
+
+/**
  * Sign up a new user with email and password
  * 
  * @param email - User email address
@@ -41,6 +58,7 @@ export async function signUp(
   fullName?: string,
   client?: ReturnType<typeof createClient>
 ): Promise<AuthResult<{ user: User | null; session: import('@supabase/supabase-js').Session | null }>> {
+  assertClientSide('signUp');
   try {
     const supabase = client ?? createClient();
     return await signUpOperation(supabase, email, password, fullName);
@@ -65,6 +83,7 @@ export async function signIn(
   password: string,
   client?: ReturnType<typeof createClient>
 ): Promise<AuthResult<{ user: User; session: import('@supabase/supabase-js').Session }>> {
+  assertClientSide('signIn');
   try {
     const supabase = client ?? createClient();
     return await signInOperation(supabase, email, password);
@@ -85,6 +104,7 @@ export async function signIn(
 export async function signOut(
   client?: ReturnType<typeof createClient>
 ): Promise<AuthResult<void>> {
+  assertClientSide('signOut');
   try {
     const supabase = client ?? createClient();
     return await signOutOperation(supabase);
@@ -109,6 +129,7 @@ export async function signInWithOAuth(
   redirectTo?: string,
   client?: ReturnType<typeof createClient>
 ): Promise<AuthResult<{ url: string }>> {
+  assertClientSide('signInWithOAuth');
   try {
     const supabase = client ?? createClient();
     const callbackUrl = redirectTo || `${window.location.origin}/auth/callback`;
@@ -134,6 +155,7 @@ export async function resetPassword(
   redirectTo?: string,
   client?: ReturnType<typeof createClient>
 ): Promise<AuthResult<void>> {
+  assertClientSide('resetPassword');
   try {
     const supabase = client ?? createClient();
     const resetUrl = redirectTo || `${window.location.origin}/auth/reset-password`;
@@ -156,6 +178,7 @@ export async function resetPassword(
 export async function getCurrentUser(
   client?: ReturnType<typeof createClient>
 ): Promise<UserResult> {
+  assertClientSide('getCurrentUser');
   try {
     const supabase = client ?? createClient();
     // getUser() automatically refreshes expired sessions (native Supabase)
@@ -191,6 +214,7 @@ export async function getCurrentUser(
 export async function getCurrentSession(
   client?: ReturnType<typeof createClient>
 ): Promise<SessionResult> {
+  assertClientSide('getCurrentSession');
   try {
     const supabase = client ?? createClient();
     const { data: { session }, error } = await supabase.auth.getSession();
@@ -224,6 +248,7 @@ export async function updatePassword(
   newPassword: string,
   client?: ReturnType<typeof createClient>
 ): Promise<AuthResult<void>> {
+  assertClientSide('updatePassword');
   try {
     const supabase = client ?? createClient();
     return await updatePasswordOperation(supabase, newPassword);

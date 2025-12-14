@@ -4,6 +4,8 @@
  * Provides streamlined authentication actions with consolidated error handling.
  * Uses native Supabase auth methods with proper error transformation.
  * 
+ * ⚠️ CLIENT-ONLY: This hook must only be used in client components.
+ * 
  * Best practices:
  * - Single error handling pattern
  * - Consistent return types
@@ -17,6 +19,10 @@ import { useState, useCallback } from 'react';
 import { AuthError } from '@supabase/supabase-js';
 import * as authService from '../services/authService';
 import type { OAuthProvider } from '../types';
+
+// Note: This hook is client-only by design (uses React hooks and 'use client' directive)
+// The 'use client' directive ensures this code only runs on the client
+// Runtime guards are not needed here as React hooks cannot be used on the server anyway
 export interface AuthActions {
   signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
   signUp: (email: string, password: string, fullName?: string) => Promise<{ error: AuthError | null }>;

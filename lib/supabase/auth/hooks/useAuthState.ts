@@ -4,6 +4,8 @@
  * Uses Supabase's native session management with automatic refresh.
  * Leverages onAuthStateChange for reactive updates and getUser() for initial state.
  * 
+ * ⚠️ CLIENT-ONLY: This hook must only be used in client components.
+ * 
  * Best practices:
  * - Uses getUser() which automatically refreshes expired sessions (native Supabase)
  * - Single subscription to onAuthStateChange for all auth events
@@ -21,6 +23,10 @@ import { getCurrentProfile } from '../../client/services/profileService';
 import type { Profile } from '../types';
 import { hasValidSession } from '../utils/sessionUtils';
 import type { ProfileOperations } from '../core/interfaces';
+
+// Note: This hook is client-only by design (uses React hooks and 'use client' directive)
+// The 'use client' directive ensures this code only runs on the client
+// Runtime guards are not needed here as React hooks cannot be used on the server anyway
 
 export interface AuthState {
   user: User | null;

@@ -5,11 +5,17 @@
  * using the server Supabase client. All operations use shared core
  * implementations to eliminate code duplication.
  * 
+ * ⚠️ SERVER-ONLY: This module must only be used in server components,
+ * route handlers, and server actions. Use client-side services for client components.
+ * 
  * Best practices:
  * - Uses shared core operations (DRY principle)
  * - Consistent error handling
  * - Server-specific optimizations (revalidation, redirects)
+ * - Runtime guards to prevent client-side usage
  */
+
+import 'server-only';
 
 import { createClient } from '../../server';
 import { getErrorMessage } from '../../errors';
@@ -26,6 +32,16 @@ import {
 } from '../../auth/core/authOperations';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+
+// Runtime guard: Ensure this is only used on the server
+// This check runs at module load time to catch incorrect usage early
+if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'test') {
+  // In test environment, we allow client-side usage for testing purposes
+  // In production/development, we throw to prevent incorrect usage
+  throw new Error(
+    'Server auth service cannot be used on the client. Use @/lib/supabase/auth/services/authService instead.'
+  );
+}
 
 /**
  * Consolidated authentication service for server-side operations
