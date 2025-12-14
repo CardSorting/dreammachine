@@ -5,7 +5,8 @@
  * @module services/shared/storage/upload/UploadProgressService
  */
 
-import type { ProgressReporter, UploadStage } from './interfaces';
+import type { ProgressReporter } from './interfaces';
+import { UploadStage } from './interfaces';
 import { loggers } from '../../logging';
 
 const logger = loggers.storage;

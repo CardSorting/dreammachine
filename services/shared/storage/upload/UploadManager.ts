@@ -14,8 +14,8 @@ import type {
   IUploadRetryService,
   IStorageRepository,
   ProgressReporter,
-  UploadStage,
 } from './interfaces';
+import { UploadStage } from './interfaces';
 import { UploadCacheManager } from './CacheManager';
 import { UploadValidator } from './UploadValidator';
 import { UploadRetryService } from './UploadRetryService';
@@ -49,12 +49,14 @@ export class UploadManager {
   private readonly validator: IUploadValidator;
   private readonly retryService: IUploadRetryService;
   private readonly defaultProgressReporter: ProgressReporter;
+  private readonly storageRepository: IStorageRepository | null;
 
   constructor(config: UploadManagerConfig = {}) {
     this.cacheManager = config.cacheManager ?? new UploadCacheManager();
     this.validator = config.validator ?? new UploadValidator();
     this.retryService = config.retryService ?? new UploadRetryService();
     this.defaultProgressReporter = config.defaultProgressReporter ?? UploadProgressService.createNoOp();
+    this.storageRepository = config.storageRepository ?? null;
   }
 
   /**
@@ -116,7 +118,7 @@ export class UploadManager {
       
       const permanentUrl = await this.retryService.execute(
         async () => {
-          const storageRepo = options.storageRepository ?? await this.getStorageRepository();
+          const storageRepo = this.storageRepository ?? await this.getStorageRepository();
           const pageId = `page-${options.pageIndex}`;
           
           UploadProgressService.reportProgress(progressReporter, UploadStage.DOWNLOAD, 50, 'Downloading from source...');

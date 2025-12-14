@@ -113,6 +113,8 @@ export interface IUploadValidator {
   validateUrl(url: string): ValidationResult;
   /** Check if URL needs permanent storage */
   needsPermanentStorage(url: string): boolean;
+  /** Validate permanent URL format */
+  validatePermanentUrl(url: string): ValidationResult;
 }
 
 /**
