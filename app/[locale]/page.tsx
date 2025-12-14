@@ -10,6 +10,9 @@ import { Header } from '../../components/Header';
 import { LandingPage } from '../../components/landing/LandingPage';
 import { getAuthenticatedRedirect } from '../../lib/supabase/auth/utils/routeProtection';
 
+// Prevent static generation since this page depends on auth state and uses event handlers
+export const dynamic = 'force-dynamic';
+
 /**
  * Home content component that uses useSearchParams
  * Must be wrapped in Suspense boundary per Next.js 16 requirements

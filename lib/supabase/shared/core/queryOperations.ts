@@ -13,6 +13,7 @@
 
 import type { TypedSupabaseClient } from '../types';
 import type { StoryRow, StoryQueryOptions, StoryWithPagesResult } from '../types';
+import type { Database } from '../../types';
 import { handleDatabaseError } from '../../errors';
 import { preventClientServerMixing } from '../guards';
 

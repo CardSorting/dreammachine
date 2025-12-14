@@ -209,3 +209,175 @@ All potential crash points in the authentication system have been addressed:
 
 The app will now gracefully handle configuration errors instead of crashing, providing a better user experience and easier debugging.
 
+---
+
+## Additional Fixes (Deep Investigation)
+
+### 5. Server Auth Service Missing Try-Catch
+
+**Issue**: All functions in `lib/supabase/server/services/authService.ts` called `createClient()` without try-catch. If the server client creation failed (which throws `AuthenticationError`), the entire operation would crash.
+
+**Fix**: Wrapped all `createClient()` calls in try-catch and return normalized errors:
+
+```typescript
+// Before
+export async function signUp(...) {
+  const supabase = await createClient();
+  return signUpOperation(supabase, email, password, fullName);
+}
+
+// After
+export async function signUp(...) {
+  try {
+    const supabase = await createClient();
+    return signUpOperation(supabase, email, password, fullName);
+  } catch (error) {
+    return {
+      data: null,
+      error: normalizeAuthError(error),
+    };
+  }
+}
+```
+
+**Functions fixed**:
+- `signUp()` - Returns error instead of throwing
+- `signIn()` - Returns error instead of throwing
+- `signOut()` - Catches error but still redirects
+- `signInWithOAuth()` - Catches error, redirects with error message
+- `resetPassword()` - Returns error instead of throwing
+- `exchangeCodeForSession()` - Returns error instead of throwing
+
+### 6. useAuthState Subscription Race Condition
+
+**Issue**: In `lib/supabase/auth/hooks/useAuthState.ts`, the auth subscription was being set up BEFORE `initializeAuth` completed. Since `clientRef.current` is null initially, the subscription was never created!
+
+```typescript
+// Before (race condition)
+let subscription = null;
+if (clientRef.current) {  // This is null at first render!
+  subscription = clientRef.current.auth.onAuthStateChange(...);
+}
+initializeAuth();  // Client created here, but subscription already skipped
+```
+
+**Fix**: Moved subscription setup INSIDE `initializeAuth` after client creation:
+
+```typescript
+// After (correct order)
+const initializeAuth = async () => {
+  // Create client first
+  clientRef.current = createClient();
+  
+  // Now set up subscription AFTER client exists
+  const { data: { subscription: authSubscription } } = 
+    supabase.auth.onAuthStateChange(handleAuthChange);
+  subscription = authSubscription;
+  
+  // Continue with auth initialization...
+};
+```
+
+### 7. ProfileService Missing Try-Catch
+
+**Issue**: Functions in `lib/supabase/client/services/profileService.ts` called `createClient()` without error handling. If client creation failed, profile loading would crash.
+
+**Fix**: Wrapped all functions in try-catch:
+
+```typescript
+// Before
+export async function getCurrentProfile() {
+  const supabase = createClient();  // Could throw!
+  // ...
+}
+
+// After
+export async function getCurrentProfile() {
+  try {
+    const supabase = createClient();
+    // ...
+  } catch (error) {
+    // Profile loading is non-critical - return null instead of crashing
+    console.error('[ProfileService] getCurrentProfile error:', error);
+    return null;
+  }
+}
+```
+
+**Functions fixed**:
+- `getCurrentProfile()` - Returns null on error
+- `getProfileById()` - Returns null on error  
+- `updateProfile()` - Throws wrapped DatabaseError
+
+### 8. Missing URL Error Display
+
+**Issue**: After OAuth failures, the redirect includes `?error=...` parameters, but `AuthPageClient` wasn't displaying them.
+
+**Fix**: Added URL error parameter parsing and display:
+
+```typescript
+function AuthContent() {
+  const [urlError, setUrlError] = useState<string | null>(null);
+  
+  useEffect(() => {
+    // Check for error in URL params (from OAuth redirects, etc.)
+    const errorParam = searchParams.get('error');
+    const errorDescParam = searchParams.get('error_description');
+    if (errorParam) {
+      const errorMessage = errorDescParam 
+        ? `${decodeURIComponent(errorParam)}: ${decodeURIComponent(errorDescParam)}`
+        : decodeURIComponent(errorParam);
+      setUrlError(errorMessage);
+      
+      // Clear error from URL to prevent showing it again on refresh
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete('error');
+      params.delete('error_description');
+      router.replace(`/auth?${params.toString()}`, { scroll: false });
+    }
+  }, [searchParams, router]);
+
+  // Display error in UI
+  {(urlError || authError) && (
+    <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+      <p className="text-sm text-red-700">
+        {urlError || authError?.message || 'An error occurred'}
+      </p>
+    </div>
+  )}
+}
+```
+
+### 9. Global Error Boundary Verification
+
+**Verified**: The root layout (`app/layout.tsx`) already has a global `ErrorBoundary` wrapping all providers and children with a user-friendly fallback UI.
+
+## Complete Error Flow (Updated)
+
+### Client-Side Error Flow
+1. **Form Submission** → Try-catch in form handler
+2. **Auth Actions** → Try-catch in useAuthActions
+3. **Auth Service** → Try-catch around client creation
+4. **Client Creation** → Validates config, returns placeholder on failure
+5. **Auth State Hook** → Subscription created after client, errors caught
+6. **Profile Loading** → Non-critical, returns null on error
+7. **Error Boundary** → Catches any uncaught render errors
+8. **User Sees** → Friendly error message, app doesn't crash
+
+### Server-Side Error Flow
+1. **Route Handler** → Try-catch around operations
+2. **Server Auth Service** → Try-catch around createClient()
+3. **Server Client Creation** → Validates config, throws AuthenticationError
+4. **Middleware** → Validates config, allows public routes
+5. **OAuth Callback** → Handles config errors, redirects with error message
+6. **Error Response** → Returns user-friendly error page
+
+## Updated Files Summary
+
+| File | Fix Applied |
+|------|-------------|
+| `lib/supabase/server/services/authService.ts` | All 6 functions wrapped in try-catch |
+| `lib/supabase/auth/hooks/useAuthState.ts` | Subscription race condition fixed |
+| `lib/supabase/client/services/profileService.ts` | All 3 functions wrapped in try-catch |
+| `app/auth/AuthPageClient.tsx` | URL error params display added |
+
