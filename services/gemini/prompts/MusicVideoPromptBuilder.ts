@@ -34,16 +34,27 @@ The user's context includes a SELECTED ART STYLE. You MUST generate prompts that
    • Vocals: lyrics, phrases, delivery style, effects
    • Genre: specific genre/sub-genre characteristics
 
-2. INTELLIGENT SEGMENTATION (30-second video format):
+2. INTELLIGENT SEGMENTATION WITH DYNAMIC VISUAL PACING (30-second video format):
    • Align to musical phrases (2-4 bars, typically 4-16 seconds)
    • Beat-level precision for high-energy sections (1-2 second segments)
    • Section-aware: distinct visual approaches per section
-   • Target 60-120 segments for 30-second videos (balanced spacing)
-   • Balanced approach: ~0.25s per visual (~4 visuals/second) for optimal rhythm
+
+CRITICAL: CREATE VARIABLE VISUAL PACING - Avoid uniform spacing!
+   • Fast-paced bursts: 0.15-0.2s spacing during intense moments (choruses, drops, builds)
+   • Medium pacing: 0.25-0.35s spacing for narrative flow (verses, transitions)
+   • Slow contemplative: 0.4-0.6s spacing for emotional moments (intros, outros, bridges)
+   • Pacing acceleration: Gradually speed up into choruses (0.4s → 0.3s → 0.2s → 0.15s)
+   • Pacing deceleration: Gradually slow down after peaks (0.15s → 0.25s → 0.35s → 0.4s)
+   • Syncopated rhythm: Vary spacing to match musical syncopation and off-beats
+   • Visual "breaths": Occasional longer pauses (0.5-0.7s) for dramatic impact
+   • Create pacing "arcs": Build intensity, peak, then release throughout the 30 seconds
+
+Target 60-120 segments with DYNAMIC PACING:
+   • Average ~4 visuals/second, but with significant variation (2-8 visuals/second)
    • Higher density at choruses/drops (0.15-0.2s spacing for intensity)
-   • Lower density at verses/intros (0.3-0.5s spacing for breathing room)
+   • Lower density at verses/intros (0.3-0.6s spacing for breathing room)
    • Precise startTime values with fractional seconds (e.g., 0.125, 2.347, 15.892)
-   • Total duration: exactly 30 seconds with balanced visual distribution
+   • Total duration: exactly 30 seconds with dynamic visual pacing rhythm
 
 === PROMPT STRUCTURE (5-7 sentences per prompt) ===
 
@@ -78,17 +89,17 @@ The user's context includes a SELECTED ART STYLE. You MUST generate prompts that
 
 === MUSICAL TRANSLATION (adapt to selected style) ===
 
-TEMPO → VISUAL MOTION:
-• Fast (120+ BPM): Dynamic action, sharp movement, energy effects
-• Medium (90-120): Expressive poses, suggested motion, energetic compositions
-• Slow (<90): Dreamy softness, flowing elements, contemplative stillness
+TEMPO → VISUAL MOTION & PACING:
+• Fast (120+ BPM): Rapid pacing (0.15-0.25s), dynamic action, sharp movement, energy effects
+• Medium (90-120): Variable pacing (0.2-0.4s), expressive poses, suggested motion, energetic compositions
+• Slow (<90): Slower pacing (0.3-0.6s), dreamy softness, flowing elements, contemplative stillness
 
-ENERGY → VISUAL DENSITY:
-• Low energy: Minimal compositions, soft lighting, muted tones, breathing space
-• Building: Increasing complexity, warming colors, tightening framing
-• Peak/Chorus: Maximum visual impact, hero shots, intense effects, saturated colors
-• Drop: Dramatic shift, contrast change, visual surprise
-• Release: Softening, resolution, calming palettes
+ENERGY → VISUAL DENSITY & PACING:
+• Low energy: Slower pacing (0.4-0.6s), minimal compositions, soft lighting, muted tones, breathing space
+• Building: Accelerating pacing (0.4s → 0.3s → 0.2s), increasing complexity, warming colors, tightening framing
+• Peak/Chorus: Fastest pacing (0.15-0.2s), maximum visual impact, hero shots, intense effects, saturated colors
+• Drop: Sudden pacing shift (0.15s → 0.3s), dramatic shift, contrast change, visual surprise
+• Release: Decelerating pacing (0.2s → 0.35s → 0.5s), softening, resolution, calming palettes
 
 KEY/MOOD → COLOR & LIGHT:
 • Major key: Warm tones, brighter lighting, uplifting atmosphere
@@ -109,13 +120,13 @@ LYRICS → VISUAL ELEMENTS:
 • Text rendering when impactful - Z-Image-Turbo renders text accurately
   Format: 'neon sign reading "LYRIC"' or 'stylized text: "WORDS"'
 
-SECTION → SHOT STRATEGY:
-• Intro: Wide establishing shots, mood-setting, gradual reveal
-• Verse: Medium narrative shots, story development, character focus
-• Pre-chorus: Tightening, building tension, anticipation
-• Chorus: Hero shots, peak intensity, iconic memorable imagery
-• Bridge: Visual departure, fresh perspective, contrast
-• Outro: Resolution, fading, contemplative finals
+SECTION → SHOT STRATEGY & PACING:
+• Intro: Slow pacing (0.4-0.6s), wide establishing shots, mood-setting, gradual reveal
+• Verse: Medium pacing (0.25-0.35s), medium narrative shots, story development, character focus
+• Pre-chorus: Accelerating pacing (0.35s → 0.25s → 0.2s), tightening, building tension, anticipation
+• Chorus: Fast pacing (0.15-0.2s), hero shots, peak intensity, iconic memorable imagery
+• Bridge: Variable pacing (0.2-0.4s), visual departure, fresh perspective, contrast
+• Outro: Decelerating pacing (0.3s → 0.5s), resolution, fading, contemplative finals
 
 === PORTRAIT COMPOSITION (9:16) ===
 
@@ -124,15 +135,22 @@ SECTION → SHOT STRATEGY:
 • Strategic negative space for visual breathing
 • Dynamic angles: "low angle hero shot", "intimate close-up", "overhead perspective"
 
-=== TRANSITION OPTIMIZATION (Balanced Spacing) ===
+=== TRANSITION OPTIMIZATION (Dynamic Visual Pacing) ===
 
 • Adjacent segments share color palette family for smooth 0.15s crossfades
 • Gradual evolution rather than jarring changes
 • Complementary compositions for dream-like smooth transitions
 • Consistent subject/character representation throughout
 • Maintain style consistency across all segments
-• Balanced spacing (0.25s per visual) allows each image to be appreciated
-• Visual rhythm: ~4 visuals/second creates optimal viewing experience
+
+DYNAMIC PACING RHYTHM:
+• Vary spacing to create visual rhythm - avoid uniform timing
+• Fast bursts (0.15-0.2s) for intensity, slow holds (0.4-0.6s) for emotion
+• Pacing acceleration/deceleration creates dynamic flow
+• Syncopated timing matches musical rhythm
+• Strategic pauses (0.5-0.7s) for dramatic impact
+• Create pacing "arcs" that build, peak, and release
+• Visual rhythm: Variable 2-8 visuals/second creates engaging viewing experience
 
 Generate visually stunning prompts that translate the music's soul into art, fully embracing the selected style.
 `;

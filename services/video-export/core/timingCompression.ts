@@ -1,21 +1,29 @@
 /**
  * Video Timing Compression Utilities
  * 
- * DREAM-LIKE BALANCED MODE
- * Creates an ethereal "dream of visual abundance" with balanced spacing:
+ * DREAM-LIKE BALANCED MODE WITH DYNAMIC VISUAL PACING
+ * Creates an ethereal "dream of visual abundance" with dynamic pacing rhythm:
  * - Compresses story page timings to exactly 30 seconds
  * - Balanced visual density: 0.25s minimum per page (up to 120 pages in 30s)
  * - Dream-like smooth transitions: 0.15s extended crossfade for ethereal flow
  * - Aura effects during transitions for glowing, dream-like quality
  * - 40% overlap for smooth, flowing transitions with visual breathing room
  * - Dream-like easing functions for organic, ethereal motion
+ * - DYNAMIC PACING: Preserves original pacing rhythm when possible
+ * 
+ * Dynamic Visual Pacing:
+ * - Preserves AI-generated pacing variations (fast bursts, slow contemplative moments)
+ * - Variable rhythm: 0.15-0.6s spacing based on musical energy
+ * - Pacing acceleration/deceleration creates engaging visual flow
+ * - Syncopated timing matches musical rhythm
+ * - Strategic pauses for dramatic impact
  * 
  * Balanced approach:
  * - Extended crossfades for smooth, flowing transitions
  * - Aura/glow effects using soft blending modes
  * - Ultra-smooth easing (dreamEase) for organic motion
- * - Balanced spacing allows visuals to be appreciated
- * - Maintains dream-like quality with better visual rhythm
+ * - Dynamic spacing creates engaging visual rhythm
+ * - Maintains dream-like quality with better visual pacing
  * 
  * Performance optimizations:
  * - Reduced yields and GC hints for faster rendering
@@ -214,32 +222,79 @@ export function calculateHighVelocityTimings(
 }
 
 /**
- * Compress story using balanced high-velocity distribution
- * Balanced redistribution: optimal visual density with smooth overlapping transitions
- * Creates a "dream of visual abundance" effect with balanced spacing
+ * Compress story using balanced high-velocity distribution with DYNAMIC PACING PRESERVATION
+ * Preserves original pacing rhythm when possible, then redistributes with balanced spacing
+ * Creates a "dream of visual abundance" effect with dynamic visual pacing
  * SMOOTHED: Ensures seamless flow with perfect timing alignment and visual breathing room
  * 
  * @param story - Story to compress
  * @param targetDuration - Target duration (default: 30 seconds)
- * @returns Story with balanced high-velocity compressed timings
+ * @returns Story with balanced high-velocity compressed timings that preserve pacing rhythm
  */
 export function compressStoryWithHighVelocity(
   story: Story,
   targetDuration: number = TARGET_VIDEO_DURATION
 ): Story {
-  const timings = calculateHighVelocityTimings(story.pages.length, targetDuration);
+  // Try to preserve original pacing rhythm if pages have startTime values
+  const hasOriginalTimings = story.pages.some(p => p.startTime !== undefined && p.startTime > 0);
+  
+  let timings: number[];
+  
+  if (hasOriginalTimings) {
+    // PRESERVE PACING: Compress original timings while maintaining relative pacing rhythm
+    const originalDuration = Math.max(
+      ...story.pages.map(p => p.startTime ?? 0),
+      targetDuration
+    );
+    
+    if (originalDuration > targetDuration) {
+      // Compress proportionally to preserve pacing variations
+      const compressionRatio = targetDuration / originalDuration;
+      timings = story.pages.map((page, index) => {
+        const originalTime = page.startTime ?? 0;
+        let compressedTime = originalTime * compressionRatio;
+        
+        // Ensure minimum spacing
+        if (index > 0) {
+          const prevTime = timings[index - 1] ?? 0;
+          compressedTime = Math.max(compressedTime, prevTime + MIN_PAGE_DURATION);
+        }
+        
+        return Math.min(compressedTime, targetDuration - MIN_PAGE_DURATION);
+      });
+    } else {
+      // Use original timings if already within target
+      timings = story.pages.map(p => p.startTime ?? 0);
+    }
+  } else {
+    // No original timings - use balanced distribution
+    timings = calculateHighVelocityTimings(story.pages.length, targetDuration);
+  }
   
   // SMOOTH TIMING ALIGNMENT: Ensure perfect distribution and no gaps
-  // Normalize timings to ensure seamless flow
+  // Normalize timings to ensure seamless flow while preserving pacing variations
   if (timings.length > 0) {
     const lastTiming = timings[timings.length - 1];
     
-    // If we exceeded duration, redistribute smoothly
+    // If we exceeded duration, redistribute smoothly while trying to preserve relative pacing
     if (lastTiming >= targetDuration) {
-      // Smooth redistribution: evenly space all pages
-      const spacing = (targetDuration - MIN_PAGE_DURATION) / Math.max(1, timings.length - 1);
-      for (let i = 0; i < timings.length; i++) {
-        timings[i] = i * spacing;
+      // Calculate relative pacing ratios from original timings
+      if (hasOriginalTimings && story.pages.length > 1) {
+        const originalTimings = story.pages.map(p => p.startTime ?? 0);
+        const originalTotal = Math.max(...originalTimings, 1);
+        
+        // Redistribute using relative pacing ratios
+        const availableDuration = targetDuration - MIN_PAGE_DURATION;
+        for (let i = 0; i < timings.length; i++) {
+          const ratio = originalTimings[i] / originalTotal;
+          timings[i] = ratio * availableDuration;
+        }
+      } else {
+        // Even distribution fallback
+        const spacing = (targetDuration - MIN_PAGE_DURATION) / Math.max(1, timings.length - 1);
+        for (let i = 0; i < timings.length; i++) {
+          timings[i] = i * spacing;
+        }
       }
     }
     
@@ -251,6 +306,12 @@ export function compressStoryWithHighVelocity(
     // Ensure last page doesn't exceed duration
     if (timings[timings.length - 1] >= targetDuration) {
       timings[timings.length - 1] = Math.max(0, targetDuration - MIN_PAGE_DURATION);
+    }
+    
+    // Ensure minimum spacing between all pages
+    for (let i = 1; i < timings.length; i++) {
+      const prevTime = timings[i - 1] ?? 0;
+      timings[i] = Math.max(timings[i] ?? 0, prevTime + MIN_PAGE_DURATION);
     }
   }
   

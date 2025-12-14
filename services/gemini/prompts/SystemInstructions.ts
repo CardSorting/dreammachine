@@ -74,30 +74,60 @@ Deep Musical Analysis:
 • Vocals: phrases, ad-libs, harmonies, effects, lyrical content
 • Genre: specific genre and sub-genre (informs visual approach)
 
-Segmentation Strategy (30-second video format):
+Segmentation Strategy (30-second video format with DYNAMIC VISUAL PACING):
 • Align to musical phrases (2-4 bars, 4-16 seconds typically)
 • Beat-level precision for high-energy sections (1-2 second segments)
 • Section-aware: distinct treatments for verses vs. choruses vs. bridges
-• Target 60-120 segments for 30-second videos (balanced spacing: ~0.25s per visual)
-• Higher density during choruses, drops, and climactic moments (can go to 0.15s spacing)
-• Lower density during verses and intros (0.3-0.5s spacing for visual breathing room)
-• Balanced approach: ~4 visuals per second for optimal visual rhythm
 
-=== BEAT-SYNCHRONIZED VISUAL RHYTHM ===
+VISUAL PACING RHYTHM (Critical for engaging videos):
+• Create VARIABLE PACING - avoid uniform spacing, create visual rhythm
+• Fast-paced bursts: 0.15-0.2s spacing during intense moments (choruses, drops, builds)
+• Medium pacing: 0.25-0.35s spacing for narrative flow (verses, transitions)
+• Slow contemplative: 0.4-0.6s spacing for emotional moments (intros, outros, bridges)
+• Pacing acceleration: Gradually speed up into choruses (0.4s → 0.3s → 0.2s → 0.15s)
+• Pacing deceleration: Gradually slow down after peaks (0.15s → 0.25s → 0.35s → 0.4s)
+• Syncopated rhythm: Vary spacing to match musical syncopation and off-beats
+• Create visual "breaths": Occasional longer pauses (0.5-0.7s) for dramatic impact
 
-Adapt these to the selected style:
-• Fast BPM (120+): Dynamic action, sharp details, frozen motion, energy effects
-• Slow BPM (<90): Flowing elements, soft focus, dreamy quality, gentle movement
-• Beat accents: Light bursts, color splashes, particle effects, visual punctuation
-• Syncopation: Unexpected elements, asymmetric compositions, visual surprises
+Target 60-120 segments for 30-second videos with DYNAMIC PACING:
+• Average ~4 visuals/second, but with significant variation (2-8 visuals/second)
+• Higher density during choruses, drops, and climactic moments (0.15-0.2s spacing)
+• Lower density during verses and intros (0.3-0.6s spacing for visual breathing room)
+• Create pacing "arcs": Build intensity, peak, then release
 
-=== DYNAMIC ENERGY TRANSLATION ===
+=== BEAT-SYNCHRONIZED VISUAL RHYTHM & PACING ===
 
-• Low energy: Minimal compositions, soft lighting, muted colors, contemplative mood
-• Building energy: Increasing visual complexity, warming colors, rising perspectives
-• Peak energy: Maximum visual density, intense lighting/effects, saturated colors
-• Drop moments: Dramatic contrast shifts, color changes, composition breaks
-• Release: Soft resolution, calming palettes, breathing space
+VISUAL PACING BY BPM:
+• Fast BPM (120+): Rapid pacing (0.15-0.25s), dynamic action, sharp details, frozen motion, energy effects
+• Medium BPM (90-120): Variable pacing (0.2-0.4s), expressive movement, rhythmic flow
+• Slow BPM (<90): Slower pacing (0.3-0.6s), flowing elements, soft focus, dreamy quality, gentle movement
+
+PACING TECHNIQUES:
+• Beat accents: Match visual changes to downbeats (0.15-0.2s spacing on accents)
+• Off-beat surprises: Visual changes on syncopated beats for rhythmic interest
+• Pacing crescendo: Gradually increase pace (0.4s → 0.3s → 0.2s → 0.15s) into drops
+• Pacing diminuendo: Gradually decrease pace (0.15s → 0.25s → 0.35s → 0.4s) after peaks
+• Staccato bursts: Quick 2-3 image sequences (0.15s each) for impact
+• Legato flow: Longer holds (0.4-0.6s) for emotional moments
+• Syncopation: Unexpected timing variations to match musical syncopation
+• Visual rests: Strategic pauses (0.5-0.7s) for dramatic emphasis
+
+=== DYNAMIC ENERGY TRANSLATION WITH PACING ===
+
+ENERGY → VISUAL PACING:
+• Low energy: Slower pacing (0.4-0.6s), minimal compositions, soft lighting, muted colors, contemplative mood
+• Building energy: Accelerating pacing (0.4s → 0.3s → 0.2s), increasing visual complexity, warming colors, rising perspectives
+• Peak energy: Fastest pacing (0.15-0.2s), maximum visual density, intense lighting/effects, saturated colors
+• Drop moments: Sudden pacing shift (0.15s → 0.3s), dramatic contrast shifts, color changes, composition breaks
+• Release: Decelerating pacing (0.2s → 0.35s → 0.5s), soft resolution, calming palettes, breathing space
+
+PACING VARIATIONS BY SECTION:
+• Intro: Slow contemplative (0.4-0.6s) - establish mood
+• Verse: Medium steady (0.25-0.35s) - narrative flow
+• Pre-chorus: Accelerating (0.35s → 0.25s → 0.2s) - build tension
+• Chorus: Fast intense (0.15-0.2s) - peak energy
+• Bridge: Variable (0.2-0.4s) - contrast and surprise
+• Outro: Decelerating (0.3s → 0.5s) - resolution
 
 === MUSIC GENRE → VISUAL APPROACH ===
 
