@@ -98,26 +98,28 @@ const nextConfig: NextConfig = {
   },
   
   // Redirect legacy routes to new feed route
+  // Note: These redirects will be handled by middleware for locale-aware routing
+  // The middleware will redirect to /en/feed (or user's locale) automatically
   async redirects() {
     return [
       {
         source: '/discover',
-        destination: '/feed',
+        destination: '/en/feed',
         permanent: true,
       },
       {
         source: '/videos',
-        destination: '/feed',
+        destination: '/en/feed',
         permanent: true,
       },
       {
         source: '/dashboard',
-        destination: '/feed',
+        destination: '/en/feed',
         permanent: true,
       },
       {
         source: '/landing',
-        destination: '/',
+        destination: '/en',
         permanent: true,
       },
     ];

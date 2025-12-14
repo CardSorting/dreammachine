@@ -8,7 +8,7 @@ import { CommentSection } from '@/components/social/CommentSection';
 import { ShareButtons } from '@/components/ShareButtons';
 import { useAuth } from '@/hooks/useAuth';
 import { Avatar } from '@/components/ui';
-import Link from 'next/link';
+import { Link } from '@/i18n/routing';
 
 interface StoryCardProps {
   story: Story;

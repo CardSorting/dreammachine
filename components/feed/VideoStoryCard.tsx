@@ -9,7 +9,7 @@ import { CommentSection } from '@/components/social/CommentSection';
 import { ShareButtons } from '@/components/ShareButtons';
 import { useAuth } from '@/hooks/useAuth';
 import { useVideoViews } from '@/hooks/useVideoViews';
-import Link from 'next/link';
+import { Link } from '@/i18n/routing';
 
 interface VideoStoryCardProps {
   story: Story;

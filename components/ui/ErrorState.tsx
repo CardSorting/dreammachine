@@ -1,7 +1,7 @@
 'use client';
 
 import React, { ReactNode } from 'react';
-import Link from 'next/link';
+import { Link } from '@/i18n/routing';
 import { Button } from '@/components/Button';
 
 interface ErrorStateProps {
