@@ -1,20 +1,21 @@
 /**
  * Video Timing Compression Utilities
  * 
- * DREAM-LIKE HIGH-DENSITY MODE
- * Creates an ethereal "dream of visual abundance" effect:
+ * DREAM-LIKE BALANCED MODE
+ * Creates an ethereal "dream of visual abundance" with balanced spacing:
  * - Compresses story page timings to exactly 30 seconds
- * - Ultra-high visual density: 0.08s minimum per page (up to 375 pages in 30s!)
+ * - Balanced visual density: 0.25s minimum per page (up to 120 pages in 30s)
  * - Dream-like smooth transitions: 0.15s extended crossfade for ethereal flow
  * - Aura effects during transitions for glowing, dream-like quality
- * - 70% overlap for continuous, flowing visual experience
+ * - 40% overlap for smooth, flowing transitions with visual breathing room
  * - Dream-like easing functions for organic, ethereal motion
  * 
- * Dream-like features:
+ * Balanced approach:
  * - Extended crossfades for smooth, flowing transitions
  * - Aura/glow effects using soft blending modes
  * - Ultra-smooth easing (dreamEase) for organic motion
- * - Maximum visual density with ethereal quality
+ * - Balanced spacing allows visuals to be appreciated
+ * - Maintains dream-like quality with better visual rhythm
  * 
  * Performance optimizations:
  * - Reduced yields and GC hints for faster rendering
@@ -31,9 +32,9 @@ export const TARGET_VIDEO_DURATION = 30;
 
 /**
  * Minimum time per page in seconds (ensures pages are visible)
- * DREAM-LIKE: Ultra-dense 0.08s for maximum visual abundance and dream-like flow
+ * BALANCED: 0.25s for better visual breathing room while maintaining dream-like flow
  */
-const MIN_PAGE_DURATION = 0.08; // Reduced for even higher density
+const MIN_PAGE_DURATION = 0.25; // Balanced spacing for visual appreciation
 
 /**
  * Dream-like crossfade duration for ethereal, smooth transitions
@@ -168,23 +169,24 @@ export function calculateHighVelocityTimings(
     return [];
   }
 
-  // DREAM-LIKE DISTRIBUTION: Ultra-dense with extended smooth transitions
-  // Pages overlap significantly during crossfade for continuous ethereal flow
+  // BALANCED DISTRIBUTION: Optimal spacing with smooth dream-like transitions
+  // Pages overlap moderately during crossfade for smooth flow with visual breathing room
   const crossfadeOverlap = COMPRESSED_CROSSFADE_DURATION;
   
-  // Calculate time per page with dream-like overlap consideration
-  // For maximum density with dream-like flow, pages start very close together
-  // Extended crossfades create continuous visual flow
+  // Calculate time per page with balanced overlap consideration
+  // For balanced density with dream-like flow, pages have adequate spacing
+  // Extended crossfades create smooth visual flow without overwhelming
   const basePageDuration = Math.max(
     MIN_PAGE_DURATION,
     targetDuration / pageCount
   );
   
-  // Adjust for dream-like overlap - pages start during previous page's extended crossfade
-  // More overlap = more dream-like, continuous flow
+  // Adjust for balanced overlap - pages start during previous page's crossfade
+  // Moderate overlap = smooth flow with visual breathing room
+  const overlapFactor = 0.4; // 40% overlap for balanced, smooth transitions
   const effectivePageDuration = Math.max(
     MIN_PAGE_DURATION,
-    basePageDuration - (crossfadeOverlap * 0.7) // 70% overlap for dream-like continuity
+    basePageDuration - (crossfadeOverlap * overlapFactor) // Balanced overlap
   );
 
   // Generate evenly distributed start times with smooth overlap
@@ -212,14 +214,14 @@ export function calculateHighVelocityTimings(
 }
 
 /**
- * Compress story using high-velocity distribution
- * Ultra-aggressive redistribution: maximum visual density with overlapping transitions
- * Creates a "rocket of visual abundance" effect
- * SMOOTHED: Ensures seamless flow with perfect timing alignment
+ * Compress story using balanced high-velocity distribution
+ * Balanced redistribution: optimal visual density with smooth overlapping transitions
+ * Creates a "dream of visual abundance" effect with balanced spacing
+ * SMOOTHED: Ensures seamless flow with perfect timing alignment and visual breathing room
  * 
  * @param story - Story to compress
  * @param targetDuration - Target duration (default: 30 seconds)
- * @returns Story with high-velocity compressed timings
+ * @returns Story with balanced high-velocity compressed timings
  */
 export function compressStoryWithHighVelocity(
   story: Story,

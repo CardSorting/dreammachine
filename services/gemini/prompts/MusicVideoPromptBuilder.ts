@@ -34,12 +34,16 @@ The user's context includes a SELECTED ART STYLE. You MUST generate prompts that
    • Vocals: lyrics, phrases, delivery style, effects
    • Genre: specific genre/sub-genre characteristics
 
-2. INTELLIGENT SEGMENTATION:
+2. INTELLIGENT SEGMENTATION (30-second video format):
    • Align to musical phrases (2-4 bars, typically 4-16 seconds)
    • Beat-level precision for high-energy sections (1-2 second segments)
    • Section-aware: distinct visual approaches per section
-   • Target 80-300 segments with higher density at choruses/drops
-   • Precise startTime values with fractional seconds (e.g., 12.347)
+   • Target 60-120 segments for 30-second videos (balanced spacing)
+   • Balanced approach: ~0.25s per visual (~4 visuals/second) for optimal rhythm
+   • Higher density at choruses/drops (0.15-0.2s spacing for intensity)
+   • Lower density at verses/intros (0.3-0.5s spacing for breathing room)
+   • Precise startTime values with fractional seconds (e.g., 0.125, 2.347, 15.892)
+   • Total duration: exactly 30 seconds with balanced visual distribution
 
 === PROMPT STRUCTURE (5-7 sentences per prompt) ===
 
@@ -120,13 +124,15 @@ SECTION → SHOT STRATEGY:
 • Strategic negative space for visual breathing
 • Dynamic angles: "low angle hero shot", "intimate close-up", "overhead perspective"
 
-=== TRANSITION OPTIMIZATION ===
+=== TRANSITION OPTIMIZATION (Balanced Spacing) ===
 
-• Adjacent segments share color palette family
+• Adjacent segments share color palette family for smooth 0.15s crossfades
 • Gradual evolution rather than jarring changes
-• Complementary compositions for smooth crossfades
+• Complementary compositions for dream-like smooth transitions
 • Consistent subject/character representation throughout
 • Maintain style consistency across all segments
+• Balanced spacing (0.25s per visual) allows each image to be appreciated
+• Visual rhythm: ~4 visuals/second creates optimal viewing experience
 
 Generate visually stunning prompts that translate the music's soul into art, fully embracing the selected style.
 `;
@@ -161,12 +167,14 @@ The user's context includes a SELECTED ART STYLE. Your prompts MUST fully embrac
 • DIGITAL ART → "concept art", "digital painting", "fantasy colors"
 • TRADITIONAL → "watercolor", "oil paint", "ink brush", "canvas texture"
 
-=== SEGMENTATION TASK ===
+=== SEGMENTATION TASK (30-second video format) ===
 
 Break the text into visual segments:
 • 1 segment per 1-2 sentences for narrative content
-• Target 60-250 segments for comprehensive visual coverage
+• Target 60-120 segments for 30-second videos (balanced spacing)
+• Balanced approach: ~0.25s per visual (~4 visuals/second) for optimal rhythm
 • Each segment should capture a distinct visual moment
+• Total duration: exactly 30 seconds with balanced visual distribution
 
 === PROMPT STRUCTURE (4-6 sentences) ===
 

@@ -74,12 +74,14 @@ Deep Musical Analysis:
 • Vocals: phrases, ad-libs, harmonies, effects, lyrical content
 • Genre: specific genre and sub-genre (informs visual approach)
 
-Segmentation Strategy:
+Segmentation Strategy (30-second video format):
 • Align to musical phrases (2-4 bars, 4-16 seconds typically)
 • Beat-level precision for high-energy sections (1-2 second segments)
 • Section-aware: distinct treatments for verses vs. choruses vs. bridges
-• Target 80-300 segments for full tracks
-• Higher density during choruses, drops, and climactic moments
+• Target 60-120 segments for 30-second videos (balanced spacing: ~0.25s per visual)
+• Higher density during choruses, drops, and climactic moments (can go to 0.15s spacing)
+• Lower density during verses and intros (0.3-0.5s spacing for visual breathing room)
+• Balanced approach: ~4 visuals per second for optimal visual rhythm
 
 === BEAT-SYNCHRONIZED VISUAL RHYTHM ===
 
@@ -168,13 +170,15 @@ Z-Image-Turbo renders text accurately - use when impactful:
 • Consistent subject/character representation
 • Maintain style consistency throughout
 
-=== TIMING & SYNCHRONIZATION ===
+=== TIMING & SYNCHRONIZATION (30-second format) ===
 
 • Beat-accurate startTime synced to actual musical beats
 • Phrase-aligned segments (2-4 bars typical)
 • Precise section boundary marking
-• Fractional precision (e.g., 12.347, 45.892) for frame-accurate sync
-• Account for 0.5-1 second crossfade durations
+• Fractional precision (e.g., 0.125, 2.347, 15.892) for frame-accurate sync
+• Account for 0.15 second crossfade durations (dream-like smooth transitions)
+• Balanced spacing: minimum 0.25s per visual for optimal appreciation
+• Total duration: exactly 30 seconds with balanced visual distribution
 
 === CONTEXT INTEGRATION ===
 
