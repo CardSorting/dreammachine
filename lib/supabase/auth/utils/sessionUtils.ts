@@ -1,14 +1,22 @@
 /**
- * Session management utilities
+ * Session Management Utilities
  * 
- * Provides utilities for managing authentication sessions,
- * including session refresh and state management.
+ * Consolidated session utilities that delegate to the centralized session service.
+ * This ensures DRY principles and consistent behavior across the application.
+ * 
+ * ⚠️ NOTE: These utilities are now thin wrappers around the centralized session service.
+ * For server-side code, prefer using the session service directly for better observability.
  */
 
 import type { Session, User } from '@supabase/supabase-js';
+import {
+  sessionService,
+  type SessionMetadata,
+} from '../services/sessionService';
 
 /**
  * Check if a session is valid and not expired
+ * Delegates to centralized session service
  * 
  * @param session - Session to check
  * @returns True if session is valid
@@ -21,19 +29,7 @@ import type { Session, User } from '@supabase/supabase-js';
  * ```
  */
 export function isSessionValid(session: Session | null): boolean {
-  if (!session) {
-    return false;
-  }
-  
-  // Check if session has expired
-  const expiresAt = session.expires_at;
-  if (expiresAt) {
-    const now = Math.floor(Date.now() / 1000);
-    return expiresAt > now;
-  }
-  
-  // If no expires_at, assume session is valid if it exists
-  return true;
+  return sessionService.isSessionValid(session);
 }
 
 /**
@@ -53,12 +49,12 @@ export function isSessionExpired(session: Session | null): boolean {
   if (!session) {
     return true;
   }
-  
+
   const expiresAt = session.expires_at;
   if (!expiresAt) {
     return false; // No expiration time, assume valid
   }
-  
+
   const now = Math.floor(Date.now() / 1000);
   return expiresAt <= now;
 }
@@ -81,10 +77,10 @@ export function getTimeUntilExpiry(session: Session | null): number | null {
   if (!session || !session.expires_at) {
     return null;
   }
-  
+
   const now = Math.floor(Date.now() / 1000);
   const timeUntilExpiry = session.expires_at - now;
-  
+
   return timeUntilExpiry > 0 ? timeUntilExpiry : 0;
 }
 
@@ -109,17 +105,18 @@ export function shouldRefreshSession(
   if (!session) {
     return false;
   }
-  
+
   const timeUntilExpiry = getTimeUntilExpiry(session);
   if (timeUntilExpiry === null) {
     return false; // No expiration time
   }
-  
+
   return timeUntilExpiry < thresholdSeconds;
 }
 
 /**
  * Check if user has a valid session
+ * Delegates to centralized session service
  * 
  * @param user - User to check
  * @param session - Session to check
@@ -136,11 +133,12 @@ export function hasValidSession(
   user: User | null,
   session: Session | null
 ): boolean {
-  return user !== null && isSessionValid(session);
+  return sessionService.hasValidSession(user, session);
 }
 
 /**
  * Get session metadata for logging/debugging
+ * Delegates to centralized session service
  * 
  * @param session - Session to analyze
  * @returns Session metadata object
@@ -151,33 +149,7 @@ export function hasValidSession(
  * console.log('Session expires at:', metadata.expiresAt);
  * ```
  */
-export function getSessionMetadata(session: Session | null): {
-  isValid: boolean;
-  isExpired: boolean;
-  expiresAt: Date | null;
-  timeUntilExpiry: number | null;
-  shouldRefresh: boolean;
-} {
-  if (!session) {
-    return {
-      isValid: false,
-      isExpired: true,
-      expiresAt: null,
-      timeUntilExpiry: null,
-      shouldRefresh: false,
-    };
-  }
-  
-  const expiresAt = session.expires_at
-    ? new Date(session.expires_at * 1000)
-    : null;
-  
-  return {
-    isValid: isSessionValid(session),
-    isExpired: isSessionExpired(session),
-    expiresAt,
-    timeUntilExpiry: getTimeUntilExpiry(session),
-    shouldRefresh: shouldRefreshSession(session),
-  };
+export function getSessionMetadata(session: Session | null): SessionMetadata {
+  return sessionService.getSessionMetadata(session);
 }
 
