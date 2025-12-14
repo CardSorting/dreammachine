@@ -6,8 +6,8 @@
 - **Reads**: 177,632
 
 ## Target Usage (After All Optimizations)
-- **Total Commands**: ~115-125K / 500K per month (23-25% of quota)
-- **Reduction**: ~208-218K commands/month (62-65% reduction)
+- **Total Commands**: ~110-120K / 500K per month (22-24% of quota)
+- **Reduction**: ~213-223K commands/month (64-67% reduction)
 
 ## Issues Identified
 
@@ -178,6 +178,29 @@
 
 **Total Reduction**: ~208-218K commands/month (62-65% reduction from original)
 
+## Additional Optimizations (Round 4 - Consolidation)
+
+### 13. Eliminate Duplicate GETs in StoryImageTracker ✅
+**Location**: `services/shared/tracking/StoryImageTracker.ts`
+- **Issue**: `updatePageStatus()` does GET then SETEX, and `getStatus()` may be called multiple times
+- **Solution**: Added 1-second in-memory cache to avoid duplicate GETs in same operation
+- **Impact**: Eliminates duplicate GETs when status checked multiple times quickly
+- **Expected reduction**: ~1-3K commands/month
+
+### 14. Eliminate Duplicate GETs in ImageCacheService ✅
+**Location**: `lib/redis/services/ImageCacheService.ts`
+- **Issue**: `exists()` then `get()` for same key does GET twice
+- **Solution**: Added 1-second in-memory cache to share GET results between exists() and get()
+- **Impact**: Eliminates duplicate GETs when exists() then get() called
+- **Expected reduction**: ~2-5K commands/month
+
+### 15. Eliminate Duplicate GETs in StoryCacheService ✅
+**Location**: `lib/redis/services/StoryCacheService.ts`
+- **Issue**: `exists()` then `get()` for same key does GET twice
+- **Solution**: Added 1-second in-memory cache to share GET results between exists() and get()
+- **Impact**: Eliminates duplicate GETs when exists() then get() called
+- **Expected reduction**: ~1-3K commands/month
+
 ## Additional Optimizations (Round 3)
 
 ### 9. In-Memory Caching for Rate Limit Counts ✅
@@ -219,7 +242,12 @@
 - Rate limiters: ~2-5K commands/month (0.4-1%)
 - Other operations: ~110-120K commands/month (22-24%)
 
-**Total Reduction**: ~208-218K commands/month (62-65% reduction from original)
+**After Round 4**: ~110-120K commands/month (22-24% of quota)
+- Health checks: ~864 commands/month (0.2%)
+- Rate limiters: ~2-5K commands/month (0.4-1%)
+- Other operations: ~105-115K commands/month (21-23%)
+
+**Total Reduction**: ~213-223K commands/month (64-67% reduction from original)
 
 ## Monitoring Recommendations
 

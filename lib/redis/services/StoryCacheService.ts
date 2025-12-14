@@ -3,6 +3,8 @@
  * Provides persistent caching for generated stories using Redis
  * Enables cross-session and cross-instance story sharing
  * 
+ * Optimized to reduce duplicate Redis operations
+ * 
  * @module lib/redis/services/StoryCacheService
  * @server-only This file should NEVER be imported in client-side code
  */
@@ -43,8 +45,13 @@ function generateCacheKey(inputHash: string, type: 'text' | 'audio'): string {
  * Handles persistent caching of generated stories
  */
 export class StoryCacheService {
+  // Simple per-instance cache to avoid duplicate GETs when exists() then get() called
+  private readonly getCache = new Map<string, { value: Story | null; timestamp: number }>();
+  private readonly GET_CACHE_TTL_MS = 1000; // 1 second - very short, just for same-operation deduplication
+
   /**
    * Get cached story from Redis
+   * Uses short-lived cache to avoid duplicate GETs when exists() then get() called
    * 
    * @param inputHash - Hash of the input
    * @param type - Type of input ('text' or 'audio')
@@ -52,15 +59,40 @@ export class StoryCacheService {
    */
   async get(inputHash: string, type: 'text' | 'audio'): Promise<Story | null> {
     try {
-      const redis = getRedisConnection();
       const key = generateCacheKey(inputHash, type);
-      const cached = await redis.get(key);
+      const now = Date.now();
       
-      if (!cached) {
+      // Check short-lived cache to avoid duplicate GETs
+      const cached = this.getCache.get(key);
+      if (cached && (now - cached.timestamp) < this.GET_CACHE_TTL_MS) {
+        return cached.value;
+      }
+      
+      const redis = getRedisConnection();
+      const cachedData = await redis.get(key);
+      
+      if (!cachedData) {
+        // Cache null result too
+        this.getCache.set(key, { value: null, timestamp: now });
         return null;
       }
       
-      return JSON.parse(cached) as Story;
+      const story = JSON.parse(cachedData) as Story;
+      
+      // Cache the result
+      this.getCache.set(key, { value: story, timestamp: now });
+      
+      // Clean up old cache entries
+      if (this.getCache.size > 500) {
+        const cutoff = now - this.GET_CACHE_TTL_MS;
+        for (const [k, entry] of this.getCache.entries()) {
+          if (entry.timestamp < cutoff) {
+            this.getCache.delete(k);
+          }
+        }
+      }
+      
+      return story;
     } catch (error) {
       console.error('Failed to get story from Redis cache:', error);
       // Fail gracefully - return null so generation can proceed
@@ -86,6 +118,9 @@ export class StoryCacheService {
       const redis = getRedisConnection();
       const key = generateCacheKey(inputHash, type);
       await redis.setex(key, ttlSeconds, JSON.stringify(story));
+      
+      // Update cache with new value
+      this.getCache.set(key, { value: story, timestamp: Date.now() });
     } catch (error) {
       console.error('Failed to set story in Redis cache:', error);
       // Don't throw - caching is optional
@@ -94,8 +129,7 @@ export class StoryCacheService {
 
   /**
    * Check if story exists in Redis cache
-   * Optimized: Uses GET instead of EXISTS to avoid redundant command
-   * (If caller needs the value, they can use get() directly)
+   * Optimized: Uses cached GET result if available to avoid duplicate Redis calls
    * 
    * @param inputHash - Hash of the input
    * @param type - Type of input ('text' or 'audio')
@@ -103,11 +137,24 @@ export class StoryCacheService {
    */
   async exists(inputHash: string, type: 'text' | 'audio'): Promise<boolean> {
     try {
-      const redis = getRedisConnection();
       const key = generateCacheKey(inputHash, type);
+      const now = Date.now();
+      
+      // Check cache first to avoid duplicate GET
+      const cached = this.getCache.get(key);
+      if (cached && (now - cached.timestamp) < this.GET_CACHE_TTL_MS) {
+        return cached.value !== null;
+      }
+      
+      const redis = getRedisConnection();
       // Use GET instead of EXISTS - if value exists, key exists
       // This is more efficient as GET is commonly used after EXISTS anyway
       const value = await redis.get(key);
+      
+      // Parse and cache the result
+      const story = value ? JSON.parse(value) as Story : null;
+      this.getCache.set(key, { value: story, timestamp: now });
+      
       return value !== null;
     } catch (error) {
       console.error('Failed to check story existence in Redis cache:', error);

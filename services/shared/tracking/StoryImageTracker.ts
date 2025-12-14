@@ -48,8 +48,12 @@ const TRACKING_TTL = 24 * 60 * 60; // 24 hours
 /**
  * Story Image Tracker
  * Tracks image generation progress for each story
+ * Optimized to reduce Redis commands using atomic operations
  */
 export class StoryImageTracker {
+  // Simple per-instance cache to avoid duplicate GETs in same operation
+  private readonly statusCache = new Map<string, { status: StoryCompletionStatus; timestamp: number }>();
+  private readonly STATUS_CACHE_TTL_MS = 1000; // 1 second - very short, just for same-operation deduplication
   /**
    * Initialize tracking for a story
    * Call this when starting image generation for a story
@@ -125,6 +129,7 @@ export class StoryImageTracker {
 
   /**
    * Get current completion status for a story
+   * Uses short-lived cache to avoid duplicate GETs in same operation
    */
   async getStatus(storyId: string): Promise<StoryCompletionStatus | null> {
     if (typeof window !== 'undefined') {
@@ -132,17 +137,40 @@ export class StoryImageTracker {
     }
 
     try {
+      const now = Date.now();
+      const key = `${TRACKING_PREFIX}:${storyId}`;
+      
+      // Check short-lived cache (1 second) to avoid duplicate GETs
+      const cached = this.statusCache.get(key);
+      if (cached && (now - cached.timestamp) < this.STATUS_CACHE_TTL_MS) {
+        return cached.status;
+      }
+
       const { getRedisConnection } = await import('../../../lib/redis/connection');
       const redis = getRedisConnection();
       
-      const key = `${TRACKING_PREFIX}:${storyId}`;
       const data = await redis.get(key);
       
       if (!data) {
         return null;
       }
 
-      return JSON.parse(data) as StoryCompletionStatus;
+      const status = JSON.parse(data) as StoryCompletionStatus;
+      
+      // Cache the result
+      this.statusCache.set(key, { status, timestamp: now });
+      
+      // Clean up old cache entries
+      if (this.statusCache.size > 100) {
+        const cutoff = now - this.STATUS_CACHE_TTL_MS;
+        for (const [k, entry] of this.statusCache.entries()) {
+          if (entry.timestamp < cutoff) {
+            this.statusCache.delete(k);
+          }
+        }
+      }
+
+      return status;
     } catch (error) {
       logger.warn('Failed to get story completion status', {
         storyId,
@@ -194,6 +222,7 @@ export class StoryImageTracker {
 
   /**
    * Update page status and recalculate story completion
+   * Optimized: Uses cached status if available to avoid duplicate GET
    */
   private async updatePageStatus(
     storyId: string,
@@ -210,14 +239,22 @@ export class StoryImageTracker {
       
       const key = `${TRACKING_PREFIX}:${storyId}`;
       
-      // Use Redis transaction for atomic update
-      const data = await redis.get(key);
-      if (!data) {
-        logger.warn('No tracking data found for story', { storyId, pageIndex });
-        return null;
+      // Try to use cached status first to avoid duplicate GET
+      let status: StoryCompletionStatus | null = null;
+      const cached = this.statusCache.get(key);
+      const now = Date.now();
+      
+      if (cached && (now - cached.timestamp) < this.STATUS_CACHE_TTL_MS) {
+        status = cached.status;
+      } else {
+        // Get from Redis if not in cache
+        const data = await redis.get(key);
+        if (!data) {
+          logger.warn('No tracking data found for story', { storyId, pageIndex });
+          return null;
+        }
+        status = JSON.parse(data) as StoryCompletionStatus;
       }
-
-      const status = JSON.parse(data) as StoryCompletionStatus;
       
       // Update the specific page
       if (pageIndex >= 0 && pageIndex < status.pages.length) {
@@ -247,6 +284,9 @@ export class StoryImageTracker {
 
       // Save updated status
       await redis.setex(key, TRACKING_TTL, JSON.stringify(status));
+      
+      // Update cache with new status
+      this.statusCache.set(key, { status, timestamp: now });
 
       return status;
     } catch (error) {

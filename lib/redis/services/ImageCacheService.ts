@@ -3,6 +3,8 @@
  * Provides persistent caching for generated images using Redis
  * Enables cross-session and cross-instance image sharing
  * 
+ * Optimized to reduce duplicate Redis operations
+ * 
  * @module lib/redis/services/ImageCacheService
  * @server-only This file should NEVER be imported in client-side code
  */
@@ -67,8 +69,13 @@ function generateInvalidationPattern(storyId: string, pageIndex?: number): strin
  * Implements ICacheService interface for client-safe type usage
  */
 export class ImageCacheService implements ICacheService {
+  // Simple per-instance cache to avoid duplicate GETs when exists() then get() called
+  private readonly getCache = new Map<string, { value: string | null; timestamp: number }>();
+  private readonly GET_CACHE_TTL_MS = 1000; // 1 second - very short, just for same-operation deduplication
+
   /**
    * Get cached image URL from Redis
+   * Uses short-lived cache to avoid duplicate GETs when exists() then get() called
    * 
    * @param storyId - Story ID
    * @param pageIndex - Page index
@@ -83,9 +90,31 @@ export class ImageCacheService implements ICacheService {
     promptHash: string
   ): Promise<string | null> {
     try {
-      const redis = getRedisConnection();
       const key = generateCacheKey(storyId, pageIndex, format, promptHash);
+      const now = Date.now();
+      
+      // Check short-lived cache to avoid duplicate GETs
+      const cached = this.getCache.get(key);
+      if (cached && (now - cached.timestamp) < this.GET_CACHE_TTL_MS) {
+        return cached.value;
+      }
+      
+      const redis = getRedisConnection();
       const cachedUrl = await redis.get(key);
+      
+      // Cache the result
+      this.getCache.set(key, { value: cachedUrl, timestamp: now });
+      
+      // Clean up old cache entries
+      if (this.getCache.size > 1000) {
+        const cutoff = now - this.GET_CACHE_TTL_MS;
+        for (const [k, entry] of this.getCache.entries()) {
+          if (entry.timestamp < cutoff) {
+            this.getCache.delete(k);
+          }
+        }
+      }
+      
       return cachedUrl;
     } catch (error) {
       console.error('Failed to get image from Redis cache:', error);
@@ -116,6 +145,9 @@ export class ImageCacheService implements ICacheService {
       const redis = getRedisConnection();
       const key = generateCacheKey(storyId, pageIndex, format, promptHash);
       await redis.setex(key, ttlSeconds, imageUrl);
+      
+      // Update cache with new value
+      this.getCache.set(key, { value: imageUrl, timestamp: Date.now() });
     } catch (error) {
       console.error('Failed to set image in Redis cache:', error);
       // Fail gracefully - don't throw, caching is optional
@@ -124,8 +156,7 @@ export class ImageCacheService implements ICacheService {
 
   /**
    * Check if image exists in Redis cache
-   * Optimized: Uses GET instead of EXISTS to avoid redundant command
-   * (If caller needs the value, they can use get() directly)
+   * Optimized: Uses cached GET result if available to avoid duplicate Redis calls
    * 
    * @param storyId - Story ID
    * @param pageIndex - Page index
@@ -140,11 +171,23 @@ export class ImageCacheService implements ICacheService {
     promptHash: string
   ): Promise<boolean> {
     try {
-      const redis = getRedisConnection();
       const key = generateCacheKey(storyId, pageIndex, format, promptHash);
+      const now = Date.now();
+      
+      // Check cache first to avoid duplicate GET
+      const cached = this.getCache.get(key);
+      if (cached && (now - cached.timestamp) < this.GET_CACHE_TTL_MS) {
+        return cached.value !== null;
+      }
+      
+      const redis = getRedisConnection();
       // Use GET instead of EXISTS - if value exists, key exists
       // This is more efficient as GET is commonly used after EXISTS anyway
       const value = await redis.get(key);
+      
+      // Cache the result
+      this.getCache.set(key, { value, timestamp: now });
+      
       return value !== null;
     } catch (error) {
       console.error('Failed to check image existence in Redis cache:', error);
