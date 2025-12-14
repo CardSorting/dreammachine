@@ -24,8 +24,9 @@ export async function GET(request: Request) {
   const errorDescription = requestUrl.searchParams.get('error_description');
 
   // Helper to create error redirect URL
+  // Use default locale (en) - middleware will handle locale detection/redirect if needed
   const createErrorRedirect = (errorMessage: string) => {
-    const redirectUrl = new URL('/auth', requestUrl.origin);
+    const redirectUrl = new URL('/en/auth', requestUrl.origin);
     redirectUrl.searchParams.set('mode', 'login');
     redirectUrl.searchParams.set('error', errorMessage);
     if (errorDescription) {

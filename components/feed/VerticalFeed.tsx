@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { Link } from '@/i18n/routing';
 import { StoryCard } from './StoryCard';
 import { VideoStoryCard } from './VideoStoryCard';
 import type { Story } from '@/types';
@@ -239,7 +240,7 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
 
           {/* Action button for sign in */}
           {content.showAction && !isAuthenticated && (
-            <a
+            <Link
               href="/auth"
               className="inline-flex items-center px-6 py-3 bg-white text-black font-medium rounded-lg hover:bg-stone-100 transition-colors duration-200"
             >
@@ -247,7 +248,7 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
               <svg className="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
               </svg>
-            </a>
+            </Link>
           )}
 
           {/* Decorative elements */}

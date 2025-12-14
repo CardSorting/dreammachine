@@ -8,9 +8,8 @@ const intlMiddleware = createMiddleware(routing);
 
 // Non-localized routes that should bypass i18n middleware
 // Only routes that truly don't need localization should be here
-const NON_LOCALIZED_ROUTES = [
-  '/auth', // Auth pages typically don't need localization
-];
+// Note: API routes and callback routes are handled separately
+const NON_LOCALIZED_ROUTES: string[] = [];
 
 function shouldSkipIntl(pathname: string): boolean {
   return NON_LOCALIZED_ROUTES.some(route => 
