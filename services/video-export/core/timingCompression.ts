@@ -3,23 +3,23 @@
  * 
  * DREAM-LIKE BALANCED MODE WITH DYNAMIC VISUAL PACING
  * Creates an ethereal "dream of visual abundance" with dynamic pacing rhythm:
- * - Compresses story page timings to exactly 30 seconds
- * - Balanced visual density: 1.0s minimum per page (up to 60 pages in 30s MAXIMUM)
- * - Dream-like smooth transitions: 0.5s extended crossfade to prevent flashing
+ * - Compresses story page timings to exactly 40 seconds
+ * - Balanced visual density: 1.0s minimum per page (up to 80 pages in 40s MAXIMUM)
+ * - Lucid dream smooth transitions: 3.0s extended crossfade for world-class, ultra-immersive transitions
  * - Aura effects during transitions for glowing, dream-like quality
- * - 80% overlap for continuous dream-like flow, prevents any gaps or flashing
+ * - 90% overlap for continuous lucid dream flow, prevents any gaps or flashing, creates world-class immersive transitions
  * - Dream-like easing functions for organic, ethereal motion
  * - DYNAMIC PACING: Preserves original pacing rhythm when possible
- * - MAXIMUM 60 IMAGES: Prevents overwhelming viewers, ensures quality over quantity
+ * - MAXIMUM 80 IMAGES: Prevents overwhelming viewers, ensures quality over quantity
  * 
  * Dynamic Visual Pacing (Anti-Flashing):
  * - Preserves AI-generated pacing variations (fast bursts, slow contemplative moments)
  * - Variable rhythm: 0.5-2.0s spacing based on musical energy (prevents flashing)
  * - Minimum 1.0s per image ensures dream-like contemplative state
- * - Extended 0.5s crossfades prevent any instant pop-in/out
- * - 80% overlap ensures continuous coverage, no gaps
+ * - Extended 3.0s crossfades prevent any instant pop-in/out and eliminate choppiness, creating lucid dream immersion
+ * - 90% overlap ensures continuous coverage, no gaps, world-class lucid dream flow
  * - Strategic pauses (1.5-2.0s) for dramatic impact and contemplation
- * - Maximum 60 images ensures viewers can appreciate each visual
+ * - Maximum 80 images ensures viewers can appreciate each visual
  * 
  * Balanced approach:
  * - Extended crossfades for smooth, flowing transitions
@@ -27,7 +27,7 @@
  * - Ultra-smooth easing (dreamEase) for organic motion
  * - Dynamic spacing creates engaging visual rhythm (~2 visuals/second average)
  * - Maintains dream-like quality with better visual pacing
- * - Prevents visual overload with maximum 60 image limit
+ * - Prevents visual overload with maximum 80 image limit
  * 
  * Performance optimizations:
  * - Reduced yields and GC hints for faster rendering
@@ -40,7 +40,7 @@ import { Story, StoryPage } from '../../../types';
 /**
  * Target video duration in seconds
  */
-export const TARGET_VIDEO_DURATION = 30;
+export const TARGET_VIDEO_DURATION = 40;
 
 /**
  * Minimum time per page in seconds (ensures pages are visible)
@@ -50,17 +50,18 @@ export const TARGET_VIDEO_DURATION = 30;
 const MIN_PAGE_DURATION = 1.0; // Prevents flashing, maintains dream-like contemplative state
 
 /**
- * Maximum number of pages/images in a 30-second video
+ * Maximum number of pages/images in a 40-second video
  * Prevents overwhelming viewers with too many rapid visual changes
  */
-export const MAX_PAGES = 60;
+export const MAX_PAGES = 80;
 
 /**
  * Dream-like crossfade duration for ethereal, smooth transitions
- * Extended for dream-like flow: 0.5s for ultra-smooth, non-flashing transitions
- * Longer crossfades prevent any "pop" or flash between images
+ * Extended for lucid dream flow: 3.0s for world-class, ultra-immersive transitions
+ * Longer crossfades prevent any "pop" or flash between images and eliminate choppiness
+ * Creates flowing, ethereal transitions that feel like a lucid dream
  */
-export const COMPRESSED_CROSSFADE_DURATION = 0.5; // Extended to prevent flashing, maintain dream state
+export const COMPRESSED_CROSSFADE_DURATION = 3.0; // Extended for lucid dream quality, maximum immersion, world-class flow
 
 /**
  * Easing functions for smooth transitions
@@ -89,11 +90,63 @@ export function easeInOutQuintic(t: number): number {
 
 /**
  * Dream-like easing: Smooth step with extra smoothness
- * Creates flowing, ethereal motion
+ * Creates flowing, ethereal motion with reduced choppiness
+ * Enhanced for ultra-smooth transitions with organic, dream-like flow
  */
 export function dreamEase(t: number): number {
   // Ultra-smooth curve for dream-like flow
-  return t * t * t * (t * (t * 6 - 15) + 10);
+  // This is a smoothstep function (6t^5 - 15t^4 + 10t^3)
+  // Already very smooth, but we can apply it twice for extra smoothness when needed
+  const smoothstep = t * t * t * (t * (t * 6 - 15) + 10);
+  // Apply additional smoothing for even less jarring transitions
+  return smoothstep * smoothstep * (3 - 2 * smoothstep);
+}
+
+/**
+ * Asymmetric dream-like easing for organic fade transitions
+ * Creates slower, more contemplative fade-out and smoother fade-in
+ * Mimics natural vision transitions for more dream-like quality
+ */
+export function dreamEaseAsymmetric(t: number, fadeOut: boolean = false): number {
+  if (fadeOut) {
+    // Slower, more contemplative fade-out - takes longer to disappear
+    // Creates lingering, dream-like quality
+    const slowFade = t * t * t * (t * (t * 4 - 9) + 6); // Gentler curve
+    return slowFade * slowFade * (2.5 - 1.5 * slowFade); // Extra smoothing
+  } else {
+    // Smoother, more flowing fade-in - appears more naturally
+    const fastFade = t * t * (3 - 2 * t); // Standard smoothstep
+    return fastFade * fastFade * (3 - 2 * fastFade); // Double smoothing
+  }
+}
+
+/**
+ * Ultra-smooth quintic easing for the most ethereal transitions
+ * Creates the smoothest possible curve for lucid dream flow
+ * World-class easing for maximum immersion
+ */
+export function dreamEaseUltra(t: number): number {
+  // Quintic smoothstep for ultra-smooth transitions
+  // Formula: 6t^5 - 15t^4 + 10t^3 (quintic smoothstep)
+  const quintic = t * t * t * (t * (t * 6 - 15) + 10);
+  // Apply multiple smoothing layers for maximum lucid dream quality
+  const smoothed1 = quintic * quintic * (3 - 2 * quintic);
+  const smoothed2 = smoothed1 * smoothed1 * (3 - 2 * smoothed1);
+  const smoothed3 = smoothed2 * smoothed2 * (3 - 2 * smoothed2);
+  return smoothed3 * smoothed3 * (3 - 2 * smoothed3);
+}
+
+/**
+ * Lucid dream easing - the ultimate smooth curve for immersive flow
+ * Creates the most organic, flowing transitions possible
+ */
+export function lucidDreamEase(t: number): number {
+  // Start with ultra-smooth quintic
+  const base = dreamEaseUltra(t);
+  // Apply additional organic curve for lucid dream quality
+  // Creates a more natural, breathing motion
+  const organic = Math.sin(base * Math.PI * 0.5); // Gentle sine curve
+  return base * 0.7 + organic * 0.3; // Blend for ultimate smoothness
 }
 
 /**
@@ -126,7 +179,7 @@ export function smoothStep(t: number): number {
  * 
  * @param story - Story with original page timings
  * @param originalDuration - Original audio/story duration in seconds
- * @param targetDuration - Target duration (default: 30 seconds)
+ * @param targetDuration - Target duration (default: 40 seconds)
  * @returns Story with compressed page timings
  */
 export function compressStoryTimings(
@@ -173,7 +226,7 @@ export function compressStoryTimings(
 
 /**
  * Calculate optimal page distribution for balanced visual density
- * Maximum 60 pages to prevent overwhelming viewers
+ * Maximum 80 pages to prevent overwhelming viewers
  * Uses overlapping transitions for continuous visual flow
  * SMOOTHED: Ensures seamless transitions with perfect timing
  * 
@@ -204,9 +257,10 @@ export function calculateHighVelocityTimings(
     targetDuration / cappedPageCount
   );
   
-  // Adjust for DREAM-LIKE overlap - pages start during previous page's extended crossfade
-  // High overlap = continuous dream-like flow, no gaps, no flashing
-  const overlapFactor = 0.8; // 80% overlap ensures continuous coverage, prevents any flashing
+  // Adjust for LUCID DREAM overlap - pages start during previous page's extended crossfade
+  // High overlap = continuous lucid dream flow, no gaps, no flashing
+  // Increased to 90% for maximum continuous, immersive flow
+  const overlapFactor = 0.90; // 90% overlap ensures maximum continuous coverage, prevents any flashing, creates world-class lucid dream flow
   const effectivePageDuration = Math.max(
     MIN_PAGE_DURATION,
     basePageDuration - (crossfadeOverlap * overlapFactor) // High overlap for dream-like continuity
@@ -243,14 +297,14 @@ export function calculateHighVelocityTimings(
  * SMOOTHED: Ensures seamless flow with perfect timing alignment and visual breathing room
  * 
  * @param story - Story to compress
- * @param targetDuration - Target duration (default: 30 seconds)
+ * @param targetDuration - Target duration (default: 40 seconds)
  * @returns Story with balanced high-velocity compressed timings that preserve pacing rhythm
  */
 export function compressStoryWithHighVelocity(
   story: Story,
   targetDuration: number = TARGET_VIDEO_DURATION
 ): Story {
-  // Limit to maximum 60 pages to prevent overwhelming viewers
+  // Limit to maximum 80 pages to prevent overwhelming viewers
   const pagesToUse = story.pages.slice(0, MAX_PAGES);
   const limitedStory = {
     ...story,

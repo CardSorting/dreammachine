@@ -74,11 +74,11 @@ Deep Musical Analysis:
 • Vocals: phrases, ad-libs, harmonies, effects, lyrical content
 • Genre: specific genre and sub-genre (informs visual approach)
 
-Segmentation Strategy (30-second video format with DYNAMIC VISUAL PACING):
+Segmentation Strategy (40-second video format with DYNAMIC VISUAL PACING):
 • Align to musical phrases (2-4 bars, 4-16 seconds typically)
 • Beat-level precision for high-energy sections (1-2 second segments)
 • Section-aware: distinct treatments for verses vs. choruses vs. bridges
-• MAXIMUM 60 segments - prioritize impactful visuals over quantity
+• MAXIMUM 80 segments - prioritize impactful visuals over quantity
 
 VISUAL PACING RHYTHM (Dream-like, Anti-Flashing):
 • Create VARIABLE PACING - avoid uniform spacing, create visual rhythm
@@ -90,9 +90,9 @@ VISUAL PACING RHYTHM (Dream-like, Anti-Flashing):
 • Pacing deceleration: Gradually slow down after peaks (0.8s → 1.2s → 1.5s → 2.0s) - gentle release
 • Syncopated rhythm: Vary spacing to match musical syncopation and off-beats
 • Create visual "breaths": Occasional longer pauses (2.0-3.0s) for dramatic impact and contemplation
-• Extended 0.5s crossfades ensure smooth transitions - no instant pop-in/out
+• Extended 3.0s crossfades ensure world-class, lucid dream transitions - no instant pop-in/out, eliminates choppiness, creates ultra-immersive flowing ethereal quality
 
-Target 40-60 segments for 30-second videos with DYNAMIC PACING (MAXIMUM 60):
+Target 40-80 segments for 40-second videos with DYNAMIC PACING (MAXIMUM 80):
 • Average ~2 visuals/second, but with significant variation (1-4 visuals/second)
 • Higher density during choruses, drops, and climactic moments (0.2-0.3s spacing)
 • Lower density during verses and intros (0.5-1.0s spacing for visual breathing room)
@@ -204,7 +204,7 @@ Z-Image-Turbo renders text accurately - use when impactful:
 • Consistent subject/character representation
 • Maintain style consistency throughout
 
-=== TIMING & SYNCHRONIZATION (30-second format) ===
+=== TIMING & SYNCHRONIZATION (40-second format) ===
 
 • Beat-accurate startTime synced to actual musical beats
 • Phrase-aligned segments (2-4 bars typical)
@@ -212,7 +212,7 @@ Z-Image-Turbo renders text accurately - use when impactful:
 • Fractional precision (e.g., 0.125, 2.347, 15.892) for frame-accurate sync
 • Account for 0.15 second crossfade durations (dream-like smooth transitions)
 • Balanced spacing: minimum 0.25s per visual for optimal appreciation
-• Total duration: exactly 30 seconds with balanced visual distribution
+• Total duration: exactly 40 seconds with balanced visual distribution
 
 === CONTEXT INTEGRATION ===
 

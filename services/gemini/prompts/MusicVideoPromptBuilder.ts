@@ -34,7 +34,7 @@ The user's context includes a SELECTED ART STYLE. You MUST generate prompts that
    • Vocals: lyrics, phrases, delivery style, effects
    • Genre: specific genre/sub-genre characteristics
 
-2. INTELLIGENT SEGMENTATION WITH DYNAMIC VISUAL PACING (30-second video format):
+2. INTELLIGENT SEGMENTATION WITH DYNAMIC VISUAL PACING (40-second video format):
    • Align to musical phrases (2-4 bars, typically 4-16 seconds)
    • Beat-level precision for high-energy sections (1-2 second segments)
    • Section-aware: distinct visual approaches per section
@@ -49,17 +49,17 @@ CRITICAL: CREATE VARIABLE VISUAL PACING - Dream-like, Anti-Flashing!
    • Pacing deceleration: Gradually slow down after peaks (0.8s → 1.2s → 1.5s → 2.0s) - gentle release
    • Syncopated rhythm: Vary spacing to match musical syncopation and off-beats
    • Visual "breaths": Occasional longer pauses (2.0-3.0s) for dramatic impact and contemplation
-   • Extended 0.5s crossfades ensure smooth transitions - never instant pop-in/out
-   • Create pacing "arcs": Build intensity, peak, then release throughout the 30 seconds
+   • Extended 3.0s crossfades ensure world-class, lucid dream transitions - never instant pop-in/out, eliminates choppiness, creates ultra-immersive flowing ethereal quality
+   • Create pacing "arcs": Build intensity, peak, then release throughout the 40 seconds
 
-Target 30-60 segments with DYNAMIC PACING (MAXIMUM 60):
+Target 40-80 segments with DYNAMIC PACING (MAXIMUM 80):
    • Average ~1-2 visuals/second, but with significant variation (0.5-2 visuals/second)
    • Higher density at choruses/drops (0.5-0.8s spacing for intensity - still dream-like)
    • Lower density at verses/intros (1.5-2.5s spacing for breathing room and contemplation)
-   • IMPORTANT: Maximum 60 images, minimum 1.0s per image to prevent flashing
-   • Extended 0.5s crossfades ensure smooth, dream-like transitions with no instant changes
+   • IMPORTANT: Maximum 80 images, minimum 1.0s per image to prevent flashing
+   • Extended 3.0s crossfades ensure world-class, lucid dream transitions with no instant changes or choppiness, creating ultra-immersive flowing ethereal quality
    • Precise startTime values with fractional seconds (e.g., 0.125, 2.347, 15.892)
-   • Total duration: exactly 30 seconds with dynamic visual pacing rhythm
+   • Total duration: exactly 40 seconds with dynamic visual pacing rhythm
 
 === PROMPT STRUCTURE (5-7 sentences per prompt) ===
 
@@ -191,15 +191,15 @@ The user's context includes a SELECTED ART STYLE. Your prompts MUST fully embrac
 • DIGITAL ART → "concept art", "digital painting", "fantasy colors"
 • TRADITIONAL → "watercolor", "oil paint", "ink brush", "canvas texture"
 
-=== SEGMENTATION TASK (30-second video format) ===
+=== SEGMENTATION TASK (40-second video format) ===
 
 Break the text into visual segments:
 • 1 segment per 1-2 sentences for narrative content
-• Target 40-60 segments for 30-second videos (MAXIMUM 60)
+• Target 40-80 segments for 40-second videos (MAXIMUM 80)
 • Balanced approach: ~0.5s per visual (~2 visuals/second) for optimal rhythm
 • IMPORTANT: Maximum 60 images - prioritize quality and impact over quantity
 • Each segment should capture a distinct, impactful visual moment
-• Total duration: exactly 30 seconds with balanced visual distribution
+• Total duration: exactly 40 seconds with balanced visual distribution
 
 === PROMPT STRUCTURE (4-6 sentences) ===
 

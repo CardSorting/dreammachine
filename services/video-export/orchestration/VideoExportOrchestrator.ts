@@ -106,21 +106,21 @@ export class VideoExportOrchestrator {
 
       progressManager.set(5);
 
-      // 2. Prepare Audio and trim to 30 seconds
+      // 2. Prepare Audio and trim to 40 seconds
       let audioBuffer = await this.audioPrepService.prepareAudio(audioBlob);
       const originalAudioDuration = audioBuffer.duration;
       
-      // Trim audio to 30 seconds for compressed videos
+      // Trim audio to 40 seconds for compressed videos
       if (audioBuffer.duration > TARGET_VIDEO_DURATION) {
         audioBuffer = trimAudioBuffer(audioBuffer, TARGET_VIDEO_DURATION);
-        logger.info('Audio trimmed to 30 seconds', { 
+        logger.info('Audio trimmed to 40 seconds', { 
           originalDuration: originalAudioDuration,
           trimmedDuration: audioBuffer.duration 
         });
       }
 
-      // 3. Compress story timings to 30 seconds with high-velocity transitions
-      // This ensures videos are exactly 30 seconds with more visuals per second
+      // 3. Compress story timings to 40 seconds with high-velocity transitions
+      // This ensures videos are exactly 40 seconds with more visuals per second
       const storyWithTimings = compressStoryWithHighVelocity(story, TARGET_VIDEO_DURATION);
 
       progressManager.set(8);
@@ -250,7 +250,7 @@ export class VideoExportOrchestrator {
         },
       });
 
-      // 10. Calculate total frames - cap at 30 seconds for compressed videos
+      // 10. Calculate total frames - cap at 40 seconds for compressed videos
       const duration = Math.min(audioBuffer.duration, TARGET_VIDEO_DURATION);
       const totalFrames = context.isTestMode
         ? 2 // Only 2 frames in test mode
