@@ -6,12 +6,14 @@
  * race conditions during initialization.
  * 
  * Features:
- * - Thread-safe connection initialization with mutex
+ * - Thread-safe connection initialization with mutex and promise deduplication
+ * - Circuit breaker pattern to prevent connection storms
+ * - Exponential backoff for reconnection attempts
  * - Separate connections for general use and BullMQ
  * - Automatic health monitoring
- * - Graceful shutdown handling
+ * - Graceful shutdown handling with deduplication
  * - Connection state management
- * - Security: credential masking, TLS configuration
+ * - Security: credential masking, TLS configuration, connection limits
  * 
  * @module lib/redis/core/UnifiedConnectionManager
  */
@@ -55,6 +57,16 @@ export interface ConnectionEventCallbacks {
 }
 
 /**
+ * Circuit breaker state
+ */
+interface CircuitBreakerState {
+  failures: number;
+  lastFailureTime: number | null;
+  isOpen: boolean;
+  nextAttemptTime: number | null;
+}
+
+/**
  * Internal connection entry
  */
 interface ConnectionEntry {
@@ -62,7 +74,28 @@ interface ConnectionEntry {
   state: ConnectionState;
   healthCheckTimer: NodeJS.Timeout | null;
   type: ConnectionType;
+  circuitBreaker: CircuitBreakerState;
+  consecutiveFailures: number;
+  lastConnectionAttempt: number | null;
 }
+
+/**
+ * Circuit breaker configuration
+ */
+const CIRCUIT_BREAKER_CONFIG = {
+  // Open circuit after this many consecutive failures
+  FAILURE_THRESHOLD: 5,
+  // Time in ms before attempting to reconnect after circuit opens
+  HALF_OPEN_TIMEOUT_MS: 30000,
+  // Max consecutive failures before backoff kicks in
+  MAX_CONSECUTIVE_FAILURES: 10,
+  // Initial backoff delay in ms
+  INITIAL_BACKOFF_MS: 1000,
+  // Max backoff delay in ms
+  MAX_BACKOFF_MS: 60000,
+  // Backoff multiplier
+  BACKOFF_MULTIPLIER: 2,
+} as const;
 
 /**
  * Unified Connection Manager
@@ -74,8 +107,11 @@ class UnifiedConnectionManager {
   // Connections map
   private connections: Map<ConnectionType, ConnectionEntry> = new Map();
   
-  // Mutex for thread-safe initialization
-  private initMutex: Mutex = new Mutex();
+  // Mutex for thread-safe initialization (one per connection type)
+  private initMutexes: Map<ConnectionType, Mutex> = new Map([
+    ['general', new Mutex()],
+    ['bullmq', new Mutex()],
+  ]);
   
   // Initialization promises (for deduplication)
   private initPromises: Map<ConnectionType, Promise<Redis>> = new Map();
@@ -83,12 +119,23 @@ class UnifiedConnectionManager {
   // Shutdown state
   private isShuttingDown = false;
   private shutdownHandlersRegistered = false;
+  private shutdownPromise: Promise<void> | null = null;
   
   // Event callbacks
   private eventCallbacks: ConnectionEventCallbacks = {};
   
   // Logger prefix
   private readonly logPrefix = '[Redis]';
+  
+  // Connection attempt limits and security
+  private readonly MAX_CONCURRENT_INITIALIZATIONS = 1;
+  private readonly MAX_CONNECTIONS_PER_TYPE = 1; // Only one connection per type allowed
+  private activeInitializations = new Set<ConnectionType>();
+  
+  // Security: Track connection attempts to prevent abuse
+  private connectionAttempts = new Map<ConnectionType, number>();
+  private readonly MAX_CONNECTION_ATTEMPTS_PER_MINUTE = 10;
+  private readonly CONNECTION_ATTEMPT_WINDOW_MS = 60000; // 1 minute
 
   /**
    * Get or create a Redis connection
@@ -97,23 +144,48 @@ class UnifiedConnectionManager {
    * @returns Promise resolving to Redis connection
    */
   async getConnection(type: ConnectionType = 'general'): Promise<Redis> {
+    // Prevent connection attempts during shutdown
+    if (this.isShuttingDown) {
+      throw new Error(`Cannot create ${type} connection during shutdown`);
+    }
+
     // Fast path: return existing ready connection
     const entry = this.connections.get(type);
     if (entry && entry.state.isUsable() && entry.connection.status === 'ready') {
+      // Reset circuit breaker on successful access
+      this.resetCircuitBreaker(entry);
       return entry.connection;
     }
 
-    // Check if initialization is already in progress
+    // Check circuit breaker
+    if (entry && this.isCircuitBreakerOpen(entry)) {
+      const timeUntilRetry = entry.circuitBreaker.nextAttemptTime 
+        ? Math.max(0, entry.circuitBreaker.nextAttemptTime - Date.now())
+        : 0;
+      if (timeUntilRetry > 0) {
+        throw new Error(
+          `Circuit breaker is OPEN for ${type} connection. Retry after ${Math.ceil(timeUntilRetry / 1000)}s`
+        );
+      }
+      // Attempt to half-open the circuit
+      entry.circuitBreaker.isOpen = false;
+    }
+
+    // Check if initialization is already in progress (outside mutex for fast path)
     const existingPromise = this.initPromises.get(type);
     if (existingPromise) {
       return existingPromise;
     }
 
+    // Get type-specific mutex to allow parallel initialization of different types
+    const mutex = this.initMutexes.get(type) || new Mutex();
+
     // Use mutex to prevent race conditions during initialization
-    return this.initMutex.withLock(async () => {
-      // Double-check after acquiring lock
+    return mutex.withLock(async () => {
+      // Double-check after acquiring lock (another caller may have initialized)
       const entryAfterLock = this.connections.get(type);
       if (entryAfterLock && entryAfterLock.state.isUsable() && entryAfterLock.connection.status === 'ready') {
+        this.resetCircuitBreaker(entryAfterLock);
         return entryAfterLock.connection;
       }
 
@@ -123,13 +195,42 @@ class UnifiedConnectionManager {
         return existingPromiseAfterLock;
       }
 
-      // Create initialization promise
-      const initPromise = this.initializeConnection(type);
+      // Prevent concurrent initializations of the same type
+      if (this.activeInitializations.has(type)) {
+        // This shouldn't happen due to mutex, but add safety check
+        throw new Error(`${type} connection initialization already in progress`);
+      }
+
+      this.activeInitializations.add(type);
+
+      // Create initialization promise with error handling
+      const initPromise = this.initializeConnection(type)
+        .catch((error) => {
+          // Track failures for circuit breaker
+          const entry = this.connections.get(type);
+          if (entry) {
+            this.recordFailure(entry);
+          }
+          throw error;
+        })
+        .finally(() => {
+          this.activeInitializations.delete(type);
+        });
+
       this.initPromises.set(type, initPromise);
 
       try {
         const connection = await initPromise;
-        return connection;
+      // Success - reset circuit breaker and rate limit counter
+      const successEntry = this.connections.get(type);
+      if (successEntry) {
+        this.resetCircuitBreaker(successEntry);
+        this.resetConnectionAttemptCounter(type);
+      }
+      return connection;
+      } catch (error) {
+        // Re-throw after cleanup
+        throw error;
       } finally {
         // Clear the promise after completion (success or failure)
         this.initPromises.delete(type);
@@ -154,11 +255,19 @@ class UnifiedConnectionManager {
   }
 
   /**
-   * Initialize a new connection
+   * Initialize a new connection with exponential backoff
    */
   private async initializeConnection(type: ConnectionType): Promise<Redis> {
     if (this.isShuttingDown) {
       throw new Error('Cannot create connection during shutdown');
+    }
+
+    const entry = this.connections.get(type);
+    const backoffDelay = this.calculateBackoffDelay(entry);
+    
+    if (backoffDelay > 0) {
+      this.log('info', `Waiting ${backoffDelay}ms before ${type} connection attempt (backoff)`);
+      await this.sleep(backoffDelay);
     }
 
     this.log('info', `Initializing ${type} connection...`);
@@ -166,42 +275,72 @@ class UnifiedConnectionManager {
     // Close existing connection if any
     const existing = this.connections.get(type);
     if (existing) {
-      await this.closeConnectionEntry(existing);
+      await this.closeConnectionEntry(existing, false);
     }
 
     // Create new connection
     const connection = this.createConnection(type);
-    const entry: ConnectionEntry = {
+    const now = Date.now();
+    const newEntry: ConnectionEntry = {
       connection,
       state: ConnectionState.initial().withStatus('connecting'),
       healthCheckTimer: null,
       type,
+      circuitBreaker: {
+        failures: 0,
+        lastFailureTime: null,
+        isOpen: false,
+        nextAttemptTime: null,
+      },
+      consecutiveFailures: entry?.consecutiveFailures || 0,
+      lastConnectionAttempt: now,
     };
 
     // Set up event handlers
-    this.setupEventHandlers(entry);
+    this.setupEventHandlers(newEntry);
 
-    // Store entry
-    this.connections.set(type, entry);
+    // Store entry before waiting for ready (allows error tracking)
+    this.connections.set(type, newEntry);
 
-    // Wait for connection to be ready
-    await this.waitForReady(entry);
+    try {
+      // Wait for connection to be ready with timeout
+      await this.waitForReady(newEntry);
 
-    // Update state to ready
-    entry.state = entry.state.withStatus('ready');
+      // Update state to ready
+      newEntry.state = newEntry.state.withStatus('ready');
+      newEntry.consecutiveFailures = 0;
+      this.resetCircuitBreaker(newEntry);
 
-    // Start health monitoring
-    this.startHealthMonitoring(entry);
+      // Start health monitoring
+      this.startHealthMonitoring(newEntry);
 
-    // Register shutdown handlers once
-    if (!this.shutdownHandlersRegistered) {
-      this.registerShutdownHandlers();
-      this.shutdownHandlersRegistered = true;
+      // Register shutdown handlers once (with deduplication)
+      if (!this.shutdownHandlersRegistered) {
+        this.registerShutdownHandlers();
+        this.shutdownHandlersRegistered = true;
+      }
+
+      this.log('info', `${type} connection established`);
+
+      return connection;
+    } catch (error) {
+      // Connection failed - update failure tracking
+      newEntry.consecutiveFailures = (entry?.consecutiveFailures || 0) + 1;
+      newEntry.circuitBreaker.failures++;
+      newEntry.circuitBreaker.lastFailureTime = Date.now();
+      
+      // Check if we should open circuit breaker
+      if (newEntry.consecutiveFailures >= CIRCUIT_BREAKER_CONFIG.FAILURE_THRESHOLD) {
+        this.openCircuitBreaker(newEntry);
+      }
+
+      // Update state to error
+      newEntry.state = newEntry.state.withError(
+        error instanceof Error ? error : new Error(String(error))
+      );
+
+      throw error;
     }
-
-    this.log('info', `${type} connection established`);
-
-    return connection;
   }
 
   /**
@@ -253,6 +392,14 @@ class UnifiedConnectionManager {
     });
 
     connection.on('error', (err: Error) => {
+      // Don't process errors during shutdown
+      if (this.isShuttingDown) {
+        return;
+      }
+
+      // Track failure for circuit breaker
+      this.recordFailure(entry);
+      
       entry.state = entry.state.withError(err);
       
       const context = createErrorContext(err);
@@ -278,8 +425,20 @@ class UnifiedConnectionManager {
     });
 
     connection.on('reconnecting', (delay: number) => {
+      // Don't process reconnecting events during shutdown
+      if (this.isShuttingDown) {
+        return;
+      }
+
       entry.state = entry.state.withReconnect();
       this.log('info', `${type}: reconnecting (attempt ${entry.state.reconnectCount}, delay: ${delay}ms)`);
+      
+      // Limit reconnection attempts to prevent loops
+      if (entry.state.reconnectCount > CIRCUIT_BREAKER_CONFIG.MAX_CONSECUTIVE_FAILURES) {
+        this.log('warn', `${type}: Max reconnection attempts reached. Circuit breaker may open.`);
+        this.openCircuitBreaker(entry);
+      }
+      
       this.eventCallbacks.onReconnecting?.(type, entry.state.reconnectCount);
     });
 
@@ -471,37 +630,177 @@ class UnifiedConnectionManager {
   }
 
   /**
-   * Register shutdown handlers
+   * Register shutdown handlers (with deduplication)
+   * Uses once() to prevent multiple registrations
    */
   private registerShutdownHandlers(): void {
     const signals: NodeJS.Signals[] = ['SIGTERM', 'SIGINT'];
 
     for (const signal of signals) {
-      process.on(signal, async () => {
+      // Use once() to prevent duplicate handlers
+      // If handlers were already registered by lifecycle manager, this won't duplicate
+      process.once(signal, async () => {
         this.log('info', `Received ${signal}, initiating shutdown...`);
-        await this.shutdown();
+        try {
+          await this.shutdown();
+        } catch (error) {
+          this.log('error', 'Error during shutdown', { error });
+        }
+        // Let lifecycle manager handle process.exit
       });
     }
 
-    // Handle uncaught errors
-    process.on('uncaughtException', (error) => {
-      this.log('error', 'Uncaught exception', { error: error.message });
-    });
+    // Note: Uncaught exception handlers are managed by lifecycle manager
+    // Don't register here to avoid duplication
+  }
+
+  /**
+   * Check if circuit breaker is open
+   */
+  private isCircuitBreakerOpen(entry: ConnectionEntry): boolean {
+    const { circuitBreaker } = entry;
+    
+    if (!circuitBreaker.isOpen) {
+      return false;
+    }
+
+    // Check if we can attempt half-open
+    if (circuitBreaker.nextAttemptTime && Date.now() >= circuitBreaker.nextAttemptTime) {
+      // Transition to half-open state
+      circuitBreaker.isOpen = false;
+      circuitBreaker.nextAttemptTime = null;
+      return false;
+    }
+
+    return true;
+  }
+
+  /**
+   * Open circuit breaker
+   */
+  private openCircuitBreaker(entry: ConnectionEntry): void {
+    entry.circuitBreaker.isOpen = true;
+    entry.circuitBreaker.nextAttemptTime = Date.now() + CIRCUIT_BREAKER_CONFIG.HALF_OPEN_TIMEOUT_MS;
+    this.log('warn', `Circuit breaker OPEN for ${entry.type} connection. Will retry after ${CIRCUIT_BREAKER_CONFIG.HALF_OPEN_TIMEOUT_MS}ms`);
+  }
+
+  /**
+   * Reset circuit breaker on success
+   */
+  private resetCircuitBreaker(entry: ConnectionEntry): void {
+    entry.circuitBreaker.failures = 0;
+    entry.circuitBreaker.lastFailureTime = null;
+    entry.circuitBreaker.isOpen = false;
+    entry.circuitBreaker.nextAttemptTime = null;
+    entry.consecutiveFailures = 0;
+  }
+
+  /**
+   * Record a failure for circuit breaker
+   */
+  private recordFailure(entry: ConnectionEntry): void {
+    entry.circuitBreaker.failures++;
+    entry.circuitBreaker.lastFailureTime = Date.now();
+    entry.consecutiveFailures++;
+    
+    if (entry.consecutiveFailures >= CIRCUIT_BREAKER_CONFIG.FAILURE_THRESHOLD) {
+      this.openCircuitBreaker(entry);
+    }
+  }
+
+  /**
+   * Calculate exponential backoff delay
+   */
+  private calculateBackoffDelay(entry: ConnectionEntry | undefined): number {
+    if (!entry || entry.consecutiveFailures === 0) {
+      return 0;
+    }
+
+    if (entry.consecutiveFailures >= CIRCUIT_BREAKER_CONFIG.MAX_CONSECUTIVE_FAILURES) {
+      // Max backoff reached
+      return CIRCUIT_BREAKER_CONFIG.MAX_BACKOFF_MS;
+    }
+
+    const delay = Math.min(
+      CIRCUIT_BREAKER_CONFIG.INITIAL_BACKOFF_MS * 
+        Math.pow(CIRCUIT_BREAKER_CONFIG.BACKOFF_MULTIPLIER, entry.consecutiveFailures - 1),
+      CIRCUIT_BREAKER_CONFIG.MAX_BACKOFF_MS
+    );
+
+    return delay;
+  }
+
+  /**
+   * Sleep utility
+   */
+  private sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  /**
+   * Check connection attempt rate limit (security)
+   * Prevents connection storms and potential DoS
+   */
+  private checkConnectionAttemptRateLimit(type: ConnectionType): boolean {
+    const now = Date.now();
+    const attempts = this.connectionAttempts.get(type) || 0;
+    const windowStart = now - this.CONNECTION_ATTEMPT_WINDOW_MS;
+
+    // Simple rate limiting: track attempts within window
+    // In a production system, you might want to use a sliding window algorithm
+    if (attempts >= this.MAX_CONNECTION_ATTEMPTS_PER_MINUTE) {
+      this.log('warn', `Rate limit exceeded for ${type} connection attempts`);
+      return false;
+    }
+
+    // Increment attempt counter (reset if window passed)
+    this.connectionAttempts.set(type, attempts + 1);
+
+    // Clean up old counters (simple implementation - could be optimized)
+    setTimeout(() => {
+      const currentAttempts = this.connectionAttempts.get(type) || 0;
+      if (currentAttempts > 0) {
+        this.connectionAttempts.set(type, Math.max(0, currentAttempts - 1));
+      }
+    }, this.CONNECTION_ATTEMPT_WINDOW_MS);
+
+    return true;
+  }
+
+  /**
+   * Reset connection attempt counter (called on successful connection)
+   */
+  private resetConnectionAttemptCounter(type: ConnectionType): void {
+    this.connectionAttempts.delete(type);
   }
 
   /**
    * Close a connection entry
    */
-  private async closeConnectionEntry(entry: ConnectionEntry): Promise<void> {
+  private async closeConnectionEntry(entry: ConnectionEntry, updateState: boolean = true): Promise<void> {
     this.stopHealthMonitoring(entry);
 
     try {
-      await entry.connection.quit();
-      entry.state = entry.state.withStatus('closed');
+      // Use quit() for graceful shutdown if connection is ready
+      if (entry.connection.status === 'ready') {
+        await Promise.race([
+          entry.connection.quit(),
+          this.sleep(5000), // 5s timeout for quit
+        ]);
+      } else {
+        // Force disconnect if not ready
+        entry.connection.disconnect();
+      }
+      
+      if (updateState) {
+        entry.state = entry.state.withStatus('closed');
+      }
     } catch (error) {
       this.log('warn', `Error during quit for ${entry.type}, forcing disconnect`);
       entry.connection.disconnect();
-      entry.state = entry.state.withStatus('closed');
+      if (updateState) {
+        entry.state = entry.state.withStatus('closed');
+      }
     }
   }
 
@@ -519,25 +818,57 @@ class UnifiedConnectionManager {
   }
 
   /**
-   * Shutdown all connections
+   * Shutdown all connections (idempotent)
    */
   async shutdown(): Promise<void> {
+    // Return existing shutdown promise if already in progress
+    if (this.shutdownPromise) {
+      return this.shutdownPromise;
+    }
+
     if (this.isShuttingDown) {
       return;
     }
 
+    this.shutdownPromise = this.performShutdown();
+    return this.shutdownPromise;
+  }
+
+  /**
+   * Perform the actual shutdown
+   */
+  private async performShutdown(): Promise<void> {
     this.isShuttingDown = true;
     this.log('info', 'Shutting down all connections...');
 
-    const closePromises = Array.from(this.connections.keys()).map((type) =>
-      this.close(type)
-    );
+    try {
+      // Cancel any pending initializations
+      this.initPromises.clear();
+      this.activeInitializations.clear();
 
-    await Promise.allSettled(closePromises);
-    this.connections.clear();
-    this.initPromises.clear();
+      // Close all connections in parallel (with timeout)
+      const closePromises = Array.from(this.connections.keys()).map((type) =>
+        this.close(type).catch((error) => {
+          this.log('warn', `Error closing ${type} connection`, { error: error instanceof Error ? error.message : String(error) });
+        })
+      );
 
-    this.log('info', 'All connections closed');
+      await Promise.race([
+        Promise.allSettled(closePromises),
+        this.sleep(10000), // 10s timeout for shutdown
+      ]);
+
+      this.connections.clear();
+      this.initPromises.clear();
+      this.activeInitializations.clear();
+      this.connectionAttempts.clear();
+
+      this.log('info', 'All connections closed');
+    } finally {
+      // Allow reset for testing
+      // Don't reset isShuttingDown here - it stays true until reset()
+      this.shutdownPromise = null;
+    }
   }
 
   /**
@@ -556,6 +887,13 @@ class UnifiedConnectionManager {
     this.isShuttingDown = false;
     this.shutdownHandlersRegistered = false;
     this.eventCallbacks = {};
+    this.shutdownPromise = null;
+    this.connectionAttempts.clear();
+    
+    // Reset mutexes
+    this.initMutexes.clear();
+    this.initMutexes.set('general', new Mutex());
+    this.initMutexes.set('bullmq', new Mutex());
   }
 
   /**

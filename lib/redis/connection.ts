@@ -32,23 +32,25 @@ import { redisConfig, createRedisOptionsForBullMQ } from './config';
  * Creates connection if it doesn't exist
  * 
  * @returns Redis connection instance
+ * @throws Error if connection cannot be established synchronously
  */
 export function getRedisConnection(): Redis {
   try {
-    // Try to get sync connection first
+    // Try to get sync connection first (recommended path)
     return getConnectionSync('general');
   } catch {
-    // Fallback: start async initialization and return sync
-    // This maintains backward compatibility with code that expects sync behavior
-    getConnectionAsync('general').catch(console.error);
+    // If connection not ready, start async initialization
+    // Note: This will throw, but ensures connection starts initializing
+    getConnectionAsync('general').catch((error) => {
+      console.error('[Redis] Failed to initialize connection:', error instanceof Error ? error.message : String(error));
+    });
     
-    // For the first call, create a connection directly
-    // Subsequent calls will use the unified manager
-    const options = require('./config').createRedisOptions();
-    if (redisConfig.url) {
-      return new Redis(redisConfig.url, options);
-    }
-    return new Redis(options);
+    // Throw to indicate connection not ready
+    // Callers should use getRedisConnectionAsync() or wait for initialization
+    throw new Error(
+      'Redis connection not ready. Use getRedisConnectionAsync() for async initialization, ' +
+      'or ensure connection is initialized before calling getRedisConnection().'
+    );
   }
 }
 
@@ -116,22 +118,22 @@ export function resetRedisConnection(): void {
  * This function is kept for backward compatibility.
  * 
  * @returns Redis connection instance
+ * @throws Error if connection cannot be established synchronously
  */
 export function getRedisConnectionForBullMQ(): Redis {
   try {
     return getConnectionSync('bullmq');
   } catch {
-    // Start async initialization
-    getConnectionAsync('bullmq').catch(console.error);
+    // Start async initialization for future calls
+    getConnectionAsync('bullmq').catch((error) => {
+      console.error('[Redis] Failed to initialize BullMQ connection:', error instanceof Error ? error.message : String(error));
+    });
     
-    // For the first call, create a connection directly
-    const options = createRedisOptionsForBullMQ();
-    if (redisConfig.url) {
-      const urlForLogging = redisConfig.url.replace(/:[^:@]+@/, ':****@');
-      console.log(`🔌 [BullMQ Legacy] Connecting via URL: ${urlForLogging.split('@')[1] || urlForLogging}`);
-      return new Redis(redisConfig.url, options);
-    }
-    console.log(`🔌 [BullMQ Legacy] Connecting: ${redisConfig.host}:${redisConfig.port}`);
-    return new Redis(options);
+    // Throw to indicate connection not ready
+    // Callers should use getBullMQConnectionAsync() or wait for initialization
+    throw new Error(
+      'BullMQ Redis connection not ready. Use getBullMQConnectionAsync() for async initialization, ' +
+      'or ensure connection is initialized before calling getRedisConnectionForBullMQ().'
+    );
   }
 }

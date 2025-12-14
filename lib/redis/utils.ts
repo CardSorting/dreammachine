@@ -252,29 +252,28 @@ export function createTlsConfigForHost(
 
 /**
  * Check if host is localhost or local IP
+ * Consolidated IP range checking using regex for better maintainability
  */
 function isLocalhost(host: string): boolean {
-  return host === 'localhost' || 
-         host === '127.0.0.1' || 
-         host === '::1' ||
-         host.startsWith('192.168.') ||
-         host.startsWith('10.') ||
-         host.startsWith('172.16.') ||
-         host.startsWith('172.17.') ||
-         host.startsWith('172.18.') ||
-         host.startsWith('172.19.') ||
-         host.startsWith('172.20.') ||
-         host.startsWith('172.21.') ||
-         host.startsWith('172.22.') ||
-         host.startsWith('172.23.') ||
-         host.startsWith('172.24.') ||
-         host.startsWith('172.25.') ||
-         host.startsWith('172.26.') ||
-         host.startsWith('172.27.') ||
-         host.startsWith('172.28.') ||
-         host.startsWith('172.29.') ||
-         host.startsWith('172.30.') ||
-         host.startsWith('172.31.');
+  if (!host) return false;
+  
+  // Standard localhost addresses
+  if (host === 'localhost' || host === '127.0.0.1' || host === '::1') {
+    return true;
+  }
+  
+  // Private IP ranges (RFC 1918)
+  // 192.168.0.0/16
+  if (host.startsWith('192.168.')) return true;
+  
+  // 10.0.0.0/8
+  if (host.startsWith('10.')) return true;
+  
+  // 172.16.0.0/12 (172.16.0.0 - 172.31.255.255)
+  const privateClassBRegex = /^172\.(1[6-9]|2[0-9]|3[01])\./;
+  if (privateClassBRegex.test(host)) return true;
+  
+  return false;
 }
 
 // ============================================================================

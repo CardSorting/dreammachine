@@ -35,41 +35,34 @@ interface QueueRegistryEntry<TData = any, TResult = any> {
  */
 class QueueFactory {
   private queues: Map<string, QueueRegistryEntry> = new Map();
-  private connectionReady = false;
-  private initPromise: Promise<Redis> | null = null;
 
   /**
    * Get Redis connection for BullMQ (async)
-   * Uses unified connection manager
+   * Uses unified connection manager - no need for local caching
    */
   private async getRedisConnectionAsync(): Promise<Redis> {
-    if (this.initPromise) {
-      return this.initPromise;
-    }
-
-    this.initPromise = getConnectionAsync('bullmq');
-    const connection = await this.initPromise;
-    this.connectionReady = true;
-    return connection;
+    // Unified manager handles deduplication and caching
+    return getConnectionAsync('bullmq');
   }
 
   /**
    * Get Redis connection for BullMQ (sync)
-   * Falls back to async initialization if not ready
+   * The unified manager handles initialization state internally
    */
   private getRedisConnection(): Redis {
-    if (this.connectionReady && isConnectionReady('bullmq')) {
+    // Try to get sync connection - unified manager handles readiness
+    try {
       return getConnectionSync('bullmq');
+    } catch {
+      // Start async initialization for future calls
+      this.getRedisConnectionAsync().catch((err) => {
+        console.error('[QueueFactory] Failed to initialize BullMQ connection:', err);
+      });
+      // Re-throw - caller should use async method or wait
+      throw new Error(
+        'BullMQ connection not ready. Use createQueueAsync() for async initialization.'
+      );
     }
-
-    // Start async initialization
-    this.getRedisConnectionAsync().catch((err) => {
-      console.error('Failed to initialize BullMQ connection:', err);
-    });
-
-    // For sync access, we need a connection now
-    // The unified manager will return the same connection once ready
-    return getConnectionSync('bullmq');
   }
 
   /**
@@ -311,8 +304,7 @@ class QueueFactory {
   async reset(): Promise<void> {
     await this.closeAll();
     this.queues.clear();
-    this.connectionReady = false;
-    this.initPromise = null;
+    // Connection state is managed by unified connection manager
   }
 }
 
