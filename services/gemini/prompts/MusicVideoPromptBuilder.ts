@@ -1,103 +1,143 @@
 /**
  * Music Video Prompt Builder
  * Builds user prompts for music video generation from audio
+ * Optimized for Z-Image-Turbo (Tongyi-MAI) diffusion model
+ * Supports multiple art styles: anime, photorealistic, digital art, traditional, etc.
  */
 
 export class MusicVideoPromptBuilder {
   /**
    * Build user prompt for audio-based music video generation
+   * Prompts adapt to the user's selected art style
    */
   buildAudioPrompt(context?: string): string {
     let prompt = `
-Analyze the provided music/audio content with deep musical understanding and generate sophisticated, beat-synchronized image prompts optimized for professional music video production.
+Analyze the provided music/audio content and generate professional image prompts optimized for Z-Image-Turbo diffusion model.
 
-Your task as an elite music video director:
+=== CRITICAL: STYLE ADAPTATION ===
 
-1. DEEP MUSICAL ANALYSIS - Listen with precision and identify:
-   - Musical structure: intro, verses, pre-choruses, choruses, post-choruses, bridges, outros
-   - Beat detection: downbeats, backbeats, syncopation patterns, BPM calculation
-   - Dynamic analysis: energy curves, crescendos, drops, builds, releases, intensity mapping
-   - Harmonic elements: key changes, chord progressions, modulations, harmonic rhythm
-   - Instrumental layers: dominant instruments, texture changes, instrumental solos, layer dynamics
-   - Vocal analysis: vocal phrases, ad-libs, harmonies, vocal effects, lyrical delivery
-   - Genre classification: specific genre and sub-genre characteristics (pop, rock, hip-hop, electronic, R&B, country, indie, etc.)
+The user's context includes a SELECTED ART STYLE. You MUST generate prompts that fully embrace that style:
 
-2. BEAT-SYNCHRONIZED SEGMENTATION - Break audio with musical intelligence:
-   - Primary alignment: segments aligned to musical phrases (typically 2-4 bars, 4-16 seconds)
-   - Beat-level precision: For high-energy sections, create segments on beat boundaries (every 1-2 seconds)
-   - Section-aware segmentation: Different visual treatment strategies for verses vs. choruses vs. bridges
-   - Transition-aware: Special transition visuals for section changes (verse-to-chorus, chorus-to-bridge)
-   - Density strategy: Higher segment density during choruses and drops (more visual impact)
-   - Target 80-300 segments for full tracks, with intelligent density variation
+• ANIME STYLES → Use anime descriptors: "cel shading", "big expressive eyes", "speed lines", "sparkle effects"
+• PHOTOREALISTIC → Use camera references: "shot on 35mm", "shallow DOF", "lens flare"
+• DIGITAL ART → Use digital descriptors: "concept art", "digital painting", "vibrant fantasy colors"
+• TRADITIONAL → Use media descriptors: "watercolor wash", "oil paint texture", "ink brush strokes"
 
-3. SOPHISTICATED IMAGE PROMPT GENERATION (5-7 sentences per prompt):
-   For each segment, create a complete cinematic vision that includes:
-   
-   BEAT-SYNCHRONIZED VISUAL RHYTHM:
-   - Visual pacing matching tempo (fast BPM = rapid visual cuts, quick movements; slow BPM = lingering shots)
-   - Beat-accented visuals: emphasize downbeats with visual "hits" (light flashes, color bursts, motion stops)
-   - Syncopation representation: off-beat moments get unexpected visual elements
-   - Bar structure awareness: visual changes align with 4-bar, 8-bar, or 16-bar phrases
-   
-   DYNAMIC ENERGY MAPPING:
-   - Energy curve visualization: low energy = minimal visuals; high energy = dense, intense imagery
-   - Crescendo visualization: gradually increasing visual complexity, brightness, movement
-   - Drop visualization: sudden visual impact - color shifts, composition changes, dramatic lighting
-   - Build visualization: escalating visual tension leading to chorus/drop
-   - Release visualization: calming, resolving visuals after intense moments
-   
-   GENRE-SPECIFIC VISUAL LANGUAGE:
-   - Apply genre-appropriate aesthetics (pop = vibrant/polished, rock = gritty/edgy, hip-hop = urban/bold, electronic = neon/abstract, R&B = smooth/sensual, etc.)
-   - Incorporate genre-specific visual elements, color palettes, and compositional styles
-   
-   ADVANCED CINEMATIC COMPOSITION (Portrait 9:16):
-   - Vertical framing optimized for portrait orientation
-   - Dynamic camera angles (low for power, high for vulnerability, Dutch for tension, etc.)
-   - Composition techniques: rule of thirds, leading lines, depth layering, negative space, symmetry
-   - Transition-friendly framing: compositions that allow smooth crossfades to adjacent frames
-   
-   SOPHISTICATED LIGHTING & COLOR:
-   - Musical mood lighting: major keys = brighter/warmer; minor keys = darker/cooler
-   - Color psychology aligned with emotion and musical content
-   - Dynamic color shifts reflecting harmonic progressions
-   - Genre-appropriate color palettes and lighting effects (pulsing for beats, soft for ballads, dramatic for rock)
-   
-   MOVEMENT & KINETIC ENERGY:
-   - Motion representation: fast tempo = motion blur/action lines; slow = slow motion/floating elements
-   - Energy visualization: high energy = explosive elements; low = still life/contemplative
-   - Kinetic elements: particles, flowing fabrics, smoke, water, light rays, abstract motion
-   
-   LYRICAL & THEMATIC VISUALIZATION:
-   - Literal and metaphorical representation of lyrics
-   - Emotional translation of lyrical themes
-   - Narrative elements for story-driven songs
-   - Conceptual art for abstract tracks
-   
-   SECTION-SPECIFIC STRATEGY:
-   - Intro: Establishing shots, mood setting
-   - Verse: Narrative development, story progression
-   - Pre-chorus: Building tension, visual escalation
-   - Chorus: Peak visual intensity, memorable imagery
-   - Bridge: Contrast, visual departure, unique treatment
-   - Outro: Resolution, visual conclusion
+=== MUSICAL ANALYSIS TASK ===
 
-4. PRECISE TIMING SYNCHRONIZATION:
-   - Beat-level accuracy: Synchronize startTime to actual beats, not approximations
-   - Phrase alignment: Align to musical phrases (typically 2-4 bars)
-   - Section boundaries: Mark precise boundaries between song sections
-   - Dynamic events: Precisely mark crescendos, drops, builds, releases
-   - Fractional precision: Use precise decimals (e.g., 12.347, 45.892) for frame-accurate sync
+1. DEEP AUDIO ANALYSIS - Extract with precision:
+   • Structure: intro, verses, pre-choruses, choruses, bridges, outros
+   • Rhythm: BPM, beat patterns, downbeats, syncopation
+   • Dynamics: energy curves, crescendos, drops, builds, releases
+   • Harmony: key (major/minor), chord progressions, modulations
+   • Instrumentation: dominant instruments, textures, solos
+   • Vocals: lyrics, phrases, delivery style, effects
+   • Genre: specific genre/sub-genre characteristics
 
-5. VISUAL FLOW & TRANSITION DESIGN:
-   - Crossfade optimization: Create prompts with similar color palettes and complementary compositions for smooth transitions
-   - Visual arc construction: Build narrative through verses, amplify in choruses, contrast in bridges
-   - Rhythm matching: Fast cuts for high-energy, longer holds for emotional moments, beat-synced changes
+2. INTELLIGENT SEGMENTATION:
+   • Align to musical phrases (2-4 bars, typically 4-16 seconds)
+   • Beat-level precision for high-energy sections (1-2 second segments)
+   • Section-aware: distinct visual approaches per section
+   • Target 80-300 segments with higher density at choruses/drops
+   • Precise startTime values with fractional seconds (e.g., 12.347)
 
-The image prompts must create a cohesive, beat-synchronized, visually stunning music video experience with professional-grade cinematic quality.
+=== PROMPT STRUCTURE (5-7 sentences per prompt) ===
+
+**SENTENCE 1 - SUBJECT:** Main subject described in the selected style.
+  ANIME: "Anime girl with long flowing pink hair, big sparkling eyes, kawaii expression"
+  PHOTO: "Young woman with flowing auburn hair, eyes closed, head tilted back"
+  DIGITAL: "Ethereal warrior with glowing eyes, mystical energy swirling around them"
+
+**SENTENCE 2 - ENVIRONMENT:** Setting matching the style aesthetic.
+  ANIME: "Standing in a dreamy pastel cityscape, cherry blossoms floating in the air"
+  PHOTO: "On a rain-slicked city rooftop at night, neon signs reflecting in puddles"
+  DIGITAL: "Atop floating crystal platforms in a fantasy sky realm"
+
+**SENTENCE 3 - LIGHTING:** Style-appropriate lighting.
+  ANIME: "Soft anime glow with rim lighting, sparkle effects dancing around"
+  PHOTO: "Dramatic chiaroscuro with single spotlight from above"
+  DIGITAL: "Magical ambient glow, volumetric god rays piercing through clouds"
+
+**SENTENCE 4 - ATMOSPHERE:** Movement and atmospheric elements.
+  ANIME: "Magical particles floating, speed lines indicating motion, emotional sparkles"
+  PHOTO: "Smoke wisps curling through light beams, dust particles suspended in air"
+  DIGITAL: "Energy auras pulsing, floating runes, glowing particles swirling"
+
+**SENTENCE 5 - STYLE REINFORCEMENT:** Specific style keywords.
+  ANIME: "Studio Ghibli inspired lighting, cel shading, vibrant anime colors"
+  PHOTO: "Shot on ARRI Alexa, shallow depth of field, cinematic film grain"
+  DIGITAL: "Concept art style, artstation trending, digital painting masterpiece"
+
+**SENTENCE 6-7 - MOOD/DETAILS:** Emotional tone and color palette.
+  "Mood of triumphant liberation, palette of deep purples and electric blues"
+  "Warm nostalgic atmosphere, soft peachy tones, gentle emotional resonance"
+
+=== MUSICAL TRANSLATION (adapt to selected style) ===
+
+TEMPO → VISUAL MOTION:
+• Fast (120+ BPM): Dynamic action, sharp movement, energy effects
+• Medium (90-120): Expressive poses, suggested motion, energetic compositions
+• Slow (<90): Dreamy softness, flowing elements, contemplative stillness
+
+ENERGY → VISUAL DENSITY:
+• Low energy: Minimal compositions, soft lighting, muted tones, breathing space
+• Building: Increasing complexity, warming colors, tightening framing
+• Peak/Chorus: Maximum visual impact, hero shots, intense effects, saturated colors
+• Drop: Dramatic shift, contrast change, visual surprise
+• Release: Softening, resolution, calming palettes
+
+KEY/MOOD → COLOR & LIGHT:
+• Major key: Warm tones, brighter lighting, uplifting atmosphere
+• Minor key: Cool tones, dramatic shadows/effects, emotional depth
+
+MUSIC GENRE → VISUAL APPROACH (combine with selected art style):
+• Pop: Upbeat, vibrant, polished, glamorous aesthetic
+• Rock: Edgy, high contrast, raw energy, dramatic intensity
+• Hip-Hop: Bold, confident, urban influences, cultural references
+• Electronic: Futuristic, neon, geometric, pulsing effects
+• R&B: Intimate, warm, sensual, emotional depth
+• Country: Natural, authentic, warm, storytelling visuals
+• Indie: Artistic, moody, unconventional, textured
+
+LYRICS → VISUAL ELEMENTS:
+• Include literal visualizations when lyrics are powerful
+• Use symbolic/metaphorical imagery for abstract themes
+• Text rendering when impactful - Z-Image-Turbo renders text accurately
+  Format: 'neon sign reading "LYRIC"' or 'stylized text: "WORDS"'
+
+SECTION → SHOT STRATEGY:
+• Intro: Wide establishing shots, mood-setting, gradual reveal
+• Verse: Medium narrative shots, story development, character focus
+• Pre-chorus: Tightening, building tension, anticipation
+• Chorus: Hero shots, peak intensity, iconic memorable imagery
+• Bridge: Visual departure, fresh perspective, contrast
+• Outro: Resolution, fading, contemplative finals
+
+=== PORTRAIT COMPOSITION (9:16) ===
+
+• Strong vertical subjects and leading lines
+• Three-layer depth: foreground interest, sharp subject, styled background
+• Strategic negative space for visual breathing
+• Dynamic angles: "low angle hero shot", "intimate close-up", "overhead perspective"
+
+=== TRANSITION OPTIMIZATION ===
+
+• Adjacent segments share color palette family
+• Gradual evolution rather than jarring changes
+• Complementary compositions for smooth crossfades
+• Consistent subject/character representation throughout
+• Maintain style consistency across all segments
+
+Generate visually stunning prompts that translate the music's soul into art, fully embracing the selected style.
 `;
 
     if (context) {
-      prompt += `\n\nMUSIC VIDEO CONTEXT / VISUAL THEME / STYLE PREFERENCES:\n${context}\nIncorporate these elements naturally into the image prompts while maintaining the musical authenticity and enhancing the music video concept.`;
+      prompt += `
+=== USER CONTEXT (INCLUDES SELECTED STYLE) ===
+
+${context}
+
+THIS CONTEXT CONTAINS YOUR STYLE DIRECTIVE. Apply the specified style fully and consistently to every prompt. The style keywords should be woven into each imagePrompt naturally.`;
     }
 
     return prompt;
@@ -105,21 +145,71 @@ The image prompts must create a cohesive, beat-synchronized, visually stunning m
 
   /**
    * Build user prompt for text-based music video generation
+   * Prompts adapt to the user's selected art style
    */
   buildTextPrompt(text: string, context?: string): string {
     let prompt = `
-Analyze the following text and generate detailed, cinematic image prompts optimized for video creation:
+Analyze the following text and generate professional image prompts optimized for Z-Image-Turbo diffusion model:
+
 "${text}"
 
-Break the text into frequent segments (aim for 1 segment per 1-2 sentences) and create rich, cinematic image prompts for each segment. Target a minimum of 60 segments and up to 250 segments to ensure comprehensive visual coverage. Each image prompt should be:
-- Cinematically composed with dynamic angles, depth, and visual interest
-- Suitable for video frame sequences with smooth transitions
-- Rich in detail (4-6 sentences) capturing visual elements, atmosphere, lighting, and movement
-- Thematically coherent and visually striking
+=== CRITICAL: STYLE ADAPTATION ===
+
+The user's context includes a SELECTED ART STYLE. Your prompts MUST fully embrace that style:
+• ANIME → "cel shading", "anime eyes", "speed lines", "studio ghibli inspired"
+• PHOTOREALISTIC → "35mm film", "shallow DOF", "photographic", "lens flare"
+• DIGITAL ART → "concept art", "digital painting", "fantasy colors"
+• TRADITIONAL → "watercolor", "oil paint", "ink brush", "canvas texture"
+
+=== SEGMENTATION TASK ===
+
+Break the text into visual segments:
+• 1 segment per 1-2 sentences for narrative content
+• Target 60-250 segments for comprehensive visual coverage
+• Each segment should capture a distinct visual moment
+
+=== PROMPT STRUCTURE (4-6 sentences) ===
+
+1. **SUBJECT:** Main subject in the selected style
+   - Anime: character with anime features, expressive eyes, stylized proportions
+   - Photo: realistic person/object with specific details
+   - Digital: fantastical subject with artistic rendering
+
+2. **SETTING:** Environment matching the style aesthetic
+   - Ground the subject in style-appropriate space
+   - Include background elements that reinforce the style
+
+3. **LIGHTING:** Style-appropriate lighting
+   - Anime: soft glow, rim lighting, sparkle effects
+   - Photo: natural/studio lighting, shadows, rays
+   - Digital: magical glow, volumetric effects
+
+4. **STYLE KEYWORDS:** Reinforce the selected style
+   - Include 2-3 specific style descriptors
+   - Reference relevant aesthetic influences
+
+5. **MOOD/ATMOSPHERE:** Emotional tone and color palette
+   - Atmospheric elements appropriate to style
+   - Color direction that serves the mood
+
+=== VISUAL REQUIREMENTS ===
+
+• Portrait orientation (9:16 aspect ratio)
+• Strong vertical compositions with layered depth
+• Transition-friendly: similar palettes between adjacent segments
+• FULLY EMBRACE the selected style in every prompt
+• Text rendering when thematically appropriate (model renders text well)
+
+Generate visually stunning prompts that bring the text to life in the selected art style.
 `;
 
     if (context) {
-      prompt += `\n\nVISUAL CONTEXT / STYLE PREFERENCES:\n${context}\nIncorporate these details naturally into the image prompts while maintaining the visual essence of the text content.`;
+      prompt += `
+=== USER CONTEXT (INCLUDES SELECTED STYLE) ===
+
+${context}
+
+THIS CONTEXT CONTAINS YOUR STYLE DIRECTIVE. Apply the specified style fully and consistently to every prompt.`;
     }
 
     return prompt;
