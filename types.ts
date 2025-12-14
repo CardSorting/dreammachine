@@ -1,11 +1,4 @@
 
-export interface WordTiming {
-  word: string;
-  startTime: number; // relative to page startTime
-  endTime: number;
-  confidence?: number;
-}
-
 export interface StoryPage {
   pageNumber: number;
   slideTitle?: string;
@@ -15,8 +8,6 @@ export interface StoryPage {
   imageDataPortrait?: string; // URL (from storage) or base64 (9:16 portrait for video export)
   isLoadingImage?: boolean;
   startTime?: number; // timestamp in seconds for audio sync
-  wordTimings?: WordTiming[]; // word-level timing data for karaoke-style rendering
-  transcript?: string; // actual audio transcript for this page (for karaoke-style rendering)
   videoUrl?: string; // URL to video for this page
 }
 

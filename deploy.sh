@@ -94,7 +94,6 @@ validate_env_file() {
         echo "  NEXT_PUBLIC_SITE_URL"
         echo ""
         echo "Optional variables:"
-        echo "  DEEPGRAM_API_KEY"
         echo "  REDIS_URL"
         echo "  UPSTASH_REDIS_REST_URL"
         echo "  UPSTASH_REDIS_REST_TOKEN"

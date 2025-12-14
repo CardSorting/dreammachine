@@ -2,7 +2,6 @@ import { getOrCreateWorker, closeWorker, getWorker } from './workerFactory';
 import { QUEUE_NAMES } from './types';
 import { imageGenerationProcessor } from './processors/image';
 import { storyProcessor } from './processors/story';
-import { wordTimingProcessor } from './processors/wordTiming';
 import type { Worker } from 'bullmq';
 
 /**
@@ -63,32 +62,4 @@ export async function closeStoryGenerationWorker(): Promise<void> {
   await closeWorker(QUEUE_NAMES.STORY_GENERATION);
 }
 
-/**
- * Start word timing worker
- * Processes word timing jobs from the queue
- */
-export function startWordTimingWorker(): Worker {
-  const worker = getOrCreateWorker(
-    QUEUE_NAMES.WORD_TIMING,
-    wordTimingProcessor
-  );
-  
-  console.log(`✅ Word timing worker started for queue: ${QUEUE_NAMES.WORD_TIMING}`);
-  
-  return worker;
-}
-
-/**
- * Get word timing worker instance
- */
-export function getWordTimingWorker(): Worker | null {
-  return getWorker(QUEUE_NAMES.WORD_TIMING);
-}
-
-/**
- * Close word timing worker
- */
-export async function closeWordTimingWorker(): Promise<void> {
-  await closeWorker(QUEUE_NAMES.WORD_TIMING);
-}
 

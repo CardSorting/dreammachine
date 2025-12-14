@@ -19,7 +19,6 @@ import type { Story } from '@/types';
 export const QUEUE_NAMES = {
   STORY_GENERATION: 'story-generation',
   IMAGE_GENERATION: 'image-generation',
-  WORD_TIMING: 'word-timing',
 } as const;
 
 /**
@@ -118,51 +117,15 @@ export interface ImageGenerationJobProgress {
 }
 
 /**
- * Word timing job data
- */
-export interface WordTimingJobData extends BaseJobData {
-  audioId: string; // Storage reference, not blob
-  storyId: string;
-  audioDuration: number;
-  languageCode?: string;
-}
-
-/**
- * Word timing job result
- */
-export interface WordTimingJobResult {
-  success: boolean;
-  pages?: Array<{
-    transcript: string;
-    wordTimings: Array<{
-      word: string;
-      startTime: number;
-      endTime: number;
-      confidence?: number;
-    }>;
-  }>;
-  error?: string;
-}
-
-/**
- * Word timing job progress
- */
-export interface WordTimingJobProgress {
-  stage: 'queued' | 'transcribing' | 'processing' | 'complete';
-  progress: number; // 0-100
-  message?: string;
-}
-
-/**
  * Job status response
  * Generic type for type-safe result access
  * 
  * This is the client-safe version that doesn't reference bullmq types
  */
-export interface JobStatusResponse<TResult = StoryGenerationJobResult | ImageGenerationJobResult | WordTimingJobResult> {
+export interface JobStatusResponse<TResult = StoryGenerationJobResult | ImageGenerationJobResult> {
   id: string;
   state: 'waiting' | 'active' | 'completed' | 'failed' | 'delayed' | 'paused';
-  progress?: StoryGenerationJobProgress | ImageGenerationJobProgress | WordTimingJobProgress;
+  progress?: StoryGenerationJobProgress | ImageGenerationJobProgress;
   result?: TResult;
   error?: string;
   createdAt?: number;

@@ -258,11 +258,6 @@ async function loadProcessor(queueName: string): Promise<Processor> {
       return storyProcessor;
     }
     
-    case QUEUE_NAMES.WORD_TIMING: {
-      const { wordTimingProcessor } = await import('../queues/processors/wordTiming');
-      return wordTimingProcessor;
-    }
-    
     default:
       throw new Error(`Unknown queue: ${queueName}`);
   }
@@ -307,7 +302,6 @@ export async function bootstrapWorkers(config: BootstrapConfig): Promise<Bootstr
   const queueNames = [
     QUEUE_NAMES.IMAGE_GENERATION,
     QUEUE_NAMES.STORY_GENERATION,
-    QUEUE_NAMES.WORD_TIMING,
   ];
 
   const workers: Worker[] = [];

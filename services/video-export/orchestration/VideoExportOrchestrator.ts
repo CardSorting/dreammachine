@@ -6,7 +6,6 @@
 
 import { Story } from '../../../types';
 import { getAudio } from '../../storageService';
-import { wordTimingOrchestrator } from '../../wordTiming/orchestration/WordTimingOrchestrator';
 import { ImageBufferService } from '../../imageBufferService';
 import { VideoResourceCoordinator } from '../../videoResourceCoordinator';
 import { UnifiedProgressManager } from '../../video-coordination/progress/UnifiedProgressManager';
@@ -92,14 +91,8 @@ export class VideoExportOrchestrator {
       const audioBuffer = await this.audioPrepService.prepareAudio(audioBlob);
       const audioDuration = audioBuffer.duration;
 
-      // 3. Extract word timings and prepare story
-      const storyWithTimings = await this.prepareStoryWithTimings(
-        story,
-        audioBlob,
-        audioDuration,
-        context.isTestMode,
-        signal // Pass abort signal to ensure execution can be cancelled
-      );
+      // 3. Use story as-is (word timings removed)
+      const storyWithTimings = story;
 
       progressManager.set(8);
 
@@ -291,30 +284,4 @@ export class VideoExportOrchestrator {
     }
   }
 
-  /**
-   * Prepare story with word timings
-   * Delegates to WordTimingOrchestrator for clean separation of concerns
-   */
-  private async prepareStoryWithTimings(
-    story: Story,
-    audioBlob: Blob,
-    audioDuration: number,
-    isTestMode: boolean,
-    signal?: AbortSignal
-  ): Promise<Story> {
-    const result = await wordTimingOrchestrator.prepareStoryWithTimings(
-      story,
-      audioBlob,
-      audioDuration,
-      {
-        preferExistingTimings: true,
-        preferExistingTranscript: false, // Always prioritize Deepgram transcript when available
-        fallbackToNarration: false, // Never fall back to narration when Deepgram data exists
-        isTestMode,
-        abortSignal: signal, // Pass abort signal to ensure execution can be cancelled
-      }
-    );
-
-    return result.story;
-  }
 }
