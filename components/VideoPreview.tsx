@@ -123,6 +123,14 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({ videoResult, onReset
     setError(null);
 
     try {
+      // Validate required data
+      if (!videoResult.videoBlob) {
+        throw new Error('Video blob is missing');
+      }
+      if (!videoResult.metadata.thumbnail) {
+        throw new Error('Thumbnail is missing');
+      }
+
       const formData = createVideoFormData(
         videoResult.videoBlob,
         videoResult.metadata.thumbnail,
@@ -138,11 +146,17 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({ videoResult, onReset
       }
 
       setUploadState('success');
+      
+      // Navigate to feed after a short delay to show success message
+      setTimeout(() => {
+        router.push('/feed');
+      }, 1500);
     } catch (err: any) {
-      setError(err.message || 'Upload failed');
+      console.error('Upload error:', err);
+      setError(err.message || 'Upload failed. Please try again.');
       setUploadState('error');
     }
-  }, [user, videoResult, description, uploadAndPublishDraft, createNewVideo]);
+  }, [user, videoResult, description, uploadAndPublishDraft, createNewVideo, router]);
 
   return (
     <div className="w-full max-w-4xl mx-auto space-y-6">

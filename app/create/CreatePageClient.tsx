@@ -13,13 +13,18 @@
  * - Unified hook pattern for simplified API
  */
 
-import React from 'react';
+import React, { useEffect } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { useCreatePage } from './hooks/useCreatePage';
 import { CreatePageLayout } from './components/CreatePageLayout';
 import { CreatePageContent } from './components/CreatePageContent';
 import { CreatePageLoadingState } from './components/CreatePageLoadingState';
 
 export default function CreatePageClient() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const storyId = searchParams.get('storyId');
+
   const {
     isLoading,
     appState,
@@ -31,6 +36,21 @@ export default function CreatePageClient() {
     resetVideo,
     handleApiKeySuccess,
   } = useCreatePage();
+
+  // Handle storyId query parameter (for draft editing)
+  useEffect(() => {
+    if (storyId && !isLoading) {
+      // If storyId is present, this is a draft edit attempt
+      // Since the create page is designed for NEW video generation,
+      // redirect to profile with a message or show info
+      // For now, we'll just log and let the user know
+      console.log('[CreatePage] Draft storyId detected:', storyId);
+      // TODO: Implement draft loading or show appropriate message
+      // For now, removing storyId from URL to prevent confusion
+      const newUrl = window.location.pathname;
+      router.replace(newUrl);
+    }
+  }, [storyId, isLoading, router]);
 
   // Show loading state during initialization
   if (isLoading) {

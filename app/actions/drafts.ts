@@ -20,55 +20,25 @@ import type {
   MutationResult,
   ListResult,
   PublishDraftResult,
-  DraftWithMetadata,
-  DraftMetadata,
-  DraftStatus,
   DraftQueryOptions,
-  success,
-  failure,
 } from './types';
+import {
+  draftMetadataService,
+  draftValidationService,
+  DEFAULT_DRAFT_QUERY_OPTIONS,
+  type DraftWithMetadata,
+} from '@/services/draft';
 
 // ============================================================================
-// Helper Functions
+// Helper Functions (using centralized services)
 // ============================================================================
-
-/**
- * Compute draft status from story data
- */
-function computeDraftStatus(story: Story): DraftStatus {
-  if (story.isPublic) return 'published';
-  if (story.hasVideo && story.videoUrl) return 'ready';
-  if (story.audioId) return 'incomplete';
-  return 'incomplete';
-}
-
-/**
- * Compute draft metadata from story data
- */
-function computeDraftMetadata(story: Story): DraftMetadata {
-  return {
-    status: computeDraftStatus(story),
-    hasVideo: Boolean(story.hasVideo && story.videoUrl),
-    hasAudio: Boolean(story.audioId),
-    hasThumbnail: Boolean(story.videoThumbnailUrl),
-    lastModified: story.updatedAt || story.createdAt || new Date().toISOString(),
-    createdAt: story.createdAt || new Date().toISOString(),
-  };
-}
 
 /**
  * Convert story to draft with metadata
+ * Uses centralized DraftMetadataService
  */
 function storyToDraftWithMetadata(story: Story): DraftWithMetadata {
-  return {
-    id: story.id!,
-    title: story.title,
-    styleId: story.styleId,
-    audioId: story.audioId,
-    videoUrl: story.videoUrl,
-    videoThumbnailUrl: story.videoThumbnailUrl,
-    metadata: computeDraftMetadata(story),
-  };
+  return draftMetadataService.storyToDraft(story);
 }
 
 /**
@@ -95,7 +65,11 @@ export async function getDraftsAction(
   try {
     await requireServerUserId();
     
-    const { limit = 50, offset = 0, sortBy = 'newest' } = options;
+    const { 
+      limit = DEFAULT_DRAFT_QUERY_OPTIONS.limit, 
+      offset = DEFAULT_DRAFT_QUERY_OPTIONS.offset, 
+      sortBy = DEFAULT_DRAFT_QUERY_OPTIONS.sortBy 
+    } = options;
     
     const stories = await storyService.getDraftStories({
       limit,
@@ -104,9 +78,10 @@ export async function getDraftsAction(
       orderDirection: sortBy === 'oldest' ? 'asc' : 'desc',
     });
 
-    const drafts = stories.map(storyToDraftWithMetadata);
+    // Use centralized service for batch conversion
+    const drafts = draftMetadataService.storiesToDrafts(stories);
 
-    // Filter by status if specified
+    // Filter by status if specified (using centralized utility)
     const filteredDrafts = options.status
       ? drafts.filter(d => d.metadata.status === options.status)
       : drafts;
@@ -166,6 +141,12 @@ export async function createDraftAction(data: {
   try {
     await requireServerUserId();
 
+    // Use centralized validation service
+    const validation = draftValidationService.validateCreateData(data);
+    if (!validation.valid) {
+      return { success: false, error: validation.error || 'Validation failed' };
+    }
+
     const draftId = await storyService.createStory({
       title: data.title,
       styleId: data.styleId,
@@ -198,6 +179,17 @@ export async function updateDraftAction(
 ): Promise<MutationResult> {
   try {
     await requireServerUserId();
+
+    // Validate draft ID
+    if (!draftValidationService.validateDraftId(draftId)) {
+      return { success: false, error: 'Invalid draft ID' };
+    }
+
+    // Validate update data
+    const validation = draftValidationService.validateUpdateData(updates);
+    if (!validation.valid) {
+      return { success: false, error: validation.error || 'Validation failed' };
+    }
 
     await storyService.updateStory(draftId, updates);
     revalidateDraftPaths();
@@ -237,12 +229,27 @@ export async function duplicateDraftAction(draftId: string): Promise<CreateResul
   try {
     await requireServerUserId();
 
+    // Validate draft ID
+    if (!draftValidationService.validateDraftId(draftId)) {
+      return { success: false, error: 'Invalid draft ID' };
+    }
+
     const originalStory = await storyService.getStoryById(draftId);
+    
+    // Use centralized validation service
     if (!originalStory) {
       return { success: false, error: 'Draft not found' };
     }
+    
+    const canDuplicate = draftValidationService.canDuplicate(originalStory);
+    if (!canDuplicate.canDuplicate) {
+      return { success: false, error: canDuplicate.error || 'Cannot duplicate draft' };
+    }
 
-    const newTitle = `${originalStory.title} (Copy)`;
+    // Use centralized service for title generation
+    const { draftService } = await import('@/services/draft');
+    const newTitle = draftService.generateDuplicateTitle(originalStory.title);
+    
     const newDraftId = await storyService.createStory({
       title: newTitle,
       styleId: originalStory.styleId,
@@ -271,6 +278,18 @@ export async function duplicateDraftAction(draftId: string): Promise<CreateResul
 export async function publishDraftAction(draftId: string): Promise<PublishDraftResult> {
   try {
     await requireServerUserId();
+
+    // Validate draft ID
+    if (!draftValidationService.validateDraftId(draftId)) {
+      return { success: false, error: 'Invalid draft ID' };
+    }
+
+    // Check if draft can be published
+    const story = await storyService.getStoryById(draftId);
+    const canPublish = draftValidationService.canPublish(story || {} as Story);
+    if (!canPublish.canPublish) {
+      return { success: false, error: canPublish.reason || 'Cannot publish draft' };
+    }
 
     await storyService.toggleStoryVisibility(draftId, true);
     revalidateDraftPaths();

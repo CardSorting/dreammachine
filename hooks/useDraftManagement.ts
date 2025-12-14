@@ -6,6 +6,8 @@
  * Centralized hook for managing drafts with optimistic updates,
  * loading states, and error handling following React best practices.
  * 
+ * Uses centralized draft services for business logic.
+ * 
  * @module hooks/useDraftManagement
  */
 
@@ -17,21 +19,17 @@ import {
   duplicateDraftAction,
   toggleDraftVisibilityAction,
 } from '@/app/actions/drafts';
-import type { Story } from '@/types';
+import {
+  draftService,
+  createInitialOperationState,
+  setOperationState as updateOperationState,
+  DRAFT_MESSAGES,
+  type DraftOperationState,
+} from '@/services/draft';
 
 // ============================================================================
 // Types
 // ============================================================================
-
-/**
- * Draft operation state for tracking in-progress operations
- */
-interface DraftOperationState {
-  deletingId: string | null;
-  duplicatingId: string | null;
-  togglingId: string | null;
-  editingId: string | null;
-}
 
 /**
  * Draft management hook return type
@@ -86,16 +84,7 @@ interface UseDraftManagementOptions {
 // Constants
 // ============================================================================
 
-const DEFAULT_MESSAGES = {
-  deleteSuccess: 'Draft deleted successfully',
-  duplicateSuccess: 'Draft duplicated successfully',
-  publishSuccess: 'Draft published successfully!',
-  unpublishSuccess: 'Draft made private',
-  deleteError: 'Failed to delete draft',
-  duplicateError: 'Failed to duplicate draft',
-  publishError: 'Failed to publish draft',
-  unpublishError: 'Failed to unpublish draft',
-};
+const DEFAULT_MESSAGES = DRAFT_MESSAGES;
 
 // ============================================================================
 // Hook Implementation
@@ -129,21 +118,14 @@ export function useDraftManagement(
   const { onRefresh, onRefreshPublic, messages = {} } = options;
   const msgs = { ...DEFAULT_MESSAGES, ...messages };
 
-  // Operation state tracking
-  const [operationState, setOperationState] = useState<DraftOperationState>({
-    deletingId: null,
-    duplicatingId: null,
-    togglingId: null,
-    editingId: null,
-  });
+  // Operation state tracking (using centralized utility)
+  const [operationState, setOperationState] = useState<DraftOperationState>(
+    createInitialOperationState()
+  );
 
-  // Computed isOperating flag
+  // Computed isOperating flag (using centralized service)
   const isOperating = useMemo(
-    () =>
-      operationState.deletingId !== null ||
-      operationState.duplicatingId !== null ||
-      operationState.togglingId !== null ||
-      operationState.editingId !== null,
+    () => draftService.isOperating(operationState),
     [operationState]
   );
 
@@ -153,24 +135,34 @@ export function useDraftManagement(
 
   /**
    * Navigate to edit draft
+   * Uses centralized service for URL building and validation
    */
   const handleEdit = useCallback(
     (draftId: string) => {
-      if (!draftId) return;
-      setOperationState(prev => ({ ...prev, editingId: draftId }));
-      router.push(`/create?storyId=${draftId}`);
+      if (!draftService.validateDraftId(draftId)) {
+        console.error('Invalid draft ID:', draftId);
+        return;
+      }
+      
+      setOperationState(prev => updateOperationState(prev, 'edit', draftId));
+      const editUrl = draftService.buildEditUrl(draftId);
+      router.push(editUrl);
     },
     [router]
   );
 
   /**
    * Delete a draft
+   * Uses centralized validation service
    */
   const handleDelete = useCallback(
     async (draftId: string): Promise<boolean> => {
-      if (!draftId) return false;
+      if (!draftService.validateDraftId(draftId)) {
+        showError(msgs.deleteError);
+        return false;
+      }
 
-      setOperationState(prev => ({ ...prev, deletingId: draftId }));
+      setOperationState(prev => updateOperationState(prev, 'delete', draftId));
 
       try {
         const result = await deleteDraftAction(draftId);
@@ -188,7 +180,7 @@ export function useDraftManagement(
         console.error('Error deleting draft:', err);
         return false;
       } finally {
-        setOperationState(prev => ({ ...prev, deletingId: null }));
+        setOperationState(prev => updateOperationState(prev, 'delete', null));
       }
     },
     [onRefresh, success, showError, msgs]
@@ -196,12 +188,16 @@ export function useDraftManagement(
 
   /**
    * Duplicate a draft
+   * Uses centralized validation service
    */
   const handleDuplicate = useCallback(
     async (draftId: string): Promise<string | null> => {
-      if (!draftId) return null;
+      if (!draftService.validateDraftId(draftId)) {
+        showError(msgs.duplicateError);
+        return null;
+      }
 
-      setOperationState(prev => ({ ...prev, duplicatingId: draftId }));
+      setOperationState(prev => updateOperationState(prev, 'duplicate', draftId));
 
       try {
         const result = await duplicateDraftAction(draftId);
@@ -219,7 +215,7 @@ export function useDraftManagement(
         console.error('Error duplicating draft:', err);
         return null;
       } finally {
-        setOperationState(prev => ({ ...prev, duplicatingId: null }));
+        setOperationState(prev => updateOperationState(prev, 'duplicate', null));
       }
     },
     [onRefresh, success, showError, msgs]
@@ -227,12 +223,16 @@ export function useDraftManagement(
 
   /**
    * Toggle draft visibility
+   * Uses centralized validation service
    */
   const handleToggleVisibility = useCallback(
     async (draftId: string, isPublic: boolean): Promise<boolean> => {
-      if (!draftId) return false;
+      if (!draftService.validateDraftId(draftId)) {
+        showError(isPublic ? msgs.publishError : msgs.unpublishError);
+        return false;
+      }
 
-      setOperationState(prev => ({ ...prev, togglingId: draftId }));
+      setOperationState(prev => updateOperationState(prev, 'toggle', draftId));
 
       try {
         const result = await toggleDraftVisibilityAction(draftId, isPublic);
@@ -251,7 +251,7 @@ export function useDraftManagement(
         console.error('Error toggling visibility:', err);
         return false;
       } finally {
-        setOperationState(prev => ({ ...prev, togglingId: null }));
+        setOperationState(prev => updateOperationState(prev, 'toggle', null));
       }
     },
     [onRefresh, onRefreshPublic, success, showError, msgs]
@@ -327,20 +327,31 @@ export function useDraftManagement(
 /**
  * Hook for handling draft card clicks
  * Distinguishes between card clicks and button clicks
+ * Uses centralized validation
  */
 export function useDraftClickHandler(
   onEdit: (draftId: string) => void
 ): (event: React.MouseEvent, draftId: string) => void {
   return useCallback(
     (event: React.MouseEvent, draftId: string) => {
-      // Don't navigate if clicking on a button or menu
-      const target = event.target as HTMLElement;
-      if (target.closest('button') || target.closest('[role="button"]')) {
+      // Validate draft ID first
+      if (!draftService.validateDraftId(draftId)) {
+        console.error('Invalid draft ID in click handler:', draftId);
         return;
       }
-      if (draftId) {
-        onEdit(draftId);
+
+      // Don't navigate if clicking on a button, menu, or link
+      const target = event.target as HTMLElement;
+      if (
+        target.closest('button') || 
+        target.closest('[role="button"]') || 
+        target.closest('a') ||
+        target.closest('[data-prevent-navigation]')
+      ) {
+        return;
       }
+      
+      onEdit(draftId);
     },
     [onEdit]
   );
