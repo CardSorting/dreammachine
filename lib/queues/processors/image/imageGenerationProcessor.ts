@@ -21,6 +21,9 @@ import { getPooledServerImageService } from '../../../../services/image-generati
 import { extractErrorMessage } from '../../../../services/shared/errors/VideoGenerationErrors';
 import { loggers } from '../../../../services/shared/logging';
 import { getJobDeduplicator } from '../../../../services/shared/deduplication';
+import { getOrCreateQueueAsync } from '../../factory';
+import { getJobStatus } from '../../core/JobStatusHandler';
+import { QUEUE_NAMES } from '../../types';
 
 const logger = loggers.imageProcessor;
 const deduplicator = getJobDeduplicator();
@@ -98,16 +101,79 @@ export async function imageGenerationProcessor(
   }
 
   if (!dedupResult.isNew) {
-    // This is a duplicate job - skip processing
-    logger.info('Skipping duplicate job', {
+    // This is a duplicate job - try to get result from existing job
+    logger.info('Skipping duplicate job, fetching result from existing job', {
       ...context,
       existingJobId: dedupResult.existingJobId,
     });
     
+    // If we have an existing job ID, try to get its result
+    if (dedupResult.existingJobId) {
+      try {
+        const queue = await getOrCreateQueueAsync<ImageGenerationJobData, ImageGenerationJobResult>(
+          QUEUE_NAMES.IMAGE_GENERATION
+        );
+        const existingJobStatus = await getJobStatus<ImageGenerationJobResult>(
+          queue,
+          dedupResult.existingJobId
+        );
+        
+        if (existingJobStatus?.state === 'completed' && existingJobStatus.result) {
+          const existingResult = existingJobStatus.result;
+          
+          // If the existing job has a result with imageUrl, return it
+          if (existingResult.success && existingResult.imageUrl) {
+            logger.info('Returning result from existing duplicate job', {
+              ...context,
+              existingJobId: dedupResult.existingJobId,
+              hasImageUrl: !!existingResult.imageUrl,
+            });
+            
+            return {
+              success: true,
+              imageUrl: existingResult.imageUrl,
+              imageBase64: existingResult.imageBase64,
+              pageIndex: jobData.pageIndex,
+            };
+          }
+        }
+        
+        // If existing job is not completed yet, return an error
+        // The client should wait for the original job
+        if (existingJobStatus?.state !== 'completed') {
+          logger.warn('Duplicate job detected but original job not yet completed', {
+            ...context,
+            existingJobId: dedupResult.existingJobId,
+            existingJobState: existingJobStatus?.state,
+          });
+          
+          return {
+            success: false,
+            error: `Duplicate job: original job ${dedupResult.existingJobId} is still processing`,
+            pageIndex: jobData.pageIndex,
+          };
+        }
+      } catch (error) {
+        logger.warn('Failed to fetch result from existing duplicate job', {
+          ...context,
+          existingJobId: dedupResult.existingJobId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        
+        // If we can't fetch the existing job, return an error
+        return {
+          success: false,
+          error: `Duplicate job detected but unable to fetch result from original job ${dedupResult.existingJobId}`,
+          pageIndex: jobData.pageIndex,
+        };
+      }
+    }
+    
+    // Fallback: if we don't have an existing job ID, return error
     return {
-      success: true,
+      success: false,
+      error: 'Duplicate job detected but no original job ID available',
       pageIndex: jobData.pageIndex,
-      // Note: No imageUrl - the original job will provide it
     };
   }
 
@@ -146,7 +212,20 @@ export async function imageGenerationProcessor(
     }
     
     // Validate result before returning
-    if (result.success && result.imageUrl) {
+    if (result.success) {
+      // Success results MUST have an imageUrl
+      if (!result.imageUrl) {
+        logger.error('Job completed successfully but missing imageUrl', {
+          ...context,
+          result: JSON.stringify(result),
+        });
+        return {
+          success: false,
+          error: 'Job completed but no image URL in result',
+          pageIndex: result.pageIndex,
+        };
+      }
+      
       // Validate URL format
       if (!result.imageUrl.startsWith('http://') && !result.imageUrl.startsWith('https://')) {
         logger.error('Job completed but returned invalid URL format', {
