@@ -13,6 +13,7 @@ import type {
   ILogger,
   IObservabilityProvider,
   MetricData,
+  MetricEventType,
   TraceContext,
   ISpan,
   LogLevel,
