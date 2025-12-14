@@ -16,7 +16,7 @@
 
 'use client';
 
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, useMemo, startTransition } from 'react';
 import { User, Session, AuthError, AuthChangeEvent } from '@supabase/supabase-js';
 import { createClient } from '../../client';
 import { getCurrentProfile } from '../../client/services/profileService';
@@ -61,6 +61,23 @@ export interface AuthState {
  * }
  * ```
  */
+// Create client once at module level (singleton pattern)
+// This avoids recreating it on every hook instance
+let sharedClient: ReturnType<typeof createClient> | null = null;
+
+function getOrCreateClient(): ReturnType<typeof createClient> {
+  if (!sharedClient) {
+    try {
+      sharedClient = createClient();
+    } catch (err) {
+      // Client creation will throw if config is invalid
+      // This is handled in the hook initialization
+      throw err;
+    }
+  }
+  return sharedClient;
+}
+
 export function useAuthState(): AuthState {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -70,38 +87,33 @@ export function useAuthState(): AuthState {
   
   const mountedRef = useRef(true);
   const profileLoadingRef = useRef(false);
-  
-  // Create client inside useEffect to avoid issues with SSR and ensure proper initialization
-  // Store client in a ref to avoid recreating it on every render
-  const clientRef = useRef<ReturnType<typeof createClient> | null>(null);
+  const initializationRef = useRef(false);
   
   // Profile operations - can be injected for testing
   // Default implementation uses client service
   const profileOpsRef = useRef<ProfileOperations | null>(null);
 
   /**
-   * Load user profile with deduplication
+   * Load user profile with deduplication and optimized timeout
    * Uses injected profile operations if available, otherwise falls back to default
    */
   const loadProfile = useCallback(async (userId: string) => {
     // Prevent concurrent profile loads
     if (profileLoadingRef.current) {
-      // If already loading, return early - the existing call will set loading to false
       return;
     }
     
     profileLoadingRef.current = true;
     
-    // Add timeout to prevent infinite loading
+    // Reduced timeout for faster failure recovery (2 seconds instead of 5)
     const timeoutId = setTimeout(() => {
       if (mountedRef.current && profileLoadingRef.current) {
         profileLoadingRef.current = false;
-        setLoading(false);
         if (process.env.NODE_ENV === 'development') {
-          console.warn('[useAuthState] Profile load timeout after 5 seconds');
+          console.warn('[useAuthState] Profile load timeout after 2 seconds');
         }
       }
-    }, 5000); // 5 second timeout
+    }, 2000);
     
     try {
       // Use injected profile operations if available, otherwise use default
@@ -113,7 +125,10 @@ export function useAuthState(): AuthState {
       clearTimeout(timeoutId);
       
       if (mountedRef.current) {
-        setProfile(profileData);
+        // Use startTransition for non-urgent profile update
+        startTransition(() => {
+          setProfile(profileData);
+        });
       }
     } catch (err) {
       clearTimeout(timeoutId);
@@ -123,45 +138,56 @@ export function useAuthState(): AuthState {
         console.error('[useAuthState] Profile load error:', err);
       }
       if (mountedRef.current) {
-        setProfile(null);
+        startTransition(() => {
+          setProfile(null);
+        });
       }
     } finally {
       clearTimeout(timeoutId);
       profileLoadingRef.current = false;
-      if (mountedRef.current) {
-        setLoading(false);
-      }
     }
   }, []);
 
   /**
    * Handle auth state changes from Supabase
    * This is called automatically by onAuthStateChange for all auth events
+   * Optimized to batch state updates and use transitions for non-urgent updates
    */
   const handleAuthChange = useCallback(
-    async (event: AuthChangeEvent, session: Session | null) => {
+    (event: AuthChangeEvent, session: Session | null) => {
       if (!mountedRef.current) return;
 
-      // Update session and user state immediately
-      setSession(session);
-      setUser(session?.user ?? null);
-      setError(null);
+      const user = session?.user ?? null;
+
+      // Batch state updates for better performance
+      startTransition(() => {
+        setSession(session);
+        setUser(user);
+        setError(null);
+      });
 
       // Handle different auth events
       switch (event) {
         case 'SIGNED_IN':
         case 'TOKEN_REFRESHED':
         case 'USER_UPDATED':
-          // Load profile for authenticated users
-          if (session?.user) {
-            await loadProfile(session.user.id);
-          } else {
-            setLoading(false);
+          // Set loading to false immediately for faster UI updates
+          setLoading(false);
+          // Load profile in background if user is authenticated (don't block)
+          if (user) {
+            loadProfile(user.id).catch((err) => {
+              // Profile loading errors are non-critical
+              if (process.env.NODE_ENV === 'development') {
+                console.error('[useAuthState] Background profile load error in handleAuthChange:', err);
+              }
+            });
           }
           break;
         
         case 'SIGNED_OUT':
-          setProfile(null);
+          startTransition(() => {
+            setProfile(null);
+          });
           setLoading(false);
           break;
         
@@ -172,7 +198,7 @@ export function useAuthState(): AuthState {
         
         default:
           // For other events, ensure loading state is cleared
-          if (!session?.user) {
+          if (!user) {
             setLoading(false);
           }
       }
@@ -183,10 +209,10 @@ export function useAuthState(): AuthState {
   /**
    * Initialize auth state
    * Uses native Supabase getUser() which automatically refreshes expired sessions
+   * Optimized to create client once and batch state updates
    */
   useEffect(() => {
     mountedRef.current = true;
-    let isInitialized = false;
     let subscription: { unsubscribe: () => void } | null = null;
 
     // Initialize auth state using native Supabase session management
@@ -196,36 +222,23 @@ export function useAuthState(): AuthState {
     // localStorage might be empty before the sync happens. getUser() handles this by
     // checking cookies and refreshing the session if needed.
     const initializeAuth = async () => {
-      if (isInitialized) return;
-      isInitialized = true;
+      // Prevent multiple initializations
+      if (initializationRef.current) return;
+      initializationRef.current = true;
 
-      // Create client if not already created
-      if (!clientRef.current) {
-        try {
-          clientRef.current = createClient();
-        } catch (err) {
-          // If client creation fails (e.g., invalid config), log and set error state
-          const errorMessage = err instanceof Error ? err.message : 'Unknown error';
-          console.error('[useAuthState] Failed to create Supabase client:', errorMessage);
-          
-          if (mountedRef.current) {
-            setError({
-              name: 'AuthError',
-              message: 'Failed to initialize Supabase client. This usually means NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY were not set as build arguments during deployment. Please check your deployment configuration.',
-              status: 500,
-            } as AuthError);
-            setLoading(false);
-          }
-          return;
-        }
-      }
-      
-      // Validate that the client was created successfully
-      if (!clientRef.current) {
+      // Get or create shared client (singleton)
+      let supabase: ReturnType<typeof createClient>;
+      try {
+        supabase = getOrCreateClient();
+      } catch (err) {
+        // If client creation fails (e.g., invalid config), log and set error state
+        const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+        console.error('[useAuthState] Failed to create Supabase client:', errorMessage);
+        
         if (mountedRef.current) {
           setError({
             name: 'AuthError',
-            message: 'Supabase client is not available. Please check your configuration.',
+            message: 'Failed to initialize Supabase client. This usually means NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY were not set as build arguments during deployment. Please check your deployment configuration.',
             status: 500,
           } as AuthError);
           setLoading(false);
@@ -233,40 +246,41 @@ export function useAuthState(): AuthState {
         return;
       }
 
-      const supabase = clientRef.current;
-
       // Subscribe to auth state changes AFTER client is created
-      // This fixes the race condition where subscription was set up before client existed
       // This handles all auth events (sign in, sign out, token refresh, etc.)
-      if (!subscription) {
-        try {
-          const {
-            data: { subscription: authSubscription },
-          } = supabase.auth.onAuthStateChange(handleAuthChange);
-          subscription = authSubscription;
-        } catch (err) {
-          console.error('[useAuthState] Failed to set up auth subscription:', err);
-        }
+      try {
+        const {
+          data: { subscription: authSubscription },
+        } = supabase.auth.onAuthStateChange(handleAuthChange);
+        subscription = authSubscription;
+      } catch (err) {
+        console.error('[useAuthState] Failed to set up auth subscription:', err);
       }
 
       try {
-        // Call getUser() first - it automatically refreshes expired sessions
-        // and will read from cookies if localStorage is empty (page refresh scenario)
+        // Call getUser() and getSession() in parallel for faster initialization
+        // getUser() automatically refreshes expired sessions and reads from cookies
         // This is the critical fix for session persistence on page refresh
-        const userResult = await supabase.auth.getUser();
+        const [userResult, sessionResult] = await Promise.all([
+          supabase.auth.getUser(),
+          supabase.auth.getSession(),
+        ]);
         
         if (!mountedRef.current) return;
 
         const { data: { user }, error: getUserError } = userResult;
+        const session = sessionResult.data.session;
 
         // Check for configuration errors (invalid URL or key)
         if (getUserError) {
           const errorMessage = getUserError.message || '';
-          // Check if this is a configuration error (invalid URL, key, etc.)
-          if (errorMessage.includes('Invalid API key') || 
-              errorMessage.includes('Invalid URL') ||
-              errorMessage.includes('fetch failed') ||
-              errorMessage.includes('NetworkError')) {
+          const isConfigError = 
+            errorMessage.includes('Invalid API key') || 
+            errorMessage.includes('Invalid URL') ||
+            errorMessage.includes('fetch failed') ||
+            errorMessage.includes('NetworkError');
+          
+          if (isConfigError) {
             console.error('[useAuthState] Supabase configuration error detected:', errorMessage);
             if (mountedRef.current) {
               setError({
@@ -281,28 +295,37 @@ export function useAuthState(): AuthState {
           
           // Only set error for non-missing-session errors
           // "Invalid Refresh Token" can occur when cookies are stale - this is recoverable
-          if (!errorMessage.includes('session missing') && 
-              !errorMessage.includes('Invalid Refresh Token') &&
-              !errorMessage.includes('JWT')) {
+          const isRecoverableError = 
+            errorMessage.includes('session missing') || 
+            errorMessage.includes('Invalid Refresh Token') ||
+            errorMessage.includes('JWT');
+          
+          if (!isRecoverableError) {
             setError(getUserError);
           }
           setLoading(false);
           return;
         }
 
-        // After getUser(), get the session (which may have been refreshed from cookies)
-        const sessionResult = await supabase.auth.getSession();
-        const session = sessionResult.data.session;
+        // Batch state updates for better performance
+        startTransition(() => {
+          setUser(user ?? null);
+          setSession(session);
+        });
 
-        // Update state atomically - user and session together
-        setUser(user ?? null);
-        setSession(session);
+        // Set loading to false immediately so redirect can happen
+        // Profile loading is non-critical and can happen in background
+        setLoading(false);
 
-        // Load profile if user is authenticated
+        // Load profile in background if user is authenticated (don't block redirect)
         if (user) {
-          await loadProfile(user.id);
-        } else {
-          setLoading(false);
+          // Fire and forget - profile will update when loaded
+          loadProfile(user.id).catch((err) => {
+            // Profile loading errors are non-critical
+            if (process.env.NODE_ENV === 'development') {
+              console.error('[useAuthState] Background profile load error:', err);
+            }
+          });
         }
       } catch (err) {
         if (mountedRef.current) {
@@ -321,23 +344,29 @@ export function useAuthState(): AuthState {
     // Cleanup
     return () => {
       mountedRef.current = false;
+      initializationRef.current = false;
       if (subscription) {
         subscription.unsubscribe();
       }
     };
   }, [handleAuthChange, loadProfile]);
 
-  return {
-    user,
-    profile,
-    session,
-    loading,
-    error,
-  };
+  // Memoize return value to prevent unnecessary re-renders
+  return useMemo(
+    () => ({
+      user,
+      profile,
+      session,
+      loading,
+      error,
+    }),
+    [user, profile, session, loading, error]
+  );
 }
 
 /**
  * Hook to check if user is authenticated
+ * Optimized to avoid unnecessary re-renders by memoizing the result
  * 
  * @returns True if user is authenticated
  * 
@@ -356,11 +385,12 @@ export function useAuthState(): AuthState {
  */
 export function useIsAuthenticated(): boolean {
   const { user, session } = useAuthState();
-  return hasValidSession(user, session);
+  return useMemo(() => hasValidSession(user, session), [user, session]);
 }
 
 /**
  * Hook to get current user (non-null when authenticated)
+ * Optimized to avoid unnecessary re-renders by memoizing the result
  * 
  * @returns User object or null
  * 
@@ -377,11 +407,12 @@ export function useIsAuthenticated(): boolean {
  */
 export function useUser(): User | null {
   const { user } = useAuthState();
-  return user;
+  return useMemo(() => user, [user]);
 }
 
 /**
  * Hook to get current profile
+ * Optimized to avoid unnecessary re-renders by memoizing the result
  * 
  * @returns Profile object or null
  * 
@@ -398,11 +429,12 @@ export function useUser(): User | null {
  */
 export function useProfile(): Profile | null {
   const { profile } = useAuthState();
-  return profile;
+  return useMemo(() => profile, [profile]);
 }
 
 /**
  * Hook to get current session
+ * Optimized to avoid unnecessary re-renders by memoizing the result
  * 
  * @returns Session object or null
  * 
@@ -419,5 +451,5 @@ export function useProfile(): Profile | null {
  */
 export function useSession(): Session | null {
   const { session } = useAuthState();
-  return session;
+  return useMemo(() => session, [session]);
 }
