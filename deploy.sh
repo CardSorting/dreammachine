@@ -29,6 +29,10 @@ print_info() {
     echo -e "${YELLOW}ℹ️  $1${NC}"
 }
 
+print_warning() {
+    echo -e "${YELLOW}⚠️  $1${NC}"
+}
+
 print_step() {
     echo -e "${BLUE}📋 $1${NC}"
 }
@@ -177,42 +181,148 @@ deploy() {
     # Build arguments for NEXT_PUBLIC_* variables (required at build time)
     local build_args=""
     local build_arg_count=0
+    local has_supabase_url=false
+    local has_supabase_key=false
     
-    if [ -f ".env.local" ]; then
-        print_info "Extracting NEXT_PUBLIC_* variables for build args..."
-        while IFS='=' read -r key value || [ -n "$key" ]; do
-            # Only include NEXT_PUBLIC_* variables as build args
-            if [[ "$key" == NEXT_PUBLIC_* ]]; then
-                # Remove quotes from value
-                value="${value%\"}"
-                value="${value#\"}"
-                value="${value%\'}"
-                value="${value#\'}"
-                
-                [[ -z "$value" ]] && continue
-                [[ "$value" == "your_"* ]] && continue
-                
-                # Escape special characters in value for shell
-                value=$(printf '%s' "$value" | sed "s/'/'\"'\"'/g")
-                build_args+="--build-arg $key='$value' "
-                build_arg_count=$((build_arg_count + 1))
-            fi
-        done < .env.local
-        
-        if [ $build_arg_count -gt 0 ]; then
-            print_info "Found $build_arg_count NEXT_PUBLIC_* variables to pass as build args"
+    # Pre-flight check: Ensure .env.local exists or offer to create it
+    if [ ! -f ".env.local" ]; then
+        print_info ".env.local not found. Checking if we can create it from template..."
+        if [ -f "env.fly.template" ]; then
+            print_info "Creating .env.local from template..."
+            cp env.fly.template .env.local
+            print_warning "⚠️  Please edit .env.local with your actual values before deploying!"
+            print_info "Required variables:"
+            print_info "  - NEXT_PUBLIC_SUPABASE_URL"
+            print_info "  - NEXT_PUBLIC_SUPABASE_ANON_KEY (or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)"
+            print_info "  - NEXT_PUBLIC_SITE_URL"
+            echo ""
+            read -p "Press Enter to continue after editing .env.local, or Ctrl+C to cancel..."
+        else
+            print_error ".env.local not found and no template available!"
+            print_info "Please create .env.local with your NEXT_PUBLIC_* variables"
+            exit 1
         fi
     fi
+    
+    # Extract NEXT_PUBLIC_* variables from .env.local for build args
+    print_info "Extracting NEXT_PUBLIC_* variables from .env.local for build args..."
+    while IFS='=' read -r key value || [ -n "$key" ]; do
+        # Skip comments and empty lines
+        [[ "$key" =~ ^#.*$ ]] && continue
+        [[ -z "$key" ]] && continue
+        
+        # Only include NEXT_PUBLIC_* variables as build args
+        if [[ "$key" == NEXT_PUBLIC_* ]]; then
+            # Remove quotes from value
+            value="${value%\"}"
+            value="${value#\"}"
+            value="${value%\'}"
+            value="${value#\'}"
+            
+            [[ -z "$value" ]] && continue
+            [[ "$value" == "your_"* ]] && continue
+            
+            # Track critical variables
+            if [[ "$key" == "NEXT_PUBLIC_SUPABASE_URL" ]]; then
+                has_supabase_url=true
+            fi
+            if [[ "$key" == "NEXT_PUBLIC_SUPABASE_ANON_KEY" ]] || [[ "$key" == "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ]]; then
+                has_supabase_key=true
+            fi
+            
+            # Escape special characters in value for shell
+            value=$(printf '%s' "$value" | sed "s/'/'\"'\"'/g")
+            build_args+="--build-arg $key='$value' "
+            build_arg_count=$((build_arg_count + 1))
+        fi
+    done < .env.local
+    
+    if [ $build_arg_count -gt 0 ]; then
+        print_success "Found $build_arg_count NEXT_PUBLIC_* variables from .env.local"
+        print_info "Build args will be passed to Docker build"
+    fi
+    
+    # Validate that we have critical variables
+    if [ "$has_supabase_url" = false ] || [ "$has_supabase_key" = false ]; then
+        print_error "Missing required NEXT_PUBLIC_* variables for build!"
+        echo ""
+        print_info "NEXT_PUBLIC_* variables MUST be available at BUILD TIME because Next.js"
+        print_info "inlines them into the client-side JavaScript bundle."
+        echo ""
+        print_info "Fly.io secrets are only available at RUNTIME, not build time."
+        echo ""
+        
+        # Check if secrets exist in Fly.io
+        local secrets_list=$(flyctl secrets list --app "$APP_NAME" 2>/dev/null || echo "")
+        local has_fly_secrets=false
+        
+        if echo "$secrets_list" | grep -q "NEXT_PUBLIC_SUPABASE"; then
+            has_fly_secrets=true
+            print_info "⚠️  Found NEXT_PUBLIC_* secrets in Fly.io, but they're runtime-only."
+            print_info "   You need to sync them to .env.local for build args."
+            echo ""
+            print_info "Quick fix: Run the sync script to help set up .env.local:"
+            print_info "  ./scripts/sync-fly-secrets-for-build.sh"
+            echo ""
+        fi
+        
+        print_info "You must provide these values in one of these ways:"
+        echo ""
+        print_info "Option 1: Use .env.local (recommended)"
+        if [ "$has_fly_secrets" = true ]; then
+            print_info "  Run: ./scripts/sync-fly-secrets-for-build.sh"
+            print_info "  This will help you sync Fly.io secrets to .env.local"
+        else
+            print_info "  Create .env.local with:"
+            print_info "    NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co"
+            print_info "    NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key"
+        fi
+        print_info "  Then run: ./deploy.sh deploy"
+        echo ""
+        print_info "Option 2: Pass build args directly"
+        print_info "  flyctl deploy \\"
+        print_info "    --build-arg NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co \\"
+        print_info "    --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key"
+        echo ""
+        
+        exit 1
+    fi
+    
+    # Show what will be deployed
+    echo ""
+    print_info "Deployment configuration:"
+    print_info "  Build type: $build_type"
+    print_info "  Build args: $build_arg_count NEXT_PUBLIC_* variables"
+    if [ -n "$build_args" ]; then
+        print_info "  Variables: $(echo "$build_args" | grep -o 'NEXT_PUBLIC_[^=]*' | tr '\n' ' ')"
+    fi
+    echo ""
     
     if [ "$build_type" = "local" ]; then
         print_info "Building locally with Docker BuildKit..."
         # Enable BuildKit for better caching and performance
         export DOCKER_BUILDKIT=1
         export COMPOSE_DOCKER_CLI_BUILD=1
-        eval "flyctl deploy --local-only $build_args"
+        
+        # Execute deploy with build args
+        if [ -n "$build_args" ]; then
+            print_info "Executing: flyctl deploy --local-only $build_args"
+            eval "flyctl deploy --local-only $build_args"
+        else
+            print_warning "No build args to pass - this may cause placeholder values in the build!"
+            flyctl deploy --local-only
+        fi
     else
         print_info "Building on Fly.io remote builders (with BuildKit)..."
-        eval "flyctl deploy $build_args"
+        
+        # Execute deploy with build args
+        if [ -n "$build_args" ]; then
+            print_info "Executing: flyctl deploy $build_args"
+            eval "flyctl deploy $build_args"
+        else
+            print_warning "No build args to pass - this may cause placeholder values in the build!"
+            flyctl deploy
+        fi
     fi
     
     print_success "Deployment completed!"
@@ -330,6 +440,15 @@ main() {
         url)
             get_app_url
             ;;
+        sync-secrets)
+            check_prerequisites
+            if [ -f "scripts/sync-fly-secrets-for-build.sh" ]; then
+                ./scripts/sync-fly-secrets-for-build.sh
+            else
+                print_error "Sync script not found: scripts/sync-fly-secrets-for-build.sh"
+                exit 1
+            fi
+            ;;
         help|--help|-h)
             echo "Usage: ./deploy.sh [command] [options]"
             echo ""
@@ -337,6 +456,7 @@ main() {
             echo "  deploy [local|remote]  - Full deployment (create app, set secrets, deploy)"
             echo "  deploy-only [local|remote] - Deploy without updating secrets"
             echo "  secrets                - Set secrets from .env.local"
+            echo "  sync-secrets           - Sync Fly.io secrets to .env.local for build args"
             echo "  scale [count] [memory] - Scale machines (default: 1 machine, 2048MB)"
             echo "  logs                   - Stream application logs"
             echo "  status                 - Show app status"

@@ -44,7 +44,7 @@ const FAQItem: React.FC<FAQItemProps> = ({ question, answer, isOpen, onToggle })
 };
 
 export const FAQSection: React.FC = () => {
-  const t = useSafeTranslations('faq');
+  const t = useTranslations('faq');
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   const handleToggle = (index: number) => {

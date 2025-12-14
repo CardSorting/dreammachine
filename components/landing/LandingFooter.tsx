@@ -7,7 +7,7 @@ import { useLandingPageContext } from '../../contexts/LandingPageContext';
 
 export const LandingFooter: React.FC = () => {
   const { scrollToSection } = useLandingPageContext();
-  const t = useSafeTranslations('footer');
+  const t = useTranslations('footer');
   const currentYear = new Date().getFullYear();
 
   return (

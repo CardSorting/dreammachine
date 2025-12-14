@@ -10,24 +10,36 @@ primary_region = 'sjc'
   # Explicitly specify Dockerfile (optional, but ensures correct builder)
   dockerfile = "Dockerfile"
   
-  # IMPORTANT: Build arguments for NEXT_PUBLIC_* variables
+  # ⚠️  CRITICAL: Build arguments for NEXT_PUBLIC_* variables
+  # 
   # These MUST be provided at build time because Next.js inlines them into the client JS.
+  # Fly.io secrets are NOT available at build time - they're runtime-only.
   # 
-  # Option 1: Use the deploy.sh script which reads from .env.local
+  # ❌ DO NOT deploy with: flyctl deploy (without build args)
+  # ✅ DO deploy with one of these methods:
+  #
+  # Option 1: Use the deploy.sh script (RECOMMENDED)
   #   ./deploy.sh deploy
-  # 
+  #   This automatically reads NEXT_PUBLIC_* from .env.local and passes as build args
+  #
   # Option 2: Pass build args directly with flyctl:
   #   flyctl deploy \
   #     --build-arg NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co \
   #     --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key \
   #     --build-arg NEXT_PUBLIC_SITE_URL=https://your-app.fly.dev
   #
-  # Empty values here are placeholders - the real values come from build args
+  # Option 3: Use the helper script to generate the command:
+  #   ./scripts/generate-deploy-command.sh
+  #
+  # Empty values here are placeholders - the real values MUST come from --build-arg
+  # See FLY_DEPLOYMENT_BUILD_ARGS_FIX.md for detailed explanation
   [build.args]
     NEXT_PUBLIC_SUPABASE_URL = ""
     NEXT_PUBLIC_SUPABASE_ANON_KEY = ""
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = ""
     NEXT_PUBLIC_SITE_URL = ""
+    NEXT_PUBLIC_GEMINI_API_KEY = ""
+    NEXT_PUBLIC_REPLICATE_API_TOKEN = ""
   
   # Build machine configuration for faster builds
   # Increased resources to prevent stalls

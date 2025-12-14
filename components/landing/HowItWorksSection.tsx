@@ -7,7 +7,7 @@ import { SectionWrapper } from './SectionWrapper';
 import { StepCard } from './StepCard';
 
 export const HowItWorksSection: React.FC = () => {
-  const t = useSafeTranslations('steps');
+  const t = useTranslations('steps');
 
   const steps = [
     {

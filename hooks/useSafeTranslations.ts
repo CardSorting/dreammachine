@@ -52,3 +52,9 @@ export function useHasTranslations(): boolean {
   return true;
 }
 
+/**
+ * Export alias for backward compatibility
+ * @deprecated Use useSafeTranslations instead
+ */
+export const useTranslations = useSafeTranslations;
+

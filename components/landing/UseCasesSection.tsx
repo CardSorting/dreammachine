@@ -30,7 +30,7 @@ const segmentColors = {
 };
 
 export const UseCasesSection: React.FC = () => {
-  const t = useSafeTranslations('useCases');
+  const t = useTranslations('useCases');
 
   const useCases = [
     {

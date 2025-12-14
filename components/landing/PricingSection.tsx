@@ -9,7 +9,7 @@ import { useLandingPageContext } from '../../contexts/LandingPageContext';
 
 export const PricingSection: React.FC = () => {
   const { handleGetStarted } = useLandingPageContext();
-  const t = useSafeTranslations('pricing');
+  const t = useTranslations('pricing');
 
   const pricingTiers = [
     {

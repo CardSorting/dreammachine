@@ -6,7 +6,7 @@ import { SectionWrapper } from './SectionWrapper';
 import { SectionHeader } from './SectionHeader';
 
 export const SocialProofSection: React.FC = () => {
-  const t = useSafeTranslations('socialProof');
+  const t = useTranslations('socialProof');
 
   const stats = [
     { value: '10,000+', label: t('stats.videosCreated') },

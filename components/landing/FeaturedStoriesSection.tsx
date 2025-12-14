@@ -11,7 +11,7 @@ import type { Story } from '@/types';
 import { Button } from '../Button';
 
 export const FeaturedStoriesSection: React.FC = () => {
-  const t = useSafeTranslations('featuredStories');
+  const t = useTranslations('featuredStories');
   const [stories, setStories] = useState<Story[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 

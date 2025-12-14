@@ -50,8 +50,10 @@ brew install flyctl  # macOS
 flyctl auth login
 
 # Deploy (first time setup + deploy)
-./deploy.sh
+./deploy.sh deploy
 ```
+
+**⚠️ Important**: The `deploy.sh` script automatically handles build arguments for `NEXT_PUBLIC_*` variables. If you deploy directly with `flyctl deploy`, you must pass these as `--build-arg`. See [FLY_DEPLOYMENT_BUILD_ARGS_FIX.md](./FLY_DEPLOYMENT_BUILD_ARGS_FIX.md) for details.
 
 See [FLY_DEPLOYMENT.md](./FLY_DEPLOYMENT.md) for detailed deployment instructions.
 
