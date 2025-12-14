@@ -10,6 +10,8 @@
  * - BaseCacheManager: Abstract base with common logic (DRY)
  * - ImageElementCache: Specialized for HTMLImageElement
  * - ResourceCache: React Suspense resource caching
+ * - MemoryPressureMonitor: Real-time memory pressure detection
+ * - BackpressureController: Adaptive throttling and concurrency control
  * 
  * @module services/shared/memory
  */
@@ -44,6 +46,33 @@ export {
   getCacheConfig,
   calculateCleanupCount,
 } from './config';
+
+// ============================================
+// Memory Pressure Monitoring
+// ============================================
+export {
+  MemoryPressureMonitor,
+  getMemoryPressureMonitor,
+  resetMemoryPressureMonitor,
+  type MemoryPressureLevel,
+  type MemoryUsageSnapshot,
+  type MemoryPressureListener,
+} from './MemoryPressureMonitor';
+
+// ============================================
+// Backpressure Control
+// ============================================
+export {
+  BackpressureController,
+  createImageLoadingBackpressure,
+  createVideoRenderingBackpressure,
+  createImageGenerationBackpressure,
+  getImageLoadingBackpressure,
+  getVideoRenderingBackpressure,
+  resetBackpressureControllers,
+  type BackpressureConfig,
+  type BackpressureStats,
+} from './BackpressureController';
 
 // ============================================
 // Eviction Strategies

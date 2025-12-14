@@ -2,11 +2,11 @@
  * Main service for managing image buffering and caching
  * Orchestrates all image loading, caching, and prefetching operations
  * 
- * Follows separation of concerns with dedicated components:
- * - ImageCacheManager: Memory cache management
- * - ImageSourceResolver: Image data resolution
- * - ImageLoader: HTMLImageElement creation
- * - ImagePrefetcher: Prefetching strategy
+ * Features:
+ * - Memory-conscious caching with automatic cleanup
+ * - Backpressure control to prevent OOM
+ * - Deduplication of concurrent requests
+ * - Intelligent prefetching
  * 
  * @module services/imageBufferService/ImageBufferService
  */
@@ -18,6 +18,15 @@ import { ImageSourceResolver } from './ImageSourceResolver';
 import { ImageLoader } from './ImageLoader';
 import { ImagePrefetcher } from './ImagePrefetcher';
 import { getStylePromptModifier } from '../../data/styles/registry';
+import {
+  getImageLoadingBackpressure,
+  getMemoryPressureMonitor,
+  type BackpressureStats,
+  type MemoryPressureLevel,
+} from '../shared/memory';
+import { createLogger } from '../shared/logging';
+
+const logger = createLogger('ImageBufferService');
 
 /**
  * Manages lazy loading and caching of images for the video renderer.
@@ -36,6 +45,8 @@ export class ImageBufferService {
   private readonly imageLoader: ImageLoader;
   private readonly prefetcher: ImagePrefetcher;
   private readonly config: ImageBufferConfig;
+  private readonly backpressure = getImageLoadingBackpressure();
+  private readonly memoryMonitor = getMemoryPressureMonitor();
 
   /**
    * Creates a new ImageBufferService instance
@@ -72,12 +83,19 @@ export class ImageBufferService {
       story,
       styleModifier
     );
+
+    // Log initial state
+    logger.debug('ImageBufferService initialized', {
+      storyId: story.id,
+      pageCount: story.pages.length,
+      usePortrait,
+    });
   }
 
   /**
    * Retrieves an image for a specific page index.
    * Automatically triggers prefetching for subsequent pages.
-   * Uses queue-based generation for on-demand image creation.
+   * Uses backpressure control to prevent memory issues.
    * 
    * @param index - Page index (0-based)
    * @param abortSignal - Optional abort signal to cancel loading
@@ -92,16 +110,37 @@ export class ImageBufferService {
       return null;
     }
 
-    // 1. Cleanup old images to free memory
-    this.cacheManager.cleanup(index);
+    // 1. Check memory pressure and cleanup if needed
+    const pressureLevel = this.memoryMonitor.getCurrentLevel();
+    if (pressureLevel === 'critical') {
+      // Aggressive cleanup under critical pressure
+      logger.warn('Critical memory pressure - aggressive cleanup', { index });
+      this.cacheManager.clear();
+    } else {
+      // Normal cleanup
+      this.cacheManager.cleanup(index);
+    }
 
-    // 2. Prefetch upcoming images (if not aborted)
-    if (!abortSignal?.aborted) {
+    // 2. Prefetch upcoming images only if not under pressure
+    if (!abortSignal?.aborted && pressureLevel === 'normal') {
       this.prefetcher.prefetch(index, this.story.pages.length);
     }
 
-    // 3. Get current image
-    return this.loadImage(index, abortSignal);
+    // 3. Get current image with backpressure control
+    return this.loadImageWithBackpressure(index, abortSignal);
+  }
+
+  /**
+   * Load image with backpressure control
+   */
+  private async loadImageWithBackpressure(
+    index: number,
+    abortSignal?: AbortSignal
+  ): Promise<HTMLImageElement | null> {
+    // Use backpressure controller to limit concurrent loads
+    return this.backpressure.execute(async () => {
+      return this.loadImage(index, abortSignal);
+    });
   }
 
   /**
@@ -141,6 +180,13 @@ export class ImageBufferService {
         this.cacheManager.set(index, result);
       }
       return result;
+    } catch (error) {
+      // Report memory pressure if we get errors that might indicate OOM
+      if (error instanceof Error && 
+          (error.message.includes('memory') || error.message.includes('allocation'))) {
+        this.backpressure.reportPressure('critical');
+      }
+      throw error;
     } finally {
       this.cacheManager.removePending(index);
     }
@@ -194,6 +240,7 @@ export class ImageBufferService {
    */
   clear(): void {
     this.cacheManager.clear();
+    logger.debug('Cache cleared');
   }
 
   /**
@@ -201,5 +248,46 @@ export class ImageBufferService {
    */
   getCacheSize(): number {
     return this.cacheManager.size();
+  }
+
+  /**
+   * Get backpressure statistics for observability
+   */
+  getBackpressureStats(): BackpressureStats {
+    return this.backpressure.getStats();
+  }
+
+  /**
+   * Get current memory pressure level
+   */
+  getMemoryPressureLevel(): MemoryPressureLevel {
+    return this.memoryMonitor.getCurrentLevel();
+  }
+
+  /**
+   * Get comprehensive service metrics
+   */
+  getMetrics(): {
+    cache: ReturnType<ImageCacheManager['getMetrics']>;
+    memory: ReturnType<ImageCacheManager['getMemoryUsage']>;
+    backpressure: BackpressureStats;
+    pressureLevel: MemoryPressureLevel;
+  } {
+    return {
+      cache: this.cacheManager.getMetrics(),
+      memory: this.cacheManager.getMemoryUsage(),
+      backpressure: this.backpressure.getStats(),
+      pressureLevel: this.memoryMonitor.getCurrentLevel(),
+    };
+  }
+
+  /**
+   * Dispose the service and free resources
+   */
+  dispose(): void {
+    this.cacheManager.dispose();
+    logger.info('ImageBufferService disposed', {
+      finalStats: this.getBackpressureStats(),
+    });
   }
 }

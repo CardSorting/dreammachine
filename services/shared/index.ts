@@ -126,6 +126,7 @@ export {
   // Configuration
   MemoryConfig,
   BufferConfig,
+  MemoryPressureConfig,
   getCacheConfig,
   // Eviction strategies
   EvictionStrategyFactory,
@@ -154,4 +155,20 @@ export {
   clearAllResources,
   clearResourcesByPrefix,
   getCacheSize,
+  // Memory pressure monitoring
+  MemoryPressureMonitor,
+  getMemoryPressureMonitor,
+  resetMemoryPressureMonitor,
+  type MemoryPressureLevel,
+  type MemoryUsageSnapshot,
+  // Backpressure control
+  BackpressureController,
+  createImageLoadingBackpressure,
+  createVideoRenderingBackpressure,
+  createImageGenerationBackpressure,
+  getImageLoadingBackpressure,
+  getVideoRenderingBackpressure,
+  resetBackpressureControllers,
+  type BackpressureConfig,
+  type BackpressureStats,
 } from './memory';

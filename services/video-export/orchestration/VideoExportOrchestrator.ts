@@ -33,6 +33,7 @@ import { VideoEncodingService } from '../video/VideoEncodingService';
 import { 
   clearAllResources,
   resetImageElementCache,
+  resetBackpressureControllers,
   createLogger,
 } from '../../shared';
 
@@ -294,11 +295,12 @@ export class VideoExportOrchestrator {
       this.resourceManager.dispose();
       this.renderingService.dispose();
       
-      // Clear all caches to free memory after video export
+      // Clear all caches and backpressure controllers to free memory after video export
       // This is critical to prevent OOM on subsequent operations
       try {
         clearAllResources();
         resetImageElementCache();
+        resetBackpressureControllers();
         logger.info('Video export cleanup complete');
       } catch (e) {
         logger.warn('Cleanup encountered errors', { error: e });
