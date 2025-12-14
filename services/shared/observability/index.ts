@@ -51,9 +51,14 @@ export {
 // Flow Observer
 export {
   FlowObserver,
-  FlowStage,
   createFlowObserver,
   withFlowObservation,
+} from './flowObserver';
+
+// Flow Observer Types
+export type {
+  FlowStage,
+  StageResult,
 } from './flowObserver';
 
 // Unified facade
