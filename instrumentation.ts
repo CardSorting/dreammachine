@@ -57,7 +57,7 @@ export async function register() {
 
     webLogger.info('Embedded workers ready', {
       workerCount: workers.length,
-      queues: workers.map((w) => w.name),
+      queues: workers.map((w) => w.metadata.queueName),
     });
   } catch (error) {
     // Log error but don't crash the app

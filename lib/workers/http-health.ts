@@ -8,10 +8,33 @@
  */
 
 import http from 'http';
-import { workerHealthService } from './health';
+import { HealthService } from './services/HealthService';
+import { WorkerRegistry } from './services/WorkerRegistry';
+import { ConnectionService } from './services/ConnectionService';
 import { createLogger } from './logger';
 
 const logger = createLogger('http-health');
+
+// Global health service instance (initialized by bootstrap)
+let globalHealthService: HealthService | null = null;
+
+/**
+ * Set the global health service instance
+ * Called by bootstrap after initialization
+ */
+export function setHealthService(healthService: HealthService): void {
+  globalHealthService = healthService;
+}
+
+/**
+ * Get the global health service instance
+ */
+function getHealthService(): HealthService {
+  if (!globalHealthService) {
+    throw new Error('Health service not initialized. Call bootstrapWorkers first.');
+  }
+  return globalHealthService;
+}
 
 /**
  * Health server configuration
@@ -55,7 +78,7 @@ export function createHealthServer(config: HealthServerConfig = {}): http.Server
     // Only handle GET /health
     if (req.method === 'GET' && (req.url === '/health' || req.url === '/')) {
       try {
-        const health = await workerHealthService.getHealthStatus();
+        const health = await getHealthService().getHealthStatus();
         
         const response = JSON.stringify({
           status: health.healthy ? 'healthy' : 'unhealthy',
@@ -79,8 +102,8 @@ export function createHealthServer(config: HealthServerConfig = {}): http.Server
     } else if (req.method === 'GET' && req.url === '/metrics') {
       // Prometheus-compatible metrics endpoint
       try {
-        const metrics = workerHealthService.getMetrics();
-        const health = await workerHealthService.getHealthStatus();
+        const health = await getHealthService().getHealthStatus();
+        const metrics = health.metrics;
         
         const lines = [
           '# HELP worker_jobs_processed_total Total number of jobs processed',

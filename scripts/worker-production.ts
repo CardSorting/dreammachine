@@ -50,7 +50,7 @@ import {
   bootstrapWorkers,
   setupShutdownHandlers,
   createLogger,
-  workerHealthService,
+  getHealthService,
   createHealthServer,
   stopHealthServer,
 } from '../lib/workers';
@@ -154,7 +154,8 @@ async function main(): Promise<void> {
     setupShutdownHandlers(enhancedShutdown, true);
 
     // Log successful startup
-    const health = await workerHealthService.getHealthStatus();
+    const healthService = getHealthService();
+    const health = await healthService.getHealthStatus();
     logger.info('Worker process ready', {
       workers: health.workers.map((w) => w.name),
       redis: health.redis.connected ? 'connected' : 'disconnected',

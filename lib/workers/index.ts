@@ -14,15 +14,9 @@ export { createLogger, workerLogger, webLogger } from './logger';
 export type { LogLevel, LogContext, LogEntry } from './logger';
 
 // ============================================================================
-// Health monitoring (backward compatibility)
+// Bootstrap
 // ============================================================================
-export { workerHealthService } from './health';
-export type {
-  WorkerHealthStatus,
-  RedisHealthStatus,
-  HealthStatus,
-  WorkerMetrics,
-} from './health';
+export { bootstrapWorkers, getHealthService } from './bootstrap';
 
 // ============================================================================
 // HTTP Health server (for worker process)
@@ -31,26 +25,9 @@ export { createHealthServer, stopHealthServer } from './http-health';
 export type { HealthServerConfig } from './http-health';
 
 // ============================================================================
-// Bootstrap (backward compatibility)
-// ============================================================================
-export {
-  bootstrapWorkers,
-  setupShutdownHandlers,
-  createBullMQRedisConnection,
-  waitForRedisReady,
-  createWorker,
-  getHealthService,
-} from './bootstrap';
-export type {
-  BootstrapResult,
-  BootstrapConfig,
-} from './bootstrap';
-
-// ============================================================================
 // Core Types & Interfaces
 // ============================================================================
 export type {
-  WorkerLifecycleState,
   WorkerMetadata,
   WorkerStats,
   WorkerConfig,
@@ -58,6 +35,11 @@ export type {
   ConnectionConfig,
   ShutdownOptions,
   HealthCheckResult,
+  BootstrapResult,
+  BootstrapConfig,
+  WorkerHealthStatus,
+  RedisHealthStatus,
+  WorkerMetrics,
 } from './core/types';
 export { WorkerLifecycleState } from './core/types';
 

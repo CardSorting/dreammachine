@@ -6,7 +6,8 @@
  * @module lib/workers/services/WorkerLifecycleService
  */
 
-import type { Worker, Processor, WorkerOptions } from 'bullmq';
+import { Worker } from 'bullmq';
+import type { Processor, WorkerOptions } from 'bullmq';
 import type Redis from 'ioredis';
 import type {
   IWorkerLifecycleManager,

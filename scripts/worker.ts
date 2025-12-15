@@ -40,7 +40,7 @@ import {
   bootstrapWorkers,
   setupShutdownHandlers,
   createLogger,
-  workerHealthService,
+  getHealthService,
   createHealthServer,
   stopHealthServer,
 } from '../lib/workers';
@@ -79,7 +79,8 @@ async function main(): Promise<void> {
     setupShutdownHandlers(enhancedShutdown, true);
 
     // Log status
-    const health = await workerHealthService.getHealthStatus();
+    const healthService = getHealthService();
+    const health = await healthService.getHealthStatus();
     console.log(`\n✅ Workers started: ${health.workers.map(w => w.name).join(', ')}`);
     console.log(`📋 Health server: http://localhost:${healthPort}/health`);
     console.log('\nPress Ctrl+C to stop.\n');

@@ -13,8 +13,9 @@ import type { Processor, WorkerOptions } from 'bullmq';
 import type Redis from 'ioredis';
 import { getConnectionAsync, getConnectionSync, isConnectionReady } from '../redis/core/UnifiedConnectionManager';
 import { getWorkerConfig, workerConfigToOptions, type WorkerConfig } from './config';
-// Use consolidated worker creation from bootstrap
-import { createWorker as createWorkerBootstrap } from '../workers/bootstrap';
+import { WorkerLifecycleService } from '../workers/services/WorkerLifecycleService';
+import { WorkerRegistry } from '../workers/services/WorkerRegistry';
+import { ObservabilityService } from '../workers/services/ObservabilityService';
 
 /**
  * Worker registry entry
@@ -81,11 +82,12 @@ class WorkerFactory {
     const config = getWorkerConfig(queueName);
     const redisConnection = await this.getRedisConnectionAsync();
 
-    return this.createWorkerWithConnection(queueName, processor, config, redisConnection, options);
+    return await this.createWorkerWithConnection(queueName, processor, config, redisConnection, options);
   }
 
   /**
    * Create or get a worker instance (sync)
+   * @deprecated Use createWorkerAsync instead - sync version may not work correctly
    */
   createWorker<TData = any, TResult = any>(
     queueName: string,
@@ -98,41 +100,59 @@ class WorkerFactory {
       return existing.worker as Worker<TData, TResult>;
     }
 
+    // For sync version, create worker directly (not recommended)
     const config = getWorkerConfig(queueName);
-    const redisConnection = this.getRedisConnection();
+    const baseOptions = workerConfigToOptions(config);
+    const workerOptions: WorkerOptions = {
+      ...baseOptions,
+      ...options,
+      connection: this.getRedisConnection(),
+    };
 
-    return this.createWorkerWithConnection(queueName, processor, config, redisConnection, options);
+    const worker = new Worker(queueName, processor, workerOptions);
+
+    // Register worker in factory registry
+    this.workers.set(queueName, {
+      worker: worker as Worker<TData, TResult>,
+      name: queueName,
+      config,
+    });
+
+    return worker as Worker<TData, TResult>;
   }
 
   /**
    * Create worker with provided connection
    * 
-   * CONSOLIDATED: Uses the shared createWorker function from bootstrap
-   * to ensure consistent worker creation across the codebase.
+   * Uses WorkerLifecycleService for consistent worker creation.
    */
-  private createWorkerWithConnection<TData = any, TResult = any>(
+  private async createWorkerWithConnection<TData = any, TResult = any>(
     queueName: string,
     processor: Processor<TData, TResult>,
     config: WorkerConfig,
     redisConnection: Redis,
     options?: Partial<WorkerOptions>
-  ): Worker<TData, TResult> {
-    // Use consolidated worker creation function (DRY principle)
-    const worker = createWorkerBootstrap(
+  ): Promise<Worker<TData, TResult>> {
+    // Create services for worker lifecycle management
+    const registry = new WorkerRegistry();
+    const observability = new ObservabilityService();
+    const lifecycle = new WorkerLifecycleService(registry, observability, redisConnection);
+
+    // Create worker instance using lifecycle service
+    const instance = await lifecycle.createWorker({
       queueName,
       processor,
-      redisConnection,
-      options
-    ) as Worker<TData, TResult>;
+      options,
+    });
 
     // Register worker in factory registry
     this.workers.set(queueName, {
-      worker,
+      worker: instance.worker as Worker<TData, TResult>,
       name: queueName,
       config,
     });
 
-    return worker;
+    return instance.worker as Worker<TData, TResult>;
   }
 
   /**
