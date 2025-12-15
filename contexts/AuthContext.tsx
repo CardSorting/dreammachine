@@ -1,12 +1,12 @@
 'use client';
 
-import React, { createContext, useContext, useMemo } from 'react';
-import { AuthError } from '@supabase/supabase-js';
-import { useAuthState } from '../lib/supabase/auth/hooks/useAuthState';
-import { useAuthActions } from '../lib/supabase/auth/hooks/useAuthActions';
-import type { Profile } from '../lib/supabase/auth/types';
-import type { User, Session } from '@supabase/supabase-js';
-import type { OAuthProvider } from '../lib/supabase/auth/types';
+import React, { createContext, useContext, useMemo, useEffect, useState } from 'react';
+import { useAuthState } from '../hooks/useAuthState';
+import { useAuthActions } from '../hooks/useAuthActions';
+import type { User, Session } from 'better-auth/types';
+import type { Profile } from '@/lib/neon/types';
+
+export type OAuthProvider = 'google' | 'github';
 
 /**
  * Combined authentication context type
@@ -18,14 +18,14 @@ interface AuthContextType {
   profile: Profile | null;
   session: Session | null;
   loading: boolean;
-  error: AuthError | null;
+  error: Error | null;
   
   // Actions
-  signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
-  signUp: (email: string, password: string, fullName?: string) => Promise<{ error: AuthError | null; data?: { user: User | null; session: Session | null } }>;
-  signOut: () => Promise<{ error: AuthError | null }>;
-  signInWithOAuth: (provider: OAuthProvider, redirectTo?: string) => Promise<{ error: AuthError | null }>;
-  resetPassword: (email: string) => Promise<{ error: AuthError | null }>;
+  signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
+  signUp: (email: string, password: string, fullName?: string) => Promise<{ error: Error | null; data?: { user: User | null; session: Session | null } }>;
+  signOut: () => Promise<{ error: Error | null }>;
+  signInWithOAuth: (provider: OAuthProvider, redirectTo?: string) => Promise<{ error: Error | null }>;
+  resetPassword: (email: string) => Promise<{ error: Error | null }>;
   
   // Loading state for actions
   isLoading: boolean;
@@ -37,14 +37,13 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
  * Optimized authentication provider component
  * 
  * Combines auth state and actions into a single context provider.
- * Uses optimized hooks with native Supabase session management.
+ * Uses Better Auth for session management.
  * 
  * Features:
- * - Native Supabase session refresh (automatic via getUser())
+ * - Better Auth session management
  * - Consolidated error handling
- * - Efficient state updates via onAuthStateChange
+ * - Efficient state updates
  * - Optimized memoization to prevent unnecessary re-renders
- * - World-class structure following industry best practices
  * 
  * @example
  * ```tsx
@@ -54,15 +53,36 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
  * ```
  */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  // Get auth state (user, profile, session, loading, error)
-  // Uses optimized useAuthState with native Supabase session management
+  // Get auth state (user, session, loading, error)
   const authState = useAuthState();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  
+  // Fetch profile when user changes
+  useEffect(() => {
+    async function fetchProfile() {
+      if (!authState.user?.id) {
+        setProfile(null);
+        return;
+      }
+
+      try {
+        const response = await fetch(`/api/profiles/${authState.user.id}`);
+        if (response.ok) {
+          const data = await response.json();
+          setProfile(data);
+        }
+      } catch (error) {
+        console.error('[AuthProvider] Error fetching profile:', error);
+        setProfile(null);
+      }
+    }
+
+    fetchProfile();
+  }, [authState.user?.id]);
   
   // Get auth actions with consolidated error handling
-  // Actions are already memoized in useAuthActions hook
   const authActions = useAuthActions({
     onError: (error) => {
-      // Log errors in development only
       if (process.env.NODE_ENV === 'development') {
         console.error('[AuthProvider] Action error:', error);
       }
@@ -70,13 +90,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   });
 
   // Combine state and actions into context value with optimized memoization
-  // Only re-creates context value when actual dependencies change
-  // This prevents unnecessary re-renders of consuming components
   const contextValue = useMemo<AuthContextType>(
     () => ({
       // State
       user: authState.user,
-      profile: authState.profile,
+      profile,
       session: authState.session,
       loading: authState.loading,
       error: authState.error,
@@ -92,13 +110,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isLoading: authActions.isLoading,
     }),
     [
-      // Only include primitive values and stable references
       authState.user,
-      authState.profile,
+      profile,
       authState.session,
       authState.loading,
       authState.error,
-      // Actions are stable references from useCallback
       authActions.signIn,
       authActions.signUp,
       authActions.signOut,
