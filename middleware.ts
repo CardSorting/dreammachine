@@ -1,8 +1,8 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { updateSession } from './lib/supabase/middleware';
+import { updateSession } from './lib/neon/middleware';
 
 export async function middleware(request: NextRequest) {
-  // Handle Supabase session
+  // Handle Neon session
   const sessionResponse = await updateSession(request);
   return sessionResponse || NextResponse.next();
 }

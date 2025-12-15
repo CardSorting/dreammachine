@@ -1,8 +1,8 @@
 'use server';
 
-import { requireServerUserId } from '@/lib/supabase/auth/server';
-import { getErrorMessage } from '@/lib/supabase/errors';
-import * as storyService from '@/lib/supabase/server/services/storyService';
+import { requireUserId } from '@/lib/neon/auth/session';
+import { getErrorMessage } from '@/lib/neon/utils/errors';
+import * as storyService from '@/lib/neon/services/storyService';
 import { uploadAudio, uploadAudioFromBlob } from '@/services/storage/storyStorage';
 import type { Story } from '@/types';
 import { revalidatePath } from 'next/cache';
@@ -17,7 +17,7 @@ function isAudioUrl(audioId: string | undefined): boolean {
 
 export async function saveStoryAction(story: Story): Promise<{ id: string | null; error: string | null }> {
   try {
-    const userId = await requireServerUserId();
+    const userId = await requireUserId();
     console.log('[saveStoryAction] Saving story for user:', userId, 'story:', { 
       id: story.id, 
       title: story.title,
@@ -145,7 +145,7 @@ export async function incrementStoryViewsAction(storyId: string): Promise<{ erro
 
 export async function duplicateStoryAction(storyId: string): Promise<{ id: string | null; error: string | null }> {
   try {
-    const userId = await requireServerUserId();
+    const userId = await requireUserId();
     
     // Get the original story
     const originalStory = await storyService.getStoryById(storyId);
@@ -183,7 +183,7 @@ export async function uploadAudioAction(
   storyId: string
 ): Promise<{ audioUrl: string | null; error: string | null }> {
   try {
-    const userId = await requireServerUserId();
+    const userId = await requireUserId();
     const file = formData.get('audio') as File;
 
     if (!file) {
@@ -221,7 +221,7 @@ export async function uploadAudioBlobAction(
   fileExtension: string = 'mp3'
 ): Promise<{ audioUrl: string | null; error: string | null }> {
   try {
-    const userId = await requireServerUserId();
+    const userId = await requireUserId();
 
     if (!blobBase64 || !storyId) {
       return { audioUrl: null, error: 'Blob data and Story ID are required' };

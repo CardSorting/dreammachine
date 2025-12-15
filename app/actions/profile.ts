@@ -1,9 +1,9 @@
 'use server';
 
-import { getErrorMessage } from '@/lib/supabase/errors';
-import { updateProfileServer, getCurrentProfileServer } from '@/lib/supabase/server/services/profileService';
-import { isUsernameAvailable } from '@/lib/supabase/server/queries/profiles';
-import { convertProfileRowToUserProfile } from '@/lib/supabase/shared/converters';
+import { getErrorMessage } from '@/lib/neon/utils/errors';
+import { updateProfileServer, getCurrentProfileServer } from '@/lib/neon/services/profileService';
+import { isUsernameAvailable } from '@/lib/neon/queries/profiles';
+import { convertProfileToUserProfile } from '@/lib/neon/utils/converters';
 import { validateProfileForm } from '@/lib/validation/profile';
 import { sanitizeProfileForm } from '@/lib/sanitization/form';
 import { revalidatePath } from 'next/cache';
@@ -74,7 +74,7 @@ export async function updateProfileAction(
     }
 
     const profileRow = await updateProfileServer(dbUpdates);
-    const profile = convertProfileRowToUserProfile(profileRow);
+    const profile = convertProfileToUserProfile(profileRow);
 
     // Revalidate relevant paths
     revalidatePath('/feed');

@@ -1,0 +1,52 @@
+'use server';
+
+import { neon } from '@neondatabase/serverless';
+import { neonConfig } from './config';
+
+/**
+ * Get a Neon database client instance
+ * Uses connection pooling for optimal performance
+ * 
+ * @returns Neon SQL client instance
+ */
+export function getNeonClient() {
+  const connectionString = neonConfig.databaseUrl;
+  
+  if (!connectionString) {
+    throw new Error(
+      'Neon configuration is missing. DATABASE_URL must be set as an environment variable.'
+    );
+  }
+
+  return neon(connectionString);
+}
+
+/**
+ * Execute a SQL query
+ * 
+ * @param sql - SQL query string
+ * @param params - Query parameters (optional)
+ * @returns Query result
+ */
+export async function query<T = unknown>(
+  sql: string,
+  params?: unknown[]
+): Promise<T[]> {
+  const client = getNeonClient();
+  return client(sql, params) as Promise<T[]>;
+}
+
+/**
+ * Execute a SQL query and return the first row
+ * 
+ * @param sql - SQL query string
+ * @param params - Query parameters (optional)
+ * @returns First row or null
+ */
+export async function queryOne<T = unknown>(
+  sql: string,
+  params?: unknown[]
+): Promise<T | null> {
+  const results = await query<T>(sql, params);
+  return results[0] || null;
+}
