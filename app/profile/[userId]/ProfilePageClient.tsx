@@ -15,6 +15,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Header } from '@/components/Header';
 import { ImagePostCard } from '@/components/profile/ImagePostCard';
+import { ProfileShareButton } from '@/components/profile/ProfileShareButton';
 
 type ProfileTab = 'videos' | 'images';
 
@@ -99,8 +100,16 @@ export default function ProfilePageClient() {
                   )}
                 </div>
 
-                {/* Action Button */}
-                <div className="flex justify-center md:justify-end gap-3">
+                {/* Action Buttons */}
+                <div className="flex justify-center md:justify-end gap-3 flex-wrap">
+                  {/* Share Profile Button - Available for all users */}
+                  <ProfileShareButton
+                    userId={userId}
+                    profileName={profile.fullName}
+                    username={profile.username}
+                    variant="button"
+                  />
+                  
                   {isOwnProfile && (
                     <>
                       <Link href="/profile/settings">
@@ -120,6 +129,42 @@ export default function ProfilePageClient() {
                   {profile.bio}
                 </p>
               )}
+
+              {/* Profile URL - Easy to copy */}
+              <div className="mb-4 flex items-center gap-2 justify-center md:justify-start">
+                <code className="text-xs text-stone-500 bg-stone-50 px-2 py-1 rounded border border-stone-200 font-mono">
+                  {typeof window !== 'undefined' ? window.location.href : `/profile/${userId}`}
+                </code>
+                <button
+                  onClick={async () => {
+                    const url = typeof window !== 'undefined' ? window.location.href : '';
+                    if (url) {
+                      try {
+                        await navigator.clipboard.writeText(url);
+                        // Brief visual feedback
+                        const btn = document.querySelector('[data-copy-profile-url]') as HTMLElement;
+                        if (btn) {
+                          const original = btn.innerHTML;
+                          btn.innerHTML = '✓';
+                          setTimeout(() => {
+                            btn.innerHTML = original;
+                          }, 1500);
+                        }
+                      } catch (err) {
+                        console.error('Failed to copy:', err);
+                      }
+                    }
+                  }}
+                  data-copy-profile-url
+                  className="p-1.5 rounded hover:bg-stone-100 transition-colors"
+                  title="Copy profile URL"
+                  aria-label="Copy profile URL"
+                >
+                  <svg className="w-4 h-4 text-stone-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                  </svg>
+                </button>
+              </div>
 
               {/* Horizontal Stats Bar */}
               <div className="flex justify-center md:justify-start">
