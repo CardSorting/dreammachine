@@ -1217,35 +1217,4 @@ export async function resetConnectionManager(): Promise<void> {
   await connectionManager.reset();
 }
 
-// ============================================================================
-// Convenience exports for backward compatibility
-// ============================================================================
-
-/**
- * Get general Redis connection (async)
- */
-export async function getRedisConnectionAsync(): Promise<Redis> {
-  return getConnectionAsync('general');
-}
-
-/**
- * Get BullMQ Redis connection (async)
- */
-export async function getBullMQConnectionAsync(): Promise<Redis> {
-  return getConnectionAsync('bullmq');
-}
-
-/**
- * Get general Redis connection (sync)
- */
-export function getRedisConnectionSync(): Redis {
-  return getConnectionSync('general');
-}
-
-/**
- * Get BullMQ Redis connection (sync)
- */
-export function getBullMQConnectionSync(): Redis {
-  return getConnectionSync('bullmq');
-}
 

@@ -1,9 +1,7 @@
 /**
  * Story Storage API
- * Backward-compatible API for story storage operations
  * 
- * This module provides the same function signatures as the original implementation
- * but delegates to the new repository-based architecture for improved:
+ * This module provides story storage operations using the repository-based architecture:
  * - Separation of concerns
  * - Testability
  * - Observability
@@ -16,7 +14,6 @@ import { getAudioRepository } from './repositories/AudioRepository';
 import { getImageRepository } from './repositories/ImageRepository';
 import { getStoryStorageRepository } from './repositories/StoryStorageRepository';
 
-// Re-export errors for backward compatibility
 export { DatabaseError as StorageError, ValidationError } from '@/lib/neon/utils/errors';
 
 /**

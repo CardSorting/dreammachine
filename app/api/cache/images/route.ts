@@ -8,7 +8,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/neon/auth/server';
 import { getImageCacheService } from '@/lib/redis/server';
-import { getCachedResource, writeResource } from '@/utils/resourceCache';
+import { getResourceCache } from '@/services/shared/memory';
 import { CacheKeyGenerator } from '@/services/imageBufferService/CacheKeyGenerator';
 import type { ImageFormat } from '@/services/imageBufferService/types';
 
@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
         
         // If found in Redis, also write to resource cache for faster subsequent access
         if (cachedData) {
-          writeResource(cacheKey, cachedData);
+          getResourceCache().writeResource(cacheKey, cachedData);
         }
       } catch (error) {
         // Fail gracefully - Redis caching is optional
@@ -71,7 +71,7 @@ export async function GET(request: NextRequest) {
     
     // If not in Redis, check resource cache
     if (!cachedData) {
-      cachedData = getCachedResource<string>(cacheKey) ?? null;
+      cachedData = getResourceCache().getCachedResource<string>(cacheKey) ?? null;
     }
 
     if (!cachedData) {
@@ -123,7 +123,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Write to resource cache (always available)
-    writeResource(cacheKey, imageUrl);
+    getResourceCache().writeResource(cacheKey, imageUrl);
     
     // Also write to Redis cache if available (server-side)
     if (storyId !== undefined && pageIndex !== undefined && format && promptHash) {

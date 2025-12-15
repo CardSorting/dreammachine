@@ -17,13 +17,9 @@
 export {
   // Async connection getters (recommended)
   getConnectionAsync,
-  getRedisConnectionAsync,
-  getBullMQConnectionAsync,
   
   // Sync connection getters (requires prior initialization)
   getConnectionSync,
-  getRedisConnectionSync,
-  getBullMQConnectionSync,
   
   // Connection health and state
   getConnectionHealth,

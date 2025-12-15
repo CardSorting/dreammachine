@@ -84,7 +84,7 @@ export const AUDIO_EXTENSIONS = ['mp3', 'wav', 'ogg', 'webm', 'mpeg'] as const;
 export const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp'] as const;
 
 /**
- * Storage bucket folder names - re-exported for convenience
+ * Storage bucket folder names
  * These are folder prefixes within the single Backblaze B2 bucket
  */
 export const STORAGE_BUCKETS = {

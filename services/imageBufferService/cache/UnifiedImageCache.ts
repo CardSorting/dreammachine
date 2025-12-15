@@ -1,6 +1,5 @@
 /**
  * Unified Image Cache Interface Export
- * Re-exports the interface for convenience
  * 
  * @module services/imageBufferService/cache/UnifiedImageCache
  */

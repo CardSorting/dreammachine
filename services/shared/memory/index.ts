@@ -169,12 +169,4 @@ export {
   ResourceCache,
   getResourceCache,
   resetResourceCache,
-  // Backward-compatible exports
-  readResource,
-  writeResource,
-  getCachedResource,
-  clearResource,
-  clearAllResources,
-  clearResourcesByPrefix,
-  getCacheSize,
 } from './ResourceCache';

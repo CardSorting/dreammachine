@@ -40,7 +40,6 @@ export {
   isValidTransition,
 } from './flowConstants';
 
-// Re-export unified image generation types
 export type { ImageGenerationStats } from '../image-generation/core/UnifiedImageGenerationOrchestrator';
 
 // Types (client-safe)

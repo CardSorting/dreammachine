@@ -15,7 +15,7 @@ if (typeof window !== 'undefined') {
 import type { IUnifiedImageCache } from '../interfaces/IUnifiedImageCache';
 import type { ImageFormat } from '../types';
 import { getImageCacheService } from '../../../lib/redis/server';
-import { getCachedResource, writeResource } from '../../../utils/resourceCache';
+import { getResourceCache } from '../../../services/shared/memory';
 
 /**
  * Server-side image cache service
@@ -42,7 +42,7 @@ export class ServerImageCache implements IUnifiedImageCache {
         
         // If found in Redis, also write to resource cache for faster subsequent access
         if (cachedData) {
-          writeResource(cacheKey, cachedData);
+          getResourceCache().writeResource(cacheKey, cachedData);
           return cachedData;
         }
       } catch (error) {
@@ -52,7 +52,7 @@ export class ServerImageCache implements IUnifiedImageCache {
     }
     
     // If not in Redis, check resource cache
-    const resourceCacheData = getCachedResource<string>(cacheKey);
+    const resourceCacheData = getResourceCache().getCachedResource<string>(cacheKey);
     return resourceCacheData ?? null;
   }
 
@@ -69,7 +69,7 @@ export class ServerImageCache implements IUnifiedImageCache {
     promptHash?: string
   ): Promise<void> {
     // Write to resource cache (always available)
-    writeResource(cacheKey, value);
+    getResourceCache().writeResource(cacheKey, value);
     
     // Also write to Redis cache if available (server-side)
     if (storyId !== undefined && pageIndex !== undefined && format && promptHash) {

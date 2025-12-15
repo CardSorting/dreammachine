@@ -50,7 +50,7 @@ export { VideoRenderingService } from './video/VideoRenderingService';
 export { VideoEncodingService } from './video/VideoEncodingService';
 
 // ============================================================================
-// AUDIO SERVICES - Re-export from video-coordination
+// AUDIO SERVICES
 // ============================================================================
 export { AudioPreparationService } from '../video-coordination/shared/audio/AudioPreparationService';
 export type { IAudioPreparationService } from '../video-coordination/shared/audio/AudioPreparationService';
@@ -58,7 +58,7 @@ export { AudioEncodingService } from '../video-coordination/shared/audio/AudioEn
 export type { IAudioEncodingService } from '../video-coordination/shared/audio/AudioEncodingService';
 
 // ============================================================================
-// MUXING - Re-export from video-coordination
+// MUXING
 // ============================================================================
 export { MuxerService } from '../video-coordination/shared/muxing/MuxerService';
 export type { IMuxerService } from '../video-coordination/shared/muxing/MuxerService';

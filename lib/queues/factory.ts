@@ -16,7 +16,7 @@ if (typeof window !== 'undefined') {
 import { Queue } from 'bullmq';
 import type { JobsOptions } from 'bullmq';
 import type Redis from 'ioredis';
-import { getConnectionAsync, getConnectionSync, isConnectionReady } from '../redis/core';
+import { getConnectionAsync, getConnectionSync, isConnectionReady } from '../redis/core/UnifiedConnectionManager';
 import { getQueueConfig, type QueueConfig } from './config';
 import { getQueueRegistry } from './core/QueueRegistry';
 import { getQueueEventManager } from './events/QueueEventManager';

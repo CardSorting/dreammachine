@@ -9,7 +9,7 @@
 
 import { closeAllQueues, getQueueNames } from './factory';
 import { closeAllWorkers, getWorkerNames } from './workerFactory';
-import { shutdownConnections } from '../redis/core';
+import { shutdownConnections } from '../redis/core/UnifiedConnectionManager';
 
 /**
  * Lifecycle state

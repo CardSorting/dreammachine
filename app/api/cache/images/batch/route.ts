@@ -8,7 +8,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/neon/auth/server';
 import { getImageCacheService } from '@/lib/redis/server';
-import { getCachedResource, writeResource } from '@/utils/resourceCache';
+import { getResourceCache } from '@/services/shared/memory';
 import { CacheKeyGenerator } from '@/services/imageBufferService/CacheKeyGenerator';
 import type { ImageFormat } from '@/services/imageBufferService/types';
 import type { CacheLookupRequest } from '@/lib/redis/interfaces/ICacheService';
@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
       }
 
       // Check resource cache first (fastest)
-      const resourceCacheData = getCachedResource<string>(cacheKey);
+      const resourceCacheData = getResourceCache().getCachedResource<string>(cacheKey);
       if (resourceCacheData) {
         results[cacheKey] = resourceCacheData;
         continue;
@@ -108,7 +108,7 @@ export async function POST(request: NextRequest) {
             ) {
               results[cacheKey] = value;
               // Also write to resource cache for faster subsequent access
-              writeResource(cacheKey, value);
+              getResourceCache().writeResource(cacheKey, value);
               break;
             }
           }

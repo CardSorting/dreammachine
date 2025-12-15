@@ -1,6 +1,5 @@
 /**
  * Queue Monitoring
- * Re-exports from UnifiedQueueMonitoring for convenience
  */
 
 export {

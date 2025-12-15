@@ -203,5 +203,5 @@ export class ConsoleObservabilityProvider implements IObservabilityProvider {
   readonly logger: ILogger = new ConsoleLogger();
 }
 
-// Re-export types for convenience
+// Export types
 export type { MetricEventType, MetricData, TraceContext, LogLevel, LogEntry } from './interfaces';

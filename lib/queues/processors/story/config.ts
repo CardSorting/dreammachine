@@ -3,7 +3,6 @@
  * Uses unified Gemini service configuration
  */
 
-// Re-export from unified Gemini service to avoid duplication
 // Use client-safe exports to prevent server-only code from being bundled
 export {
   MUSIC_VIDEO_STORY_SCHEMA as STORY_SCHEMA,

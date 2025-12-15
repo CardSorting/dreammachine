@@ -1,29 +1,13 @@
 /**
- * Storage Core Module Exports
+ * Storage Core Module
  * 
- * @module services/storage/core
+ * All exports must be imported directly from their source files:
+ * - Config: import { ... } from './config'
+ * - Types: import type { ... } from './types'
+ * - Errors: import { ... } from './errors'
+ * - Validation: import { ... } from './validation'
+ * - Auth: import { ... } from './auth'
+ * - Paths: import { ... } from './paths'
+ * - Resilience: import { ... } from './resilience'
+ * - Operations: import { ... } from './operations'
  */
-
-// Configuration
-export * from './config';
-
-// Types
-export * from './types';
-
-// Errors
-export * from './errors';
-
-// Validation
-export * from './validation';
-
-// Authentication
-export * from './auth';
-
-// Path building
-export * from './paths';
-
-// Resilience
-export * from './resilience';
-
-// Core operations
-export * from './operations';

@@ -8,7 +8,6 @@ import { isReplicateUrl as isReplicateUrlOriginal, needsImageUpload } from '../.
 
 /**
  * Check if a URL is a Replicate delivery URL
- * Re-exported from utils/imageUtils for convenience
  */
 export function isReplicateUrl(url: string): boolean {
   return isReplicateUrlOriginal(url);

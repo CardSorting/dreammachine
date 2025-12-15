@@ -11,7 +11,7 @@
 import { Worker } from 'bullmq';
 import type { Processor, WorkerOptions } from 'bullmq';
 import type Redis from 'ioredis';
-import { getConnectionAsync, getConnectionSync, isConnectionReady } from '../redis/core';
+import { getConnectionAsync, getConnectionSync, isConnectionReady } from '../redis/core/UnifiedConnectionManager';
 import { getWorkerConfig, workerConfigToOptions, type WorkerConfig } from './config';
 // Use consolidated worker creation from bootstrap
 import { createWorker as createWorkerBootstrap } from '../workers/bootstrap';

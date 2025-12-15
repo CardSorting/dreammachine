@@ -15,11 +15,11 @@ import { workerHealthService } from './health';
 import { QUEUE_NAMES } from '../queues/types';
 import { getWorkerConfig, workerConfigToOptions } from '../queues/config';
 import {
-  getBullMQConnectionAsync,
+  getConnectionAsync,
   isConnectionReady,
   setConnectionEventCallbacks,
   type ConnectionType,
-} from '../redis/core';
+} from '../redis/core/UnifiedConnectionManager';
 
 const logger = createLogger('bootstrap');
 
@@ -73,7 +73,7 @@ export async function createBullMQRedisConnection(redisUrl: string): Promise<Red
     // Continue anyway - config takes precedence
   }
   
-  return getBullMQConnectionAsync();
+  return getConnectionAsync('bullmq');
 }
 
 /**
@@ -88,13 +88,12 @@ export async function waitForRedisReady(
   timeoutMs: number = 30000
 ): Promise<void> {
   // The unified connection manager already waits for ready
-  // This function is kept for backward compatibility
   if (connection.status === 'ready') {
     return;
   }
 
   // If not ready, wait using the manager
-  await getBullMQConnectionAsync();
+  await getConnectionAsync('bullmq');
 }
 
 /**

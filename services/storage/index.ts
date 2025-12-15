@@ -5,13 +5,11 @@
  * @module services/storage
  */
 
-// Core utilities (for advanced usage)
-export * from './core';
+// Core utilities and repositories must be imported directly:
+// - Core: import { ... } from './core/...'
+// - Repositories: import { ... } from './repositories/AudioRepository', './repositories/ImageRepository', etc.
 
-// Repositories (preferred API)
-export * from './repositories';
-
-// Backward-compatible API
+// Story storage API
 export {
   uploadAudio,
   uploadAudioFromBlob,
@@ -24,8 +22,6 @@ export {
   deleteStoryFiles,
 } from './storyStorage';
 
-// Re-export video storage
-export * from './videoStorage';
-
-// Re-export avatar storage
-export * from './avatarStorage';
+// Video storage and avatar storage must be imported directly:
+// - Video: import { ... } from './videoStorage'
+// - Avatar: import { ... } from './avatarStorage'

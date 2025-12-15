@@ -50,6 +50,6 @@ export function getLogger(): IObservabilityProvider['logger'] {
   return observabilityProvider.logger;
 }
 
-// Re-export types and implementations
-export * from './interfaces';
-export { ConsoleObservabilityProvider } from './ConsoleObservabilityProvider';
+// Types and implementations must be imported directly:
+// - Types: import type { ... } from './interfaces'
+// - Implementation: import { ConsoleObservabilityProvider } from './ConsoleObservabilityProvider'

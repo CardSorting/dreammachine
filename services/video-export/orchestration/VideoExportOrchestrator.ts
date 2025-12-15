@@ -31,11 +31,11 @@ import {
 import { VideoRenderingService } from '../video/VideoRenderingService';
 import { VideoEncodingService } from '../video/VideoEncodingService';
 import { 
-  clearAllResources,
+  getResourceCache,
   resetImageElementCache,
   resetBackpressureControllers,
-  createLogger,
-} from '../../shared';
+} from '../../shared/memory';
+import { createLogger } from '../../shared/logging';
 import { 
   compressStoryWithHighVelocity,
   TARGET_VIDEO_DURATION,
@@ -322,7 +322,7 @@ export class VideoExportOrchestrator {
       // Clear all caches and backpressure controllers to free memory after video export
       // This is critical to prevent OOM on subsequent operations
       try {
-        clearAllResources();
+        getResourceCache().clearAllResources();
         resetImageElementCache();
         resetBackpressureControllers();
         logger.info('Video export cleanup complete');
