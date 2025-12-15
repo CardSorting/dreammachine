@@ -64,7 +64,7 @@ function AuthContent() {
     // After signup with email confirmation, user exists but session is null
     if (!loading && user && session) {
       const returnTo = searchParams.get('returnTo');
-      const redirectPath = getAuthenticatedRedirect('/feed', returnTo);
+      const redirectPath = getAuthenticatedRedirect('/create', returnTo);
       router.replace(redirectPath);
     }
   }, [user, session, loading, router, searchParams]);
@@ -78,7 +78,7 @@ function AuthContent() {
     
     // Check for returnTo parameter and redirect user to their intended destination
     const returnTo = searchParams.get('returnTo');
-    const redirectPath = getAuthenticatedRedirect('/feed', returnTo);
+    const redirectPath = getAuthenticatedRedirect('/create', returnTo);
     router.replace(redirectPath);
   }, [router, searchParams, user, session]);
 

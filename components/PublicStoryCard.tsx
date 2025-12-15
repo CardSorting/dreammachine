@@ -101,21 +101,16 @@ export const PublicStoryCard: React.FC<PublicStoryCardProps> = ({ story }) => {
     </>
   );
 
-  // Link to video detail page if available, otherwise to feed
-  if (hasVideo && story.id) {
-    return (
-      <Link
-        href={`/feed`}
-        className="block bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden hover:shadow-lg transition-all duration-200 group"
-      >
-        {cardContent}
-      </Link>
-    );
-  }
+  // Link to creator's profile if available, otherwise to create page
+  const href = story.creator?.id 
+    ? `/profile/${story.creator.id}`
+    : story.userId 
+    ? `/profile/${story.userId}`
+    : '/create';
 
   return (
     <Link
-      href="/feed"
+      href={href}
       className="block bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden hover:shadow-lg transition-all duration-200 group"
     >
       {cardContent}

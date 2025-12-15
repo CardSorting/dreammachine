@@ -79,8 +79,8 @@ export const QuickActionsMenu: React.FC<QuickActionsMenuProps> = ({
         setIsOpen(false);
       });
     } else if (typeof window !== 'undefined' && story.id) {
-      // Fallback to feed URL
-      const shareUrl = `${window.location.origin}/feed`;
+      // Fallback to homepage (public) for sharing
+      const shareUrl = `${window.location.origin}/`;
       navigator.clipboard.writeText(shareUrl).then(() => {
         alert('Link copied to clipboard!');
         setIsOpen(false);

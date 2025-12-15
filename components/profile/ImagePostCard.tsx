@@ -42,9 +42,12 @@ export const ImagePostCard: React.FC<ImagePostCardProps> = ({ image }) => {
     setImageLoading(false);
   };
 
+  // Link to creator's profile or create page
+  const href = image.userId ? `/profile/${image.userId}` : '/create';
+
   return (
     <Link
-      href={`/feed`}
+      href={href}
       className="block bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden hover:shadow-lg transition-all duration-200 group"
     >
       {/* Image */}
