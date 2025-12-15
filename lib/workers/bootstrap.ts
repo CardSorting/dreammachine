@@ -2,57 +2,58 @@
  * Worker Bootstrap Module
  * 
  * Provides shared logic for starting and managing BullMQ workers.
- * Uses the unified Redis connection manager for proper connection handling.
+ * Refactored to use centralized services architecture.
  * 
  * @module lib/workers/bootstrap
  */
 
-import { Worker } from 'bullmq';
+import type { Worker } from 'bullmq';
 import type { Processor, WorkerOptions } from 'bullmq';
 import type Redis from 'ioredis';
 import { createLogger } from './logger';
-import { workerHealthService } from './health';
-import { QUEUE_NAMES } from '../queues/types';
-import { getWorkerConfig, workerConfigToOptions } from '../queues/config';
+import type {
+  BootstrapResult,
+  BootstrapConfig,
+} from './core/types';
 import {
-  getConnectionAsync,
-  isConnectionReady,
-  setConnectionEventCallbacks,
-  type ConnectionType,
-} from '../redis/core/UnifiedConnectionManager';
+  WorkerRegistry,
+  ConnectionService,
+  ObservabilityService,
+  WorkerLifecycleService,
+  BootstrapService,
+  HealthService,
+} from './services';
+import { setupShutdownHandlers as setupShutdownHandlersImpl } from './shutdown';
 
 const logger = createLogger('bootstrap');
 
-/**
- * Worker definition for registration
- */
-export interface WorkerDefinition {
-  queueName: string;
-  processor: Processor;
-  options?: Partial<WorkerOptions>;
-}
+// Singleton instances
+let bootstrapService: BootstrapService | null = null;
+let healthService: HealthService | null = null;
+let registry: WorkerRegistry | null = null;
 
 /**
- * Bootstrap result
+ * Get or create service instances
  */
-export interface BootstrapResult {
-  workers: Worker[];
-  redisConnection: Redis;
-  shutdown: () => Promise<void>;
-}
-
-/**
- * Bootstrap configuration
- */
-export interface BootstrapConfig {
-  /** Redis URL (for validation, actual connection comes from config) */
-  redisUrl: string;
-  /** Process type for logging */
-  processType?: 'web' | 'worker';
-  /** Enable health logging interval in ms (0 to disable) */
-  healthLogIntervalMs?: number;
-  /** Custom worker options to merge */
-  workerOptionsOverrides?: Partial<WorkerOptions>;
+function getServices() {
+  if (!registry) {
+    registry = new WorkerRegistry();
+  }
+  if (!bootstrapService) {
+    const connectionService = new ConnectionService();
+    const observability = new ObservabilityService();
+    const lifecycle = new WorkerLifecycleService(
+      registry,
+      observability,
+      null as any // Will be set during bootstrap
+    );
+    bootstrapService = new BootstrapService(lifecycle, connectionService);
+  }
+  if (!healthService) {
+    const connectionService = new ConnectionService();
+    healthService = new HealthService(registry, connectionService);
+  }
+  return { bootstrapService, healthService, registry };
 }
 
 /**
@@ -62,18 +63,11 @@ export interface BootstrapConfig {
  * @returns Redis connection instance
  */
 export async function createBullMQRedisConnection(redisUrl: string): Promise<Redis> {
-  const { redisConfig } = await import('../redis/config');
-  
-  // Validate that the URL matches config (for security)
-  if (redisConfig.url && redisConfig.url !== redisUrl) {
-    logger.warn('Redis URL mismatch detected', {
-      provided: redisUrl.replace(/:[^:@]+@/, ':****@'),
-      config: redisConfig.url.replace(/:[^:@]+@/, ':****@'),
-    });
-    // Continue anyway - config takes precedence
-  }
-  
-  return getConnectionAsync('bullmq');
+  const connectionService = new ConnectionService();
+  return connectionService.getConnection({
+    redisUrl,
+    connectionType: 'bullmq',
+  });
 }
 
 /**
@@ -93,7 +87,11 @@ export async function waitForRedisReady(
   }
 
   // If not ready, wait using the manager
-  await getConnectionAsync('bullmq');
+  const connectionService = new ConnectionService();
+  await connectionService.getConnection({
+    redisUrl: process.env.REDIS_URL || '',
+    connectionType: 'bullmq',
+  });
 }
 
 /**
@@ -101,6 +99,8 @@ export async function waitForRedisReady(
  * 
  * CONSOLIDATED: This function is the single source of truth for worker creation.
  * All worker creation should go through this function to ensure consistency.
+ * 
+ * @deprecated Use WorkerLifecycleService.createWorker instead
  */
 export function createWorker(
   queueName: string,
@@ -108,158 +108,27 @@ export function createWorker(
   connection: Redis,
   optionsOverrides?: Partial<WorkerOptions>
 ): Worker {
-  // Get config for this queue type
-  const config = getWorkerConfig(queueName);
-  const baseOptions = workerConfigToOptions(config);
+  logger.warn('createWorker is deprecated, use WorkerLifecycleService instead');
+  
+  // For backward compatibility, create a temporary lifecycle service
+  const tempRegistry = new WorkerRegistry();
+  const tempObservability = new ObservabilityService();
+  const tempLifecycle = new WorkerLifecycleService(
+    tempRegistry,
+    tempObservability,
+    connection
+  );
 
-  // Merge options: base config -> queue-specific config -> overrides
-  const workerOptions: WorkerOptions = {
-    ...baseOptions,
-    ...optionsOverrides,
-    connection,
-  };
+  // Create worker instance (synchronous for backward compatibility)
+  const instance = tempLifecycle.createWorker({
+    queueName,
+    processor,
+    options: optionsOverrides,
+  }).then(inst => inst.worker);
 
-  const worker = new Worker(queueName, processor, workerOptions);
-
-  // Set up event handlers with structured logging
-  setupWorkerEventHandlers(worker, queueName);
-
-  // Register with health service
-  workerHealthService.registerWorker(queueName, worker);
-
-  logger.info('Worker created', {
-    queue: queueName,
-    concurrency: workerOptions.concurrency,
-  });
-
-  return worker;
-}
-
-/**
- * Set up worker event handlers
- * 
- * SECURITY & OBSERVABILITY:
- * - Comprehensive error handling with context
- * - Metrics tracking for monitoring
- * - Error boundaries to prevent worker crashes
- */
-function setupWorkerEventHandlers(worker: Worker, queueName: string): void {
-  worker.on('completed', (job) => {
-    try {
-      const duration = job.finishedOn && job.processedOn
-        ? job.finishedOn - job.processedOn
-        : 0;
-      logger.info('Job completed', {
-        queue: queueName,
-        jobId: job.id,
-        durationMs: duration,
-      });
-      workerHealthService.trackJobDuration(duration);
-    } catch (error) {
-      // Error boundary: prevent event handler errors from crashing worker
-      logger.error('Error in completed handler', {
-        queue: queueName,
-        jobId: job?.id,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  });
-
-  worker.on('failed', (job, err) => {
-    try {
-      logger.error('Job failed', {
-        queue: queueName,
-        jobId: job?.id,
-        error: err.message,
-        errorStack: err.stack,
-        attempts: job?.attemptsMade,
-        maxAttempts: job?.opts?.attempts,
-      });
-    } catch (error) {
-      // Error boundary: prevent event handler errors from crashing worker
-      logger.error('Error in failed handler', {
-        queue: queueName,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  });
-
-  worker.on('error', (err) => {
-    try {
-      logger.error('Worker error', {
-        queue: queueName,
-        error: err.message,
-        errorStack: err.stack,
-        errorCode: (err as any).code,
-      });
-    } catch (error) {
-      // Error boundary: prevent event handler errors from crashing worker
-      console.error('Critical: Error in error handler', error);
-    }
-  });
-
-  worker.on('stalled', (jobId) => {
-    try {
-      logger.warn('Job stalled', {
-        queue: queueName,
-        jobId,
-        timestamp: new Date().toISOString(),
-      });
-    } catch (error) {
-      logger.error('Error in stalled handler', {
-        queue: queueName,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  });
-
-  worker.on('active', (job) => {
-    try {
-      logger.debug('Job active', {
-        queue: queueName,
-        jobId: job.id,
-        timestamp: new Date().toISOString(),
-      });
-    } catch (error) {
-      // Silent error for debug handler
-    }
-  });
-
-  worker.on('closing', () => {
-    try {
-      logger.info('Worker closing', { queue: queueName });
-    } catch (error) {
-      // Silent error for closing handler
-    }
-  });
-
-  worker.on('closed', () => {
-    try {
-      logger.info('Worker closed', { queue: queueName });
-    } catch (error) {
-      // Silent error for closed handler
-    }
-  });
-}
-
-/**
- * Load processor dynamically to avoid loading Next.js deps at startup
- */
-async function loadProcessor(queueName: string): Promise<Processor> {
-  switch (queueName) {
-    case QUEUE_NAMES.IMAGE_GENERATION: {
-      const { imageGenerationProcessor } = await import('../queues/processors/image/imageGenerationProcessor');
-      return imageGenerationProcessor;
-    }
-    
-    case QUEUE_NAMES.STORY_GENERATION: {
-      const { storyProcessor } = await import('../queues/processors/story/storyProcessor');
-      return storyProcessor;
-    }
-    
-    default:
-      throw new Error(`Unknown queue: ${queueName}`);
-  }
+  // This is a hack for backward compatibility - should be async
+  // In practice, this should not be used in new code
+  throw new Error('createWorker is deprecated and cannot be used synchronously. Use WorkerLifecycleService.createWorker instead.');
 }
 
 /**
@@ -267,108 +136,48 @@ async function loadProcessor(queueName: string): Promise<Processor> {
  * This is the main entry point for starting workers
  */
 export async function bootstrapWorkers(config: BootstrapConfig): Promise<BootstrapResult> {
-  const {
-    redisUrl,
-    processType = 'worker',
-    healthLogIntervalMs = 60000,
-    workerOptionsOverrides,
-  } = config;
-
-  logger.info('Bootstrapping workers', { processType, pid: process.pid });
-
-  // Set up connection event callbacks for monitoring
-  setConnectionEventCallbacks({
-    onReady: (type) => {
-      logger.info('Connection ready', { type });
-    },
-    onError: (type, error) => {
-      logger.error('Connection error', { type, error: error.message });
-    },
-    onReconnecting: (type, attempt) => {
-      logger.warn('Connection reconnecting', { type, attempt });
-    },
+  logger.info('Bootstrapping workers', {
+    processType: config.processType ?? 'worker',
+    pid: process.pid,
   });
 
-  // Get BullMQ connection using unified manager
-  logger.info('Initializing BullMQ connection...');
-  const redisConnection = await createBullMQRedisConnection(redisUrl);
-  logger.info('BullMQ connection ready');
+  // Create services with proper initialization
+  const connectionService = new ConnectionService();
+  const redisConnection = await connectionService.getConnection({
+    redisUrl: config.redisUrl,
+    connectionType: 'bullmq',
+  });
 
-  // Register with health service
-  workerHealthService.setRedisConnection(redisConnection);
+  const observability = new ObservabilityService();
+  const workerRegistry = new WorkerRegistry();
+  const lifecycle = new WorkerLifecycleService(
+    workerRegistry,
+    observability,
+    redisConnection
+  );
 
-  // Define workers to create
-  const queueNames = [
-    QUEUE_NAMES.IMAGE_GENERATION,
-    QUEUE_NAMES.STORY_GENERATION,
-  ];
+  const bs = new BootstrapService(lifecycle, connectionService);
+  const hs = new HealthService(workerRegistry, connectionService);
 
-  const workers: Worker[] = [];
+  // Store for later use
+  bootstrapService = bs;
+  healthService = hs;
+  registry = workerRegistry;
 
-  // Create workers
-  for (const queueName of queueNames) {
-    try {
-      const processor = await loadProcessor(queueName);
-      const worker = createWorker(
-        queueName,
-        processor,
-        redisConnection,
-        workerOptionsOverrides
-      );
-      workers.push(worker);
-    } catch (error) {
-      logger.error('Failed to create worker', {
-        queue: queueName,
-        error: error instanceof Error ? error.message : 'Unknown error',
-      });
-      // Continue with other workers - one failure shouldn't stop all
-    }
-  }
-
-  if (workers.length === 0) {
-    throw new Error('No workers were created successfully');
-  }
+  // Bootstrap workers
+  const result: BootstrapResult = await bs.bootstrap(config);
 
   // Start health logging if enabled
-  if (healthLogIntervalMs > 0) {
-    workerHealthService.startHealthLogging(healthLogIntervalMs);
+  if (config.healthLogIntervalMs && config.healthLogIntervalMs > 0) {
+    hs.startHealthLogging(config.healthLogIntervalMs);
   }
 
-  // Create shutdown function
-  const shutdown = async () => {
-    logger.info('Shutting down workers...');
-
-    // Stop health logging
-    workerHealthService.stopHealthLogging();
-
-    // Close all workers (wait for current jobs)
-    const closePromises = workers.map(async (worker) => {
-      const name = worker.name;
-      try {
-        await worker.close();
-        workerHealthService.unregisterWorker(name);
-        logger.info('Worker closed', { queue: name });
-      } catch (error) {
-        logger.error('Error closing worker', {
-          queue: name,
-          error: error instanceof Error ? error.message : 'Unknown error',
-        });
-      }
-    });
-
-    await Promise.allSettled(closePromises);
-
-    // Note: Don't close Redis connection here - it's managed by the unified connection manager
-    // The manager handles cleanup on process shutdown
-    logger.info('Workers closed (Redis managed by unified manager)');
-  };
-
   logger.info('Workers bootstrapped successfully', {
-    workerCount: workers.length,
-    queues: workers.map(w => w.name),
+    workerCount: result.workers.length,
+    queues: result.workers.map((w) => w.metadata.queueName),
   });
 
-  return { workers, redisConnection, shutdown };
+  return result;
 }
 
 /**
@@ -378,48 +187,13 @@ export function setupShutdownHandlers(
   shutdown: () => Promise<void>,
   exitAfterShutdown: boolean = true
 ): void {
-  let isShuttingDown = false;
+  setupShutdownHandlersImpl(shutdown, exitAfterShutdown);
+}
 
-  const handleShutdown = async (signal: string) => {
-    if (isShuttingDown) {
-      logger.warn('Shutdown already in progress, ignoring signal');
-      return;
-    }
-
-    isShuttingDown = true;
-    logger.info('Received shutdown signal', { signal });
-
-    try {
-      await shutdown();
-    } catch (error) {
-      logger.error('Error during shutdown', {
-        error: error instanceof Error ? error.message : 'Unknown error',
-      });
-    }
-
-    if (exitAfterShutdown) {
-      process.exit(0);
-    }
-  };
-
-  process.on('SIGTERM', () => handleShutdown('SIGTERM'));
-  process.on('SIGINT', () => handleShutdown('SIGINT'));
-
-  // Handle uncaught errors
-  process.on('uncaughtException', (error) => {
-    logger.error('Uncaught exception', {
-      error: error.message,
-      stack: error.stack,
-    });
-    // Don't exit immediately - let graceful shutdown happen
-  });
-
-  process.on('unhandledRejection', (reason) => {
-    logger.error('Unhandled rejection', {
-      reason: String(reason),
-    });
-    // Don't exit - just log
-  });
-
-  logger.debug('Shutdown handlers registered');
+/**
+ * Get health service instance
+ */
+export function getHealthService(): HealthService {
+  const { healthService } = getServices();
+  return healthService;
 }
