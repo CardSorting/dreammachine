@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import type { Story } from '@/types';
-import { ConfirmDialog } from '@/components/ui';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 interface QuickActionsMenuProps {
   story: Story;

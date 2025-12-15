@@ -9,7 +9,7 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import type { StoryComment } from '@/types';
 import { Button } from '@/components/Button';
-import { Avatar } from '@/components/ui';
+import { Avatar } from '@/components/ui/Avatar';
 
 interface CommentSectionProps {
   storyId: string;

@@ -19,15 +19,25 @@ import { VideoEncodingConfig, createConfig, DEFAULT_ENCODING_CONFIG } from '../c
 import { VideoExportContext, ProgressCallback } from '../core/VideoExportContext';
 import type { 
   IAudioPreparationService,
+} from '../../video-coordination/shared/audio/AudioPreparationService';
+import type {
   IAudioEncodingService,
+} from '../../video-coordination/shared/audio/AudioEncodingService';
+import type {
   IVideoFrameService,
+} from '../../video-coordination/shared/video/VideoFrameService';
+import type {
   IMuxerService,
+} from '../../video-coordination/shared/muxing/MuxerService';
+import type {
   IResourceManager,
+} from '../../video-coordination/shared/resources/ResourceManager';
+import type {
   IEncoderManager,
-} from '../../video-coordination';
+} from '../../video-coordination/shared/encoding/EncoderManager';
 import { 
   createVideoCoordinationService,
-} from '../../video-coordination';
+} from '../../video-coordination/VideoCoordinationService';
 import { VideoRenderingService } from '../video/VideoRenderingService';
 import { VideoEncodingService } from '../video/VideoEncodingService';
 import { 

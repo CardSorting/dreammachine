@@ -8,7 +8,8 @@ import { useAuth } from '@/hooks/useAuth';
 import type { Story } from '@/types';
 import Link from 'next/link';
 import { Button } from '@/components/Button';
-import { EmptyState, ErrorState } from '@/components/ui';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorState } from '@/components/ui/ErrorState';
 
 export default function BookmarksPageClient() {
   const { user, loading: authLoading } = useAuth();

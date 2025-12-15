@@ -20,7 +20,8 @@ import { useVideoGenerationState } from './useVideoGenerationState';
 import type { VideoGenerationResult } from '@/services/video-generation/client';
 import { LOADING_MESSAGES, ERROR_MESSAGES, INITIAL_PROGRESS } from '../constants';
 import type { StoryGenerationInput } from '../types';
-import { createVideoExportService, VideoExportServiceOptions } from '@/services/video-export';
+import { createVideoExportService } from '@/services/video-export/VideoExportService';
+import type { VideoExportServiceOptions } from '@/services/video-export/VideoExportService';
 import { createVideoGenerationCoordinator } from '@/services/video-generation/client';
 
 export const useVideoGeneration = (initialState: AppState = AppState.INPUT) => {

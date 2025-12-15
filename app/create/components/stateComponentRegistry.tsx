@@ -8,7 +8,7 @@ import React from 'react';
 import { AppState } from '@/types';
 import type { VideoGenerationResult } from '@/services/video-generation/client';
 import { ApiSelectionModal } from '@/components/ApiSelectionModal';
-import { InputSection } from '@/components/InputSection';
+import { InputSection } from '@/components/InputSection/InputSection';
 import { VideoPreview } from '@/components/VideoPreview';
 import { ProgressDisplay } from '@/components/ui/ProgressDisplay';
 import { CreatePageErrorState } from './CreatePageErrorState';

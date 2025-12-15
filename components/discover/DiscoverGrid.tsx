@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { DiscoverSlideCard } from './DiscoverSlideCard';
-import { EmptyState } from '@/components/ui';
+import { EmptyState } from '@/components/ui/EmptyState';
 import type { DiscoverSlide } from '@/types';
 
 interface DiscoverGridProps {

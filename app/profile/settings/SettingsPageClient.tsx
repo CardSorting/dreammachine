@@ -9,7 +9,7 @@ import { Button } from '@/components/Button';
 import { FormField } from '@/components/forms/FormField';
 import { ImageUpload } from '@/components/forms/ImageUpload';
 import { Alert } from '@/components/forms/Alert';
-import { Avatar } from '@/components/ui';
+import { Avatar } from '@/components/ui/Avatar';
 import { updateProfileAction } from '@/app/actions/profile';
 import { uploadAvatarAction } from '@/app/actions/avatar';
 import { useProfileForm } from '@/hooks/useProfileForm';

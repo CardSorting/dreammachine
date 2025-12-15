@@ -22,12 +22,10 @@ import type {
   PublishDraftResult,
   DraftQueryOptions,
 } from './types';
-import {
-  draftMetadataService,
-  draftValidationService,
-  DEFAULT_DRAFT_QUERY_OPTIONS,
-  type DraftWithMetadata,
-} from '@/services/draft';
+import { draftMetadataService } from '@/services/draft/DraftMetadataService';
+import { draftValidationService } from '@/services/draft/DraftValidationService';
+import { DEFAULT_DRAFT_QUERY_OPTIONS } from '@/services/draft/constants';
+import type { DraftWithMetadata } from '@/services/draft/types';
 
 // ============================================================================
 // Helper Functions (using centralized services)
@@ -266,7 +264,7 @@ export async function duplicateDraftAction(draftId: string): Promise<CreateResul
     }
 
     // Use centralized service for title generation
-    const { draftService } = await import('@/services/draft');
+    const { draftService } = await import('@/services/draft/DraftService');
     const newTitle = draftService.generateDuplicateTitle(originalStory.title);
     
     const newDraftId = await storyService.createStory({

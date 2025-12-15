@@ -12,7 +12,10 @@ import { useAuth } from '@/hooks/useAuth';
 import { useProfile } from '@/hooks/useProfile';
 import { useProfileStats } from '@/hooks/useProfileStats';
 import { useDraftManagement, useDraftClickHandler } from '@/hooks/useDraftManagement';
-import { Avatar, StatsDisplay, EmptyState, ErrorState } from '@/components/ui';
+import { Avatar } from '@/components/ui/Avatar';
+import { StatsDisplay } from '@/components/ui/StatsDisplay';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorState } from '@/components/ui/ErrorState';
 import { Header } from '@/components/Header';
 import { ImagePostCard } from '@/components/profile/ImagePostCard';
 

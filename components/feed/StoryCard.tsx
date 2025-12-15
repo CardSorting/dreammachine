@@ -7,7 +7,7 @@ import { BookmarkButton } from '@/components/social/BookmarkButton';
 import { CommentSection } from '@/components/social/CommentSection';
 import { ShareButtons } from '@/components/ShareButtons';
 import { useAuth } from '@/hooks/useAuth';
-import { Avatar } from '@/components/ui';
+import { Avatar } from '@/components/ui/Avatar';
 import Link from 'next/link';
 
 interface StoryCardProps {

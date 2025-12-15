@@ -7,8 +7,8 @@
  * This server action generates story structure and images from audio. Video rendering is done client-side.
  */
 
-import { createVideoGenerationOrchestrator } from '@/services/video-generation';
-import type { VideoGenerationInput } from '@/services/video-generation';
+import { createVideoGenerationOrchestrator } from '@/services/video-generation/VideoGenerationOrchestrator';
+import type { VideoGenerationInput } from '@/services/video-generation/types';
 import type { Story } from '@/types';
 import { getErrorMessage } from '@/lib/neon/utils/errors';
 import { base64ToBlob } from '@/utils/blobUtils';

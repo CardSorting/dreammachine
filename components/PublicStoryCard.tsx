@@ -3,7 +3,7 @@
 import React from 'react';
 import type { Story } from '../types';
 import Link from 'next/link';
-import { Avatar } from '@/components/ui';
+import { Avatar } from '@/components/ui/Avatar';
 
 interface PublicStoryCardProps {
   story: Story;

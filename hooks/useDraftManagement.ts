@@ -19,13 +19,13 @@ import {
   duplicateDraftAction,
   toggleDraftVisibilityAction,
 } from '@/app/actions/drafts';
+import { draftService } from '@/services/draft/DraftService';
 import {
-  draftService,
   createInitialOperationState,
   setOperationState as updateOperationState,
-  DRAFT_MESSAGES,
-  type DraftOperationState,
-} from '@/services/draft';
+} from '@/services/draft/utils';
+import { DRAFT_MESSAGES } from '@/services/draft/constants';
+import type { DraftOperationState } from '@/services/draft/types';
 
 // ============================================================================
 // Types
