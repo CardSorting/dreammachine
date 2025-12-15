@@ -31,7 +31,7 @@ export const UserMenu: React.FC = () => {
   if (!user) return null;
 
   const displayName = profile?.full_name || user.email?.split('@')[0] || 'User';
-  const avatarUrl = profile?.avatar_url || user.user_metadata?.avatar_url;
+  const avatarUrl = profile?.avatar_url || user.image || undefined;
 
   return (
     <div className="relative" ref={menuRef}>

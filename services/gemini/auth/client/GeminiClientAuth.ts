@@ -19,7 +19,7 @@ import type { User } from 'better-auth/types';
  * @throws {GeminiAuthError} If user is not authenticated
  */
 export async function verifyClientAuth(): Promise<User> {
-  const result = await authClient.auth.getSession();
+  const result = await authClient.getSession();
 
   if (!result.data?.user) {
     throw new GeminiAuthError(
@@ -35,6 +35,6 @@ export async function verifyClientAuth(): Promise<User> {
  * Returns null if not authenticated
  */
 export async function getClientUserId(): Promise<string | null> {
-  const result = await authClient.auth.getSession();
+  const result = await authClient.getSession();
   return result.data?.user?.id ?? null;
 }

@@ -4,7 +4,7 @@ import React from 'react';
 import { getAuthErrorMessage, isNetworkError, isRateLimitError } from '@/lib/errors/authErrors';
 
 interface ErrorDisplayProps {
-  error: AuthError | Error | string | null;
+  error: Error | string | null;
   className?: string;
 }
 

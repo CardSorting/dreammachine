@@ -1,52 +1,29 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { ProgressDisplay } from '@/components/ui/ProgressDisplay';
-import { PublicStoryCard } from '@/components/PublicStoryCard';
-// Bookmarks feature removed - redirecting to profile
+import React, { useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
-import type { Story } from '@/types';
+import { useRouter } from 'next/navigation';
+import { ProgressDisplay } from '@/components/ui/ProgressDisplay';
 import Link from 'next/link';
 import { Button } from '@/components/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { ErrorState } from '@/components/ui/ErrorState';
 
 export default function BookmarksPageClient() {
   const { user, loading: authLoading } = useAuth();
-  const [stories, setStories] = useState<Story[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [page, setPage] = useState(0);
-  const [hasMore, setHasMore] = useState(true);
-  const limit = 20;
+  const router = useRouter();
 
   useEffect(() => {
     if (!authLoading) {
       if (user) {
-        loadBookmarks(0);
-      } else {
-        setIsLoading(false);
+        // Redirect to profile (bookmarks feature removed)
+        router.push(`/profile/${user.id}`);
       }
     }
-  }, [user, authLoading]);
+  }, [user, authLoading, router]);
 
-  // Bookmarks feature removed - redirecting to profile
-  useEffect(() => {
-    if (user && !authLoading) {
-      window.location.href = `/profile/${user.id}`;
-    }
-  }, [user, authLoading]);
-
-  const loadMore = () => {
-    const nextPage = page + 1;
-    setPage(nextPage);
-    loadBookmarks(nextPage);
-  };
-
-  if (authLoading || isLoading) {
+  if (authLoading) {
     return (
       <div className="min-h-screen bg-stone-50 flex items-center justify-center">
-        <ProgressDisplay status="Loading bookmarks..." variant="spinner" size="lg" />
+        <ProgressDisplay status="Loading..." variant="spinner" size="lg" />
       </div>
     );
   }
@@ -62,7 +39,7 @@ export default function BookmarksPageClient() {
           </div>
           <h3 className="text-xl font-bold text-stone-800 mb-2">Sign In Required</h3>
           <p className="text-stone-600 mb-6">
-            Please sign in to view your bookmarked stories.
+            Please sign in to view your profile.
           </p>
           <Link href="/">
             <Button>Go to Home</Button>
@@ -72,71 +49,10 @@ export default function BookmarksPageClient() {
     );
   }
 
+  // Show loading while redirecting
   return (
-    <div className="min-h-screen bg-stone-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-4xl font-serif font-bold text-stone-800 mb-2">Bookmarked Stories</h1>
-          <p className="text-stone-600 text-lg">
-            Stories you've saved for later
-          </p>
-        </div>
-
-        {/* Error State */}
-        {error && (
-          <div className="mb-6">
-            <ErrorState
-              title="Error Loading Bookmarks"
-              message={error}
-            />
-          </div>
-        )}
-
-        {/* Empty State */}
-        {!isLoading && stories.length === 0 && !error && (
-          <EmptyState
-            icon={
-              <div className="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <svg className="w-8 h-8 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-                </svg>
-              </div>
-            }
-            title="No bookmarks yet"
-            description="Start exploring stories and bookmark your favorites!"
-            action={{
-              label: 'View Profile',
-              href: user ? `/profile/${user.id}` : '/',
-            }}
-          />
-        )}
-
-        {/* Stories Grid */}
-        {stories.length > 0 && (
-          <>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-              {stories.map((story) => (
-                <PublicStoryCard key={story.id} story={story} />
-              ))}
-            </div>
-
-            {/* Load More */}
-            {hasMore && (
-              <div className="text-center">
-                <Button
-                  variant="outline"
-                  onClick={loadMore}
-                  isLoading={isLoading}
-                  disabled={isLoading}
-                >
-                  Load More Stories
-                </Button>
-              </div>
-            )}
-          </>
-        )}
-      </div>
+    <div className="min-h-screen bg-stone-50 flex items-center justify-center">
+      <ProgressDisplay status="Redirecting to profile..." variant="spinner" size="lg" />
     </div>
   );
 }

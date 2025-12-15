@@ -167,9 +167,7 @@ export async function uploadVideoAction(
       videoDuration: duration,
     });
 
-    // Make it public
-    await storyService.toggleStoryVisibility(storyId, true);
-
+    // Story is already public (auto-published on creation)
     console.log('[uploadVideoAction] Story created successfully:', storyId);
 
     // Increment completed video counter

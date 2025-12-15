@@ -24,9 +24,8 @@ export const authClient = createAuthClient({
  * Auth client methods for convenience
  */
 export const auth = {
-  signUp: authClient.auth.signUp,
-  signIn: authClient.auth.signIn,
-  signOut: authClient.auth.signOut,
-  getSession: authClient.auth.getSession,
-  getUser: authClient.auth.getUser,
+  signUp: authClient.signUp,
+  signIn: authClient.signIn,
+  signOut: authClient.signOut,
+  getSession: authClient.getSession,
 };

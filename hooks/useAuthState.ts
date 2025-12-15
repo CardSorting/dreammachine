@@ -30,7 +30,7 @@ export function useAuthState(): AuthState {
     async function loadSession() {
       try {
         setLoading(true);
-        const result = await authClient.auth.getSession();
+        const result = await authClient.getSession();
         
         if (!mounted) return;
 
