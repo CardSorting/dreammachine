@@ -43,9 +43,6 @@ fi
 
 # Required NEXT_PUBLIC_* variables for build
 REQUIRED_VARS=(
-    "NEXT_PUBLIC_SUPABASE_URL"
-    "NEXT_PUBLIC_SUPABASE_ANON_KEY"
-    "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
     "NEXT_PUBLIC_SITE_URL"
 )
 
@@ -195,19 +192,6 @@ if [ "$NEEDS_CREATE" = true ] || [ "$NEEDS_SYNC" = true ]; then
                 fi
             fi
             
-            # Skip publishable key if anon key exists
-            if [[ "$var" == "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ]]; then
-                if grep -q "^NEXT_PUBLIC_SUPABASE_ANON_KEY=" .env.local 2>/dev/null; then
-                    continue
-                fi
-            fi
-            
-            # Skip anon key if publishable key exists
-            if [[ "$var" == "NEXT_PUBLIC_SUPABASE_ANON_KEY" ]]; then
-                if grep -q "^NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=" .env.local 2>/dev/null; then
-                    continue
-                fi
-            fi
             
             read -p "$var: " value
             

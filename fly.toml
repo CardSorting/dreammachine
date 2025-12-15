@@ -42,9 +42,6 @@ primary_region = 'sjc'
   # Empty values here are placeholders - the real values MUST come from --build-arg
   # See FLY_DEPLOYMENT_BUILD_ARGS_FIX.md for detailed explanation
   [build.args]
-    NEXT_PUBLIC_SUPABASE_URL = ""
-    NEXT_PUBLIC_SUPABASE_ANON_KEY = ""
-    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = ""
     NEXT_PUBLIC_SITE_URL = ""
     NEXT_PUBLIC_GEMINI_API_KEY = ""
     NEXT_PUBLIC_REPLICATE_API_TOKEN = ""

@@ -86,9 +86,8 @@ validate_env_file() {
         echo "  cp env.fly.template .env.local"
         echo ""
         echo "Required variables:"
-        echo "  NEXT_PUBLIC_SUPABASE_URL"
-        echo "  NEXT_PUBLIC_SUPABASE_ANON_KEY"
-        echo "  SUPABASE_SERVICE_ROLE_KEY"
+        echo "  DATABASE_URL"
+        echo "  BETTER_AUTH_SECRET"
         echo "  NEXT_PUBLIC_GEMINI_API_KEY"
         echo "  NEXT_PUBLIC_REPLICATE_API_TOKEN"
         echo "  NEXT_PUBLIC_SITE_URL"
@@ -103,9 +102,8 @@ validate_env_file() {
     # Validate required variables
     local missing_vars=()
     local required_vars=(
-        "NEXT_PUBLIC_SUPABASE_URL"
-        "NEXT_PUBLIC_SUPABASE_ANON_KEY"
-        "SUPABASE_SERVICE_ROLE_KEY"
+        "DATABASE_URL"
+        "BETTER_AUTH_SECRET"
         "NEXT_PUBLIC_GEMINI_API_KEY"
         "NEXT_PUBLIC_REPLICATE_API_TOKEN"
         "NEXT_PUBLIC_SITE_URL"

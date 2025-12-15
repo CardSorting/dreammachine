@@ -8,9 +8,9 @@
     "start": "next start",
     "lint": "next lint",
     "test:replicate:script": "tsx scripts/test-replicate-api.ts",
-    "test:replicate:supabase": "tsx scripts/test-replicate-supabase-flow.ts",
+    "test:replicate:storage": "tsx scripts/test-replicate-supabase-flow.ts",
     "test:queue:upload": "tsx scripts/test-queue-image-upload-flow.ts",
-    "generate:mock-video": "NEXT_PUBLIC_SUPABASE_URL=https://test.supabase.co NEXT_PUBLIC_SUPABASE_ANON_KEY=test-anon-key NEXT_PUBLIC_SITE_URL=http://localhost:3000 tsx scripts/generateMockVideo.ts",
+    "generate:mock-video": "DATABASE_URL=postgresql://test:test@localhost:5432/test NEXT_PUBLIC_SITE_URL=http://localhost:3000 tsx scripts/generateMockVideo.ts",
     "worker": "tsx scripts/worker.ts",
     "worker:prod": "tsx scripts/worker-production.ts",
     "generate:types": "echo 'Types are now generated from Neon database schema'"

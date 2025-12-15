@@ -100,9 +100,9 @@ set_all_secrets() {
         print_info "No .env.local found. Setting secrets interactively..."
         
         # Interactive mode
-        read -p "NEXT_PUBLIC_SUPABASE_URL: " SUPABASE_URL
-        read -p "NEXT_PUBLIC_SUPABASE_ANON_KEY: " SUPABASE_ANON_KEY
-        read -sp "SUPABASE_SERVICE_ROLE_KEY: " SUPABASE_SERVICE_ROLE
+        read -sp "DATABASE_URL: " DATABASE_URL_VAL
+        echo ""
+        read -sp "BETTER_AUTH_SECRET: " BETTER_AUTH_SECRET_VAL
         echo ""
         read -sp "NEXT_PUBLIC_GEMINI_API_KEY: " GEMINI_KEY
         echo ""
@@ -117,9 +117,8 @@ set_all_secrets() {
         read -p "NEXT_PUBLIC_SITE_URL: " SITE_URL
         
         local secrets=""
-        [ -n "$SUPABASE_URL" ] && secrets+="NEXT_PUBLIC_SUPABASE_URL=$SUPABASE_URL "
-        [ -n "$SUPABASE_ANON_KEY" ] && secrets+="NEXT_PUBLIC_SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY "
-        [ -n "$SUPABASE_SERVICE_ROLE" ] && secrets+="SUPABASE_SERVICE_ROLE_KEY=$SUPABASE_SERVICE_ROLE "
+        [ -n "$DATABASE_URL_VAL" ] && secrets+="DATABASE_URL=$DATABASE_URL_VAL "
+        [ -n "$BETTER_AUTH_SECRET_VAL" ] && secrets+="BETTER_AUTH_SECRET=$BETTER_AUTH_SECRET_VAL "
         [ -n "$GEMINI_KEY" ] && secrets+="NEXT_PUBLIC_GEMINI_API_KEY=$GEMINI_KEY "
         [ -n "$REPLICATE_TOKEN" ] && secrets+="NEXT_PUBLIC_REPLICATE_API_TOKEN=$REPLICATE_TOKEN "
         [ -n "$DEEPGRAM_KEY" ] && secrets+="DEEPGRAM_API_KEY=$DEEPGRAM_KEY "
@@ -161,16 +160,15 @@ generate_env_template() {
 # Copy this file to .env.local and fill in your values
 
 # =============================================================================
-# SUPABASE CONFIGURATION
+# NEON DATABASE CONFIGURATION
 # =============================================================================
-# Required: Your Supabase project URL
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+# Required: Neon database connection string
+# Get this from your Neon project dashboard: https://console.neon.tech
+DATABASE_URL=REDACTED_SECRET
 
-# Required: Supabase anon/publishable key (public, safe to expose)
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key_here
-
-# Required: Supabase service role key (SECRET)
-SUPABASE_SERVICE_ROLE_KEY=your_service_role_key_here
+# Required: Better Auth secret (for session management)
+# Generate a secure random string: openssl rand -base64 32
+BETTER_AUTH_SECRET=your_better_auth_secret_here
 
 # Required: Your Fly.io app URL (update after first deployment)
 # Format: https://your-app-name.fly.dev
@@ -218,9 +216,10 @@ DEEPGRAM_API_KEY=your_deepgram_api_key_here
 # NOTES
 # =============================================================================
 # 1. After first deployment, update NEXT_PUBLIC_SITE_URL with your actual Fly.io URL
-# 2. Update Supabase redirect URLs to include: https://your-app.fly.dev/auth/callback
-# 3. Fly.io automatically manages secrets - no need for external secret managers
-# 4. Use 'flyctl secrets set' to securely add secrets to your app
+# 2. Get your DATABASE_URL from Neon console: https://console.neon.tech
+# 3. Generate BETTER_AUTH_SECRET: openssl rand -base64 32
+# 4. Fly.io automatically manages secrets - no need for external secret managers
+# 5. Use 'flyctl secrets set' to securely add secrets to your app
 EOF
 
     print_success "Generated env.fly.template"

@@ -8,7 +8,7 @@ import type { Story } from '@/types';
 import { revalidatePath } from 'next/cache';
 
 /**
- * Check if audioId is a URL (Supabase Storage) or IndexedDB key
+ * Check if audioId is a URL (Backblaze B2 Storage) or IndexedDB key
  */
 function isAudioUrl(audioId: string | undefined): boolean {
   if (!audioId) return false;
@@ -29,7 +29,7 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
     let finalAudioId = story.audioId;
 
     // If audioId exists and is not a URL, it's an IndexedDB key
-    // The client should upload it to Supabase Storage before calling this action
+    // The client should upload it to Backblaze B2 Storage before calling this action
     // For now, we'll save it as-is and the client can update it later
     // This maintains backward compatibility
 

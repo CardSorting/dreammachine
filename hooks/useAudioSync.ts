@@ -33,7 +33,7 @@ export const useAudioSync = (
     const load = async () => {
       if (story.audioId) {
         try {
-          // Check if audioId is a URL (Supabase Storage)
+          // Check if audioId is a URL (Backblaze B2 Storage)
           if (story.audioId.startsWith('http://') || story.audioId.startsWith('https://')) {
             // It's already a URL, use it directly
             setAudioUrl(story.audioId);

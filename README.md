@@ -15,15 +15,29 @@ View your app in AI Studio: https://ai.studio/apps/drive/1fUVhE0sYVgJFHY94qlRHu0
 
 1. Install dependencies:
    `npm install`
-2. Create a `.env.local` file and set your API keys:
-   ```
-   NEXT_PUBLIC_GEMINI_API_KEY=your_api_key_here
-   NEXT_PUBLIC_REPLICATE_API_TOKEN=your_replicate_token_here
+2. Create a `.env.local` file. Copy the template:
+   ```bash
+   cp env.fly.template .env.local
    ```
    
-   **API Keys:**
-   - **NEXT_PUBLIC_GEMINI_API_KEY**: Required for story structure generation. Get your key from [Google AI Studio](https://aistudio.google.com/)
-   - **NEXT_PUBLIC_REPLICATE_API_TOKEN**: Required for image generation. Get your token from [Replicate](https://replicate.com) (used with `prunaai/z-image-turbo` model)
+   Then set your required environment variables:
+   ```
+   # Database (Neon)
+   DATABASE_URL=postgresql://user:password@host/database?sslmode=require
+   BETTER_AUTH_SECRET=<generate with: openssl rand -base64 32>
+   
+   # API Keys
+   NEXT_PUBLIC_GEMINI_API_KEY=your_api_key_here
+   NEXT_PUBLIC_REPLICATE_API_TOKEN=your_replicate_token_here
+   NEXT_PUBLIC_SITE_URL=http://localhost:3000
+   ```
+   
+   **Required Configuration:**
+   - **DATABASE_URL**: Neon PostgreSQL connection string. Get from [Neon Console](https://console.neon.tech)
+   - **BETTER_AUTH_SECRET**: Secret for authentication (generate with `openssl rand -base64 32`)
+   - **NEXT_PUBLIC_GEMINI_API_KEY**: Required for story structure generation. Get from [Google AI Studio](https://aistudio.google.com/)
+   - **NEXT_PUBLIC_REPLICATE_API_TOKEN**: Required for image generation. Get from [Replicate](https://replicate.com) (used with `prunaai/z-image-turbo` model)
+   - **NEXT_PUBLIC_SITE_URL**: Your app URL (use `http://localhost:3000` for local development)
 3. Run the development server:
    `npm run dev`
 4. Open [http://localhost:3000](http://localhost:3000) in your browser
@@ -55,12 +69,25 @@ flyctl auth login
 
 See [FLY_DEPLOYMENT.md](./FLY_DEPLOYMENT.md) for detailed deployment instructions.
 
+## Database
+
+This app uses **Neon** (serverless PostgreSQL) for the database. The database schema includes tables for:
+- User profiles
+- Stories and story pages
+- Social features (likes, comments, follows, bookmarks)
+- Usage tracking
+
+See [docs/NEON_MIGRATION.md](./docs/NEON_MIGRATION.md) for complete migration details and setup instructions.
+
 ## Technology Stack
 
 - **Next.js 16** - React framework with App Router
 - **React 19** - UI library
 - **TypeScript** - Type safety
 - **Tailwind CSS** - Styling
+- **Neon** - Serverless PostgreSQL database
+- **Better Auth** - Authentication (via Neon Auth)
 - **WebCodecs API** - Client-side video encoding
 - **Google Gemini API** - AI story generation
 - **Replicate API** - Image generation using `prunaai/z-image-turbo` model
+- **Backblaze B2** - Object storage for media files

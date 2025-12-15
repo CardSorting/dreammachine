@@ -30,9 +30,6 @@ DEPLOY_CMD="flyctl deploy --app $APP_NAME"
 
 # Required NEXT_PUBLIC_* variables
 REQUIRED_VARS=(
-    "NEXT_PUBLIC_SUPABASE_URL"
-    "NEXT_PUBLIC_SUPABASE_ANON_KEY"
-    "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
     "NEXT_PUBLIC_SITE_URL"
 )
 
@@ -47,26 +44,10 @@ BUILD_ARGS_COUNT=0
 
 # Process required variables
 for var in "${REQUIRED_VARS[@]}"; do
-    # Skip publishable key if anon key exists
-    if [[ "$var" == "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ]]; then
-        if grep -q "^NEXT_PUBLIC_SUPABASE_ANON_KEY=" .env.local 2>/dev/null; then
-            continue
-        fi
-    fi
-    
-    # Skip anon key if publishable key exists
-    if [[ "$var" == "NEXT_PUBLIC_SUPABASE_ANON_KEY" ]]; then
-        if grep -q "^NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=" .env.local 2>/dev/null; then
-            continue
-        fi
-    fi
-    
     value=$(grep "^${var}=" .env.local 2>/dev/null | cut -d'=' -f2- | sed 's/^["'\'']*//;s/["'\'']*$//' || echo "")
     
     if [[ -z "$value" ]] || [[ "$value" == "your_"* ]]; then
-        if [[ "$var" != "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ]] && [[ "$var" != "NEXT_PUBLIC_SUPABASE_ANON_KEY" ]]; then
-            MISSING_REQUIRED+=("$var")
-        fi
+        MISSING_REQUIRED+=("$var")
     else
         # Escape special characters
         escaped_value=$(printf '%s' "$value" | sed "s/'/'\"'\"'/g")
@@ -74,11 +55,6 @@ for var in "${REQUIRED_VARS[@]}"; do
         BUILD_ARGS_COUNT=$((BUILD_ARGS_COUNT + 1))
     fi
 done
-
-# Check if we have at least one Supabase key
-if ! echo "$DEPLOY_CMD" | grep -q "NEXT_PUBLIC_SUPABASE_ANON_KEY\|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"; then
-    MISSING_REQUIRED+=("NEXT_PUBLIC_SUPABASE_ANON_KEY or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY")
-fi
 
 # Process optional variables
 for var in "${OPTIONAL_VARS[@]}"; do
