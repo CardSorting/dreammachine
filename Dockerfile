@@ -23,8 +23,10 @@ WORKDIR /app
 # Install dependencies based on the preferred package manager
 # Copy package files first for better layer caching
 # Install all dependencies (including devDependencies) as builder needs them
+# Use BuildKit cache mount for npm cache (faster rebuilds)
 COPY package.json package-lock.json* ./
-RUN npm ci --ignore-scripts && \
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --ignore-scripts && \
     npm cache clean --force
 
 # ============================================================================
@@ -58,7 +60,12 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # Build the Next.js application
 # Using the same memory settings as package.json
 # Fly.io build machines have 6GB memory configured in fly.toml
-RUN NODE_OPTIONS='--max-old-space-size=3072' npm run build
+# Use BuildKit cache mount for Next.js cache (faster rebuilds)
+RUN --mount=type=cache,target=/app/.next/cache \
+    NODE_OPTIONS='--max-old-space-size=3072' npm run build
+
+# Verify standalone build was created (fail fast if build failed)
+RUN test -f /app/.next/standalone/server.js || (echo "ERROR: standalone build failed - server.js not found" && exit 1)
 
 # ============================================================================
 # RUNNER STAGE
@@ -95,13 +102,18 @@ COPY --from=builder /app/public ./public
 
 # Set the correct permission for prerender cache
 # Create .next directory with proper permissions before copying
-RUN mkdir -p .next && \
+# Also create cache directory for Next.js runtime cache
+RUN mkdir -p .next .next/cache && \
     chown -R nextjs:nodejs .next
 
 # Copy the standalone build output
 # This includes server.js and all necessary dependencies
+# The standalone build is self-contained and optimized for production
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+
+# Verify server.js exists (safety check)
+RUN test -f server.js || (echo "ERROR: server.js not found in standalone build" && exit 1)
 
 # Copy node_modules for worker process (needed for tsx and other worker dependencies)
 # The standalone build may not include all dependencies needed by workers
@@ -129,10 +141,13 @@ COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
 
 # Ensure all copied files have correct ownership and permissions
 # Set read permissions for all files and execute permissions for scripts
+# Preserve execute permissions for node binaries and scripts
 RUN chown -R nextjs:nodejs /app && \
     find /app -type f -exec chmod 644 {} \; && \
     find /app -type d -exec chmod 755 {} \; && \
-    find /app/scripts -type f -name "*.sh" -exec chmod 755 {} \; 2>/dev/null || true
+    find /app/node_modules/.bin -type f -exec chmod 755 {} \; 2>/dev/null || true && \
+    find /app/scripts -type f \( -name "*.sh" -o -name "*.ts" \) -exec chmod 755 {} \; 2>/dev/null || true && \
+    chmod 755 /app/server.js 2>/dev/null || true
 
 # Switch to non-root user for security
 # This must be done before CMD to ensure the process runs as non-root
@@ -147,6 +162,7 @@ EXPOSE 3000
 # Fly.io's health checks in fly.toml take precedence in production
 # Uses curl to check the health endpoint (matches Fly.io's health check path)
 # Note: Uses port 3000 (default) - Fly.io will use its own health checks with dynamic PORT
+# start-period allows time for Next.js server to start (40s is generous for cold starts)
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
   CMD curl -f http://localhost:3000/api/health || exit 1
 
@@ -154,4 +170,17 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
 # Fly.io sends SIGTERM for zero-downtime deployments, which Node.js handles gracefully
 # The server.js file is in the standalone output and respects PORT env var
 # Exec form ensures signals are properly forwarded to the Node.js process
+# Next.js standalone server.js automatically handles SIGTERM/SIGINT for graceful shutdown
+# The application code also has shutdown handlers registered in instrumentation.ts
 CMD ["node", "server.js"]
+
+# ============================================================================
+# NOTES FOR FLY.IO DEPLOYMENT
+# ============================================================================
+# 1. Build args: NEXT_PUBLIC_* variables must be passed at build time
+# 2. Runtime secrets: Set via flyctl secrets set (DATABASE_URL, BETTER_AUTH_SECRET, etc.)
+# 3. Health checks: Configured in fly.toml (http_service.checks)
+# 4. Process groups: web (server.js) and worker (tsx scripts/worker-production.ts)
+# 5. Graceful shutdown: Handled automatically by Next.js and application code
+# 6. Port binding: Fly.io sets PORT env var, server.js uses it automatically
+# 7. Worker process: Requires full node_modules (includes tsx dev dependency)
