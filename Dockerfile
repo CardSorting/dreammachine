@@ -117,6 +117,7 @@ RUN test -f server.js || (echo "ERROR: server.js not found in standalone build" 
 
 # Copy node_modules for worker process (needed for tsx and other worker dependencies)
 # The standalone build may not include all dependencies needed by workers
+# Note: We copy with chown but will fix execute permissions afterward
 COPY --from=deps --chown=nextjs:nodejs /app/node_modules ./node_modules
 
 # Copy lib directory for worker process (contains workers, redis, queues, etc.)
@@ -143,16 +144,20 @@ COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
 # Set read permissions for all files and execute permissions for scripts
 # Preserve execute permissions for node binaries and scripts
 # Fix permissions for esbuild and other nested binaries (tsx uses esbuild)
-# IMPORTANT: Set execute permissions for binaries BEFORE setting general files to 644
+# Strategy: Set ownership first, then fix binary permissions explicitly
+# IMPORTANT: esbuild binaries must be executable for tsx to work
 RUN chown -R nextjs:nodejs /app && \
+    find /app -type d -exec chmod 755 {} \; && \
+    find /app -type f -exec chmod 644 {} \; && \
     find /app/node_modules/.bin -type f -exec chmod 755 {} \; 2>/dev/null || true && \
     find /app/node_modules/@esbuild -type f -exec chmod 755 {} \; 2>/dev/null || true && \
     find /app/node_modules -type f -path "*/esbuild/bin/esbuild" -exec chmod 755 {} \; 2>/dev/null || true && \
     find /app/node_modules -type f -name "esbuild" -exec chmod 755 {} \; 2>/dev/null || true && \
-    find /app/scripts -type f \( -name "*.sh" -o -name "*.ts" \) -exec chmod 755 {} \; 2>/dev/null || true && \
+    find /app/node_modules -type f -path "*/bin/*" -exec chmod 755 {} \; 2>/dev/null || true && \
+    find /app/node_modules/tsx/dist -type f -name "*.mjs" -exec chmod 755 {} \; 2>/dev/null || true && \
+    find /app/scripts -type f -exec chmod 755 {} \; 2>/dev/null || true && \
     chmod 755 /app/server.js 2>/dev/null || true && \
-    find /app -type f -not -path "/app/node_modules/.bin/*" -not -path "/app/node_modules/@esbuild/*" -not -path "*/esbuild/bin/*" -not -path "/app/scripts/*" -not -name "server.js" -exec chmod 644 {} \; && \
-    find /app -type d -exec chmod 755 {} \;
+    test -x /app/node_modules/.bin/tsx || chmod 755 /app/node_modules/.bin/tsx 2>/dev/null || true
 
 # Switch to non-root user for security
 # This must be done before CMD to ensure the process runs as non-root
