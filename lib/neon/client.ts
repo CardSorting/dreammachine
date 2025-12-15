@@ -2,6 +2,23 @@ import { neon } from '@neondatabase/serverless';
 import { neonConfig } from './config';
 
 /**
+ * Sanitize database connection string
+ * Removes any command wrappers like 'psql ' prefix and quotes
+ */
+function sanitizeConnectionString(connectionString: string): string {
+  // Remove 'psql ' prefix if present
+  let cleaned = connectionString.replace(/^psql\s+/i, '');
+  
+  // Remove surrounding single or double quotes
+  cleaned = cleaned.replace(/^['"]|['"]$/g, '');
+  
+  // Trim whitespace
+  cleaned = cleaned.trim();
+  
+  return cleaned;
+}
+
+/**
  * Get a Neon database client instance
  * Uses connection pooling for optimal performance
  * 
@@ -16,7 +33,10 @@ export function getNeonClient() {
     );
   }
 
-  return neon(connectionString);
+  // Sanitize the connection string to remove any command wrappers
+  const sanitized = sanitizeConnectionString(connectionString);
+
+  return neon(sanitized);
 }
 
 /**

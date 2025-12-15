@@ -44,11 +44,10 @@ export async function uploadVideo(
 ): Promise<string> {
   // Validate file
   if (blob.size > MAX_VIDEO_SIZE) {
-    throw new ValidationError(
-      `Video file exceeds maximum size of ${MAX_VIDEO_SIZE / 1024 / 1024}MB`,
-      'file.size',
-      blob.size
-    );
+      throw new ValidationError(
+        `Video file exceeds maximum size of ${MAX_VIDEO_SIZE / 1024 / 1024}MB`,
+        'file.size'
+      );
   }
 
   // Validate inputs
@@ -75,8 +74,7 @@ export async function uploadVideo(
   } catch (error: any) {
     throw new StorageError(
       `Failed to upload video: ${error.message || String(error)}`,
-      error.statusCode || error.$metadata?.httpStatusCode || 500,
-      error
+      error instanceof Error ? error : new Error(String(error))
     );
   }
 }
@@ -101,8 +99,7 @@ export async function uploadVideoThumbnail(
   if (thumbnailBlob.size > MAX_THUMBNAIL_SIZE) {
     throw new ValidationError(
       `Thumbnail exceeds maximum size of ${MAX_THUMBNAIL_SIZE / 1024 / 1024}MB`,
-      'file.size',
-      thumbnailBlob.size
+      'file.size'
     );
   }
 
@@ -130,8 +127,7 @@ export async function uploadVideoThumbnail(
   } catch (error: any) {
     throw new StorageError(
       `Failed to upload thumbnail: ${error.message || String(error)}`,
-      error.statusCode || error.$metadata?.httpStatusCode || 500,
-      error
+      error instanceof Error ? error : new Error(String(error))
     );
   }
 }
@@ -171,8 +167,7 @@ export async function getVideoUrl(
   } catch (error: any) {
     throw new StorageError(
       `Failed to check video: ${error.message || String(error)}`,
-      error.statusCode || error.$metadata?.httpStatusCode || 500,
-      error
+      error instanceof Error ? error : new Error(String(error))
     );
   }
 }
@@ -207,8 +202,7 @@ export async function getVideoThumbnailUrl(
   } catch (error: any) {
     throw new StorageError(
       `Failed to check thumbnail: ${error.message || String(error)}`,
-      error.statusCode || error.$metadata?.httpStatusCode || 500,
-      error
+      error instanceof Error ? error : new Error(String(error))
     );
   }
 }
@@ -253,8 +247,7 @@ export async function deleteVideo(storyId: string, userId: string): Promise<void
   } catch (error: any) {
     throw new StorageError(
       `Failed to delete video: ${error.message || String(error)}`,
-      error.statusCode || error.$metadata?.httpStatusCode || 500,
-      error
+      error instanceof Error ? error : new Error(String(error))
     );
   }
 }

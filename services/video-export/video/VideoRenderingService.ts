@@ -10,7 +10,7 @@
 
 import { Story } from '../../../types';
 import { drawFrame } from '../../../utils/canvasRenderer';
-import { ImageBufferService } from '../../imageBufferService';
+import { ImageBufferService } from '../../imageBufferService/ImageBufferService';
 import { VideoResourceCoordinator } from '../../videoResourceCoordinator';
 import { PageIndexCache } from '../../../utils/pageIndexUtils';
 import { IVideoRenderingService } from '../core/interfaces';

@@ -33,7 +33,7 @@ import type {
   IResourceManager,
 } from '../../video-coordination/shared/resources/ResourceManager';
 import type {
-  IEncoderManager,
+  EncoderManager,
 } from '../../video-coordination/shared/encoding/EncoderManager';
 import { 
   createVideoCoordinationService,

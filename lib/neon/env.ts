@@ -52,10 +52,28 @@ export function getNeonEnv() {
 }
 
 /**
+ * Sanitize database connection string
+ * Removes any command wrappers like 'psql ' prefix and quotes
+ */
+function sanitizeConnectionString(connectionString: string): string {
+  // Remove 'psql ' prefix if present
+  let cleaned = connectionString.replace(/^psql\s+/i, '');
+  
+  // Remove surrounding single or double quotes
+  cleaned = cleaned.replace(/^['"]|['"]$/g, '');
+  
+  // Trim whitespace
+  cleaned = cleaned.trim();
+  
+  return cleaned;
+}
+
+/**
  * Get the Neon database connection string
  */
 export function getDatabaseUrl(): string {
-  return getNeonEnv().DATABASE_URL;
+  const url = getNeonEnv().DATABASE_URL;
+  return sanitizeConnectionString(url);
 }
 
 /**
