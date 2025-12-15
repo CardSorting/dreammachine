@@ -58,14 +58,26 @@ function isFlyIO(): boolean {
 }
 
 /**
+ * Detect if running on Cloud Run
+ */
+function isCloudRun(): boolean {
+  return !!(
+    process.env.K_SERVICE ||
+    process.env.K_REVISION ||
+    process.env.K_CONFIGURATION
+  );
+}
+
+/**
  * Create and start a health HTTP server
  */
 export function createHealthServer(config: HealthServerConfig = {}): http.Server {
   const port = config.port ?? parseInt(process.env.HEALTH_PORT ?? '8080', 10);
-  // On Fly.io, bind to 0.0.0.0 to accept connections from Fly.io health checks
+  // On Fly.io and Cloud Run, bind to 0.0.0.0 to accept connections from platform health checks
   // In local dev, 0.0.0.0 is also fine but localhost works too
   const host = config.host ?? '0.0.0.0';
   const isFly = isFlyIO();
+  const isCloud = isCloudRun();
 
   const server = http.createServer(async (req, res) => {
     // Add timeout to prevent hanging requests
@@ -94,24 +106,29 @@ export function createHealthServer(config: HealthServerConfig = {}): http.Server
       try {
         const health = await getHealthService().getHealthStatus();
         
-        // For Fly.io health checks, return a simpler response that's easier to parse
-        // Fly.io expects HTTP 200 for healthy, 503 for unhealthy
+        // For Fly.io and Cloud Run health checks, return a simpler response that's easier to parse
+        // Both platforms expect HTTP 200 for healthy, 503 for unhealthy
         const statusCode = health.healthy ? 200 : 503;
         
-        // Build response with Fly.io-compatible format
+        // Build response with platform-compatible format
         const response: any = {
           status: health.healthy ? 'healthy' : 'unhealthy',
           ...health,
         };
         
-        // Add Fly.io-specific metadata if on Fly.io
+        // Add platform-specific metadata
         if (isFly && !response.resources) {
           response.platform = 'fly.io';
           response.region = process.env.FLY_REGION;
           response.machineId = process.env.FLY_MACHINE_ID;
+        } else if (isCloud && !response.resources) {
+          response.platform = 'cloud-run';
+          response.service = process.env.K_SERVICE;
+          response.revision = process.env.K_REVISION;
+          response.configuration = process.env.K_CONFIGURATION;
         }
         
-        const responseBody = JSON.stringify(response, null, isFly ? 0 : 2);
+        const responseBody = JSON.stringify(response, null, (isFly || isCloud) ? 0 : 2);
 
         res.writeHead(statusCode, {
           'Content-Type': 'application/json',
@@ -218,6 +235,8 @@ export function createHealthServer(config: HealthServerConfig = {}): http.Server
       host,
       platform: isFly ? 'fly.io' : 'local',
       flyRegion: isFly ? process.env.FLY_REGION : undefined,
+      cloudRunService: isCloudRun() ? process.env.K_SERVICE : undefined,
+      cloudRunRevision: isCloudRun() ? process.env.K_REVISION : undefined,
     });
   });
 

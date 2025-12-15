@@ -37,21 +37,30 @@ function getResourceUsage(): {
   };
   platform: {
     isFlyIO: boolean;
+    isCloudRun?: boolean;
     region?: string;
     machineId?: string;
+    cloudRunService?: string;
+    cloudRunRevision?: string;
   };
 } {
   const memUsage = process.memoryUsage();
   const cpuUsage = process.cpuUsage();
   
-  // Detect Fly.io environment
+  // Detect platform environment
   const isFlyIO = !!(
     process.env.FLY_APP_NAME ||
     process.env.FLY_REGION ||
     process.env.FLY_MACHINE_ID
   );
   
-  // On Fly.io, we can get memory limits from environment or cgroup
+  const isCloudRun = !!(
+    process.env.K_SERVICE ||
+    process.env.K_REVISION ||
+    process.env.K_CONFIGURATION
+  );
+  
+  // On Fly.io and Cloud Run, we can get memory limits from environment or cgroup
   // For now, we'll use RSS as the primary metric
   const memory = {
     used: memUsage.rss,
@@ -74,8 +83,11 @@ function getResourceUsage(): {
     },
     platform: {
       isFlyIO,
+      isCloudRun,
       region: process.env.FLY_REGION,
       machineId: process.env.FLY_MACHINE_ID,
+      cloudRunService: isCloudRun ? process.env.K_SERVICE : undefined,
+      cloudRunRevision: isCloudRun ? process.env.K_REVISION : undefined,
     },
   };
 }

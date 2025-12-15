@@ -14,7 +14,8 @@ import { QUEUE_NAMES } from '@/lib/queues/types';
  * @returns Job status information
  */
 
-export const maxDuration = 300;
+// Vercel Hobby plan: max 10s, Pro plan: max 60s, Enterprise: max 900s
+export const maxDuration = 10;
 
 export async function GET(
   request: NextRequest,

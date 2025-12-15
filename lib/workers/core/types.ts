@@ -127,6 +127,9 @@ export interface HealthCheckResult {
     };
     platform: {
       isFlyIO: boolean;
+      isCloudRun?: boolean;
+      cloudRunService?: string;
+      cloudRunRevision?: string;
       region?: string;
       machineId?: string;
     };

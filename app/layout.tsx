@@ -25,9 +25,10 @@ export const metadata: Metadata = {
 };
 
 // Configure max duration for server actions (in seconds)
-// Default is 10s, increased to 5 minutes (300s) for video uploads and processing
-// This applies to all server actions in the app
-export const maxDuration = 300;
+// Vercel Hobby plan: max 10s, Pro plan: max 60s, Enterprise: max 900s
+// For long-running operations, use background jobs/queues instead
+// Set to 10s for Hobby plan compatibility
+export const maxDuration = 10;
 
 export default function RootLayout({
   children,

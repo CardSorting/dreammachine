@@ -14,7 +14,8 @@ import type { ImageGenerationJobResult } from '@/lib/queues/types';
  * @param params - Route parameters containing jobId
  * @returns Job result (image URL or base64)
  */
-export const maxDuration = 60;
+// Vercel Hobby plan: max 10s, Pro plan: max 60s
+export const maxDuration = 10;
 
 export async function GET(
   request: NextRequest,

@@ -12,7 +12,8 @@ import type { StoryGenerationJobData } from '@/lib/queues/types';
  * @param request - Next.js request object
  * @returns Job ID
  */
-export const maxDuration = 60;
+// Vercel Hobby plan: max 10s, Pro plan: max 60s
+export const maxDuration = 10;
 
 export async function POST(request: NextRequest) {
   try {

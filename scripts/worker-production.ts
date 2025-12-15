@@ -113,6 +113,17 @@ function isFlyIO(): boolean {
 }
 
 /**
+ * Detect if running on Cloud Run
+ */
+function isCloudRun(): boolean {
+  return !!(
+    process.env.K_SERVICE ||
+    process.env.K_REVISION ||
+    process.env.K_CONFIGURATION
+  );
+}
+
+/**
  * Get Fly.io environment information
  */
 function getFlyIOInfo(): Record<string, string | undefined> {
@@ -125,17 +136,33 @@ function getFlyIOInfo(): Record<string, string | undefined> {
 }
 
 /**
+ * Get Cloud Run environment information
+ */
+function getCloudRunInfo(): Record<string, string | undefined> {
+  return {
+    service: process.env.K_SERVICE,
+    revision: process.env.K_REVISION,
+    configuration: process.env.K_CONFIGURATION,
+    port: process.env.PORT,
+  };
+}
+
+/**
  * Print startup banner
  */
 function printBanner(): void {
   const isFly = isFlyIO();
+  const isCloud = isCloudRun();
   const flyInfo = isFly ? getFlyIOInfo() : null;
+  const cloudInfo = isCloud ? getCloudRunInfo() : null;
+  
+  const platformLabel = isFly ? 'Fly.io' : isCloud ? 'Cloud Run' : '';
   
   console.log(`
 ╔═══════════════════════════════════════════════════════════╗
 ║           BullMQ Production Worker                        ║
 ║           Storybook Weaver                                ║
-${isFly ? '║           Running on Fly.io                              ║' : ''}
+${platformLabel ? `║           Running on ${platformLabel.padEnd(43)}║` : ''}
 ╚═══════════════════════════════════════════════════════════╝
 `);
   
@@ -143,7 +170,7 @@ ${isFly ? '║           Running on Fly.io                              ║' : '
     nodeVersion: process.version,
     pid: process.pid,
     env: process.env.NODE_ENV || 'development',
-    platform: isFly ? 'fly.io' : 'local',
+    platform: isFly ? 'fly.io' : isCloud ? 'cloud-run' : 'local',
   };
   
   if (flyInfo) {
@@ -151,6 +178,13 @@ ${isFly ? '║           Running on Fly.io                              ║' : '
       flyApp: flyInfo.appName,
       flyRegion: flyInfo.region,
       flyMachineId: flyInfo.machineId,
+    });
+  }
+  
+  if (cloudInfo) {
+    Object.assign(startupInfo, {
+      cloudRunService: cloudInfo.service,
+      cloudRunRevision: cloudInfo.revision,
     });
   }
   
@@ -177,7 +211,7 @@ async function main(): Promise<void> {
       healthLogIntervalMs: 60000, // Log health every minute
     });
 
-    // Start HTTP health server for Fly.io health checks
+    // Start HTTP health server for platform health checks (Fly.io, Cloud Run, etc.)
     const healthPort = parseInt(process.env.HEALTH_PORT ?? '8080', 10);
     healthServer = createHealthServer({ port: healthPort });
 
@@ -196,14 +230,17 @@ async function main(): Promise<void> {
     const healthService = getHealthService();
     const health = await healthService.getHealthStatus();
     const isFly = isFlyIO();
+    const isCloud = isCloudRun();
     const flyInfo = isFly ? getFlyIOInfo() : null;
+    const cloudInfo = isCloud ? getCloudRunInfo() : null;
     
     logger.info('Worker process ready', {
       workers: health.workers.map((w) => w.name),
       redis: health.redis.connected ? 'connected' : 'disconnected',
       healthPort,
-      platform: isFly ? 'fly.io' : 'local',
+      platform: isFly ? 'fly.io' : isCloud ? 'cloud-run' : 'local',
       ...(flyInfo || {}),
+      ...(cloudInfo || {}),
     });
 
     if (isFly) {
@@ -211,6 +248,11 @@ async function main(): Promise<void> {
       console.log(`   Health endpoint: http://localhost:${healthPort}/health (monitored by Fly.io)`);
       console.log(`   Metrics endpoint: http://localhost:${healthPort}/metrics\n`);
       console.log(`   Machine ID: ${flyInfo?.machineId || 'unknown'}\n`);
+    } else if (isCloud) {
+      console.log(`\n📋 Worker ready on Cloud Run (${cloudInfo?.service || 'unknown service'})\n`);
+      console.log(`   Health endpoint: http://localhost:${healthPort}/health (monitored by Cloud Run)`);
+      console.log(`   Metrics endpoint: http://localhost:${healthPort}/metrics\n`);
+      console.log(`   Revision: ${cloudInfo?.revision || 'unknown'}\n`);
     } else {
       console.log(`\n📋 Listening for jobs on port ${healthPort}. Press Ctrl+C to stop.\n`);
       console.log(`   Health endpoint: http://localhost:${healthPort}/health`);

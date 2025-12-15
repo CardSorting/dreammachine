@@ -17,7 +17,8 @@ View your app in AI Studio: https://ai.studio/apps/drive/1fUVhE0sYVgJFHY94qlRHu0
    `npm install`
 2. Create a `.env.local` file. Copy the template:
    ```bash
-   cp env.fly.template .env.local
+   cp env.vercel.template .env.local
+   # Or for Fly.io: cp env.fly.template .env.local
    ```
    
    Then set your required environment variables:
@@ -49,9 +50,46 @@ View your app in AI Studio: https://ai.studio/apps/drive/1fUVhE0sYVgJFHY94qlRHu0
 2. Start the production server:
    `npm start`
 
+## Deploy to Vercel
+
+For deployment to Vercel (recommended for Next.js):
+
+### Quick Deploy
+
+1. **Via Vercel Dashboard** (Recommended):
+   - Go to [vercel.com/new](https://vercel.com/new)
+   - Import your Git repository
+   - Set environment variables in Project Settings > Environment Variables
+   - Deploy!
+
+2. **Via CLI**:
+   ```bash
+   # Install Vercel CLI
+   npm i -g vercel
+   
+   # Login
+   vercel login
+   
+   # Deploy
+   ./scripts/deploy-vercel.sh deploy-prod
+   ```
+
+### Environment Variables
+
+Set these in Vercel Dashboard (Project Settings > Environment Variables):
+- `DATABASE_URL` - Neon PostgreSQL connection string
+- `BETTER_AUTH_SECRET` - Authentication secret
+- `NEXT_PUBLIC_SITE_URL` - Your Vercel app URL
+- `NEXT_PUBLIC_GEMINI_API_KEY` - Google Gemini API key
+- `NEXT_PUBLIC_REPLICATE_API_TOKEN` - Replicate API token
+
+**Important**: `NEXT_PUBLIC_*` variables must be set for all environments (Production, Preview, Development).
+
+See [docs/VERCEL_DEPLOYMENT.md](./docs/VERCEL_DEPLOYMENT.md) for detailed deployment instructions.
+
 ## Deploy to Fly.io
 
-For deployment to Fly.io (persistent, always-on machines):
+For deployment to Fly.io (persistent, always-on machines - useful for workers):
 
 ```bash
 # Install flyctl
@@ -65,9 +103,9 @@ flyctl auth login
 ./deploy.sh deploy
 ```
 
-**⚠️ Important**: The `deploy.sh` script automatically handles build arguments for `NEXT_PUBLIC_*` variables. If you deploy directly with `flyctl deploy`, you must pass these as `--build-arg`. See [FLY_DEPLOYMENT_BUILD_ARGS_FIX.md](./FLY_DEPLOYMENT_BUILD_ARGS_FIX.md) for details.
+**⚠️ Important**: The `deploy.sh` script automatically handles build arguments for `NEXT_PUBLIC_*` variables. If you deploy directly with `flyctl deploy`, you must pass these as `--build-arg`.
 
-See [FLY_DEPLOYMENT.md](./FLY_DEPLOYMENT.md) for detailed deployment instructions.
+**Note**: Workers (background job processing) should continue running on Fly.io or another service that supports long-running processes, as Vercel is serverless and doesn't support persistent workers.
 
 ## Database
 
