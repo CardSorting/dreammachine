@@ -14,6 +14,7 @@ NC='\033[0m' # No Color
 
 # Configuration
 APP_NAME="${FLY_APP_NAME:-storybook-weaver}"
+WORKER_APP_NAME="${FLY_WORKER_APP_NAME:-storybook-weaver-worker}"
 REGION="${FLY_REGION:-sjc}"
 
 # Functions
@@ -67,14 +68,15 @@ check_prerequisites() {
 }
 
 create_app() {
-    print_step "Creating Fly.io app if it doesn't exist..."
+    local app_name="${1:-$APP_NAME}"
+    print_step "Creating Fly.io app if it doesn't exist: $app_name..."
     
-    if flyctl apps list | grep -q "^$APP_NAME"; then
-        print_info "App $APP_NAME already exists"
+    if flyctl apps list | grep -q "^$app_name"; then
+        print_info "App $app_name already exists"
     else
-        print_info "Creating app $APP_NAME in region $REGION..."
-        flyctl apps create "$APP_NAME" --org personal
-        print_success "App created: $APP_NAME"
+        print_info "Creating app $app_name in region $REGION..."
+        flyctl apps create "$app_name" --org personal
+        print_success "App created: $app_name"
     fi
 }
 
@@ -133,7 +135,8 @@ validate_env_file() {
 }
 
 set_secrets() {
-    print_step "Setting secrets from .env.local..."
+    local app_name="${1:-$APP_NAME}"
+    print_step "Setting secrets from .env.local for $app_name..."
     
     validate_env_file
     
@@ -162,9 +165,9 @@ set_secrets() {
     done < .env.local
     
     if [ -n "$secrets" ]; then
-        print_info "Setting secrets in Fly.io (this may take a moment)..."
-        echo "$secrets" | xargs flyctl secrets set --app "$APP_NAME"
-        print_success "Secrets set successfully"
+        print_info "Setting secrets in Fly.io for $app_name (this may take a moment)..."
+        echo "$secrets" | xargs flyctl secrets set --app "$app_name"
+        print_success "Secrets set successfully for $app_name"
     else
         print_info "No secrets to set"
     fi
@@ -242,8 +245,10 @@ extract_build_args() {
 deploy() {
     local build_type="${1:-remote}"
     local process="${2:-}"
+    local app_name="${3:-$APP_NAME}"
+    local config_file="${4:-fly.toml}"
     
-    print_step "Deploying to Fly.io..."
+    print_step "Deploying to Fly.io app: $app_name..."
     
     # Extract build args
     extract_build_args "$process"
@@ -253,6 +258,8 @@ deploy() {
     # Show what will be deployed
     echo ""
     print_info "Deployment configuration:"
+    print_info "  App: $app_name"
+    print_info "  Config: $config_file"
     print_info "  Build type: $build_type"
     if [ -n "$process" ]; then
         print_info "  Process: $process"
@@ -269,10 +276,10 @@ deploy() {
         print_info "Building locally with Docker BuildKit..."
         export DOCKER_BUILDKIT=1
         export COMPOSE_DOCKER_CLI_BUILD=1
-        deploy_cmd="flyctl deploy --local-only"
+        deploy_cmd="flyctl deploy --local-only --config $config_file --app $app_name"
     else
         print_info "Building on Fly.io remote builders (with BuildKit)..."
-        deploy_cmd="flyctl deploy"
+        deploy_cmd="flyctl deploy --config $config_file --app $app_name"
     fi
     
     # Add process-groups flag if specified
@@ -298,13 +305,13 @@ deploy() {
 deploy_web() {
     local build_type="${1:-remote}"
     print_step "Deploying web process to Fly.io..."
-    deploy "$build_type" "web"
+    deploy "$build_type" "web" "$APP_NAME" "fly.toml"
 }
 
 deploy_worker() {
     local build_type="${1:-remote}"
     print_step "Deploying worker process to Fly.io..."
-    deploy "$build_type" "worker"
+    deploy "$build_type" "worker" "$WORKER_APP_NAME" "fly.toml.worker"
 }
 
 verify_deployment() {
@@ -384,32 +391,47 @@ main() {
     case "$command" in
         deploy)
             check_prerequisites
-            create_app
-            set_secrets
-            deploy "${2:-remote}"
+            create_app "$APP_NAME"
+            create_app "$WORKER_APP_NAME"
+            set_secrets "$APP_NAME"
+            set_secrets "$WORKER_APP_NAME"
+            deploy "${2:-remote}" "" "$APP_NAME" "fly.toml"
             verify_deployment || true
             get_app_url
+            print_info "Note: Worker is deployed separately. Use './deploy.sh deploy-worker' to deploy worker."
             ;;
         deploy-only)
             check_prerequisites
-            deploy "${2:-remote}"
+            deploy "${2:-remote}" "" "$APP_NAME" "fly.toml"
             verify_deployment || true
             get_app_url
             ;;
         deploy-web)
             check_prerequisites
+            create_app "$APP_NAME"
             deploy_web "${2:-remote}"
             verify_deployment || true
             get_app_url
             ;;
         deploy-worker)
             check_prerequisites
+            create_app "$WORKER_APP_NAME"
             deploy_worker "${2:-remote}"
-            print_info "Worker process deployed. Check logs with: flyctl logs --app $APP_NAME --process worker"
+            print_info "Worker process deployed. Check logs with: flyctl logs --app $WORKER_APP_NAME"
             ;;
         secrets)
             check_prerequisites
-            set_secrets
+            set_secrets "$APP_NAME"
+            set_secrets "$WORKER_APP_NAME"
+            print_info "Secrets set for both apps: $APP_NAME and $WORKER_APP_NAME"
+            ;;
+        secrets-web)
+            check_prerequisites
+            set_secrets "$APP_NAME"
+            ;;
+        secrets-worker)
+            check_prerequisites
+            set_secrets "$WORKER_APP_NAME"
             ;;
         scale)
             check_prerequisites
@@ -417,15 +439,30 @@ main() {
             ;;
         logs)
             check_prerequisites
-            show_logs
+            local app="${2:-$APP_NAME}"
+            print_info "Showing logs for: $app"
+            flyctl logs --app "$app"
+            ;;
+        logs-worker)
+            check_prerequisites
+            print_info "Showing logs for worker: $WORKER_APP_NAME"
+            flyctl logs --app "$WORKER_APP_NAME"
             ;;
         status)
             check_prerequisites
             show_status
+            print_info ""
+            print_info "Worker app status:"
+            flyctl status --app "$WORKER_APP_NAME" || print_warning "Worker app may not exist yet"
             ;;
         ssh)
             check_prerequisites
             ssh_console
+            ;;
+        ssh-worker)
+            check_prerequisites
+            print_info "Opening SSH console to worker..."
+            flyctl ssh console --app "$WORKER_APP_NAME"
             ;;
         url)
             get_app_url
@@ -443,16 +480,20 @@ main() {
             echo "Usage: ./deploy.sh [command] [options]"
             echo ""
             echo "Commands:"
-            echo "  deploy [local|remote]  - Full deployment (create app, set secrets, deploy)"
-            echo "  deploy-only [local|remote] - Deploy without updating secrets"
-            echo "  deploy-web [local|remote]  - Deploy only the web process"
-            echo "  deploy-worker [local|remote] - Deploy only the worker process"
-            echo "  secrets                - Set secrets from .env.local"
+            echo "  deploy [local|remote]  - Full deployment (create apps, set secrets, deploy web)"
+            echo "  deploy-only [local|remote] - Deploy web without updating secrets"
+            echo "  deploy-web [local|remote]  - Deploy only the web app"
+            echo "  deploy-worker [local|remote] - Deploy only the worker app"
+            echo "  secrets                - Set secrets from .env.local for both apps"
+            echo "  secrets-web            - Set secrets for web app only"
+            echo "  secrets-worker         - Set secrets for worker app only"
             echo "  sync-secrets           - Sync Fly.io secrets to .env.local for build args"
-            echo "  scale [count] [memory] - Scale machines (default: 1 machine, 2048MB)"
-            echo "  logs                   - Stream application logs"
-            echo "  status                 - Show app status"
-            echo "  ssh                    - Open SSH console to a machine"
+            echo "  scale [count] [memory] - Scale web machines (default: 1 machine, 2048MB)"
+            echo "  logs [app]             - Stream application logs (default: web app)"
+            echo "  logs-worker            - Stream worker app logs"
+            echo "  status                 - Show status for both apps"
+            echo "  ssh                    - Open SSH console to web app"
+            echo "  ssh-worker             - Open SSH console to worker app"
             echo "  url                    - Show app URL"
             echo "  help                   - Show this help message"
             echo ""
@@ -461,17 +502,21 @@ main() {
             echo "  remote  - Build on Fly.io remote builders (default)"
             echo ""
             echo "Environment variables:"
-            echo "  FLY_APP_NAME  - App name (default: storybook-weaver)"
-            echo "  FLY_REGION    - Primary region (default: sjc)"
+            echo "  FLY_APP_NAME        - Web app name (default: storybook-weaver)"
+            echo "  FLY_WORKER_APP_NAME - Worker app name (default: storybook-weaver-worker)"
+            echo "  FLY_REGION          - Primary region (default: sjc)"
             echo ""
             echo "Examples:"
-            echo "  ./deploy.sh                    # Full deploy with remote build"
-            echo "  ./deploy.sh deploy local       # Full deploy with local Docker build"
-            echo "  ./deploy.sh deploy-only        # Deploy without updating secrets"
-            echo "  ./deploy.sh deploy-web         # Deploy only web process"
-            echo "  ./deploy.sh deploy-worker      # Deploy only worker process"
-            echo "  ./deploy.sh scale 2 4096       # Scale to 2 machines with 4GB RAM"
-            echo "  ./deploy.sh logs               # Stream logs"
+            echo "  ./deploy.sh                    # Full deploy web with remote build"
+            echo "  ./deploy.sh deploy local        # Full deploy web with local Docker build"
+            echo "  ./deploy.sh deploy-only         # Deploy web without updating secrets"
+            echo "  ./deploy.sh deploy-web          # Deploy only web app"
+            echo "  ./deploy.sh deploy-worker       # Deploy only worker app"
+            echo "  ./deploy.sh secrets             # Set secrets for both apps"
+            echo "  ./deploy.sh secrets-worker      # Set secrets for worker app only"
+            echo "  ./deploy.sh scale 2 4096       # Scale web to 2 machines with 4GB RAM"
+            echo "  ./deploy.sh logs                # Stream web app logs"
+            echo "  ./deploy.sh logs-worker         # Stream worker app logs"
             echo ""
             exit 0
             ;;
@@ -484,8 +529,10 @@ main() {
     
     echo ""
     print_success "🎉 Done!"
-    print_info "View logs: flyctl logs --app $APP_NAME"
-    print_info "App dashboard: https://fly.io/apps/$APP_NAME"
+    print_info "Web app dashboard: https://fly.io/apps/$APP_NAME"
+    print_info "Worker app dashboard: https://fly.io/apps/$WORKER_APP_NAME"
+    print_info "View web logs: flyctl logs --app $APP_NAME"
+    print_info "View worker logs: flyctl logs --app $WORKER_APP_NAME"
 }
 
 # Run main function

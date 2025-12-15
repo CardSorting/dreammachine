@@ -1,0 +1,132 @@
+# Fly.io configuration for Storybook Weaver (Worker App)
+# Worker process for BullMQ queue processing - separate from web app
+# This separation prevents worker crashes from affecting the web app
+
+app = "storybook-weaver-worker"
+primary_region = "sjc"
+
+# ============================================================================
+# BUILD CONFIGURATION
+# ============================================================================
+[build]
+  # Build args for NEXT_PUBLIC_* variables must be passed via command line:
+  # flyctl deploy --build-arg NEXT_PUBLIC_SITE_URL=... --build-arg NEXT_PUBLIC_GEMINI_API_KEY=... --build-arg NEXT_PUBLIC_REPLICATE_API_TOKEN=...
+  # The deploy.sh script handles this automatically
+
+[build.machine]
+  # Build machines need 6GB memory for Next.js build (as mentioned in Dockerfile)
+  # This prevents OOM errors during build
+  memory_mb = 6144
+
+# ============================================================================
+# PROCESS DEFINITIONS
+# ============================================================================
+[processes]
+  # Worker process for BullMQ queue processing
+  worker = "tsx scripts/worker-production.ts"
+
+# ============================================================================
+# MACHINE CONFIGURATION
+# ============================================================================
+# Process-specific machine configurations
+# These can be overridden via: flyctl scale vm <size> --process-group <name>
+# Worker process can run with less memory if needed
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"
+  processes = ["worker"]
+
+# Machine-level settings (applies to all machines)
+# Graceful shutdown and restart policies are handled by Fly.io automatically
+# Default: SIGTERM signal, 30s kill timeout, restart on failure
+
+# ============================================================================
+# ENVIRONMENT VARIABLES
+# ============================================================================
+# Note: Runtime secrets should be set via `flyctl secrets set`
+# Required secrets (same as web app):
+#   - DATABASE_URL (Neon PostgreSQL connection string)
+#   - BETTER_AUTH_SECRET (authentication secret)
+#   - NEXT_PUBLIC_GEMINI_API_KEY (Google Gemini API key)
+#   - NEXT_PUBLIC_REPLICATE_API_TOKEN (Replicate API token)
+#   - NEXT_PUBLIC_SITE_URL (app URL, e.g., https://storybook-weaver.fly.dev)
+# Optional secrets:
+#   - REDIS_URL (Redis connection string) - REQUIRED for worker
+#   - UPSTASH_REDIS_REST_URL (Upstash Redis REST URL)
+#   - UPSTASH_REDIS_REST_TOKEN (Upstash Redis REST token)
+#   - B2_ENDPOINT (Backblaze B2 endpoint)
+#   - B2_REGION (Backblaze B2 region)
+#   - B2_BUCKET (Backblaze B2 bucket name)
+#   - B2_APPLICATION_KEY_ID (Backblaze B2 application key ID)
+#   - B2_APPLICATION_KEY (Backblaze B2 application key)
+#   - QUEUE_WORKER_CONCURRENCY (worker concurrency, default: 5)
+#   - HEALTH_PORT (worker health port, default: 8080)
+
+# Global environment variables (applied to all processes)
+[env]
+  # Node.js environment
+  NODE_ENV = "production"
+  # Disable Next.js telemetry
+  NEXT_TELEMETRY_DISABLED = "1"
+  # Enable graceful shutdown handling
+  GRACEFUL_SHUTDOWN = "true"
+
+# ============================================================================
+# DEPLOYMENT CONFIGURATION
+# ============================================================================
+[deploy]
+  # Strategy for zero-downtime deployments
+  strategy = "rolling"
+  # Maximum unavailable instances during deployment (0 = zero downtime)
+  max_unavailable = 0
+
+# ============================================================================
+# METRICS AND MONITORING
+# ============================================================================
+# Fly.io automatically collects metrics for all machines
+# Metrics are available in the Fly.io dashboard at:
+# https://fly.io/apps/storybook-weaver-worker
+
+# ============================================================================
+# NOTES AND USAGE
+# ============================================================================
+# 1. Build args (NEXT_PUBLIC_*) must be passed during deployment:
+#    flyctl deploy --config fly.toml.worker --build-arg NEXT_PUBLIC_SITE_URL=... --build-arg NEXT_PUBLIC_GEMINI_API_KEY=... --build-arg NEXT_PUBLIC_REPLICATE_API_TOKEN=...
+#
+# 2. Runtime secrets should be set via:
+#    flyctl secrets set DATABASE_URL=... BETTER_AUTH_SECRET=... --app storybook-weaver-worker
+#
+# 3. The deploy.sh script handles both build args and secrets automatically
+#
+# 4. Health checks:
+#    - Worker process: /health (port 8080) - internal health server
+#
+# 5. Process groups:
+#    - worker: BullMQ queue processor (handles background jobs, 1GB memory default)
+#
+# 6. Scaling commands:
+#    - Scale worker: flyctl scale count worker=2 --app storybook-weaver-worker
+#    - Scale VM size: flyctl scale vm shared-cpu-2x --process-group worker --app storybook-weaver-worker
+#    - Scale memory: flyctl scale memory 2048 --process-group worker --app storybook-weaver-worker
+#
+# 7. Restart policies:
+#    - Machines restart automatically on failure (max 3 retries)
+#    - Graceful shutdown with 30s timeout
+#    - SIGTERM signal for clean shutdown
+#
+# 8. Troubleshooting:
+#    - Check logs: flyctl logs --app storybook-weaver-worker
+#    - Check status: flyctl status --app storybook-weaver-worker
+#    - Check secrets: flyctl secrets list --app storybook-weaver-worker
+#    - SSH into machine: flyctl ssh console --app storybook-weaver-worker
+#
+# 9. Common issues:
+#    - Worker crashes: Ensure Redis is configured (REDIS_URL or UPSTASH_*)
+#    - Worker crashes: Check logs for queue connection errors
+#    - Memory issues: Increase memory with flyctl scale memory <mb> --app storybook-weaver-worker
+#
+# 10. Separation from Web App:
+#     - This worker app is completely separate from storybook-weaver (web app)
+#     - Worker crashes will not affect the web app
+#     - Both apps share the same secrets (DATABASE_URL, REDIS_URL, etc.)
+#     - Deploy independently: flyctl deploy --config fly.toml.worker --app storybook-weaver-worker

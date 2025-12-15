@@ -1,5 +1,5 @@
-# Fly.io configuration for Storybook Weaver
-# Next.js application with worker process for queue processing
+# Fly.io configuration for Storybook Weaver (Web App)
+# Next.js application - web process only
 # Optimized for production deployment with process-specific configurations
 
 app = "storybook-weaver"
@@ -21,13 +21,9 @@ primary_region = "sjc"
 # ============================================================================
 # PROCESS DEFINITIONS
 # ============================================================================
-[processes.web]
+[processes]
   # Next.js standalone server
-  cmd = ["node", "server.js"]
-
-[processes.worker]
-  # Worker process for BullMQ queue processing
-  cmd = ["tsx", "scripts/worker-production.ts"]
+  web = "node server.js"
 
 # ============================================================================
 # HTTP SERVICE (Web Process)
@@ -70,12 +66,6 @@ primary_region = "sjc"
   memory = "2gb"
   processes = ["web"]
 
-# Worker process can run with less memory if needed
-[[vm]]
-  size = "shared-cpu-1x"
-  memory = "1gb"
-  processes = ["worker"]
-
 # Machine-level settings (applies to all machines)
 # Graceful shutdown and restart policies are handled by Fly.io automatically
 # Default: SIGTERM signal, 30s kill timeout, restart on failure
@@ -99,8 +89,6 @@ primary_region = "sjc"
 #   - B2_BUCKET (Backblaze B2 bucket name)
 #   - B2_APPLICATION_KEY_ID (Backblaze B2 application key ID)
 #   - B2_APPLICATION_KEY (Backblaze B2 application key)
-#   - QUEUE_WORKER_CONCURRENCY (worker concurrency, default: 5)
-#   - HEALTH_PORT (worker health port, default: 8080)
 
 # Global environment variables (applied to all processes)
 # Note: Process-specific env vars are not supported in fly.toml
@@ -110,7 +98,7 @@ primary_region = "sjc"
   NODE_ENV = "production"
   # Disable Next.js telemetry
   NEXT_TELEMETRY_DISABLED = "1"
-  # Disable embedded workers (workers run as separate process)
+  # Disable embedded workers (workers run as separate app)
   DISABLE_EMBEDDED_WORKERS = "true"
   # Enable graceful shutdown handling
   GRACEFUL_SHUTDOWN = "true"
@@ -146,15 +134,12 @@ primary_region = "sjc"
 #
 # 4. Health checks:
 #    - Web process: /api/health (port 3000) - lenient (returns 200 even if Redis down)
-#    - Worker process: /health (port 8080) - internal health server
 #
 # 5. Process groups:
 #    - web: Next.js server (handles HTTP traffic, 2GB memory default)
-#    - worker: BullMQ queue processor (handles background jobs, 1GB memory default)
 #
 # 6. Scaling commands:
 #    - Scale web: flyctl scale count web=2 --app storybook-weaver
-#    - Scale worker: flyctl scale count worker=2 --app storybook-weaver
 #    - Scale VM size: flyctl scale vm shared-cpu-2x --process-group web --app storybook-weaver
 #    - Scale memory: flyctl scale memory 4096 --process-group web --app storybook-weaver
 #
@@ -170,7 +155,11 @@ primary_region = "sjc"
 #    - SSH into machine: flyctl ssh console --app storybook-weaver
 #
 # 9. Common issues:
-#    - Worker crashes: Ensure Redis is configured (REDIS_URL or UPSTASH_*)
 #    - Web crashes: Ensure DATABASE_URL is set and valid
 #    - Build fails: Ensure NEXT_PUBLIC_* variables are passed as build args
 #    - Memory issues: Increase memory with flyctl scale memory <mb> --app storybook-weaver
+#
+# 10. Worker Process:
+#     - The worker process is now deployed as a separate app: storybook-weaver-worker
+#     - See fly.toml.worker for worker configuration
+#     - Deploy worker with: flyctl deploy --config fly.toml.worker --app storybook-weaver-worker
