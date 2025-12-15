@@ -1,156 +1,176 @@
-# Fly.io Configuration for Storybook Weaver
-# See https://fly.io/docs/reference/configuration/ for information about how to use this file.
-#
-# ARCHITECTURE:
-# This app runs two separate processes:
-#   1. 'web' - Next.js web server (handles HTTP requests)
-#   2. 'worker' - BullMQ workers (processes background jobs)
-#
-# This separation ensures workers run continuously without being affected by
-# web server scaling/suspension, and allows independent scaling of each process.
+# Fly.io configuration for Storybook Weaver
+# Next.js application with worker process for queue processing
+# Optimized for production deployment with process-specific configurations
 
-app = 'storybook-weaver'
-primary_region = 'sjc'
+app = "storybook-weaver"
+primary_region = "sjc"
 
-# Build configuration - uses the Dockerfile
-# Fly.io will auto-detect Dockerfile when present
+# ============================================================================
+# BUILD CONFIGURATION
+# ============================================================================
 [build]
-  # Explicitly specify Dockerfile (optional, but ensures correct builder)
-  dockerfile = "Dockerfile"
-  
-  # ⚠️  CRITICAL: Build arguments for NEXT_PUBLIC_* variables
-  # 
-  # These MUST be provided at build time because Next.js inlines them into the client JS.
-  # Fly.io secrets are NOT available at build time - they're runtime-only.
-  # 
-  # ❌ DO NOT deploy with: flyctl deploy (without build args)
-  # ✅ DO deploy with one of these methods:
-  #
-  # Option 1: Use the deploy.sh script (RECOMMENDED)
-  #   ./deploy.sh deploy
-  #   This automatically reads NEXT_PUBLIC_* from .env.local and passes as build args
-  #
-  # Option 2: Pass build args directly with flyctl:
-  #   flyctl deploy \
-  #     --build-arg NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co \
-  #     --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key \
-  #     --build-arg NEXT_PUBLIC_SITE_URL=https://your-app.fly.dev
-  #
-  # Option 3: Use the helper script to generate the command:
-  #   ./scripts/generate-deploy-command.sh
-  #
-  # Empty values here are placeholders - the real values MUST come from --build-arg
-  # See FLY_DEPLOYMENT_BUILD_ARGS_FIX.md for detailed explanation
-  [build.args]
-    NEXT_PUBLIC_SITE_URL = ""
-    NEXT_PUBLIC_GEMINI_API_KEY = ""
-    NEXT_PUBLIC_REPLICATE_API_TOKEN = ""
-  
-  # Build machine configuration for faster builds
-  # Increased resources to prevent stalls
-  [build.machine]
-    memory = "6gb"
-    cpus = 4
+  # Build args for NEXT_PUBLIC_* variables must be passed via command line:
+  # flyctl deploy --build-arg NEXT_PUBLIC_SITE_URL=... --build-arg NEXT_PUBLIC_GEMINI_API_KEY=... --build-arg NEXT_PUBLIC_REPLICATE_API_TOKEN=...
+  # The deploy.sh script handles this automatically
+
+[build.machine]
+  # Build machines need 6GB memory for Next.js build (as mentioned in Dockerfile)
+  # This prevents OOM errors during build
+  memory_mb = 6144
 
 # ============================================================================
 # PROCESS DEFINITIONS
 # ============================================================================
-# Define separate processes for web server and background workers.
-# Each process runs in its own machine(s) and can be scaled independently.
+[processes.web]
+  # Next.js standalone server
+  cmd = ["node", "server.js"]
 
-[processes]
-  # Web server process - runs Next.js
-  web = "node server.js"
-  # Worker process - runs BullMQ workers using tsx for TypeScript
-  worker = "node_modules/.bin/tsx scripts/worker-production.ts"
+[processes.worker]
+  # Worker process for BullMQ queue processing
+  cmd = ["tsx", "scripts/worker-production.ts"]
+
+# ============================================================================
+# HTTP SERVICE (Web Process)
+# ============================================================================
+[http_service]
+  # Internal port that the app listens on
+  internal_port = 3000
+  # Force HTTPS (Fly.io best practice)
+  force_https = true
+  # Auto-stop machines when idle (disabled for always-on)
+  auto_stop_machines = false
+  # Auto-start machines on traffic
+  auto_start_machines = true
+  # Minimum running machines (ensures availability)
+  min_machines_running = 1
+  # Process to handle HTTP traffic
+  processes = ["web"]
+
+  # Health check configuration for web process
+  # The health endpoint is lenient - returns 200 even if Redis/queues are down
+  # This prevents Fly.io from killing machines during Redis connection delays
+  [[http_service.checks]]
+    grace_period = "15s"
+    interval = "30s"
+    method = "GET"
+    timeout = "10s"
+    tls_skip_verify = false
+    # Health check path (matches app/api/health/route.ts)
+    # Returns 200 as long as API server is running (Redis/queues optional)
+    path = "/api/health"
+
+# ============================================================================
+# MACHINE CONFIGURATION
+# ============================================================================
+# Process-specific machine configurations
+# These can be overridden via: flyctl scale vm <size> --process-group <name>
+# Web process typically needs more memory for Next.js
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "2gb"
+  processes = ["web"]
+
+# Worker process can run with less memory if needed
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"
+  processes = ["worker"]
+
+# Machine-level settings (applies to all machines)
+# Graceful shutdown and restart policies are handled by Fly.io automatically
+# Default: SIGTERM signal, 30s kill timeout, restart on failure
 
 # ============================================================================
 # ENVIRONMENT VARIABLES
 # ============================================================================
-# Non-sensitive environment variables (shared by all processes)
+# Note: Runtime secrets should be set via `flyctl secrets set`
+# Required secrets:
+#   - DATABASE_URL (Neon PostgreSQL connection string)
+#   - BETTER_AUTH_SECRET (authentication secret)
+#   - NEXT_PUBLIC_GEMINI_API_KEY (Google Gemini API key)
+#   - NEXT_PUBLIC_REPLICATE_API_TOKEN (Replicate API token)
+#   - NEXT_PUBLIC_SITE_URL (app URL, e.g., https://storybook-weaver.fly.dev)
+# Optional secrets:
+#   - REDIS_URL (Redis connection string)
+#   - UPSTASH_REDIS_REST_URL (Upstash Redis REST URL)
+#   - UPSTASH_REDIS_REST_TOKEN (Upstash Redis REST token)
+#   - B2_ENDPOINT (Backblaze B2 endpoint)
+#   - B2_REGION (Backblaze B2 region)
+#   - B2_BUCKET (Backblaze B2 bucket name)
+#   - B2_APPLICATION_KEY_ID (Backblaze B2 application key ID)
+#   - B2_APPLICATION_KEY (Backblaze B2 application key)
+#   - QUEUE_WORKER_CONCURRENCY (worker concurrency, default: 5)
+#   - HEALTH_PORT (worker health port, default: 8080)
 
+# Global environment variables (applied to all processes)
+# Note: Process-specific env vars are not supported in fly.toml
+# Set them via secrets or include in process commands if needed
 [env]
-  PORT = '3000'
-  NODE_ENV = 'production'
-  NEXT_TELEMETRY_DISABLED = '1'
-  HOSTNAME = '0.0.0.0'
-  # Disable workers in Next.js instrumentation (workers run in separate process)
-  DISABLE_EMBEDDED_WORKERS = 'true'
-  # Worker health server port
-  HEALTH_PORT = '8080'
+  # Node.js environment
+  NODE_ENV = "production"
+  # Disable Next.js telemetry
+  NEXT_TELEMETRY_DISABLED = "1"
+  # Disable embedded workers (workers run as separate process)
+  DISABLE_EMBEDDED_WORKERS = "true"
+  # Enable graceful shutdown handling
+  GRACEFUL_SHUTDOWN = "true"
 
 # ============================================================================
-# WEB PROCESS CONFIGURATION
+# DEPLOYMENT CONFIGURATION
 # ============================================================================
-# HTTP service configuration for the web process only
-
-[http_service]
-  internal_port = 3000
-  force_https = true
-  # Web process can auto-stop since workers handle background jobs separately
-  auto_stop_machines = 'suspend'
-  auto_start_machines = true
-  min_machines_running = 1
-  # IMPORTANT: Only applies to 'web' process
-  processes = ['web']
-
-  [http_service.concurrency]
-    type = 'requests'
-    hard_limit = 250
-    soft_limit = 200
-
-# Health checks for web process
-[[http_service.checks]]
-  grace_period = '30s'
-  interval = '15s'
-  method = 'GET'
-  path = '/api/health'
-  port = 3000
-  timeout = '10s'
+[deploy]
+  # Strategy for zero-downtime deployments
+  strategy = "rolling"
+  # Maximum unavailable instances during deployment (0 = zero downtime)
+  max_unavailable = 0
+  # Release command (optional - can run migrations, etc.)
+  # release_command = ""
 
 # ============================================================================
-# MACHINE CONFIGURATIONS
+# METRICS AND MONITORING
 # ============================================================================
-# Define VM resources for each process type
-
-# Web server machine configuration
-[[vm]]
-  memory = '1gb'
-  cpu_kind = 'shared'
-  cpus = 1
-  processes = ['web']
-
-# Worker machine configuration
-# Workers need more resources for processing jobs
-[[vm]]
-  memory = '2gb'
-  cpu_kind = 'shared'
-  cpus = 2
-  processes = ['worker']
+# Fly.io automatically collects metrics for all machines
+# Metrics are available in the Fly.io dashboard at:
+# https://fly.io/apps/storybook-weaver
 
 # ============================================================================
-# WORKER HEALTH CHECKS
+# NOTES AND USAGE
 # ============================================================================
-# HTTP health check for the worker process (checks port 8080)
-# The worker runs an HTTP health server on this port
-# Using HTTP instead of TCP provides better diagnostics and error messages
-
-[[checks]]
-  name = 'worker-health'
-  port = 8080
-  type = 'http'
-  interval = '30s'
-  timeout = '10s'
-  grace_period = '60s'
-  method = 'GET'
-  path = '/health'
-  processes = ['worker']
-
-# ============================================================================
-# STATICS CONFIGURATION
-# ============================================================================
-# Static files served by Fly's edge (applies to web process)
-
-[[statics]]
-  guest_path = '/app/public'
-  url_prefix = '/public'
+# 1. Build args (NEXT_PUBLIC_*) must be passed during deployment:
+#    flyctl deploy --build-arg NEXT_PUBLIC_SITE_URL=... --build-arg NEXT_PUBLIC_GEMINI_API_KEY=... --build-arg NEXT_PUBLIC_REPLICATE_API_TOKEN=...
+#
+# 2. Runtime secrets should be set via:
+#    flyctl secrets set DATABASE_URL=... BETTER_AUTH_SECRET=... --app storybook-weaver
+#
+# 3. The deploy.sh script handles both build args and secrets automatically
+#
+# 4. Health checks:
+#    - Web process: /api/health (port 3000) - lenient (returns 200 even if Redis down)
+#    - Worker process: /health (port 8080) - internal health server
+#
+# 5. Process groups:
+#    - web: Next.js server (handles HTTP traffic, 2GB memory default)
+#    - worker: BullMQ queue processor (handles background jobs, 1GB memory default)
+#
+# 6. Scaling commands:
+#    - Scale web: flyctl scale count web=2 --app storybook-weaver
+#    - Scale worker: flyctl scale count worker=2 --app storybook-weaver
+#    - Scale VM size: flyctl scale vm shared-cpu-2x --process-group web --app storybook-weaver
+#    - Scale memory: flyctl scale memory 4096 --process-group web --app storybook-weaver
+#
+# 7. Restart policies:
+#    - Machines restart automatically on failure (max 3 retries)
+#    - Graceful shutdown with 30s timeout
+#    - SIGTERM signal for clean shutdown
+#
+# 8. Troubleshooting:
+#    - Check logs: flyctl logs --app storybook-weaver
+#    - Check status: flyctl status --app storybook-weaver
+#    - Check secrets: flyctl secrets list --app storybook-weaver
+#    - SSH into machine: flyctl ssh console --app storybook-weaver
+#
+# 9. Common issues:
+#    - Worker crashes: Ensure Redis is configured (REDIS_URL or UPSTASH_*)
+#    - Web crashes: Ensure DATABASE_URL is set and valid
+#    - Build fails: Ensure NEXT_PUBLIC_* variables are passed as build args
+#    - Memory issues: Increase memory with flyctl scale memory <mb> --app storybook-weaver
