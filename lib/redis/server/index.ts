@@ -36,15 +36,18 @@ export {
   type ConnectionType,
   type ConnectionHealth,
   type ConnectionEventCallbacks,
-} from '../core';
+} from '../core/UnifiedConnectionManager';
 
 export {
   Mutex,
   createMutex,
+} from '../core/Mutex';
+
+export {
   ConnectionState,
   type ConnectionStatus,
   type IConnectionState,
-} from '../core';
+} from '../core/ConnectionState';
 
 // ============================================================================
 // Convenience aliases for common operations

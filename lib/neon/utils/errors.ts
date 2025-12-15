@@ -29,3 +29,17 @@ export class PermissionError extends Error {
     this.name = 'PermissionError';
   }
 }
+
+export class DatabaseError extends Error {
+  constructor(message: string, public readonly cause?: Error) {
+    super(message);
+    this.name = 'DatabaseError';
+  }
+}
+
+export class ValidationError extends Error {
+  constructor(message: string, public readonly field?: string) {
+    super(message);
+    this.name = 'ValidationError';
+  }
+}

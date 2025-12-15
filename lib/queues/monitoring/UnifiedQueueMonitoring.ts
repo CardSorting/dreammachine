@@ -11,7 +11,7 @@ import { getQueueManager } from '../core/QueueManager';
 import { getQueueNames, getQueue } from '../factory';
 import { getWorkerNames, getWorkerRegistryEntry } from '../workerFactory';
 import { formatErrorForLogging } from '../errors';
-import { getHealthChecker } from '../health';
+import { getHealthChecker } from '../health/HealthChecker';
 import { getLogger } from '../observability';
 import type {
   QueueMetrics,

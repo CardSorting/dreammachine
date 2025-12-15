@@ -17,7 +17,8 @@ import { createVideoGenerationError, mapServerErrorToClientMessage } from '../sh
 import { generateVideoFromAudioAction } from '../../app/actions/video-generation';
 import { saveAudio } from '../storageService';
 import { generateAudioId } from '../../app/create/utils/storyGenerationUtils';
-import { createVideoExportService, VideoExportService, VideoExportServiceOptions } from '../video-export';
+import { createVideoExportService } from '../video-export/VideoExportService';
+import type { VideoExportService, VideoExportServiceOptions } from '../video-export/VideoExportService';
 
 /**
  * Coordinator options

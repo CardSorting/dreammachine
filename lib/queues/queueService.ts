@@ -13,7 +13,8 @@ import { QUEUE_NAMES } from './types';
 import { randomUUID } from 'crypto';
 import { buildJobOptions } from './builders/jobOptions';
 import { getQueueManager } from './core/QueueManager';
-import { getStoryQueueStrategy, getImageQueueStrategy } from './strategies';
+import { getStoryQueueStrategy } from './strategies/StoryQueueStrategy';
+import { getImageQueueStrategy } from './strategies/ImageQueueStrategy';
 import type { JobsOptions } from 'bullmq';
 import type { CancelResult, QueueStats, CleanOptions } from './repository/interfaces';
 

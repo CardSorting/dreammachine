@@ -248,12 +248,12 @@ function setupWorkerEventHandlers(worker: Worker, queueName: string): void {
 async function loadProcessor(queueName: string): Promise<Processor> {
   switch (queueName) {
     case QUEUE_NAMES.IMAGE_GENERATION: {
-      const { imageGenerationProcessor } = await import('../queues/processors/image');
+      const { imageGenerationProcessor } = await import('../queues/processors/image/imageGenerationProcessor');
       return imageGenerationProcessor;
     }
     
     case QUEUE_NAMES.STORY_GENERATION: {
-      const { storyProcessor } = await import('../queues/processors/story');
+      const { storyProcessor } = await import('../queues/processors/story/storyProcessor');
       return storyProcessor;
     }
     

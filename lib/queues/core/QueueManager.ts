@@ -13,7 +13,7 @@ import type { QueueStats, CancelResult, CleanOptions } from '../repository/inter
 import { QueueRepository } from '../repository/QueueRepository';
 import { getOrCreateQueueAsync } from '../factory';
 import { getLogger, getMetrics, getTracer } from '../observability';
-import { createRetryPolicy, type RetryPolicy } from '../resilience';
+import { createRetryPolicy, type RetryPolicy } from '../resilience/RetryPolicy';
 import { QueueOperationError, QueueCreationError, isRetryableError } from '../errors';
 
 /**
