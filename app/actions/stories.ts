@@ -47,7 +47,7 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
       }
     } else {
       // Create new story (videos don't have pages)
-      // Ensure isPublic is explicitly set to false for drafts
+      // Stories are auto-published (is_public = true)
       try {
         console.log('[saveStoryAction] Creating new story:', {
           title: story.title,
@@ -59,7 +59,6 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
           styleId: story.styleId,
           audioId: finalAudioId,
           pages: [], // Videos don't have pages
-          // isPublic defaults to false via convertStoryToInsert if undefined
         });
         console.log('[saveStoryAction] Story created successfully:', storyId);
       } catch (error) {
@@ -120,18 +119,6 @@ export async function getPublicStoriesAction(limit: number = 20, offset: number 
   }
 }
 
-export async function toggleStoryVisibilityAction(storyId: string, isPublic: boolean): Promise<{ error: string | null }> {
-  try {
-    const story = await storyService.getStoryById(storyId);
-    await storyService.toggleStoryVisibility(storyId, isPublic);
-    if (story?.userId) {
-      revalidatePath(`/profile/${story.userId}`);
-    }
-    return { error: null };
-  } catch (error: unknown) {
-    return { error: getErrorMessage(error) };
-  }
-}
 
 export async function incrementStoryViewsAction(storyId: string): Promise<{ error: string | null }> {
   try {

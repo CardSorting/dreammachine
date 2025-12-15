@@ -69,6 +69,6 @@ export function convertStoryToInsert(story: {
     title: story.title,
     style_id: story.styleId || null,
     audio_id: story.audioId || null,
-    is_public: false, // Default to private
+    is_public: true, // Auto-publish stories
   };
 }

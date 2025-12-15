@@ -122,36 +122,6 @@ export async function getPublicStories(options?: {
   return stories.map(convertStoryToAppStory);
 }
 
-/**
- * Get draft stories (not public)
- */
-export async function getDraftStories(options?: {
-  limit?: number;
-  offset?: number;
-  orderBy?: string;
-  orderDirection?: 'asc' | 'desc';
-}): Promise<AppStory[]> {
-  const userId = await requireUserId();
-  const stories = await select<Story>(
-    'stories',
-    ['*'],
-    { user_id: userId, is_public: false },
-    {
-      limit: options?.limit,
-      offset: options?.offset,
-      orderBy: options?.orderBy || 'created_at',
-      orderDirection: options?.orderDirection || 'desc',
-    }
-  );
-  return stories.map(convertStoryToAppStory);
-}
-
-/**
- * Toggle story visibility
- */
-export async function toggleStoryVisibility(storyId: string, isPublic: boolean): Promise<void> {
-  await updateStoryQuery(storyId, { is_public: isPublic });
-}
 
 /**
  * Increment story views

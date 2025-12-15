@@ -5,12 +5,10 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { ProgressDisplay } from '@/components/ui/ProgressDisplay';
 import { PublicStoryCard } from '@/components/PublicStoryCard';
-import { EnhancedStoryCard } from '@/components/dashboard/EnhancedStoryCard';
 import { Button } from '@/components/Button';
 import { useAuth } from '@/hooks/useAuth';
 import { useProfile } from '@/hooks/useProfile';
 import { useProfileStats } from '@/hooks/useProfileStats';
-import { useDraftManagement, useDraftClickHandler } from '@/hooks/useDraftManagement';
 import { Avatar } from '@/components/ui/Avatar';
 import { StatsDisplay } from '@/components/ui/StatsDisplay';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -18,45 +16,15 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Header } from '@/components/Header';
 import { ImagePostCard } from '@/components/profile/ImagePostCard';
 
-type ProfileTab = 'videos' | 'images' | 'drafts';
+type ProfileTab = 'videos' | 'images';
 
 export default function ProfilePageClient() {
   const params = useParams();
   const userId = params.userId as string;
   const { user } = useAuth();
-  const { profile, stories, drafts, images, isLoading, error, refetch, refetchDrafts, refetchImages } = useProfile(userId);
+  const { profile, stories, images, isLoading, error, refetch, refetchImages } = useProfile(userId);
   const isOwnProfile = user?.id === userId;
-  const [activeTab, setActiveTab] = useState<ProfileTab>(isOwnProfile ? 'drafts' : 'videos');
-  
-  // Use centralized draft management hook
-  const {
-    operationState,
-    handleEdit: handleEditDraft,
-    handleDelete: handleDeleteDraft,
-    handleDuplicate: handleDuplicateDraft,
-    handleToggleVisibility,
-  } = useDraftManagement({
-    onRefresh: refetchDrafts,
-    onRefreshPublic: refetch,
-  });
-
-  // Extract operation states for backward compatibility with EnhancedStoryCard
-  const { deletingId, duplicatingId, togglingId } = operationState;
-
-  // Handle tab switch after publishing
-  const handleVisibilityToggle = useCallback(
-    async (storyId: string, isPublic: boolean) => {
-      const success = await handleToggleVisibility(storyId, isPublic);
-      if (success && isPublic) {
-        // Switch to videos tab after publishing
-        setTimeout(() => setActiveTab('videos'), 1000);
-      }
-    },
-    [handleToggleVisibility]
-  );
-
-  // Click handler for draft cards
-  const handleDraftClick = useDraftClickHandler(handleEditDraft);
+  const [activeTab, setActiveTab] = useState<ProfileTab>('videos');
 
   const stats = useProfileStats({
     storyCount: profile?.storyCount,
@@ -73,7 +41,6 @@ export default function ProfilePageClient() {
   // Calculate counts for each tab
   const videoCount = useMemo(() => videos.length, [videos]);
   const imageCount = useMemo(() => images.length, [images]);
-  const draftCount = useMemo(() => drafts.length, [drafts]);
 
   if (isLoading) {
     return (
@@ -209,37 +176,13 @@ export default function ProfilePageClient() {
                 <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600" />
               )}
             </button>
-            {isOwnProfile && (
-              <button
-                onClick={() => setActiveTab('drafts')}
-                className={`
-                  py-4 px-2 text-sm md:text-base font-semibold transition-colors relative
-                  ${activeTab === 'drafts'
-                    ? 'text-indigo-600'
-                    : 'text-stone-500 hover:text-stone-700'
-                  }
-                `}
-                aria-label="View drafts"
-                aria-selected={activeTab === 'drafts'}
-              >
-                Drafts {draftCount > 0 && (
-                  <span className="ml-1 text-xs font-normal">
-                    ({draftCount})
-                  </span>
-                )}
-                {activeTab === 'drafts' && (
-                  <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600" />
-                )}
-              </button>
-            )}
           </div>
         </div>
       </div>
 
       {/* Content Grid */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
-        {activeTab === 'videos' ? (
-          // Videos Tab Content
+        {activeTab === 'videos' && (
           videos.length === 0 ? (
             <EmptyState
               title="No videos yet"
@@ -264,8 +207,8 @@ export default function ProfilePageClient() {
               ))}
             </div>
           )
-        ) : activeTab === 'images' ? (
-          // Images Tab Content
+        )}
+        {activeTab === 'images' && (
           images.length === 0 ? (
             <EmptyState
               title="No images yet"
@@ -287,38 +230,6 @@ export default function ProfilePageClient() {
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 md:gap-4">
               {images.map((image) => (
                 <ImagePostCard key={image.id} image={image} />
-              ))}
-            </div>
-          )
-        ) : (
-          // Drafts Tab Content (only visible for own profile)
-          drafts.length === 0 ? (
-            <EmptyState
-              title="No drafts yet"
-              description="Create and save stories as drafts to manage them here."
-              action={{
-                label: 'Create Story',
-                href: '/create',
-              }}
-            />
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-              {drafts.map((story) => (
-                <div
-                  key={story.id}
-                  onClick={(e) => handleDraftClick(e, story.id!)}
-                  className="cursor-pointer transition-transform hover:scale-[1.02]"
-                >
-                  <EnhancedStoryCard
-                    story={story}
-                    onDelete={handleDeleteDraft}
-                    onToggleVisibility={handleVisibilityToggle}
-                    onDuplicate={handleDuplicateDraft}
-                    deletingId={deletingId}
-                    togglingId={togglingId}
-                    duplicatingId={duplicatingId}
-                  />
-                </div>
               ))}
             </div>
           )

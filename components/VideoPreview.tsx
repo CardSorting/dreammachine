@@ -5,7 +5,6 @@ import { Button } from './Button';
 import type { VideoGenerationResult } from '@/services/video-generation/client';
 import { useAuth } from '@/hooks/useAuth';
 import { uploadStoryVideoAction, uploadVideoAction } from '@/app/actions/videos';
-import { publishDraftAction } from '@/app/actions/drafts';
 import { useRouter } from 'next/navigation';
 
 // ============================================================================
@@ -75,20 +74,14 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({ videoResult, onReset
   }, [videoResult]);
 
   /**
-   * Upload video and publish draft
+   * Upload video to existing story
    */
-  const uploadAndPublishDraft = useCallback(
-    async (draftId: string, formData: FormData): Promise<boolean> => {
-      // Upload video to existing draft
-      const uploadResult = await uploadStoryVideoAction(draftId, formData);
+  const uploadToStory = useCallback(
+    async (storyId: string, formData: FormData): Promise<boolean> => {
+      // Upload video to existing story (stories are auto-published)
+      const uploadResult = await uploadStoryVideoAction(storyId, formData);
       if (!uploadResult.success) {
         throw new Error(uploadResult.error || 'Failed to upload video');
-      }
-
-      // Publish the draft
-      const publishResult = await publishDraftAction(draftId);
-      if (!publishResult.success) {
-        throw new Error(publishResult.error || 'Failed to publish video');
       }
 
       return true;
@@ -97,7 +90,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({ videoResult, onReset
   );
 
   /**
-   * Create new video record (fallback when no draft exists)
+   * Create new video record (when no story exists)
    */
   const createNewVideo = useCallback(
     async (formData: FormData): Promise<boolean> => {
@@ -138,9 +131,9 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({ videoResult, onReset
         description
       );
 
-      // Use draft if available, otherwise create new video
+      // Use existing story if available, otherwise create new video
       if (videoResult.story.id) {
-        await uploadAndPublishDraft(videoResult.story.id, formData);
+        await uploadToStory(videoResult.story.id, formData);
       } else {
         await createNewVideo(formData);
       }
@@ -156,7 +149,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({ videoResult, onReset
       setError(err.message || 'Upload failed. Please try again.');
       setUploadState('error');
     }
-  }, [user, videoResult, description, uploadAndPublishDraft, createNewVideo, router]);
+  }, [user, videoResult, description, uploadToStory, createNewVideo, router]);
 
   return (
     <div className="w-full max-w-4xl mx-auto space-y-6">
