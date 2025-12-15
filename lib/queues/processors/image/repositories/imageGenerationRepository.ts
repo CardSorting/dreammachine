@@ -4,7 +4,7 @@
  * Provides audit trail and analytics data
  */
 
-import { insert } from '@/lib/neon/query-builder';
+import { insert } from '@/lib/db/query-builder';
 
 /**
  * Data for saving an image generation record

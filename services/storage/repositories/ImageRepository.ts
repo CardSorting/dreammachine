@@ -11,7 +11,7 @@ import { validateRequiredParams, validateImageFile, validateUrl, validateBase64,
 import { buildImagePath, buildStoryDirectory, getPossibleImagePaths } from '../core/paths';
 import { uploadToStorage, downloadFromUrl, base64ToBlob, deleteFromStorage, listFiles, getPublicUrl, getPublicUrlIfExists } from '../core/operations';
 import { CACHE_CONTROL, STORAGE_BUCKETS } from '../core/config';
-import { createLogger } from '@/services/shared/logging';
+import { createLogger } from '@/services/shared/logging/ImageGenerationLogger';
 
 const logger = createLogger('ImageRepository');
 

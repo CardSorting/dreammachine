@@ -12,10 +12,10 @@ if (typeof window !== 'undefined') {
   throw new Error('Usage tracker can only be used on the server');
 }
 
-import { insert, execute } from '@/lib/neon/query-builder';
-import { getRateLimiterService } from '@/lib/redis/services';
+import { insert, execute } from '@/lib/db/query-builder';
+import { getRateLimiterService } from '@/lib/redis/services/RateLimiterService';
 import type { TextStoryGenerationConfig, AudioStoryGenerationConfig } from '../interfaces';
-import type { Json, GeminiUsageInsert } from '@/lib/neon/types';
+import type { Json, GeminiUsageInsert } from '@/lib/db/types';
 
 export type CallType = 'text' | 'audio';
 

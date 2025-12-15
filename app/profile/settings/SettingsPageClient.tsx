@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth } from '@/contexts/AuthContext';
 import { ProgressDisplay } from '@/components/ui/ProgressDisplay';
 import { Header } from '@/components/Header';
 import { Button } from '@/components/Button';

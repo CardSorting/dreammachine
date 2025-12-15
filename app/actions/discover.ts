@@ -1,7 +1,7 @@
 'use server';
 
-import { getErrorMessage } from '@/lib/neon/utils/errors';
-import * as discoverQueries from '@/lib/neon/queries/discover';
+import { getErrorMessage } from '@/lib/db/utils/errors';
+import * as discoverQueries from '@/lib/db/queries/discover';
 import type { DiscoverSlide } from '@/types';
 
 export interface DiscoverOptions {

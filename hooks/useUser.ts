@@ -1,5 +1,5 @@
 import { useAuth } from './useAuth';
-import type { Profile } from '@/lib/neon/types';
+import type { Profile } from '@/lib/db/types';
 
 export function useUser() {
   const { user, profile, loading } = useAuth();

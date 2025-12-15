@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { ProgressDisplay } from '@/components/ui/ProgressDisplay';
 import { PublicStoryCard } from '@/components/PublicStoryCard';
 import { Button } from '@/components/Button';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth } from '@/contexts/AuthContext';
 import { useProfile } from '@/hooks/useProfile';
 import { useProfileStats } from '@/hooks/useProfileStats';
 import { Avatar } from '@/components/ui/Avatar';

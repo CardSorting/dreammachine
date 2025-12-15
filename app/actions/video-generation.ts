@@ -10,11 +10,11 @@
 import { createVideoGenerationOrchestrator } from '@/services/video-generation/VideoGenerationOrchestrator';
 import type { VideoGenerationInput } from '@/services/video-generation/types';
 import type { Story } from '@/types';
-import { getErrorMessage } from '@/lib/neon/utils/errors';
+import { getErrorMessage } from '@/lib/db/utils/errors';
 import { base64ToBlob } from '@/utils/blobUtils';
 import { createSerializableError } from '@/services/shared/errors/VideoGenerationErrors';
-import * as storyService from '@/lib/neon/services/storyService';
-import { requireUserId } from '@/lib/neon/auth/server';
+import * as storyService from '@/lib/db/services/storyService';
+import { requireUserId } from '@/lib/auth/server';
 
 /**
  * Server-side result type for story generation

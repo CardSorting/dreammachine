@@ -19,7 +19,7 @@ import {
 } from './interfaces';
 import { LRUEvictionStrategy } from './EvictionStrategies';
 import { CacheMetricsCollector } from './CacheMetrics';
-import { createLogger, type IImageGenerationLogger } from '../logging';
+import { createLogger, type IImageGenerationLogger } from '../logging/ImageGenerationLogger';
 
 /**
  * Abstract base cache manager

@@ -1,9 +1,9 @@
 'use server';
 
-import { getErrorMessage } from '@/lib/neon/utils/errors';
-import { updateProfileServer, getCurrentProfileServer } from '@/lib/neon/services/profileService';
-import { isUsernameAvailable } from '@/lib/neon/queries/profiles';
-import { convertProfileToUserProfile } from '@/lib/neon/utils/converters';
+import { getErrorMessage } from '@/lib/db/utils/errors';
+import { updateProfileServer, getCurrentProfileServer } from '@/lib/db/services/profileService';
+import { isUsernameAvailable } from '@/lib/db/queries/profiles';
+import { convertProfileToUserProfile } from '@/lib/db/utils/converters';
 import { validateProfileForm } from '@/lib/validation/profile';
 import { sanitizeProfileForm } from '@/lib/sanitization/form';
 import { revalidatePath } from 'next/cache';

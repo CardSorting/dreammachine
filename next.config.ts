@@ -84,7 +84,7 @@ const nextConfig: NextConfig = {
       const serverOnlyPackages = [
         'ioredis',
         'bullmq', // Queue processing
-        '@neondatabase/serverless',
+        'pg', // PostgreSQL client
       ];
       
       config.externals = config.externals || [];

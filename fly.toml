@@ -142,8 +142,6 @@ kill_timeout = 30
 #   - NEXT_PUBLIC_SITE_URL (app URL, e.g., https://storybook-weaver.fly.dev)
 # Optional secrets:
 #   - REDIS_URL (Redis connection string)
-#   - UPSTASH_REDIS_REST_URL (Upstash Redis REST URL)
-#   - UPSTASH_REDIS_REST_TOKEN (Upstash Redis REST token)
 #   - B2_ENDPOINT (Backblaze B2 endpoint)
 #   - B2_REGION (Backblaze B2 region)
 #   - B2_BUCKET (Backblaze B2 bucket name)

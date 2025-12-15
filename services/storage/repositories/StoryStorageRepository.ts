@@ -11,7 +11,7 @@ import { getAuthenticatedClient } from '../core/auth';
 import { validateRequiredParams } from '../core/validation';
 import { getAudioRepository, type IAudioRepository } from './AudioRepository';
 import { getImageRepository, type IImageRepository } from './ImageRepository';
-import { createLogger } from '@/services/shared/logging';
+import { createLogger } from '@/services/shared/logging/ImageGenerationLogger';
 
 const logger = createLogger('StoryStorageRepository');
 

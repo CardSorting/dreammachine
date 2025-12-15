@@ -6,9 +6,9 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUser } from '@/lib/neon/auth/server';
+import { getCurrentUser } from '@/lib/auth/server';
 import { getImageCacheService } from '@/lib/redis/server';
-import { getResourceCache } from '@/services/shared/memory';
+import { getResourceCache } from '@/services/shared/memory/ResourceCache';
 import { CacheKeyGenerator } from '@/services/imageBufferService/CacheKeyGenerator';
 import type { ImageFormat } from '@/services/imageBufferService/types';
 

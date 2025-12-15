@@ -9,9 +9,9 @@
  * @module app/actions/videos
  */
 
-import { requireUserId } from '@/lib/neon/auth/server';
-import { getErrorMessage } from '@/lib/neon/utils/errors';
-import * as storyService from '@/lib/neon/services/storyService';
+import { requireUserId } from '@/lib/auth/server';
+import { getErrorMessage } from '@/lib/db/utils/errors';
+import * as storyService from '@/lib/db/services/storyService';
 import { uploadVideo, uploadVideoThumbnail } from '@/services/storage/videoStorage';
 import { revalidatePath } from 'next/cache';
 import {
@@ -250,7 +250,7 @@ export async function getVideoByIdAction(
     }
 
     // Get creator profile
-    const { getProfileById } = await import('@/lib/neon/queries/profiles');
+    const { getProfileById } = await import('@/lib/db/queries/profiles');
     const creator = await getProfileById(story.userId || '');
 
     // Convert to Video type with creator info
@@ -352,7 +352,7 @@ export async function getVideosAction(
     }
 
     // Get creator profiles for videos
-    const { getProfileById } = await import('@/lib/neon/queries/profiles');
+    const { getProfileById } = await import('@/lib/db/queries/profiles');
     const videos = await Promise.all(
       videoStories.map(async (story: any) => {
         const creator = story.userId ? await getProfileById(story.userId) : null;

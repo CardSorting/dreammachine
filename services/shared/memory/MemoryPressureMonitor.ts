@@ -8,7 +8,7 @@
  */
 
 import { MemoryPressureConfig } from './config';
-import { createLogger } from '../logging';
+import { createLogger } from '../logging/ImageGenerationLogger';
 
 const logger = createLogger('MemoryPressureMonitor');
 

@@ -5,7 +5,7 @@
  * @module services/storage/core/auth
  */
 
-import { requireUserId } from '@/lib/neon/auth/server';
+import { requireUserId } from '@/lib/auth/server';
 import { StorageAuthError } from './errors';
 
 // StorageClient type - no longer needed since we're not using Supabase Storage
@@ -125,7 +125,7 @@ export async function verifyStoryAccess(
   // For now, we assume the storage path structure enforces ownership
   // userId/storyId/... ensures only the owner can access
   // This can be extended to check database for story ownership
-  const { getStoryById } = await import('@/lib/neon/queries/stories');
+  const { getStoryById } = await import('@/lib/db/queries/stories');
   const story = await getStoryById(storyId);
   return story?.user_id === userId;
 }

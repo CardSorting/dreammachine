@@ -27,7 +27,7 @@ flyctl logs --app storybook-weaver --process worker
 
 **Look for these error patterns:**
 - `Redis connection not configured` → Missing Redis
-- `Invalid Neon environment variables` → Missing/invalid DATABASE_URL
+- `Invalid database environment variables` → Missing/invalid DATABASE_URL
 - `Exit code 1` → Application crash
 
 ### Step 3: Verify Required Secrets
@@ -43,7 +43,7 @@ flyctl secrets list --app storybook-weaver
 - ✅ `NEXT_PUBLIC_SITE_URL` - Your app URL (must be set as build arg too)
 
 **Required for Worker Process:**
-- ✅ `REDIS_URL` OR (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`)
+- ✅ `REDIS_URL` - Redis connection URL
 
 **⚠️ CRITICAL:** If the worker process is missing Redis configuration, it **WILL crash immediately** on startup, causing constant restarts.
 
@@ -52,20 +52,14 @@ flyctl secrets list --app storybook-weaver
 #### If Redis is Missing (Worker Process)
 
 ```bash
-# Option 1: Set REDIS_URL directly
-flyctl secrets set REDIS_URL=redis://your-redis-host:6379 --app storybook-weaver
-
-# Option 2: Set Upstash credentials (recommended for Fly.io)
-flyctl secrets set \
-  UPSTASH_REDIS_REST_URL=https://your-redis.upstash.io \
-  UPSTASH_REDIS_REST_TOKEN=your-token \
-  --app storybook-weaver
+# Set REDIS_URL
+flyctl secrets set REDIS_URL=redis://username:password@host:port --app storybook-weaver
 ```
 
 #### If DATABASE_URL is Missing (Web Process)
 
 ```bash
-# Get your DATABASE_URL from Neon Console: https://console.neon.tech
+# Get your DATABASE_URL from your PostgreSQL provider
 flyctl secrets set DATABASE_URL=postgresql://user:password@host/database?sslmode=require --app storybook-weaver
 ```
 
@@ -102,11 +96,8 @@ curl https://storybook-weaver.fly.dev/api/health
 
 **Fix:**
 ```bash
-# Set Upstash Redis (easiest for Fly.io)
-flyctl secrets set \
-  UPSTASH_REDIS_REST_URL=https://your-redis.upstash.io \
-  UPSTASH_REDIS_REST_TOKEN=your-token \
-  --app storybook-weaver
+# Set Redis URL
+flyctl secrets set REDIS_URL=redis://username:password@host:port --app storybook-weaver
 
 # Restart
 flyctl apps restart storybook-weaver
@@ -114,11 +105,11 @@ flyctl apps restart storybook-weaver
 
 ### Issue 2: Web Process Missing DATABASE_URL
 
-**Symptom:** Web machines restarting, logs show "Invalid Neon environment variables"
+**Symptom:** Web machines restarting, logs show "Invalid database environment variables"
 
 **Fix:**
 ```bash
-# Set DATABASE_URL from Neon Console
+# Set DATABASE_URL from your PostgreSQL provider
 flyctl secrets set DATABASE_URL=postgresql://... --app storybook-weaver
 
 # Restart

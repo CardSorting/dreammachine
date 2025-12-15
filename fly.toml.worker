@@ -86,8 +86,6 @@ kill_timeout = 45
 #   - NEXT_PUBLIC_SITE_URL (app URL, e.g., https://storybook-weaver.fly.dev)
 # Optional secrets:
 #   - REDIS_URL (Redis connection string) - REQUIRED for worker
-#   - UPSTASH_REDIS_REST_URL (Upstash Redis REST URL)
-#   - UPSTASH_REDIS_REST_TOKEN (Upstash Redis REST token)
 #   - B2_ENDPOINT (Backblaze B2 endpoint)
 #   - B2_REGION (Backblaze B2 region)
 #   - B2_BUCKET (Backblaze B2 bucket name)
@@ -335,7 +333,7 @@ kill_timeout = 45
 #
 # COMMON ISSUES:
 # --------------
-# - Worker crashes: Ensure Redis is configured (REDIS_URL or UPSTASH_*)
+# - Worker crashes: Ensure Redis is configured (REDIS_URL)
 # - Worker crashes: Check logs for queue connection errors
 # - Memory issues: Increase memory with flyctl scale memory <mb> --process-group worker --app storybook-weaver-worker
 # - Health check failures: Verify HEALTH_PORT=8080 and health server is running

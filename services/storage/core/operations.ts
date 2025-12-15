@@ -10,7 +10,7 @@ import { UploadError, DownloadError, DeleteError, FileNotFoundError } from './er
 import { withRetry, withTiming } from './resilience';
 import { validateImageFile, validateAudioFile, getExtensionFromContentType } from './validation';
 import { CACHE_CONTROL } from './config';
-import { createLogger } from '@/services/shared/logging';
+import { createLogger } from '@/services/shared/logging/ImageGenerationLogger';
 import { uploadToB2, deleteFromB2, deleteMultipleFromB2, fileExistsInB2, listFilesInB2, getB2FileUrl } from './backblaze-client';
 
 const logger = createLogger('StorageOperations');

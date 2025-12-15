@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { enqueueImage } from '@/lib/queues/queueService';
-import { getCurrentUser } from '@/lib/neon/auth/server';
+import { getCurrentUser } from '@/lib/auth/server';
 import type { ImageGenerationJobData } from '@/lib/queues/types';
 
 /**

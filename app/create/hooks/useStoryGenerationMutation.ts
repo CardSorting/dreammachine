@@ -4,7 +4,7 @@
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth } from '@/contexts/AuthContext';
 import { saveAudioIfPresent } from '../utils/storyGenerationUtils';
 import { ERROR_MESSAGES } from '../constants';
 import { jobStatusKeys } from '../utils/queryKeys';

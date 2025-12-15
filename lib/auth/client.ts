@@ -11,12 +11,10 @@ import { createAuthClient } from 'better-auth/client';
 /**
  * Better Auth client instance
  * 
- * Configured to work with Neon Auth service or Better Auth server
+ * Configured to work with Better Auth server
  */
 export const authClient = createAuthClient({
-  baseURL: process.env.NEXT_PUBLIC_NEON_AUTH_URL || 
-           process.env.NEON_AUTH_URL || 
-           process.env.NEXT_PUBLIC_SITE_URL || 
+  baseURL: process.env.NEXT_PUBLIC_SITE_URL || 
            'http://localhost:3000',
 });
 
@@ -27,5 +25,5 @@ export const auth = {
   signUp: authClient.signUp,
   signIn: authClient.signIn,
   signOut: authClient.signOut,
-  getSession: authClient.getSession,
 };
+

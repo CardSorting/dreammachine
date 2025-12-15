@@ -4,7 +4,7 @@ import React, { createContext, useContext, useMemo, useEffect, useState } from '
 import { useAuthState } from '../hooks/useAuthState';
 import { useAuthActions } from '../hooks/useAuthActions';
 import type { User, Session } from 'better-auth/types';
-import type { Profile } from '@/lib/neon/types';
+import type { Profile } from '@/lib/db/types';
 
 /**
  * Combined authentication context type

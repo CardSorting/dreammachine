@@ -8,7 +8,7 @@
 
 'use client';
 
-import { authClient } from '@/lib/neon/auth/client';
+import { authClient } from '@/lib/auth/client';
 import { GeminiAuthError } from '../../errors';
 import type { User } from 'better-auth/types';
 

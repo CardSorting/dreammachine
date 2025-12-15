@@ -3,7 +3,7 @@
 import React, { useState, useCallback } from 'react';
 import { Button } from './Button';
 import type { VideoGenerationResult } from '@/services/video-generation/client';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth } from '@/contexts/AuthContext';
 import { uploadStoryVideoAction, uploadVideoAction } from '@/app/actions/videos';
 import { useRouter } from 'next/navigation';
 import { VideoShareButton } from './video/VideoShareButton';

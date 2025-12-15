@@ -14,7 +14,7 @@ import { getAudioRepository } from './repositories/AudioRepository';
 import { getImageRepository } from './repositories/ImageRepository';
 import { getStoryStorageRepository } from './repositories/StoryStorageRepository';
 
-export { DatabaseError as StorageError, ValidationError } from '@/lib/neon/utils/errors';
+export { DatabaseError as StorageError, ValidationError } from '@/lib/db/utils/errors';
 
 /**
  * Upload audio file to Backblaze B2 Storage

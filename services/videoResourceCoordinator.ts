@@ -13,19 +13,14 @@
  */
 
 import { Story } from '../types';
-import {
-  IndexedCacheManager,
-  EvictionStrategyFactory,
-  BufferConfig,
-  MemoryConfig,
-  type IMetricsSnapshot,
-  yieldToMain,
-  adaptiveDelay,
-  hintGC,
-  getMemoryPressureMonitor,
-  AdaptiveRateLimiter,
-} from './shared/memory';
-import { createLogger } from './shared/logging';
+import { IndexedCacheManager } from './shared/memory/BaseCacheManager';
+import { EvictionStrategyFactory } from './shared/memory/EvictionStrategies';
+import { BufferConfig, MemoryConfig } from './shared/memory/config';
+import type { IMetricsSnapshot } from './shared/memory/interfaces';
+import { yieldToMain, adaptiveDelay, hintGC } from './shared/memory/ThrottleUtils';
+import { getMemoryPressureMonitor } from './shared/memory/MemoryPressureMonitor';
+import { AdaptiveRateLimiter } from './shared/memory/ThrottleUtils';
+import { createLogger } from './shared/logging/ImageGenerationLogger';
 import { getRenderingStateTracker } from './imageBufferService/RenderingStateTracker';
 
 const logger = createLogger('VideoResourceCoordinator');

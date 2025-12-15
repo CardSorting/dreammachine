@@ -21,9 +21,6 @@ const redisEnvSchema = z.object({
     .string()
     .optional()
     .transform((val) => val ? parseInt(val, 10) : undefined),
-  // Upstash-specific credentials (REST API)
-  UPSTASH_REDIS_REST_URL: z.string().optional(),
-  UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
 });
 
 /**
@@ -62,8 +59,6 @@ function getRedisEnv(): RedisEnv {
       REDIS_PASSWORD: undefined,
       REDIS_TLS_ENABLED: false,
       QUEUE_WORKER_CONCURRENCY: REDIS_CONSTANTS.DEFAULT_WORKER_CONCURRENCY,
-      UPSTASH_REDIS_REST_URL: undefined,
-      UPSTASH_REDIS_REST_TOKEN: undefined,
     };
     return cachedEnv;
   }
@@ -75,20 +70,7 @@ function getRedisEnv(): RedisEnv {
     REDIS_PASSWORD: process.env.REDIS_PASSWORD,
     REDIS_TLS_ENABLED: process.env.REDIS_TLS_ENABLED,
     QUEUE_WORKER_CONCURRENCY: process.env.QUEUE_WORKER_CONCURRENCY,
-    UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
-    UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
   };
-  
-  // Debug logging (only log presence, not values for security)
-  // Skip logging during build phase
-  if (!isBuildPhase()) {
-    if (env.UPSTASH_REDIS_REST_URL) {
-      console.log(`🔍 [Redis] Detected UPSTASH_REDIS_REST_URL environment variable`);
-    }
-    if (env.UPSTASH_REDIS_REST_TOKEN) {
-      console.log(`🔍 [Redis] Detected UPSTASH_REDIS_REST_TOKEN environment variable`);
-    }
-  }
 
   const result = redisEnvSchema.safeParse(env);
 
@@ -99,9 +81,9 @@ function getRedisEnv(): RedisEnv {
     throw new Error(`Invalid Redis environment variables:\n${errors}`);
   }
 
-  // Ensure either REDIS_URL, REDIS_HOST, or Upstash credentials are provided
+  // Ensure either REDIS_URL or REDIS_HOST is provided
   // During build time (when env vars might not be set), provide defaults
-  if (!result.data.REDIS_URL && !result.data.REDIS_HOST && !result.data.UPSTASH_REDIS_REST_URL) {
+  if (!result.data.REDIS_URL && !result.data.REDIS_HOST) {
     if (typeof window === 'undefined') {
       // Provide safe defaults for build time
       cachedEnv = {
@@ -111,12 +93,10 @@ function getRedisEnv(): RedisEnv {
         REDIS_PASSWORD: undefined,
         REDIS_TLS_ENABLED: false,
         QUEUE_WORKER_CONCURRENCY: REDIS_CONSTANTS.DEFAULT_WORKER_CONCURRENCY,
-        UPSTASH_REDIS_REST_URL: undefined,
-        UPSTASH_REDIS_REST_TOKEN: undefined,
       };
       return cachedEnv;
     }
-    throw new Error('Either REDIS_URL, REDIS_HOST, or UPSTASH_REDIS_REST_URL must be provided');
+    throw new Error('Either REDIS_URL or REDIS_HOST must be provided');
   }
 
   cachedEnv = result.data;
@@ -143,62 +123,15 @@ function getParsedRedisUrl(): ParsedRedisUrl | null {
 /**
  * Build Redis configuration from environment variables
  */
-/**
- * Construct Redis connection URL from Upstash REST credentials
- * Note: The REST token might not be the same as the Redis password.
- * If this doesn't work, get the Redis connection URL directly from Upstash dashboard.
- */
-function constructUpstashRedisUrl(restUrl: string, restToken: string): string | null {
-  try {
-    // Extract hostname from REST URL (e.g., https://modern-phoenix-11807.upstash.io)
-    const urlObj = new URL(restUrl);
-    const hostname = urlObj.hostname;
-    
-    // Upstash Redis uses rediss:// (TLS) on port 6379 by default
-    // Format: rediss://default:<PASSWORD>@<HOSTNAME>:<PORT>
-    // The REST token IS the Redis password, and Upstash uses "default" as the username
-    const redisUrl = `rediss://default:${restToken}@${hostname}:6379`;
-    
-    // Skip logging during build phase
-    if (!isBuildPhase()) {
-      console.log(`🔧 [Redis] Constructed Upstash Redis URL from REST credentials`);
-      console.log(`   Format: rediss://default:***@${hostname}:6379`);
-    }
-    
-    return redisUrl;
-  } catch (error) {
-    if (!isBuildPhase()) {
-      console.error('❌ [Redis] Failed to construct Upstash Redis URL:', error);
-    }
-    return null;
-  }
-}
-
 function buildRedisConfig(): RedisConfig {
   const env = getRedisEnv();
   let url = env.REDIS_URL;
   
-  // Skip Redis URL construction during build phase
+  // Skip logging during build phase
   const skipLogging = isBuildPhase();
   
-  // If REDIS_URL is not provided but Upstash credentials are, construct the URL
-  if (!url && env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN) {
-    if (!skipLogging) {
-      console.log(`🔧 [Redis] Detected Upstash REST credentials, constructing Redis connection URL...`);
-    }
-    const constructedUrl = constructUpstashRedisUrl(env.UPSTASH_REDIS_REST_URL, env.UPSTASH_REDIS_REST_TOKEN);
-    if (constructedUrl) {
-      url = constructedUrl;
-      if (!skipLogging) {
-        console.log(`✅ [Redis] Using Upstash Redis connection (constructed from REST credentials)`);
-      }
-    } else {
-      if (!skipLogging) {
-        console.error(`❌ [Redis] Failed to construct Upstash Redis URL. Please use REDIS_URL directly.`);
-      }
-    }
-  } else if (!url && !env.UPSTASH_REDIS_REST_URL && !skipLogging) {
-    console.log(`ℹ️ [Redis] No REDIS_URL or Upstash credentials found, using default localhost connection`);
+  if (!url && !skipLogging) {
+    console.log(`ℹ️ [Redis] No REDIS_URL found, using default localhost connection`);
   }
   
   // Auto-fix: Some Redis Labs instances on standard ports (like 11499) don't support TLS
@@ -256,9 +189,10 @@ function buildRedisConfig(): RedisConfig {
   const workerConcurrency = env.QUEUE_WORKER_CONCURRENCY ?? REDIS_CONSTANTS.DEFAULT_WORKER_CONCURRENCY;
 
   // Build connection options
-  // For cloud providers like Upstash, use longer timeouts
+  // For cloud providers, use longer timeouts
   const isCloudProvider = host.includes('upstash.io') || host.includes('upstash.com') || 
-                          host.includes('redislabs.com') || host.includes('redis.cloud');
+                          host.includes('redislabs.com') || host.includes('redis.cloud') ||
+                          host.includes('proxy.rlwy.net');
   const connectTimeout = isCloudProvider ? 30000 : REDIS_CONSTANTS.DEFAULT_CONNECT_TIMEOUT_MS; // 30s for cloud
   const commandTimeout = isCloudProvider ? 15000 : REDIS_CONSTANTS.DEFAULT_COMMAND_TIMEOUT_MS; // 15s for cloud
   

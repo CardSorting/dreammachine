@@ -36,14 +36,10 @@ require.cache[serverOnlyPath] = {
   require: require,
 } as NodeJS.Module;
 
-import {
-  bootstrapWorkers,
-  setupShutdownHandlers,
-  createLogger,
-  getHealthService,
-  createHealthServer,
-  stopHealthServer,
-} from '../lib/workers';
+import { bootstrapWorkers, getHealthService } from '../lib/workers/bootstrap';
+import { setupShutdownHandlers } from '../lib/workers/shutdown';
+import { createLogger } from '../lib/workers/logger';
+import { createHealthServer, stopHealthServer } from '../lib/workers/http-health';
 
 const logger = createLogger('dev-worker');
 

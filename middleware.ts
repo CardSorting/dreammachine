@@ -1,8 +1,8 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { updateSession } from './lib/neon/middleware';
+import { updateSession } from './lib/auth/middleware';
 
 export async function middleware(request: NextRequest) {
-  // Handle Neon session
+  // Handle session
   const sessionResponse = await updateSession(request);
   return sessionResponse || NextResponse.next();
 }

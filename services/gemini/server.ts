@@ -12,13 +12,13 @@
 
 // Core service (server-only due to UsageTracker dependency)
 export { GeminiService, type GeminiServiceOptions } from './core/GeminiService';
-export { GeminiServiceFactory } from './factories';
+export { GeminiServiceFactory } from './factories/GeminiServiceFactory';
 
 // Server-only auth
 export {
   verifyServerAuth,
   getServerUserId,
-} from './auth/server';
+} from './auth/server/GeminiServerAuth';
 
 // Server-only usage tracking
 export * from './auth/UsageTracker';

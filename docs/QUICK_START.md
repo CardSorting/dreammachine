@@ -1,4 +1,4 @@
-# Quick Start Guide - Neon Migration
+# Quick Start Guide
 
 ## 🚀 Getting Started
 
@@ -15,8 +15,8 @@ cp env.fly.template .env.local
 Edit `.env.local` and add:
 
 ```bash
-# Neon Database (REQUIRED)
-DATABASE_URL=REDACTED_SECRET
+# PostgreSQL Database (REQUIRED)
+DATABASE_URL=postgresql://user:password@host:port/database?sslmode=require
 
 # Better Auth Secret (REQUIRED)
 # Generate with: openssl rand -base64 32
@@ -30,13 +30,12 @@ NEXT_PUBLIC_GEMINI_API_KEY=your_gemini_key
 NEXT_PUBLIC_REPLICATE_API_TOKEN=your_replicate_token
 ```
 
-### 3. Get Your Neon Connection String
+### 3. Get Your Database Connection String
 
-1. Go to [Neon Console](https://console.neon.tech)
-2. Select your project: **storybook-weaver** (ID: `shy-river-55214380`)
-3. Go to **Connection Details**
-4. Copy the connection string
-5. Paste it as `DATABASE_URL` in `.env.local`
+1. Set up a PostgreSQL database (you can use any PostgreSQL provider)
+2. Get your connection string from your database provider
+3. Copy the connection string
+4. Paste it as `DATABASE_URL` in `.env.local`
 
 ### 4. Generate Auth Secret
 
@@ -80,7 +79,7 @@ The deploy script will:
 
 ### Check Database Connection
 
-The app should connect to Neon automatically. Check the logs:
+The app should connect to your database automatically. Check the logs:
 
 ```bash
 flyctl logs --app storybook-weaver
@@ -92,14 +91,11 @@ Look for successful database connections (no errors about missing DATABASE_URL).
 
 1. Visit your deployed app
 2. Try to sign up or sign in
-3. Authentication should work via Neon Auth
+3. Authentication should work via Better Auth
 
 ## 📚 Additional Resources
 
-- **Migration Guide**: [docs/NEON_MIGRATION.md](./NEON_MIGRATION.md)
-- **Migration Summary**: [docs/MIGRATION_SUMMARY.md](./MIGRATION_SUMMARY.md)
-- **Neon Console**: https://console.neon.tech/app/projects/shy-river-55214380
-- **Neon Docs**: https://neon.tech/docs
+- **Documentation**: See the main [README.md](../README.md) for more details
 
 ## ⚠️ Troubleshooting
 
@@ -107,7 +103,7 @@ Look for successful database connections (no errors about missing DATABASE_URL).
 
 **Error**: `DATABASE_URL must be set`
 
-**Solution**: Make sure `.env.local` has `DATABASE_URL` set with your Neon connection string.
+**Solution**: Make sure `.env.local` has `DATABASE_URL` set with your PostgreSQL connection string.
 
 ### Authentication Errors
 
@@ -121,13 +117,9 @@ Look for successful database connections (no errors about missing DATABASE_URL).
 
 **Solution**: These are optional now. If your app needs them, add them to `.env.local`.
 
-## 🎯 What Changed?
+## 🎯 Technology Stack
 
-- ✅ Database: Supabase → Neon PostgreSQL
-- ✅ Auth: Supabase Auth → Better Auth (via Neon Auth)
-- ✅ Storage: Supabase Storage → Backblaze B2 (unchanged)
-- ✅ All app code uses Neon services (`@/lib/neon/`)
-
----
-
-**Need Help?** Check the full migration guide: [docs/NEON_MIGRATION.md](./NEON_MIGRATION.md)
+- ✅ Database: PostgreSQL
+- ✅ Auth: Better Auth
+- ✅ Storage: Backblaze B2
+- ✅ Queue System: BullMQ with Redis

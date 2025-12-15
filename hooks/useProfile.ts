@@ -10,7 +10,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { getPublicProfileAction, getUserPublicStoriesAction, getUserImagePostsAction } from '@/app/actions/social';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth } from '@/contexts/AuthContext';
 import type { UserProfile, Story } from '@/types';
 import type { ImagePost } from '@/components/profile/ImagePostCard';
 

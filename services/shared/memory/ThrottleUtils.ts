@@ -12,7 +12,7 @@
  */
 
 import { getMemoryPressureMonitor, MemoryPressureLevel } from './MemoryPressureMonitor';
-import { createLogger } from '../logging';
+import { createLogger } from '../logging/ImageGenerationLogger';
 
 const logger = createLogger('ThrottleUtils');
 

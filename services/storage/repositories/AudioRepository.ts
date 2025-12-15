@@ -12,7 +12,7 @@ import { buildAudioPath, buildStoryDirectory, getPossibleAudioPaths } from '../c
 import { uploadToStorage, deleteFromStorage, listFiles, getPublicUrl, getPublicUrlIfExists } from '../core/operations';
 import { withRetry, withTiming } from '../core/resilience';
 import { CACHE_CONTROL, AUDIO_EXTENSIONS } from '../core/config';
-import { createLogger } from '@/services/shared/logging';
+import { createLogger } from '@/services/shared/logging/ImageGenerationLogger';
 
 const logger = createLogger('AudioRepository');
 

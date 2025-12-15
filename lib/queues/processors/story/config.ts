@@ -8,7 +8,7 @@ export {
   MUSIC_VIDEO_STORY_SCHEMA as STORY_SCHEMA,
   MUSIC_VIDEO_SYSTEM_INSTRUCTION,
 } from '@/services/gemini/client';
-export { GEMINI_CONFIG } from '@/services/gemini/config';
+export { GEMINI_CONFIG } from '@/services/gemini/config/GeminiConfig';
 
 /**
  * Job progress stage definitions

@@ -7,8 +7,8 @@
  * error handling and business logic.
  */
 
-import { auth } from '@/lib/neon/auth/server';
-import { getErrorMessage } from '@/lib/neon/utils/errors';
+import { auth } from '@/lib/auth/server';
+import { getErrorMessage } from '@/lib/db/utils/errors';
 import { redirect } from 'next/navigation';
 
 /**

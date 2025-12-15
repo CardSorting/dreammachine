@@ -7,7 +7,7 @@
  * @module app/actions/helpers/rateLimitHelper
  */
 
-import { getVideoRateLimiterService } from '@/lib/redis/services';
+import { getVideoRateLimiterService } from '@/lib/redis/services/VideoRateLimiterService';
 
 /**
  * Rate limit check result

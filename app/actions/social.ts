@@ -1,10 +1,10 @@
 'use server';
 
-import { getErrorMessage } from '@/lib/neon/utils/errors';
-import * as storyService from '@/lib/neon/services/storyService';
-import * as profileService from '@/lib/neon/services/profileService';
-import { execute } from '@/lib/neon/query-builder';
-import { convertProfileToUserProfile, convertStoryToAppStory } from '@/lib/neon/utils/converters';
+import { getErrorMessage } from '@/lib/db/utils/errors';
+import * as storyService from '@/lib/db/services/storyService';
+import * as profileService from '@/lib/db/services/profileService';
+import { execute } from '@/lib/db/query-builder';
+import { convertProfileToUserProfile, convertStoryToAppStory } from '@/lib/db/utils/converters';
 import type { UserProfile, Story } from '@/types';
 
 // ============================================================================
@@ -38,7 +38,7 @@ export async function getUserPublicStoriesAction(
   offset: number = 0
 ): Promise<{ stories: Story[]; error: string | null }> {
   try {
-    const { select } = await import('@/lib/neon/query-builder');
+    const { select } = await import('@/lib/db/query-builder');
     const stories = await select(
       'stories',
       ['*'],

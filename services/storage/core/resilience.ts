@@ -7,7 +7,7 @@
 
 import { RETRY_CONFIG } from './config';
 import { isRetryableError } from './errors';
-import { createLogger } from '@/services/shared/logging';
+import { createLogger } from '@/services/shared/logging/ImageGenerationLogger';
 
 const logger = createLogger('StorageResilience');
 

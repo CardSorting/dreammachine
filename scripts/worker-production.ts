@@ -18,9 +18,7 @@
  *   node_modules/.bin/tsx scripts/worker-production.ts
  * 
  * Environment Variables:
- *   REDIS_URL                    - Redis connection URL (preferred)
- *   UPSTASH_REDIS_REST_URL       - Upstash REST API URL (alternative)
- *   UPSTASH_REDIS_REST_TOKEN     - Upstash REST API token (alternative)
+ *   REDIS_URL                    - Redis connection URL (required)
  *   NODE_ENV                     - Should be 'production'
  *   LOG_LEVEL                    - Log level: debug, info, warn, error (default: info)
  *   HEALTH_PORT                  - Port for health HTTP server (default: 8080)
@@ -46,24 +44,19 @@ require.cache[serverOnlyPath] = {
 } as NodeJS.Module;
 
 import type { Server } from 'http';
-import {
-  bootstrapWorkers,
-  setupShutdownHandlers,
-  createLogger,
-  getHealthService,
-  createHealthServer,
-  stopHealthServer,
-} from '../lib/workers';
+import { bootstrapWorkers, getHealthService } from '../lib/workers/bootstrap';
+import { setupShutdownHandlers } from '../lib/workers/shutdown';
+import { createLogger } from '../lib/workers/logger';
+import { createHealthServer, stopHealthServer } from '../lib/workers/http-health';
 import { redisConfig } from '../lib/redis/config';
 
 const logger = createLogger('main');
 
 /**
- * Get Redis URL from config (handles Upstash REST credentials)
+ * Get Redis URL from config
  */
 function getRedisUrl(): string {
-  // Use the Redis config module which handles Upstash REST credentials
-  // It will construct REDIS_URL from UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN if needed
+  // Use the Redis config module
   if (redisConfig.url) {
     return redisConfig.url;
   }
@@ -73,17 +66,9 @@ function getRedisUrl(): string {
     return process.env.REDIS_URL;
   }
 
-  // Check if Upstash credentials are available
-  if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
-    throw new Error(
-      'Upstash REST credentials detected but Redis URL could not be constructed. ' +
-      'Please check your UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN values.'
-    );
-  }
-
   throw new Error(
     'Redis connection not configured. ' +
-    'Please provide either REDIS_URL or UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN'
+    'Please provide REDIS_URL environment variable'
   );
 }
 
@@ -201,7 +186,7 @@ async function main(): Promise<void> {
   let healthServer: Server | null = null;
 
   try {
-    // Get Redis URL from config (handles Upstash REST credentials)
+    // Get Redis URL from config
     const redisUrl = getRedisUrl();
     
     // Bootstrap workers using shared module

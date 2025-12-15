@@ -1,8 +1,8 @@
 'use server';
 
-import { getErrorMessage } from '@/lib/neon/utils/errors';
+import { getErrorMessage } from '@/lib/db/utils/errors';
 import { uploadAvatar, deleteAvatar } from '@/services/storage/avatarStorage';
-import { requireUserId } from '@/lib/neon/auth/server';
+import { requireUserId } from '@/lib/auth/server';
 
 /**
  * Upload avatar image

@@ -10,7 +10,7 @@
 
 import { backblazeConfig } from '../core/backblaze-config';
 import { uploadToB2, deleteFromB2, fileExistsInB2, getB2FileUrl } from '../core/backblaze-client';
-import { DatabaseError as StorageError, ValidationError } from '@/lib/neon/utils/errors';
+import { DatabaseError as StorageError, ValidationError } from '@/lib/db/utils/errors';
 
 /**
  * Maximum file sizes (in bytes)
@@ -56,7 +56,7 @@ export class VideoValidation {
 
   static async validateUserAuth(userId: string): Promise<void> {
     // Dynamic import to avoid importing server-only code in client components
-    const { requireUserId } = await import('@/lib/neon/auth/server');
+    const { requireUserId } = await import('@/lib/auth/server');
     const authenticatedUserId = await requireUserId();
     if (authenticatedUserId !== userId) {
       throw new StorageError('Unauthorized: User does not match');

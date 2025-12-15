@@ -4,9 +4,9 @@
  * Follows Repository pattern for better testability and separation of concerns
  */
 
-import { insert } from '@/lib/neon/query-builder';
+import { insert } from '@/lib/db/query-builder';
 import type { Story, StoryPage } from '@/types';
-import type { Story as StoryRow } from '@/lib/neon/types';
+import type { Story as StoryRow } from '@/lib/db/types';
 
 /**
  * Story data for database insertion

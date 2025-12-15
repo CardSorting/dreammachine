@@ -11,18 +11,18 @@ import type {
   StoryGenerationJobData,
   StoryGenerationJobResult,
 } from '../../types';
-import type { IGeminiService } from '@/services/gemini/interfaces';
+import type { IGeminiService } from '@/services/gemini/interfaces/IGeminiService';
 import { type IStoryRepository } from './repositories/storyRepository';
 import { StoryImageService } from './services/storyImageService';
 import { StoryProgressService } from './services/progressService';
-import { getStoryCacheService } from '@/lib/redis/services';
+import { getStoryCacheService } from '@/lib/redis/services/StoryCacheService';
 import { StoryCacheKeyGenerator } from '@/lib/redis/utils/StoryCacheKeyGenerator';
 import { enqueueImage } from '../../queueService';
 import { getStylePromptModifier } from '@/data/styles/registry';
 import { extractErrorMessage } from '@/services/shared/errors/VideoGenerationErrors';
-import { loggers } from '@/services/shared/logging';
-import { getStoryImageTracker } from '@/services/shared/tracking';
-import { warmCacheForStory } from '@/services/shared/cache';
+import { loggers } from '@/services/shared/logging/ImageGenerationLogger';
+import { getStoryImageTracker } from '@/services/shared/tracking/StoryImageTracker';
+import { warmCacheForStory } from '@/services/shared/cache/CacheWarmer';
 
 const logger = loggers.storyGeneration;
 const tracker = getStoryImageTracker();

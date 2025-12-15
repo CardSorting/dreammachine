@@ -96,8 +96,6 @@ validate_env_file() {
         echo ""
         echo "Optional variables:"
         echo "  REDIS_URL"
-        echo "  UPSTASH_REDIS_REST_URL"
-        echo "  UPSTASH_REDIS_REST_TOKEN"
         exit 1
     fi
     

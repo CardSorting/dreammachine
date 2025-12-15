@@ -11,7 +11,7 @@ export {
   getGeminiApiKey,
   checkApiKeyAvailability,
   openApiKeySelection,
-} from './config';
+} from './config/GeminiConfig';
 export { MUSIC_VIDEO_STORY_SCHEMA } from './config/StorySchema';
 
 // Prompts (client-safe)
@@ -22,7 +22,7 @@ export { MusicVideoPromptBuilder } from './prompts/MusicVideoPromptBuilder';
 export {
   verifyClientAuth,
   getClientUserId,
-} from './auth/client';
+} from './auth/client/GeminiClientAuth';
 
 // Errors (client-safe)
 export {
@@ -32,14 +32,14 @@ export {
   GeminiRateLimitError,
   GeminiResponseError,
   GeminiServiceError,
-} from './errors';
+} from './errors/GeminiErrors';
 
 // Interfaces (client-safe - types only)
 export type {
   IGeminiService,
   TextStoryGenerationConfig,
   AudioStoryGenerationConfig,
-} from './interfaces';
+} from './interfaces/IGeminiService';
 
 // NOTE: GeminiService is NOT exported here because it uses server-only code.
 // For client-side usage, create service instances through server actions or API routes.

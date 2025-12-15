@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getStatus } from '@/lib/queues/queueService';
-import { getCurrentUser } from '@/lib/neon/auth/server';
+import { getCurrentUser } from '@/lib/auth/server';
 import { QUEUE_NAMES } from '@/lib/queues/types';
 
 /**

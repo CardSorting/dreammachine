@@ -1,8 +1,8 @@
 'use server';
 
-import { requireUserId } from '@/lib/neon/auth/server';
-import { getErrorMessage } from '@/lib/neon/utils/errors';
-import * as storyService from '@/lib/neon/services/storyService';
+import { requireUserId } from '@/lib/auth/server';
+import { getErrorMessage } from '@/lib/db/utils/errors';
+import * as storyService from '@/lib/db/services/storyService';
 import { uploadAudio, uploadAudioFromBlob } from '@/services/storage/storyStorage';
 import type { Story } from '@/types';
 import { revalidatePath } from 'next/cache';
