@@ -174,9 +174,6 @@ set_secrets() {
 extract_build_args() {
     local build_args=""
     local build_arg_count=0
-    local has_supabase_url=false
-    local has_supabase_key=false
-    
     # Pre-flight check: Ensure .env.local exists or offer to create it
     if [ ! -f ".env.local" ]; then
         print_info ".env.local not found. Checking if we can create it from template..."
@@ -185,8 +182,8 @@ extract_build_args() {
             cp env.fly.template .env.local
             print_warning "⚠️  Please edit .env.local with your actual values before deploying!"
             print_info "Required variables:"
-            print_info "  - NEXT_PUBLIC_SUPABASE_URL"
-            print_info "  - NEXT_PUBLIC_SUPABASE_ANON_KEY (or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)"
+            print_info "  - DATABASE_URL"
+            print_info "  - BETTER_AUTH_SECRET"
             print_info "  - NEXT_PUBLIC_SITE_URL"
             echo ""
             read -p "Press Enter to continue after editing .env.local, or Ctrl+C to cancel..."
@@ -215,14 +212,6 @@ extract_build_args() {
             [[ -z "$value" ]] && continue
             [[ "$value" == "your_"* ]] && continue
             
-            # Track critical variables
-            if [[ "$key" == "NEXT_PUBLIC_SUPABASE_URL" ]]; then
-                has_supabase_url=true
-            fi
-            if [[ "$key" == "NEXT_PUBLIC_SUPABASE_ANON_KEY" ]] || [[ "$key" == "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ]]; then
-                has_supabase_key=true
-            fi
-            
             # Escape special characters in value for shell
             value=$(printf '%s' "$value" | sed "s/'/'\"'\"'/g")
             build_args+="--build-arg $key='$value' "
@@ -235,47 +224,11 @@ extract_build_args() {
         print_info "Build args will be passed to Docker build"
     fi
     
-    # Validate that we have critical variables (only for web process)
-    if [ "$1" = "web" ] && ([ "$has_supabase_url" = false ] || [ "$has_supabase_key" = false ]); then
-        print_error "Missing required NEXT_PUBLIC_* variables for build!"
-        echo ""
-        print_info "NEXT_PUBLIC_* variables MUST be available at BUILD TIME because Next.js"
-        print_info "inlines them into the client-side JavaScript bundle."
-        echo ""
-        print_info "Fly.io secrets are only available at RUNTIME, not build time."
-        echo ""
-        
-        # Check if secrets exist in Fly.io
-        local secrets_list=$(flyctl secrets list --app "$APP_NAME" 2>/dev/null || echo "")
-        local has_fly_secrets=false
-        
-        if echo "$secrets_list" | grep -q "NEXT_PUBLIC_SUPABASE"; then
-            has_fly_secrets=true
-            print_info "⚠️  Found NEXT_PUBLIC_* secrets in Fly.io, but they're runtime-only."
-            print_info "   You need to sync them to .env.local for build args."
-            echo ""
-            print_info "Quick fix: Run the sync script to help set up .env.local:"
-            print_info "  ./scripts/sync-fly-secrets-for-build.sh"
-            echo ""
-        fi
-        
-        print_info "You must provide these values in one of these ways:"
-        echo ""
-        print_info "Option 1: Use .env.local (recommended)"
-        if [ "$has_fly_secrets" = true ]; then
-            print_info "  Run: ./scripts/sync-fly-secrets-for-build.sh"
-            print_info "  This will help you sync Fly.io secrets to .env.local"
-        else
-            print_info "  Create .env.local with:"
-            print_info "    NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co"
-            print_info "    NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key"
-        fi
-        print_info "  Then run: ./deploy.sh deploy-web"
-        echo ""
-        print_info "Option 2: Pass build args directly"
-        print_info "  flyctl deploy --process web \\"
-        print_info "    --build-arg NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co \\"
-        print_info "    --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key"
+    # Note: NEXT_PUBLIC_* variables are optional build args
+    # They're only needed if your app uses them at build time
+    if [ $build_arg_count -eq 0 ] && [ "$1" = "web" ]; then
+        print_info "No NEXT_PUBLIC_* variables found in .env.local"
+        print_info "This is fine if your app doesn't need build-time environment variables"
         echo ""
         
         exit 1
