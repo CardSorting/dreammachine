@@ -22,7 +22,7 @@ export function getNeonClient() {
 /**
  * Execute a SQL query
  * 
- * @param sql - SQL query string
+ * @param sql - SQL query string (use $1, $2, etc. for parameters)
  * @param params - Query parameters (optional)
  * @returns Query result
  */
@@ -31,7 +31,9 @@ export async function query<T = unknown>(
   params?: unknown[]
 ): Promise<T[]> {
   const client = getNeonClient();
-  return client(sql, params) as Promise<T[]>;
+  const result = await client.query(sql, params || []);
+  // Neon client's query method returns Record<string, any>[] directly
+  return result as unknown as T[];
 }
 
 /**

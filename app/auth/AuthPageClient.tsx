@@ -5,7 +5,6 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { LoginForm } from '../../components/auth/LoginForm';
 import { SignUpForm } from '../../components/auth/SignUpForm';
-import { OAuthButtons } from '../../components/auth/OAuthButtons';
 import { useAuth } from '../../hooks/useAuth';
 import { Button } from '../../components/Button';
 import { ErrorDisplay } from '../../components/auth/ErrorDisplay';
@@ -40,7 +39,7 @@ function AuthContent() {
       setMode(modeParam);
     }
     
-    // Check for error in URL params (from OAuth redirects, etc.)
+    // Check for error in URL params
     const errorParam = searchParams.get('error');
     const errorDescParam = searchParams.get('error_description');
     if (errorParam) {
@@ -138,7 +137,7 @@ function AuthContent() {
           </h2>
         </div>
 
-        {/* Display URL error (from OAuth redirects) or auth context error */}
+        {/* Display URL error or auth context error */}
         {(urlError || authError) && (
           <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
             <div className="flex items-start gap-2">
@@ -163,40 +162,18 @@ function AuthContent() {
         )}
 
         {mode === 'login' && (
-          <>
-            <OAuthButtons onSuccess={handleSuccess} />
-            <div className="relative my-6">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-stone-300"></div>
-              </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="px-2 bg-white text-stone-500">Or continue with email</span>
-              </div>
-            </div>
-            <LoginForm
-              onSuccess={handleSuccess}
-              onSwitchToSignUp={() => updateMode('signup')}
-              onSwitchToReset={() => updateMode('reset')}
-            />
-          </>
+          <LoginForm
+            onSuccess={handleSuccess}
+            onSwitchToSignUp={() => updateMode('signup')}
+            onSwitchToReset={() => updateMode('reset')}
+          />
         )}
 
         {mode === 'signup' && (
-          <>
-            <OAuthButtons onSuccess={handleSuccess} />
-            <div className="relative my-6">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-stone-300"></div>
-              </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="px-2 bg-white text-stone-500">Or continue with email</span>
-              </div>
-            </div>
-            <SignUpForm
-              onSuccess={handleSuccess}
-              onSwitchToLogin={() => updateMode('login')}
-            />
-          </>
+          <SignUpForm
+            onSuccess={handleSuccess}
+            onSwitchToLogin={() => updateMode('login')}
+          />
         )}
 
         {mode === 'reset' && (

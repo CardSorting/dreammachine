@@ -102,27 +102,6 @@ export function useAuthActions(options: UseAuthActionsOptions = {}) {
     }
   }, [options, router]);
 
-  const signInWithOAuth = useCallback(
-    async (provider: 'google' | 'github', redirectTo?: string) => {
-      setIsLoading(true);
-      try {
-        const callbackURL = redirectTo || `${window.location.origin}/auth/callback`;
-        await authClient.signIn.social({
-          provider,
-          callbackURL,
-        });
-        return { error: null };
-      } catch (err) {
-        const error = err instanceof Error ? err : new Error('OAuth sign in failed');
-        options.onError?.(error);
-        return { error };
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [options]
-  );
-
   const resetPassword = useCallback(
     async (email: string) => {
       setIsLoading(true);
@@ -147,7 +126,6 @@ export function useAuthActions(options: UseAuthActionsOptions = {}) {
     signIn,
     signUp,
     signOut,
-    signInWithOAuth,
     resetPassword,
     isLoading,
   };

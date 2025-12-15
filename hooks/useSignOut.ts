@@ -87,6 +87,10 @@ export interface UseSignOutOptions extends SignOutOptions {
    * Callback executed on successful signout (before redirect)
    */
   onSuccess?: () => void;
+  /**
+   * Callback executed on signout error
+   */
+  onError?: (error: Error) => void;
 }
 
 /**

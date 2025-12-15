@@ -6,8 +6,6 @@ import { useAuthActions } from '../hooks/useAuthActions';
 import type { User, Session } from 'better-auth/types';
 import type { Profile } from '@/lib/neon/types';
 
-export type OAuthProvider = 'google' | 'github';
-
 /**
  * Combined authentication context type
  * Merges state and actions for a complete auth experience
@@ -24,7 +22,6 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string, fullName?: string) => Promise<{ error: Error | null; data?: { user: User | null; session: Session | null } }>;
   signOut: () => Promise<{ error: Error | null }>;
-  signInWithOAuth: (provider: OAuthProvider, redirectTo?: string) => Promise<{ error: Error | null }>;
   resetPassword: (email: string) => Promise<{ error: Error | null }>;
   
   // Loading state for actions
@@ -103,7 +100,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signIn: authActions.signIn,
       signUp: authActions.signUp,
       signOut: authActions.signOut,
-      signInWithOAuth: authActions.signInWithOAuth,
       resetPassword: authActions.resetPassword,
       
       // Loading state for actions
@@ -118,7 +114,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       authActions.signIn,
       authActions.signUp,
       authActions.signOut,
-      authActions.signInWithOAuth,
       authActions.resetPassword,
       authActions.isLoading,
     ]

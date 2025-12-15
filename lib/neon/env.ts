@@ -10,7 +10,7 @@ const neonEnvSchema = z.object({
     .url('DATABASE_URL must be a valid PostgreSQL connection string')
     .min(1, 'DATABASE_URL is required'),
   
-  // Optional site URL for OAuth redirects
+  // Optional site URL for redirects and links
   NEXT_PUBLIC_SITE_URL: z.string().url().optional().or(z.literal('')),
 });
 
@@ -59,7 +59,7 @@ export function getDatabaseUrl(): string {
 }
 
 /**
- * Get the site URL for OAuth redirects (client-side)
+ * Get the site URL for redirects and links (client-side)
  */
 export function getClientSiteUrl(): string {
   if (typeof window !== 'undefined') {
@@ -86,7 +86,7 @@ export function getClientSiteUrl(): string {
 }
 
 /**
- * Get the site URL for OAuth redirects
+ * Get the site URL for redirects and links
  */
 export function getSiteUrl(): string {
   const isClientSide = typeof window !== 'undefined';

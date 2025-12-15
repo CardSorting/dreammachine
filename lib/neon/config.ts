@@ -14,7 +14,7 @@ export const neonConfig = {
   },
 
   /**
-   * Site URL for OAuth redirects
+   * Site URL for redirects and links
    * Evaluated lazily to prevent build-time errors
    */
   get siteUrl() {

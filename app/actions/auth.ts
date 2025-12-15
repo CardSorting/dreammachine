@@ -11,8 +11,6 @@ import { auth } from '@/lib/neon/auth/server';
 import { getErrorMessage } from '@/lib/neon/utils/errors';
 import { redirect } from 'next/navigation';
 
-export type OAuthProvider = 'google' | 'github';
-
 /**
  * Sign up a new user
  * 
@@ -109,38 +107,6 @@ export async function signOut(): Promise<never> {
   }
 
   redirect('/');
-}
-
-/**
- * Sign in with OAuth provider
- * 
- * This will redirect to the OAuth provider.
- * 
- * @param provider - OAuth provider (google, github)
- * @returns Never returns (redirects)
- */
-export async function signInWithOAuth(provider: OAuthProvider): Promise<never> {
-  const { cookies } = await import('next/headers');
-  const cookieStore = await cookies();
-  const cookieHeader = cookieStore.toString();
-
-  const result = await auth.api.signInSocial({
-    body: {
-      provider,
-      callbackURL: `${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'}/auth/callback`,
-    },
-    headers: {
-      cookie: cookieHeader,
-    },
-  });
-
-  // Better Auth returns url in response
-  const url = (result as any).url;
-  if (url) {
-    redirect(url);
-  }
-
-  throw new Error('OAuth sign in failed');
 }
 
 /**
