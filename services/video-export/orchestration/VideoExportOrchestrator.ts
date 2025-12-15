@@ -177,7 +177,7 @@ export class VideoExportOrchestrator {
       );
 
       // 6. Setup Muxer
-      this.muxerService.initialize(
+      await this.muxerService.initialize(
         { width: validatedConfig.width, height: validatedConfig.height },
         audioBuffer && audioBuffer.numberOfChannels > 0 && audioBuffer.sampleRate > 0
           ? {
@@ -310,7 +310,7 @@ export class VideoExportOrchestrator {
         throw new Error('Video encoder flush failed');
       }
 
-      const videoBlob = this.muxerService.finalize();
+      const videoBlob = await this.muxerService.finalize();
       progressManager.complete();
 
       return videoBlob;

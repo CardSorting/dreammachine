@@ -1,5 +1,6 @@
 /**
  * Muxer Service Interface
+ * Updated for Mediabunny migration - methods are now async
  */
 
 /**
@@ -14,21 +15,21 @@ export interface IMuxerService {
   initialize(
     videoConfig: { width: number; height: number },
     audioConfig?: { numberOfChannels: number; sampleRate: number }
-  ): void;
+  ): Promise<void>;
 
   /**
    * Get muxer instance for encoder manager
    */
   getMuxer(): {
-    addVideoChunk: (chunk: EncodedVideoChunk, meta: EncodedVideoChunkMetadata) => void;
-    addAudioChunk: (chunk: EncodedAudioChunk, meta: EncodedAudioChunkMetadata) => void;
+    addVideoChunk: (chunk: EncodedVideoChunk, meta: EncodedVideoChunkMetadata) => Promise<void>;
+    addAudioChunk: (chunk: EncodedAudioChunk, meta: EncodedAudioChunkMetadata) => Promise<void>;
   };
 
   /**
    * Finalize muxer and get output blob
    * @returns Final video blob
    */
-  finalize(): Blob;
+  finalize(): Promise<Blob>;
 
   /**
    * Dispose muxer resources

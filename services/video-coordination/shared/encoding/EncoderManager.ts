@@ -25,8 +25,8 @@ export interface EncoderConfig {
 export interface EncoderManagerOptions {
   config: EncoderConfig;
   muxer: {
-    addVideoChunk: (chunk: EncodedVideoChunk, meta: EncodedVideoChunkMetadata) => void;
-    addAudioChunk: (chunk: EncodedAudioChunk, meta: EncodedAudioChunkMetadata) => void;
+    addVideoChunk: (chunk: EncodedVideoChunk, meta: EncodedVideoChunkMetadata) => Promise<void>;
+    addAudioChunk: (chunk: EncodedAudioChunk, meta: EncodedAudioChunkMetadata) => Promise<void>;
   };
   isTestMode?: boolean;
   onVideoError?: (error: Error) => void;
@@ -67,7 +67,10 @@ export class EncoderManager {
           console.warn('VideoEncoder output called without metadata, skipping chunk');
           return;
         }
-        this.options.muxer.addVideoChunk(chunk, meta);
+        // Fire-and-forget async operation (WebCodecs output callback is synchronous)
+        this.options.muxer.addVideoChunk(chunk, meta).catch((error) => {
+          console.error('Error adding video chunk to muxer:', error);
+        });
       },
       error: (e) => {
         const error = e instanceof Error ? e : new Error(String(e));
@@ -92,7 +95,10 @@ export class EncoderManager {
             console.warn('AudioEncoder output called without metadata, skipping chunk');
             return;
           }
-          this.options.muxer.addAudioChunk(chunk, meta);
+          // Fire-and-forget async operation (WebCodecs output callback is synchronous)
+          this.options.muxer.addAudioChunk(chunk, meta).catch((error) => {
+            console.error('Error adding audio chunk to muxer:', error);
+          });
         },
         error: (e) => {
           this.audioErrorCount++;
@@ -267,8 +273,8 @@ export class EncoderManager {
    */
   static createForVideo(
     muxer: {
-      addVideoChunk: (chunk: EncodedVideoChunk, meta: EncodedVideoChunkMetadata) => void;
-      addAudioChunk: (chunk: EncodedAudioChunk, meta: EncodedAudioChunkMetadata) => void;
+      addVideoChunk: (chunk: EncodedVideoChunk, meta: EncodedVideoChunkMetadata) => Promise<void>;
+      addAudioChunk: (chunk: EncodedAudioChunk, meta: EncodedAudioChunkMetadata) => Promise<void>;
     },
     videoConfig: {
       codec: string;
@@ -299,8 +305,8 @@ export class EncoderManager {
    */
   static createForVideoAndAudio(
     muxer: {
-      addVideoChunk: (chunk: EncodedVideoChunk, meta: EncodedVideoChunkMetadata) => void;
-      addAudioChunk: (chunk: EncodedAudioChunk, meta: EncodedAudioChunkMetadata) => void;
+      addVideoChunk: (chunk: EncodedVideoChunk, meta: EncodedVideoChunkMetadata) => Promise<void>;
+      addAudioChunk: (chunk: EncodedAudioChunk, meta: EncodedAudioChunkMetadata) => Promise<void>;
     },
     videoConfig: {
       codec: string;

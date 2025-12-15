@@ -21,8 +21,8 @@ export interface EncoderConfig {
 export interface EncoderManagerOptions {
   config: EncoderConfig;
   muxer: {
-    addVideoChunk: (chunk: EncodedVideoChunk, meta: EncodedVideoChunkMetadata) => void;
-    addAudioChunk: (chunk: EncodedAudioChunk, meta: EncodedAudioChunkMetadata) => void;
+    addVideoChunk: (chunk: EncodedVideoChunk, meta: EncodedVideoChunkMetadata) => Promise<void>;
+    addAudioChunk: (chunk: EncodedAudioChunk, meta: EncodedAudioChunkMetadata) => Promise<void>;
   };
   isTestMode?: boolean;
   onVideoError?: (error: Error) => void;
