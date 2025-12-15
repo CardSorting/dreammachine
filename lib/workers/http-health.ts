@@ -47,11 +47,25 @@ export interface HealthServerConfig {
 }
 
 /**
+ * Detect if running on Fly.io
+ */
+function isFlyIO(): boolean {
+  return !!(
+    process.env.FLY_APP_NAME ||
+    process.env.FLY_REGION ||
+    process.env.FLY_MACHINE_ID
+  );
+}
+
+/**
  * Create and start a health HTTP server
  */
 export function createHealthServer(config: HealthServerConfig = {}): http.Server {
   const port = config.port ?? parseInt(process.env.HEALTH_PORT ?? '8080', 10);
+  // On Fly.io, bind to 0.0.0.0 to accept connections from Fly.io health checks
+  // In local dev, 0.0.0.0 is also fine but localhost works too
   const host = config.host ?? '0.0.0.0';
+  const isFly = isFlyIO();
 
   const server = http.createServer(async (req, res) => {
     // Add timeout to prevent hanging requests
@@ -75,27 +89,48 @@ export function createHealthServer(config: HealthServerConfig = {}): http.Server
       }
     });
 
-    // Only handle GET /health
+    // Only handle GET /health or GET /
     if (req.method === 'GET' && (req.url === '/health' || req.url === '/')) {
       try {
         const health = await getHealthService().getHealthStatus();
         
-        const response = JSON.stringify({
+        // For Fly.io health checks, return a simpler response that's easier to parse
+        // Fly.io expects HTTP 200 for healthy, 503 for unhealthy
+        const statusCode = health.healthy ? 200 : 503;
+        
+        // Build response with Fly.io-compatible format
+        const response: any = {
           status: health.healthy ? 'healthy' : 'unhealthy',
           ...health,
-        }, null, 2);
+        };
+        
+        // Add Fly.io-specific metadata if on Fly.io
+        if (isFly && !response.resources) {
+          response.platform = 'fly.io';
+          response.region = process.env.FLY_REGION;
+          response.machineId = process.env.FLY_MACHINE_ID;
+        }
+        
+        const responseBody = JSON.stringify(response, null, isFly ? 0 : 2);
 
-        res.writeHead(health.healthy ? 200 : 503, {
+        res.writeHead(statusCode, {
           'Content-Type': 'application/json',
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          'X-Health-Check': 'true',
         });
-        res.end(response);
+        res.end(responseBody);
       } catch (error) {
         logger.error('Health check error', { error: error instanceof Error ? error.message : 'Unknown error' });
         if (!res.headersSent) {
-          res.writeHead(500, { 'Content-Type': 'application/json' });
+          // On error, return 500 - Fly.io will treat this as unhealthy
+          res.writeHead(500, { 
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+          });
           res.end(JSON.stringify({
             status: 'error',
             error: error instanceof Error ? error.message : 'Unknown error',
+            timestamp: new Date().toISOString(),
           }));
         }
       }
@@ -135,6 +170,32 @@ export function createHealthServer(config: HealthServerConfig = {}): http.Server
           `redis_connected ${health.redis.connected ? 1 : 0}`,
           '',
         ];
+        
+        // Add resource metrics if available (Fly.io)
+        if (health.resources) {
+          lines.push(
+            '# HELP worker_memory_rss_mb Worker RSS memory usage in MB',
+            '# TYPE worker_memory_rss_mb gauge',
+            `worker_memory_rss_mb ${health.resources.memory.rssMB}`,
+            '',
+            '# HELP worker_memory_heap_used_mb Worker heap used memory in MB',
+            '# TYPE worker_memory_heap_used_mb gauge',
+            `worker_memory_heap_used_mb ${health.resources.memory.heapUsedMB}`,
+            '',
+            '# HELP worker_memory_limit_mb Worker memory limit in MB',
+            '# TYPE worker_memory_limit_mb gauge',
+            `worker_memory_limit_mb ${health.resources.memory.limitMB}`,
+            '',
+            '# HELP worker_memory_warning Whether memory usage is above warning threshold (1=warning, 0=ok)',
+            '# TYPE worker_memory_warning gauge',
+            `worker_memory_warning ${health.resources.memory.warning ? 1 : 0}`,
+            '',
+            '# HELP worker_memory_critical Whether memory usage is critical (1=critical, 0=ok)',
+            '# TYPE worker_memory_critical gauge',
+            `worker_memory_critical ${health.resources.memory.critical ? 1 : 0}`,
+            '',
+          );
+        }
 
         res.writeHead(200, { 'Content-Type': 'text/plain' });
         res.end(lines.join('\n'));
@@ -152,7 +213,12 @@ export function createHealthServer(config: HealthServerConfig = {}): http.Server
   });
 
   server.listen(port, host, () => {
-    logger.info('Health server started', { port, host });
+    logger.info('Health server started', { 
+      port, 
+      host,
+      platform: isFly ? 'fly.io' : 'local',
+      flyRegion: isFly ? process.env.FLY_REGION : undefined,
+    });
   });
 
   server.on('error', (error) => {

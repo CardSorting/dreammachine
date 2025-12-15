@@ -102,20 +102,59 @@ function validateEnvironment(): void {
 }
 
 /**
+ * Detect if running on Fly.io
+ */
+function isFlyIO(): boolean {
+  return !!(
+    process.env.FLY_APP_NAME ||
+    process.env.FLY_REGION ||
+    process.env.FLY_MACHINE_ID
+  );
+}
+
+/**
+ * Get Fly.io environment information
+ */
+function getFlyIOInfo(): Record<string, string | undefined> {
+  return {
+    appName: process.env.FLY_APP_NAME,
+    region: process.env.FLY_REGION,
+    machineId: process.env.FLY_MACHINE_ID,
+    allocId: process.env.FLY_ALLOC_ID,
+  };
+}
+
+/**
  * Print startup banner
  */
 function printBanner(): void {
+  const isFly = isFlyIO();
+  const flyInfo = isFly ? getFlyIOInfo() : null;
+  
   console.log(`
 ╔═══════════════════════════════════════════════════════════╗
 ║           BullMQ Production Worker                        ║
 ║           Storybook Weaver                                ║
+${isFly ? '║           Running on Fly.io                              ║' : ''}
 ╚═══════════════════════════════════════════════════════════╝
 `);
-  logger.info('Starting worker process', {
+  
+  const startupInfo: Record<string, any> = {
     nodeVersion: process.version,
     pid: process.pid,
     env: process.env.NODE_ENV || 'development',
-  });
+    platform: isFly ? 'fly.io' : 'local',
+  };
+  
+  if (flyInfo) {
+    Object.assign(startupInfo, {
+      flyApp: flyInfo.appName,
+      flyRegion: flyInfo.region,
+      flyMachineId: flyInfo.machineId,
+    });
+  }
+  
+  logger.info('Starting worker process', startupInfo);
 }
 
 /**
@@ -156,15 +195,27 @@ async function main(): Promise<void> {
     // Log successful startup
     const healthService = getHealthService();
     const health = await healthService.getHealthStatus();
+    const isFly = isFlyIO();
+    const flyInfo = isFly ? getFlyIOInfo() : null;
+    
     logger.info('Worker process ready', {
       workers: health.workers.map((w) => w.name),
       redis: health.redis.connected ? 'connected' : 'disconnected',
       healthPort,
+      platform: isFly ? 'fly.io' : 'local',
+      ...(flyInfo || {}),
     });
 
-    console.log(`\n📋 Listening for jobs on port ${healthPort}. Press Ctrl+C to stop.\n`);
-    console.log(`   Health endpoint: http://localhost:${healthPort}/health`);
-    console.log(`   Metrics endpoint: http://localhost:${healthPort}/metrics\n`);
+    if (isFly) {
+      console.log(`\n📋 Worker ready on Fly.io (${flyInfo?.region || 'unknown region'})\n`);
+      console.log(`   Health endpoint: http://localhost:${healthPort}/health (monitored by Fly.io)`);
+      console.log(`   Metrics endpoint: http://localhost:${healthPort}/metrics\n`);
+      console.log(`   Machine ID: ${flyInfo?.machineId || 'unknown'}\n`);
+    } else {
+      console.log(`\n📋 Listening for jobs on port ${healthPort}. Press Ctrl+C to stop.\n`);
+      console.log(`   Health endpoint: http://localhost:${healthPort}/health`);
+      console.log(`   Metrics endpoint: http://localhost:${healthPort}/metrics\n`);
+    }
 
     // Keep process alive - workers will process jobs in the background
     // The event loop stays active due to the BullMQ workers, Redis connection, and HTTP server

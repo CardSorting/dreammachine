@@ -115,6 +115,22 @@ export interface HealthCheckResult {
   workers: WorkerHealthStatus[];
   redis: RedisHealthStatus;
   metrics: WorkerMetrics;
+  // Optional resource information (available on Fly.io)
+  resources?: {
+    memory: {
+      rssMB: number;
+      heapUsedMB: number;
+      heapTotalMB: number;
+      limitMB: number;
+      warning: boolean;
+      critical: boolean;
+    };
+    platform: {
+      isFlyIO: boolean;
+      region?: string;
+      machineId?: string;
+    };
+  };
 }
 
 /**
