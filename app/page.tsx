@@ -8,7 +8,12 @@ import { Header } from '../components/Header';
 import { LandingPage } from '../components/landing/LandingPage';
 // Simple redirect helper - replace route protection utility
 function getAuthenticatedRedirect(defaultPath: string, returnTo: string | null): string {
+  // Validate returnTo parameter
   if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
+    // Prevent redirect loops - don't redirect back to homepage
+    if (returnTo === '/' || returnTo === '/auth') {
+      return defaultPath;
+    }
     return returnTo;
   }
   return defaultPath;
@@ -30,7 +35,8 @@ function HomeContent() {
     if (!authLoading && user) {
       // Check for returnTo parameter to redirect user to their intended destination
       const returnTo = searchParams.get('returnTo');
-      const redirectPath = getAuthenticatedRedirect('/feed', returnTo);
+      // Redirect to /create (main app) instead of /feed which redirects to /create
+      const redirectPath = getAuthenticatedRedirect('/create', returnTo);
       router.push(redirectPath);
     }
   }, [user, authLoading, router, searchParams]);
@@ -64,7 +70,7 @@ function HomeContent() {
 
 /**
  * Root page / Home entry point
- * - Authenticated users → redirect to /feed or returnTo path
+ * - Authenticated users → redirect to /create or returnTo path
  * - Unauthenticated users → show landing page
  * 
  * Wraps HomeContent in Suspense boundary to satisfy Next.js 16 requirements
