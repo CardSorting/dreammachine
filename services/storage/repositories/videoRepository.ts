@@ -43,8 +43,7 @@ export class VideoValidation {
     if (blob.size > maxSize) {
       throw new ValidationError(
         `${type} exceeds maximum size of ${maxSize / 1024 / 1024}MB`,
-        'file.size',
-        blob.size
+        'file.size'
       );
     }
   }
@@ -57,7 +56,7 @@ export class VideoValidation {
 
   static async validateUserAuth(userId: string): Promise<void> {
     // Dynamic import to avoid importing server-only code in client components
-    const { requireUserId } = await import('@/lib/neon/auth/session');
+    const { requireUserId } = await import('@/lib/neon/auth/server');
     const authenticatedUserId = await requireUserId();
     if (authenticatedUserId !== userId) {
       throw new StorageError('Unauthorized: User does not match');
@@ -99,8 +98,7 @@ export class VideoRepository implements IVideoRepository {
     } catch (error: any) {
       throw new StorageError(
         `Failed to upload video: ${error.message || String(error)}`,
-        error.statusCode || error.$metadata?.httpStatusCode || 500,
-        error
+        error instanceof Error ? error : new Error(String(error))
       );
     }
   }
@@ -129,8 +127,7 @@ export class VideoRepository implements IVideoRepository {
     } catch (error: any) {
       throw new StorageError(
         `Failed to check video: ${error.message || String(error)}`,
-        error.statusCode || error.$metadata?.httpStatusCode || 500,
-        error
+        error instanceof Error ? error : new Error(String(error))
       );
     }
   }
@@ -156,8 +153,7 @@ export class VideoRepository implements IVideoRepository {
       if (error.$metadata?.httpStatusCode !== 404) {
         throw new StorageError(
           `Failed to delete video: ${error.message || String(error)}`,
-          error.statusCode || error.$metadata?.httpStatusCode || 500,
-          error
+          error instanceof Error ? error : new Error(String(error))
         );
       }
     }
@@ -188,8 +184,7 @@ export class VideoRepository implements IVideoRepository {
     } catch (error: any) {
       throw new StorageError(
         `Failed to upload thumbnail: ${error.message || String(error)}`,
-        error.statusCode || error.$metadata?.httpStatusCode || 500,
-        error
+        error instanceof Error ? error : new Error(String(error))
       );
     }
   }

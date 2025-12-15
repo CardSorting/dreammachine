@@ -118,9 +118,11 @@ export interface StoragePath {
 }
 
 /**
- * Supabase client type alias for dependency injection
+ * Storage client type alias for dependency injection
+ * No longer used since we're using Backblaze B2 directly
+ * Kept for backward compatibility
  */
-export type StorageClient = SupabaseClient;
+export type StorageClient = any;
 
 /**
  * Storage operation metrics

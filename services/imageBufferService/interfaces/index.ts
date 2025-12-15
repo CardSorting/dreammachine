@@ -13,11 +13,13 @@ export type {
   ImageGenerationResult,
 } from './IClientImageService';
 
+// Server interfaces are now in image-generation/server
 export type {
   IServerImageService,
-  ServerImageGenerationParams,
-  ServerImageGenerationResult,
-} from './IServerImageService';
+  ImageGenerationParams as ServerImageGenerationParams,
+  ImageGenerationResult as ServerImageGenerationResult,
+  ServerImageGenerationOptions,
+} from '../../image-generation/server/interfaces';
 
 export type {
   IUnifiedImageCache,

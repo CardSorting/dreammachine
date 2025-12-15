@@ -33,8 +33,7 @@ function validateImageFile(file: File): void {
   if (!ALLOWED_AVATAR_TYPES.includes(file.type)) {
     throw new ValidationError(
       `Invalid image type. Allowed types: ${ALLOWED_AVATAR_TYPES.join(', ')}`,
-      'file.type',
-      file.type
+      'file.type'
     );
   }
 
@@ -42,21 +41,20 @@ function validateImageFile(file: File): void {
   if (file.size > MAX_AVATAR_SIZE) {
     throw new ValidationError(
       `Image exceeds maximum size of ${MAX_AVATAR_SIZE / 1024 / 1024}MB`,
-      'file.size',
-      file.size
+      'file.size'
     );
   }
 
   // Validate file name
   if (!file.name || file.name.length === 0) {
-    throw new ValidationError('File name is required', 'file.name', file.name);
+    throw new ValidationError('File name is required', 'file.name');
   }
 
   // Check for dangerous file extensions
   const extension = file.name.split('.').pop()?.toLowerCase();
   const dangerousExtensions = ['exe', 'bat', 'cmd', 'com', 'pif', 'scr', 'vbs', 'js', 'jar'];
   if (extension && dangerousExtensions.includes(extension)) {
-    throw new ValidationError('File type not allowed', 'file.extension', extension);
+    throw new ValidationError('File type not allowed', 'file.extension');
   }
 }
 
@@ -121,8 +119,7 @@ export async function uploadAvatar(
   } catch (error: any) {
     throw new StorageError(
       `Failed to upload avatar: ${error.message || String(error)}`,
-      error.statusCode || error.$metadata?.httpStatusCode || 500,
-      error
+      error instanceof Error ? error : new Error(String(error))
     );
   }
 }

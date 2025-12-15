@@ -6,5 +6,6 @@
  * @module services/imageBufferService/server
  */
 
-export { ServerImageService } from './ServerImageService';
+// ServerImageService has been moved to services/image-generation/server
+export { ServerImageService } from '../../image-generation/server/ServerImageService';
 export { ServerImageCache } from './ServerImageCache';
