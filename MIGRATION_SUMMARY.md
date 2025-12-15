@@ -204,5 +204,8 @@ import { getErrorMessage } from '@/lib/neon/utils/errors';
 
 - The migration is a **clean break** - no backwards compatibility
 - All Supabase code has been removed
-- Files with remaining Supabase imports will show TypeScript errors
-- Fix errors incrementally, starting with the most critical paths (auth, core queries)
+- All legacy code, re-exports, and backwards compatibility layers have been removed
+- All imports now use modern paths directly (no re-export wrappers)
+- Redis connection uses unified connection manager only
+- Auth uses direct imports from server.ts (no session.ts re-export)
+- All deprecated functions and legacy patterns have been removed

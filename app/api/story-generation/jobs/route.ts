@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { enqueueStory } from '@/lib/queues/queueService';
-import { getCurrentUser } from '@/lib/neon/auth/session';
+import { getCurrentUser } from '@/lib/neon/auth/server';
 import type { StoryGenerationJobData } from '@/lib/queues/types';
 
 /**

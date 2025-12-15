@@ -1,14 +1,14 @@
 /**
- * Save story with automatic audio upload from IndexedDB to Supabase
+ * Save story with automatic audio upload from IndexedDB to storage
  * This is a client-side utility that handles the complete flow
  */
 
 import { saveStoryAction } from '@/app/actions/stories';
-import { uploadAudioFromIndexedDBToSupabase, isAudioUrl } from './audioUploadUtils';
+import { uploadAudioFromIndexedDB, isAudioUrl } from './audioUploadUtils';
 import type { Story } from '@/types';
 
 /**
- * Save story, automatically uploading audio from IndexedDB to Supabase if needed
+ * Save story, automatically uploading audio from IndexedDB to storage if needed
  * 
  * @param story - Story to save
  * @param mimeType - MIME type of audio (if audioId is an IndexedDB key)
@@ -20,7 +20,7 @@ export async function saveStoryWithAudio(
 ): Promise<{ id: string | null; error: string | null }> {
   let finalStory = { ...story };
 
-  // If audioId exists and is not a URL, upload it to Supabase first
+  // If audioId exists and is not a URL, upload it to storage first
   if (story.audioId && !isAudioUrl(story.audioId)) {
     // Create a temporary story ID if it doesn't exist
     // We'll need to create the story first, then update it with the audio URL
@@ -38,8 +38,8 @@ export async function saveStoryWithAudio(
       finalStory.id = createResult.id;
     }
 
-    // Upload audio from IndexedDB to Supabase
-    const audioUrl = await uploadAudioFromIndexedDBToSupabase(
+    // Upload audio from IndexedDB to storage
+    const audioUrl = await uploadAudioFromIndexedDB(
       story.audioId,
       finalStory.id!,
       mimeType
@@ -50,7 +50,7 @@ export async function saveStoryWithAudio(
     } else {
       // If upload fails, continue without audio URL
       // The IndexedDB key will be saved, but it won't work across devices
-      console.warn('Failed to upload audio to Supabase, saving with IndexedDB key');
+      console.warn('Failed to upload audio, saving with IndexedDB key');
     }
 
     // Update story with audio URL

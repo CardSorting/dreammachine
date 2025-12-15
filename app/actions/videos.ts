@@ -9,7 +9,7 @@
  * @module app/actions/videos
  */
 
-import { requireUserId } from '@/lib/neon/auth/session';
+import { requireUserId } from '@/lib/neon/auth/server';
 import { getErrorMessage } from '@/lib/neon/utils/errors';
 import * as storyService from '@/lib/neon/services/storyService';
 import { uploadVideo, uploadVideoThumbnail } from '@/services/storage/videoStorage';

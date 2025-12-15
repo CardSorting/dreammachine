@@ -5,7 +5,7 @@
  * All operations are server-side only and use proper authentication.
  */
 
-import { requireUserId } from '@/lib/neon/auth/session';
+import { requireUserId } from '@/lib/neon/auth/server';
 import { backblazeConfig } from './core/backblaze-config';
 import { uploadToB2, deleteFromB2 } from './core/backblaze-client';
 import { DatabaseError as StorageError, ValidationError } from '@/lib/neon/utils/errors';

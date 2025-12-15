@@ -11,7 +11,7 @@ import {
   incrementStoryViews as incrementStoryViewsQuery,
 } from '../queries/stories';
 import { execute } from '../query-builder';
-import { requireUserId } from '../auth/session';
+import { requireUserId } from '../auth/server';
 import { convertStoryToAppStory, convertStoryToInsert } from '../utils/converters';
 import { select } from '../query-builder';
 import type { Story, StoryInsert } from '../types';

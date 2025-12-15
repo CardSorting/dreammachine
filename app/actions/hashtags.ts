@@ -1,6 +1,6 @@
 'use server';
 
-import { requireUserId } from '@/lib/neon/auth/session';
+import { requireUserId } from '@/lib/neon/auth/server';
 import { getErrorMessage } from '@/lib/neon/utils/errors';
 import { extractAndValidateHashtags } from '@/utils/hashtagUtils';
 import * as hashtagQueries from '@/lib/neon/queries/hashtags';

@@ -1,6 +1,6 @@
 'use server';
 
-import { requireUserId } from '@/lib/neon/auth/session';
+import { requireUserId } from '@/lib/neon/auth/server';
 import { getErrorMessage } from '@/lib/neon/utils/errors';
 import * as storyService from '@/lib/neon/services/storyService';
 import { uploadAudio, uploadAudioFromBlob } from '@/services/storage/storyStorage';
@@ -106,14 +106,6 @@ export async function getUserStoriesAction(): Promise<{ stories: Story[]; error:
   }
 }
 
-export async function getUserDraftsAction(): Promise<{ stories: Story[]; error: string | null }> {
-  try {
-    const stories = await storyService.getDraftStories();
-    return { stories, error: null };
-  } catch (error: unknown) {
-    return { stories: [], error: getErrorMessage(error) };
-  }
-}
 
 export async function getPublicStoriesAction(limit: number = 20, offset: number = 0): Promise<{ stories: Story[]; error: string | null }> {
   try {

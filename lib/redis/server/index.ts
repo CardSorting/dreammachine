@@ -51,32 +51,19 @@ export {
 } from '../core';
 
 // ============================================================================
-// Legacy Connection APIs (Backward Compatibility)
+// Convenience aliases for common operations
 // ============================================================================
 
-// General Redis connection (backward compatible)
-export {
-  getRedisConnection,
-  getRedisConnectionForBullMQ,
-  isRedisConnected,
-  healthCheck,
-  closeRedisConnection,
-  waitForRedisReady,
-  resetRedisConnection,
-  // Re-export as legacy name for compatibility
-  getConnectionState as getLegacyConnectionState,
-} from '../connection';
-
-// BullMQ connection (backward compatible)
-export {
-  getBullMQConnection,
-  // getBullMQConnectionAsync already exported from core
-  isBullMQConnectionReady,
-  getBullMQConnectionState,
-  closeBullMQConnection,
-  resetBullMQConnection,
-  type BullMQConnectionState,
-} from '../bullmq-connection';
+/**
+ * Health check convenience function
+ */
+export async function healthCheck(): Promise<{ healthy: boolean; error?: string }> {
+  const health = await getConnectionHealth('general');
+  return {
+    healthy: health.healthy,
+    error: health.error,
+  };
+}
 
 // ============================================================================
 // Configuration

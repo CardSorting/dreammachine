@@ -4,7 +4,7 @@
  */
 
 import { select, selectOne, insert, deleteRow, execute } from '../query-builder';
-import { requireUserId } from '../auth/session';
+import { requireUserId } from '../auth/server';
 import type {
   StoryLike,
   StoryComment,

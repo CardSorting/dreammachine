@@ -5,7 +5,7 @@
  * @module services/storage/core/auth
  */
 
-import { requireUserId } from '@/lib/neon/auth/session';
+import { requireUserId } from '@/lib/neon/auth/server';
 import { StorageAuthError } from './errors';
 
 // StorageClient type - no longer needed since we're not using Supabase Storage

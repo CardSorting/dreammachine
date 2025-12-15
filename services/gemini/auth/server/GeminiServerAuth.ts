@@ -13,7 +13,7 @@ if (typeof window !== 'undefined') {
   throw new Error('Gemini server auth can only be used on the server');
 }
 
-import { getCurrentUser } from '@/lib/neon/auth/session';
+import { getCurrentUser } from '@/lib/neon/auth/server';
 import { GeminiAuthError } from '../../errors';
 import type { User } from 'better-auth/types';
 

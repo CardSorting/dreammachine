@@ -6,7 +6,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUser } from '@/lib/neon/auth/session';
+import { getCurrentUser } from '@/lib/neon/auth/server';
 import { getImageCacheService } from '@/lib/redis/server';
 import { getCachedResource, writeResource } from '@/utils/resourceCache';
 import { CacheKeyGenerator } from '@/services/imageBufferService/CacheKeyGenerator';

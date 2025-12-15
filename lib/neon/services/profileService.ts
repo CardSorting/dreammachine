@@ -3,7 +3,7 @@
  */
 
 import { getCurrentProfile, updateProfile, getProfileById } from '../queries/profiles';
-import { requireUserId } from '../auth/session';
+import { requireUserId } from '../auth/server';
 import type { Profile, ProfileUpdate } from '../types';
 
 /**

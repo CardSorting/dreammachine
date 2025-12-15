@@ -3,7 +3,7 @@
  */
 
 import { select, selectOne, insert, update as updateRow, deleteRow, execute } from '../query-builder';
-import { requireUserId } from '../auth/session';
+import { requireUserId } from '../auth/server';
 import type { Story, StoryInsert, StoryUpdate, StoryPage, StoryPageInsert } from '../types';
 
 /**

@@ -14,7 +14,7 @@ import { getErrorMessage } from '@/lib/neon/utils/errors';
 import { base64ToBlob } from '@/utils/blobUtils';
 import { createSerializableError } from '@/services/shared/errors/VideoGenerationErrors';
 import * as storyService from '@/lib/neon/services/storyService';
-import { requireUserId } from '@/lib/neon/auth/session';
+import { requireUserId } from '@/lib/neon/auth/server';
 
 /**
  * Server-side result type for story generation

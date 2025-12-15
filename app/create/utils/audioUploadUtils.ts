@@ -1,6 +1,6 @@
 /**
  * Audio upload utilities
- * Handles uploading audio from IndexedDB to Supabase Storage
+ * Handles uploading audio from IndexedDB to storage
  */
 
 import { getAudio } from '@/services/storageService';
@@ -22,14 +22,14 @@ function blobToBase64(blob: Blob): Promise<string> {
 }
 
 /**
- * Upload audio from IndexedDB to Supabase Storage
+ * Upload audio from IndexedDB to storage
  * 
  * @param audioId - IndexedDB key for the audio
  * @param storyId - Story ID to associate the audio with
  * @param mimeType - MIME type of the audio (default: 'audio/mpeg')
- * @returns Supabase Storage URL or null if upload fails
+ * @returns Storage URL or null if upload fails
  */
-export async function uploadAudioFromIndexedDBToSupabase(
+export async function uploadAudioFromIndexedDB(
   audioId: string,
   storyId: string,
   mimeType: string = 'audio/mpeg'
@@ -55,7 +55,7 @@ export async function uploadAudioFromIndexedDBToSupabase(
     // Convert blob to base64
     const base64 = await blobToBase64(blob);
 
-    // Upload to Supabase Storage
+    // Upload to storage
     const result = await uploadAudioBlobAction(
       base64,
       storyId,
@@ -64,7 +64,7 @@ export async function uploadAudioFromIndexedDBToSupabase(
     );
 
     if (result.error) {
-      console.error('Failed to upload audio to Supabase:', result.error);
+      console.error('Failed to upload audio:', result.error);
       return null;
     }
 
@@ -76,7 +76,7 @@ export async function uploadAudioFromIndexedDBToSupabase(
 }
 
 /**
- * Check if audioId is a URL (Supabase Storage) or IndexedDB key
+ * Check if audioId is a URL or IndexedDB key
  */
 export function isAudioUrl(audioId: string | undefined): boolean {
   if (!audioId) return false;

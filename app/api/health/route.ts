@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { healthCheck } from '@/lib/redis/connection';
+import { healthCheck } from '@/lib/redis/server';
 import { checkQueueHealth } from '@/lib/queues/monitoring';
 
 /**

@@ -11,7 +11,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { getPublicProfileAction, getUserPublicStoriesAction, isFollowingAction, getUserImagePostsAction } from '@/app/actions/social';
-import { getUserDraftsAction } from '@/app/actions/drafts';
+import { getDraftsAction } from '@/app/actions/drafts';
 import { useAuth } from '@/hooks/useAuth';
 import type { UserProfile, Story } from '@/types';
 import type { ImagePost } from '@/components/profile/ImagePostCard';
@@ -96,21 +96,35 @@ export function useProfile(userId: string): UseProfileReturn {
 
     try {
       console.log('[useProfile] Loading drafts for user:', userId);
-      const draftsResult = await getUserDraftsAction();
+      const draftsResult = await getDraftsAction();
       
-      if (draftsResult.error) {
+      if (!draftsResult.success || draftsResult.error) {
         console.error('[useProfile] Failed to load drafts:', draftsResult.error);
         setDrafts([]);
       } else {
-        console.log('[useProfile] Loaded drafts:', draftsResult.stories?.length || 0, 'drafts');
-        console.log('[useProfile] Draft details:', draftsResult.stories?.map(s => ({ 
+        // Convert DraftWithMetadata to Story format for compatibility
+        const stories = (draftsResult.data || []).map(draft => ({
+          id: draft.id,
+          title: draft.title,
+          styleId: draft.styleId,
+          audioId: draft.audioId,
+          videoUrl: draft.videoUrl,
+          videoThumbnailUrl: draft.videoThumbnailUrl,
+          isPublic: false, // Drafts are not public
+          hasVideo: draft.metadata.hasVideo,
+          createdAt: draft.metadata.createdAt,
+          updatedAt: draft.metadata.lastModified,
+        } as Story));
+        
+        console.log('[useProfile] Loaded drafts:', stories.length, 'drafts');
+        console.log('[useProfile] Draft details:', stories.map(s => ({ 
           id: s.id, 
           title: s.title, 
           isPublic: s.isPublic,
           hasVideo: s.hasVideo,
           videoUrl: s.videoUrl ? 'exists' : 'missing'
         })));
-        setDrafts(draftsResult.stories || []);
+        setDrafts(stories);
       }
     } catch (err: any) {
       console.error('[useProfile] Error loading drafts:', err);

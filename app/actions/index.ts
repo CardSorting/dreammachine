@@ -57,8 +57,6 @@ export {
   toggleDraftVisibilityAction,
   // Composite actions
   saveDraftAction,
-  // Legacy compatibility
-  getUserDraftsAction,
 } from './drafts';
 
 // ============================================================================
@@ -76,7 +74,7 @@ export {
 } from './videos';
 
 // ============================================================================
-// Story Actions (Legacy - use Draft actions for new code)
+// Story Actions
 // ============================================================================
 
 export {

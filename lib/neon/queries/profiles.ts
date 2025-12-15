@@ -3,7 +3,7 @@
  */
 
 import { select, selectOne, insert, update as updateRow } from '../query-builder';
-import { requireUserId, getCurrentUser } from '../auth/session';
+import { requireUserId, getCurrentUser } from '../auth/server';
 import type { Profile, ProfileInsert, ProfileUpdate } from '../types';
 
 /**

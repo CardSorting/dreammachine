@@ -2,7 +2,7 @@
 
 import { getErrorMessage } from '@/lib/neon/utils/errors';
 import { uploadAvatar, deleteAvatar } from '@/services/storage/avatarStorage';
-import { requireUserId } from '@/lib/neon/auth/session';
+import { requireUserId } from '@/lib/neon/auth/server';
 
 /**
  * Upload avatar image

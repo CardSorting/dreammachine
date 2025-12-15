@@ -35,7 +35,7 @@ import {
   incrementUserFollowing,
   decrementUserFollowing,
 } from '../queries/social';
-import { requireUserId } from '../auth/session';
+import { requireUserId } from '../auth/server';
 
 // ============================================================================
 // Story Likes

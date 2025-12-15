@@ -26,9 +26,7 @@ type FeedImagePost = {
 import type { UnifiedFeedItem } from '@/app/feed/types';
 
 interface VerticalFeedProps {
-  items?: UnifiedFeedItem[]; // Unified feed items (preferred)
-  stories?: Story[]; // Legacy support
-  images?: FeedImagePost[]; // Legacy support
+  items: UnifiedFeedItem[];
   onLoadMore?: () => void;
   hasMore?: boolean;
   isLoading?: boolean;
@@ -39,9 +37,7 @@ interface VerticalFeedProps {
 }
 
 export const VerticalFeed: React.FC<VerticalFeedProps> = ({
-  items: unifiedItems,
-  stories = [],
-  images = [],
+  items: feedItems,
   onLoadMore,
   hasMore = false,
   isLoading = false,
@@ -54,65 +50,6 @@ export const VerticalFeed: React.FC<VerticalFeedProps> = ({
   const [isScrolling, setIsScrolling] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  // Use unified items if provided, otherwise fall back to legacy combination
-  const feedItems: UnifiedFeedItem[] = React.useMemo(() => {
-    if (unifiedItems && unifiedItems.length > 0) {
-      return unifiedItems;
-    }
-
-    // Legacy fallback: combine stories and images
-    const legacyItems: UnifiedFeedItem[] = [];
-    
-    // Add stories as unified items
-    stories.forEach(story => {
-      if (story.id) {
-        legacyItems.push({
-          id: story.id,
-          type: story.hasVideo && story.videoUrl ? 'video' : 'story',
-          createdAt: story.createdAt || new Date().toISOString(),
-          userId: story.userId || '',
-          creatorName: story.creatorName || story.creator?.fullName,
-          creatorAvatar: story.creatorAvatar || story.creator?.avatarUrl,
-          creatorUsername: story.creator?.username,
-          viewCount: story.viewCount || story.videoViews || 0,
-          likeCount: story.likeCount || 0,
-          commentCount: story.commentCount || 0,
-          bookmarkCount: story.bookmarkCount || 0,
-          trendingScore: story.trendingScore,
-          story,
-          isLiked: story.isLiked,
-          isBookmarked: story.isBookmarked,
-        });
-      }
-    });
-
-    // Add images as unified items
-    images.forEach(image => {
-      if (image.id) {
-        legacyItems.push({
-          id: image.id,
-          type: 'image',
-          createdAt: image.createdAt,
-          userId: image.userId,
-          creatorName: image.creator_name,
-          creatorAvatar: image.creator_avatar,
-          creatorUsername: image.creator_username,
-          trendingScore: image.trending_score,
-          image,
-        });
-      }
-    });
-
-    // Sort by creation date (newest first) for legacy items
-    legacyItems.sort((a, b) => {
-      const aDate = new Date(a.createdAt).getTime();
-      const bDate = new Date(b.createdAt).getTime();
-      return bDate - aDate;
-    });
-
-    return legacyItems;
-  }, [unifiedItems, stories, images]);
 
   // Reset currentIndex when feed items change or become empty
   useEffect(() => {
