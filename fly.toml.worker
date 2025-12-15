@@ -1,10 +1,14 @@
 # Fly.io configuration for Storybook Weaver (Worker App)
 # Worker process for BullMQ queue processing - separate from web app
 # This separation prevents worker crashes from affecting the web app
+# Following Fly.io best practices for background job processing
 
 app = "storybook-weaver-worker"
 primary_region = "sjc"
 
+# ============================================================================
+# GRACEFUL SHUTDOWN CONFIGURATION
+# ============================================================================
 # Graceful shutdown configuration for worker process
 # Workers need extended time to finish processing current jobs before shutdown
 # SIGTERM allows graceful shutdown, then SIGKILL after timeout
@@ -12,6 +16,8 @@ kill_signal = "SIGTERM"
 # Extended timeout for workers to finish processing jobs (45 seconds)
 # This gives workers time to complete in-flight jobs before termination
 # Default is 5s, but workers may need more time for job completion
+# 45s is sufficient for most background jobs (image processing, AI generation, etc.)
+# Increase if you have long-running jobs that need more time to complete
 kill_timeout = 45
 
 # ============================================================================
@@ -19,12 +25,13 @@ kill_timeout = 45
 # ============================================================================
 [build]
   # Build args for NEXT_PUBLIC_* variables must be passed via command line:
-  # flyctl deploy --build-arg NEXT_PUBLIC_SITE_URL=... --build-arg NEXT_PUBLIC_GEMINI_API_KEY=... --build-arg NEXT_PUBLIC_REPLICATE_API_TOKEN=...
+  # flyctl deploy --config fly.toml.worker --build-arg NEXT_PUBLIC_SITE_URL=... --build-arg NEXT_PUBLIC_GEMINI_API_KEY=... --build-arg NEXT_PUBLIC_REPLICATE_API_TOKEN=...
   # The deploy.sh script handles this automatically
 
 [build.machine]
   # Build machines need 6GB memory for Next.js build (as mentioned in Dockerfile)
   # This prevents OOM errors during build
+  # Workers use the same Dockerfile as the web app, so same memory requirements
   memory_mb = 6144
 
 # ============================================================================
@@ -32,6 +39,8 @@ kill_timeout = 45
 # ============================================================================
 [processes]
   # Worker process for BullMQ queue processing
+  # Uses tsx to run TypeScript directly without compilation
+  # This allows for faster iteration and simpler deployment
   worker = "tsx scripts/worker-production.ts"
 
 # ============================================================================
@@ -42,11 +51,23 @@ kill_timeout = 45
 # Worker process memory: 1GB is sufficient for most jobs, increase if processing
 # large files or complex operations (e.g., image generation, AI processing)
 [[vm]]
+  # VM size: shared-cpu-1x is cost-effective for most worker workloads
+  # Consider shared-cpu-2x or dedicated-cpu-1x for CPU-intensive jobs
+  # Use flyctl scale vm <size> --process-group worker to upgrade
   size = "shared-cpu-1x"
+  
+  # Memory allocation: 1GB is sufficient for most background jobs
+  # Increase if processing large files (images, videos) or complex AI operations
+  # Monitor memory usage via /metrics endpoint and adjust accordingly
+  # Use flyctl scale memory <mb> --process-group worker to adjust
   memory = "1gb"
+  
+  # Process group this VM configuration applies to
   processes = ["worker"]
+  
   # CPU and memory limits are enforced by Fly.io
   # Workers should monitor their own resource usage via /metrics endpoint
+  # Health checks will fail if memory exceeds 95% to prevent OOM kills
 
 # Machine-level settings (applies to all machines)
 # Graceful shutdown is configured at the top level (kill_signal, kill_timeout)
@@ -78,37 +99,99 @@ kill_timeout = 45
 [env]
   # Node.js environment
   NODE_ENV = "production"
+  
   # Disable Next.js telemetry
+  # Reduces network calls and improves privacy
   NEXT_TELEMETRY_DISABLED = "1"
+  
   # Enable graceful shutdown handling
+  # Allows the worker to finish processing current jobs before shutdown
   GRACEFUL_SHUTDOWN = "true"
+  
   # Fly.io environment detection (automatically set by Fly.io)
   # This helps the worker optimize for Fly.io's environment
+  # Note: FLY_APP_NAME is automatically set by Fly.io, but we can set it explicitly
+  # for consistency and documentation purposes
   FLY_APP_NAME = "storybook-weaver-worker"
+  
   # Enable Fly.io optimizations
+  # Helps the worker optimize resource usage and behavior for Fly.io platform
   FLY_ENABLE_OPTIMIZATIONS = "true"
+  
+  # Fly.io automatically sets these environment variables:
+  # - FLY_APP_NAME: Name of the Fly.io app
+  # - FLY_REGION: Region where the machine is running
+  # - FLY_MACHINE_ID: Unique ID of the machine
+  # - FLY_ALLOC_ID: Allocation ID
+  # - FLY_PUBLIC_IP: Public IP address
+  # - FLY_PRIVATE_IP: Private IP address
+  # - PORT: Port number (for health server, matches internal_port)
 
 # ============================================================================
 # HEALTH CHECK CONFIGURATION
 # ============================================================================
 # HTTP service for health checks - allows Fly.io to monitor worker health
 # The worker exposes a health server on port 8080 (configurable via HEALTH_PORT)
+# Health checks are critical for ensuring workers are processing jobs correctly
 [http_service]
   # Internal port that the health server listens on
+  # Must match the HEALTH_PORT environment variable (default: 8080)
+  # The health server must bind to 0.0.0.0 to accept connections from Fly.io's proxy
   internal_port = 8080
+  
   # Process to handle health checks
   processes = ["worker"]
+  
+  # Auto-stop machines when idle (disabled for workers)
+  # Workers should stay running to process jobs immediately
+  # Setting to false ensures workers are always available for job processing
+  auto_stop_machines = false
+  
+  # Auto-start machines on traffic (not applicable for workers)
+  # Workers don't receive HTTP traffic, so this setting has no effect
+  # Health checks are internal and don't trigger auto-start
+  auto_start_machines = false
+  
+  # Minimum running machines (ensures availability)
+  # Keeps at least 1 worker running at all times for immediate job processing
+  # Increase for higher throughput (e.g., 2-3 workers for parallel processing)
+  min_machines_running = 1
+  
   # Health check configuration for worker process
   # Fly.io will use this to determine if the worker is healthy
+  # Unhealthy workers are automatically restarted
   [[http_service.checks]]
+    # Grace period before health checks start (allows worker to start up)
+    # 10s is sufficient for the worker to initialize and connect to Redis
     grace_period = "10s"
+    
+    # Interval between health checks
+    # 30s is a good balance between responsiveness and resource usage
+    # More frequent checks provide faster failure detection
     interval = "30s"
+    
+    # Timeout for health check requests
+    # 5s is sufficient for health checks but prevents hanging requests
+    # Should be less than interval to prevent overlapping checks
     timeout = "5s"
+    
+    # HTTP method for health check
     method = "GET"
+    
     # Health check path - returns 200 if healthy, 503 if unhealthy
+    # The endpoint returns JSON with detailed health status including:
+    # - Worker status (healthy/unhealthy)
+    # - Redis connection status
+    # - Active jobs count
+    # - Memory usage (on Fly.io)
     path = "/health"
+    
     # Protocol and TLS settings
+    # Using http is sufficient for internal health checks
     protocol = "http"
+    
+    # TLS verification (enabled for security)
+    # Fly.io uses TLS for all internal communication
     tls_skip_verify = false
 
 # Health endpoints available:
@@ -125,10 +208,29 @@ kill_timeout = 45
 # ============================================================================
 [deploy]
   # Strategy for zero-downtime deployments
+  # "rolling" replaces machines one at a time, ensuring at least one is always processing jobs
+  # Other options: "immediate" (all at once), "canary" (test one first), "bluegreen" (side-by-side)
   strategy = "rolling"
+  
   # Maximum unavailable instances during deployment (0 = zero downtime)
   # For workers, this ensures at least one worker is always processing jobs
+  # This prevents job processing delays during deployments
+  # Requires at least 2 workers for true zero downtime
   max_unavailable = 0
+  
+  # Wait timeout for machines to start during deployment
+  # Workers can take 20-40 seconds to start, especially on cold starts
+  # 2 minutes provides a safe buffer for startup time
+  # Increase if experiencing deployment timeouts
+  wait_timeout = "2m"
+  
+  # Release command (optional - can run migrations, etc.)
+  # Runs in a temporary machine before deploying new versions
+  # Useful for database migrations, queue schema updates, or other pre-deployment tasks
+  # If the command fails (non-zero exit), deployment is halted
+  # Uncomment and configure if you need to run migrations:
+  # release_command = "node scripts/migrate-queues.js"
+  # release_command_timeout = "5m"  # Default is 5m, increase if needed
 
 # ============================================================================
 # METRICS AND MONITORING
@@ -154,87 +256,154 @@ kill_timeout = 45
 # ============================================================================
 # NOTES AND USAGE
 # ============================================================================
+# 
+# DEPLOYMENT:
+# -----------
 # 1. Build args (NEXT_PUBLIC_*) must be passed during deployment:
 #    flyctl deploy --config fly.toml.worker --build-arg NEXT_PUBLIC_SITE_URL=... --build-arg NEXT_PUBLIC_GEMINI_API_KEY=... --build-arg NEXT_PUBLIC_REPLICATE_API_TOKEN=...
 #
 # 2. Runtime secrets should be set via:
-#    flyctl secrets set DATABASE_URL=... BETTER_AUTH_SECRET=... --app storybook-weaver-worker
+#    flyctl secrets set DATABASE_URL=... REDIS_URL=... --app storybook-weaver-worker
 #
 # 3. The deploy.sh script handles both build args and secrets automatically
 #
-# 4. Health checks:
-#    - Worker process: TCP check on port 8080 (health server)
-#    - Health endpoint: http://localhost:8080/health (returns JSON status)
-#    - Metrics endpoint: http://localhost:8080/metrics (Prometheus format)
-#    - Health checks run every 30s with 10s grace period
-#    - Unhealthy workers are automatically restarted by Fly.io
+# 4. For zero-downtime deployments, ensure at least 2 workers are running:
+#    flyctl scale count worker=2 --app storybook-weaver-worker
 #
-# 5. Process groups:
-#    - worker: BullMQ queue processor (handles background jobs, 1GB memory default)
-#    - Workers should stay running (auto_stop_machines = false) to process jobs immediately
 #
-# 6. Scaling commands:
-#    - Scale worker count: flyctl scale count worker=2 --app storybook-weaver-worker
-#    - Scale VM size: flyctl scale vm shared-cpu-2x --process-group worker --app storybook-weaver-worker
-#    - Scale memory: flyctl scale memory 2048 --process-group worker --app storybook-weaver-worker
-#    - Recommended: Start with 1 worker, scale horizontally (count) before scaling vertically (VM size)
-#    - Monitor queue depth and processing time to determine optimal worker count
+# HEALTH CHECKS:
+# --------------
+# - Worker process: /health (port 8080) - returns 200 if healthy, 503 if unhealthy
+# - Health endpoint: http://localhost:8080/health (returns JSON status)
+# - Metrics endpoint: http://localhost:8080/metrics (Prometheus format)
+# - Health checks run every 30s with 10s grace period
+# - Unhealthy workers are automatically restarted by Fly.io
+# - Health check includes: worker status, Redis connection, active jobs, memory usage
 #
-# 7. Restart policies:
-#    - Machines restart automatically on failure (max 3 retries)
-#    - Graceful shutdown with 45s timeout (extended for job completion)
-#    - SIGTERM signal for clean shutdown, then SIGKILL after timeout
-#    - Workers finish processing current jobs before shutdown
 #
-# 8. Troubleshooting:
-#    - Check logs: flyctl logs --app storybook-weaver-worker
-#    - Check status: flyctl status --app storybook-weaver-worker
-#    - Check secrets: flyctl secrets list --app storybook-weaver-worker
-#    - SSH into machine: flyctl ssh console --app storybook-weaver-worker
+# PROCESS GROUPS:
+# ---------------
+# - worker: BullMQ queue processor (handles background jobs, 1GB memory default)
+# - Workers should stay running (auto_stop_machines = false) to process jobs immediately
 #
-# 9. Common issues:
-#    - Worker crashes: Ensure Redis is configured (REDIS_URL or UPSTASH_*)
-#    - Worker crashes: Check logs for queue connection errors
-#    - Memory issues: Increase memory with flyctl scale memory <mb> --process-group worker --app storybook-weaver-worker
-#    - Health check failures: Verify HEALTH_PORT=8080 and health server is running
-#    - Jobs not processing: Check Redis connection and queue configuration
-#    - High memory usage: Increase memory or reduce QUEUE_WORKER_CONCURRENCY
 #
-# 10. Worker concurrency tuning:
-#     - Default concurrency: 5 jobs per worker (set via QUEUE_WORKER_CONCURRENCY)
-#     - Higher concurrency = more parallel jobs but higher memory usage
-#     - Lower concurrency = fewer parallel jobs but more predictable memory
-#     - Recommended: Start with 5, adjust based on job complexity and memory usage
-#     - For CPU-intensive jobs: Lower concurrency (2-3)
-#     - For I/O-bound jobs: Higher concurrency (5-10)
+# SCALING:
+# --------
+# Horizontal scaling (recommended for high throughput):
+#   flyctl scale count worker=2 --app storybook-weaver-worker
 #
-# 11. Separation from Web App:
-#     - This worker app is completely separate from storybook-weaver (web app)
-#     - Worker crashes will not affect the web app
-#     - Both apps share the same secrets (DATABASE_URL, REDIS_URL, etc.)
-#     - Deploy independently: flyctl deploy --config fly.toml.worker --app storybook-weaver-worker
-#     - Workers can be scaled independently based on queue depth
+# Vertical scaling (for resource-intensive jobs):
+#   flyctl scale vm shared-cpu-2x --process-group worker --app storybook-weaver-worker
+#   flyctl scale memory 2048 --process-group worker --app storybook-weaver-worker
 #
-# 12. Performance optimization:
-#     - Monitor metrics endpoint for job processing rates
-#     - Scale horizontally (more workers) before scaling vertically (larger VMs)
-#     - Use shared-cpu-1x for most workloads, upgrade to shared-cpu-2x for CPU-intensive jobs
-#     - Monitor Redis connection health via /health endpoint
-#     - Set appropriate job timeouts in queue configuration to prevent stuck jobs
+# Recommended approach:
+#   - Start with 1 worker
+#   - Scale horizontally (count) before scaling vertically (VM size)
+#   - Monitor queue depth and processing time to determine optimal worker count
+#   - Use flyctl metrics to monitor resource usage before scaling
 #
-# 13. Fly.io-specific features:
-#     - Automatic Fly.io environment detection (FLY_APP_NAME, FLY_REGION, etc.)
-#     - Memory monitoring with warnings at 80% and critical alerts at 95%
-#     - Health checks integrated with Fly.io's HTTP service monitoring
-#     - Resource metrics exposed via /metrics endpoint (Prometheus format)
-#     - Graceful shutdown optimized for Fly.io's 45s kill timeout
-#     - Platform-specific logging with Fly.io region and machine ID
-#     - Memory usage tracked in health endpoint (RSS, heap, limits)
 #
-# 14. Memory management:
-#     - Worker monitors RSS (Resident Set Size) memory usage
-#     - Health endpoint returns memory metrics when on Fly.io
-#     - Warnings logged when memory exceeds 80% of limit
-#     - Health check fails (503) when memory exceeds 95% (prevents OOM kills)
-#     - Monitor via: curl http://localhost:8080/health | jq .resources.memory
-#     - Adjust QUEUE_WORKER_CONCURRENCY if memory usage is high
+# RESTART POLICIES:
+# -----------------
+# - Machines restart automatically on failure (max 3 retries)
+# - Graceful shutdown with 45s timeout (extended for job completion)
+# - SIGTERM signal for clean shutdown, then SIGKILL after timeout
+# - Workers finish processing current jobs before shutdown
+#
+#
+# TROUBLESHOOTING:
+# ----------------
+# Check logs:
+#   flyctl logs --app storybook-weaver-worker
+#   flyctl logs --app storybook-weaver-worker --region sjc  # Region-specific logs
+#
+# Check status:
+#   flyctl status --app storybook-weaver-worker
+#
+# Check secrets:
+#   flyctl secrets list --app storybook-weaver-worker
+#
+# SSH into machine:
+#   flyctl ssh console --app storybook-weaver-worker
+#   curl http://localhost:8080/health  # Check health locally
+#
+# Check metrics:
+#   flyctl metrics --app storybook-weaver-worker
+#   curl http://localhost:8080/metrics  # Prometheus metrics
+#
+#
+# COMMON ISSUES:
+# --------------
+# - Worker crashes: Ensure Redis is configured (REDIS_URL or UPSTASH_*)
+# - Worker crashes: Check logs for queue connection errors
+# - Memory issues: Increase memory with flyctl scale memory <mb> --process-group worker --app storybook-weaver-worker
+# - Health check failures: Verify HEALTH_PORT=8080 and health server is running
+# - Jobs not processing: Check Redis connection and queue configuration
+# - High memory usage: Increase memory or reduce QUEUE_WORKER_CONCURRENCY
+# - Deployment timeouts: Increase wait_timeout in [deploy] section
+# - Stuck jobs: Check job timeouts in queue configuration
+#
+#
+# WORKER CONCURRENCY TUNING:
+# ---------------------------
+# - Default concurrency: 5 jobs per worker (set via QUEUE_WORKER_CONCURRENCY)
+# - Higher concurrency = more parallel jobs but higher memory usage
+# - Lower concurrency = fewer parallel jobs but more predictable memory
+# - Recommended: Start with 5, adjust based on job complexity and memory usage
+# - For CPU-intensive jobs: Lower concurrency (2-3)
+# - For I/O-bound jobs: Higher concurrency (5-10)
+# - Monitor memory usage via /health endpoint and adjust accordingly
+#
+#
+# SEPARATION FROM WEB APP:
+# ------------------------
+# - This worker app is completely separate from storybook-weaver (web app)
+# - Worker crashes will not affect the web app
+# - Both apps share the same secrets (DATABASE_URL, REDIS_URL, etc.)
+# - Deploy independently: flyctl deploy --config fly.toml.worker --app storybook-weaver-worker
+# - Workers can be scaled independently based on queue depth
+#
+#
+# PERFORMANCE OPTIMIZATION:
+# -------------------------
+# - Monitor metrics endpoint for job processing rates
+# - Scale horizontally (more workers) before scaling vertically (larger VMs)
+# - Use shared-cpu-1x for most workloads, upgrade to shared-cpu-2x for CPU-intensive jobs
+# - Monitor Redis connection health via /health endpoint
+# - Set appropriate job timeouts in queue configuration to prevent stuck jobs
+# - Use Prometheus metrics for detailed observability
+#
+#
+# FLY.IO-SPECIFIC FEATURES:
+# --------------------------
+# - Automatic Fly.io environment detection (FLY_APP_NAME, FLY_REGION, etc.)
+# - Memory monitoring with warnings at 80% and critical alerts at 95%
+# - Health checks integrated with Fly.io's HTTP service monitoring
+# - Resource metrics exposed via /metrics endpoint (Prometheus format)
+# - Graceful shutdown optimized for Fly.io's 45s kill timeout
+# - Platform-specific logging with Fly.io region and machine ID
+# - Memory usage tracked in health endpoint (RSS, heap, limits)
+#
+#
+# MEMORY MANAGEMENT:
+# ------------------
+# - Worker monitors RSS (Resident Set Size) memory usage
+# - Health endpoint returns memory metrics when on Fly.io
+# - Warnings logged when memory exceeds 80% of limit
+# - Health check fails (503) when memory exceeds 95% (prevents OOM kills)
+# - Monitor via: curl http://localhost:8080/health | jq .resources.memory
+# - Adjust QUEUE_WORKER_CONCURRENCY if memory usage is high
+#
+#
+# BEST PRACTICES:
+# ---------------
+# 1. Always use secrets for sensitive data (never hardcode in fly.toml)
+# 2. Monitor queue depth and processing time to optimize worker count
+# 3. Use horizontal scaling (more workers) before vertical scaling (larger VMs)
+# 4. Keep at least 2 workers running for zero-downtime deployments
+# 5. Monitor memory usage via /health endpoint to prevent OOM kills
+# 6. Set appropriate job timeouts to prevent stuck jobs
+# 7. Use Prometheus metrics for detailed observability
+# 8. Test health checks locally before deploying
+# 9. Monitor Redis connection health regularly
+# 10. Adjust concurrency based on job characteristics (CPU vs I/O bound)

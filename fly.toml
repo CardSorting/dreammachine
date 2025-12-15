@@ -1,9 +1,20 @@
 # Fly.io configuration for Storybook Weaver (Web App)
 # Next.js application - web process only
 # Optimized for production deployment with process-specific configurations
+# Following Fly.io best practices for reliability, performance, and zero-downtime deployments
 
 app = "storybook-weaver"
 primary_region = "sjc"
+
+# ============================================================================
+# GRACEFUL SHUTDOWN CONFIGURATION
+# ============================================================================
+# Configure graceful shutdown for zero-downtime deployments
+# SIGTERM allows the application to clean up connections and finish requests
+kill_signal = "SIGTERM"
+# 30 seconds is sufficient for Next.js to finish serving requests and close connections
+# This matches Next.js default graceful shutdown timeout
+kill_timeout = 30
 
 # ============================================================================
 # BUILD CONFIGURATION
@@ -16,6 +27,7 @@ primary_region = "sjc"
 [build.machine]
   # Build machines need 6GB memory for Next.js build (as mentioned in Dockerfile)
   # This prevents OOM errors during build
+  # Next.js builds can be memory-intensive, especially with large codebases
   memory_mb = 6144
 
 # ============================================================================
@@ -23,6 +35,7 @@ primary_region = "sjc"
 # ============================================================================
 [processes]
   # Next.js standalone server
+  # Uses the standalone output from Next.js build for optimal production deployment
   web = "node server.js"
 
 # ============================================================================
@@ -30,30 +43,67 @@ primary_region = "sjc"
 # ============================================================================
 [http_service]
   # Internal port that the app listens on
+  # Must match the PORT environment variable or Next.js default (3000)
+  # The app must bind to 0.0.0.0 to accept connections from Fly.io's proxy
   internal_port = 3000
+  
   # Force HTTPS (Fly.io best practice)
+  # All HTTP traffic is automatically redirected to HTTPS
+  # This ensures secure connections and protects user data
   force_https = true
+  
   # Auto-stop machines when idle (disabled for always-on)
+  # Set to false to ensure immediate response to requests without cold start delay
+  # For cost optimization, consider enabling if traffic is predictable
   auto_stop_machines = false
+  
   # Auto-start machines on traffic
+  # Automatically starts stopped machines when traffic arrives
+  # Works in conjunction with auto_stop_machines
   auto_start_machines = true
+  
   # Minimum running machines (ensures availability)
+  # Keeps at least 1 machine running at all times for zero cold start latency
+  # Increase for higher availability (e.g., 2 for multi-region redundancy)
   min_machines_running = 1
+  
   # Process to handle HTTP traffic
   processes = ["web"]
 
   # Health check configuration for web process
   # The health endpoint is lenient - returns 200 even if Redis/queues are down
   # This prevents Fly.io from killing machines during Redis connection delays
+  # Health checks are critical for zero-downtime deployments
   [[http_service.checks]]
+    # Grace period before health checks start (allows app to start up)
+    # 15s is sufficient for Next.js to start and initialize
     grace_period = "15s"
+    
+    # Interval between health checks
+    # 30s is a good balance between responsiveness and resource usage
+    # More frequent checks provide faster failure detection but use more resources
     interval = "30s"
+    
+    # HTTP method for health check
     method = "GET"
+    
+    # Timeout for health check requests
+    # 10s allows for slow responses but prevents hanging checks
+    # Should be less than interval to prevent overlapping checks
     timeout = "10s"
+    
+    # TLS verification (enabled for security)
+    # Fly.io uses TLS for all internal communication
     tls_skip_verify = false
+    
     # Health check path (matches app/api/health/route.ts)
     # Returns 200 as long as API server is running (Redis/queues optional)
+    # The endpoint returns JSON with detailed health status
     path = "/api/health"
+    
+    # Protocol for health checks (defaults to http, can be https)
+    # Using http is sufficient for internal health checks
+    protocol = "http"
 
 # ============================================================================
 # MACHINE CONFIGURATION
@@ -62,13 +112,23 @@ primary_region = "sjc"
 # These can be overridden via: flyctl scale vm <size> --process-group <name>
 # Web process typically needs more memory for Next.js
 [[vm]]
+  # VM size: shared-cpu-1x is cost-effective for most web workloads
+  # Consider shared-cpu-2x or dedicated-cpu-1x for higher traffic
+  # Use flyctl scale vm <size> --process-group web to upgrade
   size = "shared-cpu-1x"
+  
+  # Memory allocation: 2GB is sufficient for Next.js with moderate traffic
+  # Next.js server-side rendering and API routes can be memory-intensive
+  # Monitor memory usage and increase if needed (e.g., 3gb, 4gb)
+  # Use flyctl scale memory <mb> --process-group web to adjust
   memory = "2gb"
+  
+  # Process group this VM configuration applies to
   processes = ["web"]
 
 # Machine-level settings (applies to all machines)
-# Graceful shutdown and restart policies are handled by Fly.io automatically
-# Default: SIGTERM signal, 30s kill timeout, restart on failure
+# Graceful shutdown is configured at the top level (kill_signal, kill_timeout)
+# Machines automatically restart on failure (Fly.io default: max 3 retries)
 
 # ============================================================================
 # ENVIRONMENT VARIABLES
@@ -96,23 +156,56 @@ primary_region = "sjc"
 [env]
   # Node.js environment
   NODE_ENV = "production"
+  
   # Disable Next.js telemetry
+  # Reduces network calls and improves privacy
   NEXT_TELEMETRY_DISABLED = "1"
+  
   # Disable embedded workers (workers run as separate app)
+  # Workers are deployed as a separate Fly.io app for better isolation
   DISABLE_EMBEDDED_WORKERS = "true"
+  
   # Enable graceful shutdown handling
+  # Allows the app to clean up resources and finish requests on shutdown
   GRACEFUL_SHUTDOWN = "true"
+  
+  # Fly.io automatically sets these environment variables:
+  # - FLY_APP_NAME: Name of the Fly.io app
+  # - FLY_REGION: Region where the machine is running
+  # - FLY_MACHINE_ID: Unique ID of the machine
+  # - FLY_ALLOC_ID: Allocation ID
+  # - FLY_PUBLIC_IP: Public IP address
+  # - FLY_PRIVATE_IP: Private IP address
+  # - PORT: Port number (matches internal_port)
 
 # ============================================================================
 # DEPLOYMENT CONFIGURATION
 # ============================================================================
 [deploy]
   # Strategy for zero-downtime deployments
+  # "rolling" replaces machines one at a time, ensuring at least one is always available
+  # Other options: "immediate" (all at once), "canary" (test one first), "bluegreen" (side-by-side)
   strategy = "rolling"
+  
   # Maximum unavailable instances during deployment (0 = zero downtime)
+  # With rolling strategy and max_unavailable=0, at least one machine is always serving traffic
+  # This ensures zero downtime but requires at least 2 machines for deployments
+  # For single-machine deployments, set to 1 to allow brief downtime during updates
   max_unavailable = 0
+  
+  # Wait timeout for machines to start during deployment
+  # Next.js can take 30-60 seconds to start, especially on cold starts
+  # 2 minutes provides a safe buffer for startup time
+  # Increase if experiencing deployment timeouts
+  wait_timeout = "2m"
+  
   # Release command (optional - can run migrations, etc.)
-  # release_command = ""
+  # Runs in a temporary machine before deploying new versions
+  # Useful for database migrations, cache warming, or other pre-deployment tasks
+  # If the command fails (non-zero exit), deployment is halted
+  # Uncomment and configure if you need to run migrations:
+  # release_command = "node scripts/migrate.js"
+  # release_command_timeout = "5m"  # Default is 5m, increase if needed
 
 # ============================================================================
 # METRICS AND MONITORING
@@ -120,10 +213,23 @@ primary_region = "sjc"
 # Fly.io automatically collects metrics for all machines
 # Metrics are available in the Fly.io dashboard at:
 # https://fly.io/apps/storybook-weaver
+#
+# Available metrics:
+# - CPU usage (percentage)
+# - Memory usage (RSS, heap, etc.)
+# - Network I/O (bytes in/out)
+# - Request rate and latency
+# - Health check status
+#
+# Custom metrics can be exposed via /api/health endpoint
+# The health endpoint includes detailed status information
 
 # ============================================================================
 # NOTES AND USAGE
 # ============================================================================
+# 
+# DEPLOYMENT:
+# -----------
 # 1. Build args (NEXT_PUBLIC_*) must be passed during deployment:
 #    flyctl deploy --build-arg NEXT_PUBLIC_SITE_URL=... --build-arg NEXT_PUBLIC_GEMINI_API_KEY=... --build-arg NEXT_PUBLIC_REPLICATE_API_TOKEN=...
 #
@@ -132,34 +238,88 @@ primary_region = "sjc"
 #
 # 3. The deploy.sh script handles both build args and secrets automatically
 #
-# 4. Health checks:
-#    - Web process: /api/health (port 3000) - lenient (returns 200 even if Redis down)
+# 4. For zero-downtime deployments, ensure at least 2 machines are running:
+#    flyctl scale count web=2 --app storybook-weaver
 #
-# 5. Process groups:
-#    - web: Next.js server (handles HTTP traffic, 2GB memory default)
 #
-# 6. Scaling commands:
-#    - Scale web: flyctl scale count web=2 --app storybook-weaver
-#    - Scale VM size: flyctl scale vm shared-cpu-2x --process-group web --app storybook-weaver
-#    - Scale memory: flyctl scale memory 4096 --process-group web --app storybook-weaver
+# HEALTH CHECKS:
+# --------------
+# - Web process: /api/health (port 3000) - lenient (returns 200 even if Redis down)
+# - Health checks run every 30s with 15s grace period
+# - Unhealthy machines are automatically restarted
+# - Check health manually: curl https://storybook-weaver.fly.dev/api/health
 #
-# 7. Restart policies:
-#    - Machines restart automatically on failure (max 3 retries)
-#    - Graceful shutdown with 30s timeout
-#    - SIGTERM signal for clean shutdown
 #
-# 8. Troubleshooting:
-#    - Check logs: flyctl logs --app storybook-weaver
-#    - Check status: flyctl status --app storybook-weaver
-#    - Check secrets: flyctl secrets list --app storybook-weaver
-#    - SSH into machine: flyctl ssh console --app storybook-weaver
+# PROCESS GROUPS:
+# ---------------
+# - web: Next.js server (handles HTTP traffic, 2GB memory default)
 #
-# 9. Common issues:
-#    - Web crashes: Ensure DATABASE_URL is set and valid
-#    - Build fails: Ensure NEXT_PUBLIC_* variables are passed as build args
-#    - Memory issues: Increase memory with flyctl scale memory <mb> --app storybook-weaver
 #
-# 10. Worker Process:
-#     - The worker process is now deployed as a separate app: storybook-weaver-worker
-#     - See fly.toml.worker for worker configuration
-#     - Deploy worker with: flyctl deploy --config fly.toml.worker --app storybook-weaver-worker
+# SCALING:
+# --------
+# Horizontal scaling (recommended for high traffic):
+#   flyctl scale count web=2 --app storybook-weaver
+#
+# Vertical scaling (for resource-intensive workloads):
+#   flyctl scale vm shared-cpu-2x --process-group web --app storybook-weaver
+#   flyctl scale memory 4096 --process-group web --app storybook-weaver
+#
+# Monitor resource usage before scaling:
+#   flyctl status --app storybook-weaver
+#   flyctl metrics --app storybook-weaver
+#
+#
+# RESTART POLICIES:
+# -----------------
+# - Machines restart automatically on failure (max 3 retries)
+# - Graceful shutdown with 30s timeout (SIGTERM signal)
+# - Zero-downtime deployments with rolling strategy
+#
+#
+# TROUBLESHOOTING:
+# ----------------
+# Check logs:
+#   flyctl logs --app storybook-weaver
+#   flyctl logs --app storybook-weaver --region sjc  # Region-specific logs
+#
+# Check status:
+#   flyctl status --app storybook-weaver
+#
+# Check secrets:
+#   flyctl secrets list --app storybook-weaver
+#
+# SSH into machine:
+#   flyctl ssh console --app storybook-weaver
+#
+# Check metrics:
+#   flyctl metrics --app storybook-weaver
+#
+#
+# COMMON ISSUES:
+# --------------
+# - Web crashes: Ensure DATABASE_URL is set and valid
+# - Build fails: Ensure NEXT_PUBLIC_* variables are passed as build args
+# - Memory issues: Increase memory with flyctl scale memory <mb> --process-group web --app storybook-weaver
+# - Deployment timeouts: Increase wait_timeout in [deploy] section
+# - Health check failures: Verify /api/health endpoint is accessible and returns 200
+# - High latency: Consider scaling horizontally or moving to a region closer to users
+#
+#
+# WORKER PROCESS:
+# ---------------
+# - The worker process is deployed as a separate app: storybook-weaver-worker
+# - See fly.toml.worker for worker configuration
+# - Deploy worker with: flyctl deploy --config fly.toml.worker --app storybook-weaver-worker
+# - Workers should be scaled independently based on queue depth
+#
+#
+# BEST PRACTICES:
+# ---------------
+# 1. Always use secrets for sensitive data (never hardcode in fly.toml)
+# 2. Monitor metrics regularly to optimize resource allocation
+# 3. Use horizontal scaling (more machines) before vertical scaling (larger VMs)
+# 4. Keep at least 2 machines running for zero-downtime deployments
+# 5. Test health checks locally before deploying
+# 6. Use release_command for database migrations (prevents breaking changes)
+# 7. Monitor logs for errors and performance issues
+# 8. Use Fly.io's built-in metrics dashboard for observability
