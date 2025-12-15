@@ -5,6 +5,7 @@
 
 export { VideoExportService, createVideoExportService, exportStoryToVideo } from './VideoExportService';
 export type { VideoExportServiceOptions, VideoExportResult } from './VideoExportService';
+export type { VideoExportOptions } from './orchestration/VideoExportOrchestrator';
 export { VideoExportOrchestrator } from './orchestration/VideoExportOrchestrator';
 export { VideoExportPipeline } from './pipeline/VideoExportPipeline';
 export type { PipelineState, PipelineResult, PipelineCallbacks } from './pipeline/VideoExportPipeline';

@@ -5,8 +5,8 @@
  */
 
 import { Story } from '../../types';
-import { VideoExportPipeline, PipelineState, PipelineResult, PipelineCallbacks } from './pipeline/VideoExportPipeline';
-import { VideoExportOrchestrator } from './orchestration/VideoExportOrchestrator';
+import { VideoExportPipeline, PipelineState, PipelineResult, PipelineCallbacks, PipelineOptions } from './pipeline/VideoExportPipeline';
+import { VideoExportOrchestrator, VideoExportOptions } from './orchestration/VideoExportOrchestrator';
 import { VideoEncodingConfig, DEFAULT_ENCODING_CONFIG, createConfig } from './core/VideoExportConfig';
 import { VideoExportContext, ProgressCallback } from './core/VideoExportContext';
 import { prepareUploadMetadata, createUploadFormData, UploadMetadata } from './upload/videoUploadPreparation';
@@ -14,7 +14,7 @@ import { prepareUploadMetadata, createUploadFormData, UploadMetadata } from './u
 /**
  * Video export service options
  */
-export interface VideoExportServiceOptions {
+export interface VideoExportServiceOptions extends VideoExportOptions {
   /**
    * Encoding configuration overrides
    */
@@ -76,11 +76,17 @@ export class VideoExportService {
     this.options = options;
     this.orchestrator = new VideoExportOrchestrator();
     
-    // Initialize pipeline with callbacks
-    this.pipeline = new VideoExportPipeline({
-      onProgress: options.onProgress,
-      onStateChange: options.onStateChange,
-    });
+    // Initialize pipeline with callbacks and options
+    this.pipeline = new VideoExportPipeline(
+      {
+        onProgress: options.onProgress,
+        onStateChange: options.onStateChange,
+      },
+      {
+        useFullVideo: options.useFullVideo,
+        encodingConfig: options.encodingConfig,
+      }
+    );
   }
 
   /**
@@ -174,17 +180,22 @@ export class VideoExportService {
     story: Story,
     config: Partial<VideoEncodingConfig> = {},
     onProgress?: ProgressCallback,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    options?: VideoExportOptions
   ): Promise<Blob> {
     const effectiveConfig = createConfig(config);
     const effectiveSignal = signal || this.options.signal || new AbortController().signal;
     const effectiveProgress = onProgress || this.options.onProgress || (() => {});
+    const effectiveOptions: VideoExportOptions = {
+      useFullVideo: options?.useFullVideo ?? this.options.useFullVideo,
+    };
 
     return this.orchestrator.renderStoryToVideo(
       story,
       effectiveSignal,
       effectiveProgress,
-      effectiveConfig
+      effectiveConfig,
+      effectiveOptions
     );
   }
 

@@ -48,12 +48,24 @@ import {
 import { createLogger } from '../../shared/logging';
 import { 
   compressStoryWithHighVelocity,
-  TARGET_VIDEO_DURATION,
-  MAX_PAGES
+  MAX_PAGES,
+  TARGET_VIDEO_DURATION
 } from '../core/timingCompression';
 import { trimAudioBuffer } from '../../video-coordination/shared/audio/audioProcessing';
 
 const logger = createLogger('VideoExportOrchestrator');
+
+/**
+ * Video export options
+ */
+export interface VideoExportOptions {
+  /**
+   * If true, processes the full video without trimming.
+   * If false, trims to 40 seconds (previous behavior).
+   * Default: true (full video)
+   */
+  useFullVideo?: boolean;
+}
 
 /**
  * Video export orchestrator
@@ -81,12 +93,19 @@ export class VideoExportOrchestrator {
 
   /**
    * Render story to video
+   * 
+   * @param story - Story to render
+   * @param signal - Abort signal for cancellation
+   * @param onProgress - Progress callback
+   * @param config - Video encoding configuration
+   * @param options - Export options (useFullVideo: true for full video, false for 40-second trimmed version)
    */
   async renderStoryToVideo(
     story: Story,
     signal: AbortSignal,
     onProgress: ProgressCallback,
-    config: Partial<VideoEncodingConfig> = {}
+    config: Partial<VideoEncodingConfig> = {},
+    options: VideoExportOptions = {}
   ): Promise<Blob> {
     const validatedConfig = createConfig(config);
     const context = new VideoExportContext(onProgress, signal);
@@ -116,22 +135,37 @@ export class VideoExportOrchestrator {
 
       progressManager.set(5);
 
-      // 2. Prepare Audio and trim to 40 seconds
+      // 2. Prepare Audio - handle trimming based on options
+      const useFullVideo = options.useFullVideo !== false; // Default to true
       let audioBuffer = await this.audioPrepService.prepareAudio(audioBlob);
       const originalAudioDuration = audioBuffer.duration;
       
-      // Trim audio to 40 seconds for compressed videos
-      if (audioBuffer.duration > TARGET_VIDEO_DURATION) {
-        audioBuffer = trimAudioBuffer(audioBuffer, TARGET_VIDEO_DURATION);
-        logger.info('Audio trimmed to 40 seconds', { 
-          originalDuration: originalAudioDuration,
-          trimmedDuration: audioBuffer.duration 
+      let targetDuration: number;
+      
+      if (useFullVideo) {
+        // Full video mode - use entire audio duration
+        targetDuration = audioBuffer.duration;
+        logger.info('Processing full audio duration', { 
+          duration: targetDuration 
         });
+      } else {
+        // Trimmed mode - trim to 40 seconds
+        targetDuration = TARGET_VIDEO_DURATION;
+        if (audioBuffer.duration > TARGET_VIDEO_DURATION) {
+          audioBuffer = trimAudioBuffer(audioBuffer, TARGET_VIDEO_DURATION);
+          logger.info('Audio trimmed to 40 seconds', { 
+            originalDuration: originalAudioDuration,
+            trimmedDuration: audioBuffer.duration 
+          });
+        } else {
+          logger.info('Audio duration is within 40 seconds, no trimming needed', {
+            duration: audioBuffer.duration
+          });
+        }
       }
 
-      // 3. Compress story timings to 40 seconds with high-velocity transitions
-      // This ensures videos are exactly 40 seconds with more visuals per second
-      const storyWithTimings = compressStoryWithHighVelocity(story, TARGET_VIDEO_DURATION);
+      // 3. Compress story timings to match target duration with high-velocity transitions
+      const storyWithTimings = compressStoryWithHighVelocity(story, targetDuration);
 
       progressManager.set(8);
 
@@ -260,19 +294,20 @@ export class VideoExportOrchestrator {
         },
       });
 
-      // 10. Calculate total frames - cap at 40 seconds for compressed videos
-      const duration = Math.min(audioBuffer.duration, TARGET_VIDEO_DURATION);
+      // 10. Calculate total frames - use target duration
+      const duration = audioBuffer.duration;
       const totalFrames = context.isTestMode
         ? 2 // Only 2 frames in test mode
         : Math.ceil(duration * validatedConfig.fps);
 
+      const modeLabel = useFullVideo ? 'FULL VIDEO MODE' : 'TRIMMED MODE (40s)';
       console.log(
-        `🚀 HIGH-VELOCITY MODE: Rendering ${totalFrames} frames (${(totalFrames / validatedConfig.fps).toFixed(1)}s at ${validatedConfig.fps}fps)`
+        `🚀 ${modeLabel}: Rendering ${totalFrames} frames (${(totalFrames / validatedConfig.fps).toFixed(1)}s at ${validatedConfig.fps}fps)`
       );
       const pageCount = storyWithTimings.pages.length;
       const visualsPerSecond = (pageCount / duration).toFixed(1);
       console.log(
-        `⚡ Visual density: ${pageCount} pages in ${duration.toFixed(1)}s = ${visualsPerSecond} visuals/sec (max 60 pages)`
+        `⚡ Visual density: ${pageCount} pages in ${duration.toFixed(1)}s = ${visualsPerSecond} visuals/sec (max ${MAX_PAGES} pages)`
       );
       if (pageCount > MAX_PAGES) {
         console.warn(`⚠️  Story has ${story.pages.length} pages, limited to ${MAX_PAGES} to prevent overwhelming viewers`);

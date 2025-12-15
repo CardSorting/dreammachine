@@ -1,5 +1,5 @@
 import { Story } from '../../../types';
-import { VideoExportOrchestrator } from '../orchestration/VideoExportOrchestrator';
+import { VideoExportOrchestrator, VideoExportOptions } from '../orchestration/VideoExportOrchestrator';
 import { DEFAULT_ENCODING_CONFIG } from '../core/VideoExportConfig';
 import { prepareUploadMetadata, createUploadFormData, UploadMetadata } from '../upload/videoUploadPreparation';
 import { uploadStoryVideoAction } from '../../../app/actions/videos';
@@ -26,6 +26,10 @@ export interface PipelineCallbacks {
   onStateChange?: (state: PipelineState) => void;
 }
 
+export interface PipelineOptions extends VideoExportOptions {
+  encodingConfig?: Partial<import('../core/VideoExportConfig').VideoEncodingConfig>;
+}
+
 /**
  * Video export pipeline orchestrator.
  * Manages the entire export flow with parallel metadata preparation.
@@ -36,9 +40,11 @@ export class VideoExportPipeline {
   private callbacks: PipelineCallbacks;
   private result: PipelineResult | null = null;
   private orchestrator: VideoExportOrchestrator;
+  private options: PipelineOptions;
 
-  constructor(callbacks: PipelineCallbacks = {}) {
+  constructor(callbacks: PipelineCallbacks = {}, options: PipelineOptions = {}) {
     this.callbacks = callbacks;
+    this.options = options;
     this.orchestrator = new VideoExportOrchestrator();
   }
 
@@ -79,13 +85,19 @@ export class VideoExportPipeline {
       this.setState('rendering');
       
       // Start rendering with progress callback using modern orchestrator
+      const encodingConfig = this.options.encodingConfig || DEFAULT_ENCODING_CONFIG;
+      const exportOptions: VideoExportOptions = {
+        useFullVideo: this.options.useFullVideo,
+      };
+      
       const renderPromise = this.orchestrator.renderStoryToVideo(
         story,
         effectiveSignal,
         (percent) => {
           this.callbacks.onProgress?.(percent);
         },
-        DEFAULT_ENCODING_CONFIG
+        encodingConfig,
+        exportOptions
       );
 
       // Wait for video blob first (metadata prep needs it)
