@@ -127,6 +127,34 @@ export function getSupabaseServiceRoleKey(): string {
 }
 
 /**
+ * Get the site URL for OAuth redirects (client-side)
+ * Handles the case where window.location.origin might be 0.0.0.0
+ * 
+ * @returns Proper site URL for OAuth redirects
+ */
+export function getClientSiteUrl(): string {
+  // On client side, NEXT_PUBLIC_SITE_URL is inlined at build time
+  if (typeof window !== 'undefined') {
+    // Prefer NEXT_PUBLIC_SITE_URL if set
+    if (process.env.NEXT_PUBLIC_SITE_URL) {
+      return process.env.NEXT_PUBLIC_SITE_URL;
+    }
+    
+    // Fall back to window.location.origin, but fix 0.0.0.0
+    const origin = window.location.origin;
+    // Replace 0.0.0.0 with localhost (common when binding to all interfaces)
+    if (origin.includes('0.0.0.0')) {
+      return origin.replace('0.0.0.0', 'localhost');
+    }
+    
+    return origin;
+  }
+  
+  // Server-side fallback
+  return 'http://localhost:3000';
+}
+
+/**
  * Get the site URL for OAuth redirects
  * Falls back to localhost:3000 in development, during build, or on client side
  * 

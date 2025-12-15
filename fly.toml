@@ -134,16 +134,19 @@ primary_region = 'sjc'
 # ============================================================================
 # WORKER HEALTH CHECKS
 # ============================================================================
-# TCP health check for the worker process (checks port 8080)
+# HTTP health check for the worker process (checks port 8080)
 # The worker runs an HTTP health server on this port
+# Using HTTP instead of TCP provides better diagnostics and error messages
 
 [[checks]]
   name = 'worker-health'
   port = 8080
-  type = 'tcp'
+  type = 'http'
   interval = '30s'
   timeout = '10s'
   grace_period = '60s'
+  method = 'GET'
+  path = '/health'
   processes = ['worker']
 
 # ============================================================================

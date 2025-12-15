@@ -4,6 +4,7 @@ import React, { useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '../../hooks/useAuth';
 import { Button } from '../Button';
+import { getClientSiteUrl } from '@/lib/supabase/env';
 
 interface OAuthButtonsProps {
   onSuccess?: () => void;
@@ -36,9 +37,11 @@ export const OAuthButtons: React.FC<OAuthButtonsProps> = ({ onSuccess }) => {
     try {
       // Get returnTo parameter to preserve user's intended destination
       const returnTo = searchParams.get('returnTo');
+      // Use getClientSiteUrl() to handle 0.0.0.0 case properly
+      const siteUrl = getClientSiteUrl();
       const callbackUrl = returnTo 
-        ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(returnTo)}`
-        : `${window.location.origin}/auth/callback`;
+        ? `${siteUrl}/auth/callback?next=${encodeURIComponent(returnTo)}`
+        : `${siteUrl}/auth/callback`;
       
       const { error } = await signInWithOAuth(provider, callbackUrl);
       

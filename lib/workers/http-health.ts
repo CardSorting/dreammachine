@@ -31,6 +31,27 @@ export function createHealthServer(config: HealthServerConfig = {}): http.Server
   const host = config.host ?? '0.0.0.0';
 
   const server = http.createServer(async (req, res) => {
+    // Add timeout to prevent hanging requests
+    req.setTimeout(5000, () => {
+      if (!res.headersSent) {
+        res.writeHead(504, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ status: 'timeout', error: 'Request timeout' }));
+      }
+    });
+
+    // Handle request errors to prevent crashes
+    req.on('error', (error) => {
+      logger.error('Request error', { error: error.message });
+      if (!res.headersSent) {
+        try {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ status: 'error', error: 'Bad request' }));
+        } catch (e) {
+          // Response already sent or closed
+        }
+      }
+    });
+
     // Only handle GET /health
     if (req.method === 'GET' && (req.url === '/health' || req.url === '/')) {
       try {
@@ -46,11 +67,14 @@ export function createHealthServer(config: HealthServerConfig = {}): http.Server
         });
         res.end(response);
       } catch (error) {
-        res.writeHead(500, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          status: 'error',
-          error: error instanceof Error ? error.message : 'Unknown error',
-        }));
+        logger.error('Health check error', { error: error instanceof Error ? error.message : 'Unknown error' });
+        if (!res.headersSent) {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            status: 'error',
+            error: error instanceof Error ? error.message : 'Unknown error',
+          }));
+        }
       }
     } else if (req.method === 'GET' && req.url === '/metrics') {
       // Prometheus-compatible metrics endpoint
@@ -92,8 +116,11 @@ export function createHealthServer(config: HealthServerConfig = {}): http.Server
         res.writeHead(200, { 'Content-Type': 'text/plain' });
         res.end(lines.join('\n'));
       } catch (error) {
-        res.writeHead(500, { 'Content-Type': 'text/plain' });
-        res.end(`# Error: ${error instanceof Error ? error.message : 'Unknown error'}\n`);
+        logger.error('Metrics endpoint error', { error: error instanceof Error ? error.message : 'Unknown error' });
+        if (!res.headersSent) {
+          res.writeHead(500, { 'Content-Type': 'text/plain' });
+          res.end(`# Error: ${error instanceof Error ? error.message : 'Unknown error'}\n`);
+        }
       }
     } else {
       res.writeHead(404, { 'Content-Type': 'application/json' });
@@ -107,6 +134,15 @@ export function createHealthServer(config: HealthServerConfig = {}): http.Server
 
   server.on('error', (error) => {
     logger.error('Health server error', { error: error.message });
+    // Don't crash - the server will attempt to recover
+  });
+
+  // Handle client errors (e.g., connection reset) gracefully
+  server.on('clientError', (error, socket) => {
+    logger.warn('Client error', { error: error.message });
+    if (socket.writable) {
+      socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
+    }
   });
 
   return server;

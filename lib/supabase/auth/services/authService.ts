@@ -30,6 +30,7 @@ import {
   normalizeAuthError,
 } from '../core/authOperations';
 import { getErrorMessage } from '../../errors';
+import { getClientSiteUrl } from '../../env';
 
 /**
  * Runtime guard helper: Ensure function is only called on the client
@@ -132,7 +133,8 @@ export async function signInWithOAuth(
   assertClientSide('signInWithOAuth');
   try {
     const supabase = client ?? createClient();
-    const callbackUrl = redirectTo || `${window.location.origin}/auth/callback`;
+    // Use getClientSiteUrl() to handle 0.0.0.0 case properly
+    const callbackUrl = redirectTo || `${getClientSiteUrl()}/auth/callback`;
     return await signInWithOAuthOperation(supabase, provider, callbackUrl);
   } catch (error) {
     // Handle client creation failures or other unexpected errors
@@ -158,7 +160,8 @@ export async function resetPassword(
   assertClientSide('resetPassword');
   try {
     const supabase = client ?? createClient();
-    const resetUrl = redirectTo || `${window.location.origin}/auth/reset-password`;
+    // Use getClientSiteUrl() to handle 0.0.0.0 case properly
+    const resetUrl = redirectTo || `${getClientSiteUrl()}/auth/reset-password`;
     return await resetPasswordOperation(supabase, email, resetUrl);
   } catch (error) {
     // Handle client creation failures or other unexpected errors

@@ -57,7 +57,7 @@ export function formatUploadResult(result: UploadResult): string {
  * Check if upload result indicates success
  */
 export function isUploadSuccess(result: UploadResult): boolean {
-  return result.success && result.finalUrl && result.finalUrl.startsWith('http');
+  return result.success && !!result.finalUrl && result.finalUrl.startsWith('http');
 }
 
 /**
