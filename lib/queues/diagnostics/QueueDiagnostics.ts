@@ -7,7 +7,7 @@
  * @module lib/queues/diagnostics/QueueDiagnostics
  */
 
-import { getConnectionAsync } from '../../redis/core';
+import { getConnectionAsync } from '../../redis/core/UnifiedConnectionManager';
 import type Redis from 'ioredis';
 
 /**

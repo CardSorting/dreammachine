@@ -151,7 +151,7 @@ export async function uploadVideoAction(
     }
 
     // Create public video record
-    const storyId = await storyService.createStoryServer({
+    const storyId = await storyService.createStory({
       title: description || 'Untitled Video',
       styleId: undefined,
       audioId: undefined,
@@ -170,29 +170,7 @@ export async function uploadVideoAction(
     // Make it public
     await storyService.toggleStoryVisibility(storyId, true);
 
-      // Check for RLS policy violations
-      if (storyError.code === '42501' || storyError.message?.includes('permission denied') || storyError.message?.includes('row-level security')) {
-        console.error('[uploadVideoAction] RLS POLICY VIOLATION DETECTED');
-        console.error('[uploadVideoAction] This means auth.uid() does not match user_id in the insert');
-        
-        // Try to get session to debug
-        const { data: { session } } = await supabase.auth.getSession();
-        console.error('[uploadVideoAction] Current session:', {
-          exists: !!session,
-          userId: session?.user?.id,
-          expiresAt: session?.expires_at,
-        });
-      }
-
-      return { success: false, videoId: null, error: getErrorMessage(storyError) };
-    }
-
-    if (!insertedStory) {
-      console.error('[uploadVideoAction] No data returned from insert');
-      return { success: false, videoId: null, error: 'Failed to create story record' };
-    }
-
-    console.log('[uploadVideoAction] Story created successfully:', insertedStory.id);
+    console.log('[uploadVideoAction] Story created successfully:', storyId);
 
     // Increment completed video counter
     await incrementVideoCounter(userId);
@@ -213,14 +191,14 @@ export async function getUserVideosAction(): Promise<{ videos: any[]; error: str
   try {
     const userId = await requireUserId();
     // Get stories with videos
-    const stories = await storyService.getStoriesServer({
+    const stories = await storyService.getUserStories({
       limit: 100, // Adjust as needed
     });
 
     // Filter for videos and convert to video format
     const videos = stories
-      .filter((story) => story.hasVideo)
-      .map((story) => ({
+      .filter((story: any) => story.hasVideo)
+      .map((story: any) => ({
       id: story.id,
       title: story.title,
       videoUrl: story.videoUrl,
@@ -330,25 +308,25 @@ export async function getVideosAction(
     // Get stories with videos
     const stories = isPublic !== false
       ? await storyService.getPublicStories({ limit, offset })
-      : await storyService.getStoriesServer({ limit, offset });
+      : await storyService.getUserStories({ limit, offset });
 
     // Filter for videos
-    let videoStories = stories.filter((s) => s.hasVideo);
+    let videoStories = stories.filter((s: any) => s.hasVideo);
 
     // Apply additional filters
     if (userId) {
-      videoStories = videoStories.filter((s) => s.userId === userId);
+      videoStories = videoStories.filter((s: any) => s.userId === userId);
     }
 
     if (isPublic !== undefined) {
-      videoStories = videoStories.filter((s) => s.isPublic === isPublic);
+      videoStories = videoStories.filter((s: any) => s.isPublic === isPublic);
     }
 
     // Apply search
     if (search) {
       const searchLower = search.toLowerCase();
       videoStories = videoStories.filter(
-        (s) =>
+        (s: any) =>
           s.title?.toLowerCase().includes(searchLower) ||
           s.videoDescription?.toLowerCase().includes(searchLower)
       );
@@ -357,55 +335,28 @@ export async function getVideosAction(
     // Apply sorting
     switch (sortBy) {
       case 'oldest':
-        videoStories.sort((a, b) =>
+        videoStories.sort((a: any, b: any) =>
           new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()
         );
         break;
       case 'views':
-        videoStories.sort((a, b) => (b.videoViews || 0) - (a.videoViews || 0));
+        videoStories.sort((a: any, b: any) => (b.videoViews || 0) - (a.videoViews || 0));
         break;
       case 'likes':
-        videoStories.sort((a, b) => (b.likeCount || 0) - (a.likeCount || 0));
+        videoStories.sort((a: any, b: any) => (b.likeCount || 0) - (a.likeCount || 0));
         break;
       case 'newest':
       default:
-        videoStories.sort((a, b) =>
+        videoStories.sort((a: any, b: any) =>
           new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
         );
         break;
     }
 
-    query = query.order(orderBy, { ascending }).range(offset, offset + limit - 1);
-
-    const { data: stories, error: storiesError } = await query;
-
-    if (storiesError) {
-      return { videos: [], error: getErrorMessage(storiesError) };
-    }
-
-    // Convert to Video format with creator info
-    const videos = (stories || []).map((story: any) => ({
-      id: story.id,
-      title: story.title,
-      videoUrl: story.video_url,
-      videoThumbnailUrl: story.video_thumbnail_url,
-      videoDescription: story.video_description,
-      videoDuration: story.video_duration,
-      videoViews: story.video_views || 0,
-      createdAt: story.created_at,
-      updatedAt: story.updated_at,
-      isPublic: story.is_public,
-      userId: story.user_id,
-      likeCount: story.like_count || 0,
-      commentCount: story.comment_count || 0,
-      bookmarkCount: story.bookmark_count || 0,
-      creator: story.profiles ? {
-        id: story.profiles.id,
-        username: story.profiles.username || undefined,
     // Get creator profiles for videos
     const { getProfileById } = await import('@/lib/neon/queries/profiles');
     const videos = await Promise.all(
-      videoStories.map(async (story) => {
+      videoStories.map(async (story: any) => {
         const creator = story.userId ? await getProfileById(story.userId) : null;
         return {
           id: story.id,

@@ -11,7 +11,7 @@
 
 import { Story } from '../../../types';
 import { getAudio } from '../../storageService';
-import { ImageBufferService } from '../../imageBufferService';
+import { ImageBufferService } from '../../imageBufferService/ImageBufferService';
 import { VideoResourceCoordinator } from '../../videoResourceCoordinator';
 import { UnifiedProgressManager } from '../../video-coordination/progress/UnifiedProgressManager';
 import { CanvasPool } from '../resources/ResourcePool';
