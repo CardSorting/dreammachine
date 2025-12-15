@@ -64,9 +64,25 @@ export async function createStory(storyData: {
     audioId: storyData.audioId,
   });
   
+  // Provide default values for required fields
+  // Ensure undefined values are converted to null
   const story = await createStoryQuery({
-    ...storyInsert,
+    title: storyInsert.title,
+    style_id: storyInsert.style_id ?? null,
+    audio_id: storyInsert.audio_id ?? null,
+    is_public: storyInsert.is_public,
     user_id: userId,
+    has_video: false,
+    video_url: null,
+    video_thumbnail_url: null,
+    video_description: null,
+    video_duration: null,
+    video_views: 0,
+    view_count: 0,
+    like_count: 0,
+    comment_count: 0,
+    bookmark_count: 0,
+    share_token: null,
   });
   
   return story.id;

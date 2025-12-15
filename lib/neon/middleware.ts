@@ -42,7 +42,7 @@ export async function updateSession(request: NextRequest) {
       },
     });
 
-    if (!session?.data?.session) {
+    if (!session?.session) {
       // No valid session, redirect to auth
       const url = request.nextUrl.clone();
       url.pathname = '/auth';

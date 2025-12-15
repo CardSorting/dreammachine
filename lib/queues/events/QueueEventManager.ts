@@ -9,7 +9,7 @@
 
 import type { Queue, Job } from 'bullmq';
 import { getLogger, getMetrics } from '../observability';
-import type { MetricEventType } from '../observability';
+import type { MetricEventType } from '../observability/interfaces';
 
 /**
  * Queue event types

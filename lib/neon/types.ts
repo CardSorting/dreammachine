@@ -109,7 +109,8 @@ export type ProfileUpdate = Partial<Omit<Profile, 'id' | 'created_at'>> & {
   updated_at?: string
 }
 
-export type StoryInsert = Omit<Story, 'created_at' | 'updated_at'> & {
+export type StoryInsert = Omit<Story, 'created_at' | 'updated_at' | 'id'> & {
+  id?: string
   created_at?: string
   updated_at?: string
 }

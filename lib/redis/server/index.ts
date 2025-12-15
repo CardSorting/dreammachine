@@ -53,6 +53,8 @@ export {
 // Convenience aliases for common operations
 // ============================================================================
 
+import { getConnectionHealth } from '../core/UnifiedConnectionManager';
+
 /**
  * Health check convenience function
  */

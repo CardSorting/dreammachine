@@ -1,7 +1,7 @@
 import { getOrCreateWorker, closeWorker, getWorker } from './workerFactory';
 import { QUEUE_NAMES } from './types';
-import { imageGenerationProcessor } from './processors/image';
-import { storyProcessor } from './processors/story';
+import { imageGenerationProcessor } from './processors/image/imageGenerationProcessor';
+import { storyProcessor } from './processors/story/storyProcessor';
 import type { Worker } from 'bullmq';
 
 /**

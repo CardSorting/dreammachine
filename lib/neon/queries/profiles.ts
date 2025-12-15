@@ -3,14 +3,18 @@
  */
 
 import { select, selectOne, insert, update as updateRow } from '../query-builder';
-import { requireUserId, getCurrentUser } from '../auth/server';
+import { requireUserId, getUserId } from '../auth/server';
 import type { Profile, ProfileInsert, ProfileUpdate } from '../types';
 
 /**
  * Get current user's profile
  */
 export async function getCurrentProfile(): Promise<Profile | null> {
-  return getCurrentUser();
+  const userId = await getUserId();
+  if (!userId) {
+    return null;
+  }
+  return getProfileById(userId);
 }
 
 /**
