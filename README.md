@@ -19,6 +19,7 @@ View your app in AI Studio: https://ai.studio/apps/drive/1fUVhE0sYVgJFHY94qlRHu0
    ```bash
    cp env.vercel.template .env.local
    # Or for Fly.io: cp env.fly.template .env.local
+   # Or for Railway: cp env.railway.template .env.local
    ```
    
    Then set your required environment variables:
@@ -106,6 +107,57 @@ flyctl auth login
 **⚠️ Important**: The `deploy.sh` script automatically handles build arguments for `NEXT_PUBLIC_*` variables. If you deploy directly with `flyctl deploy`, you must pass these as `--build-arg`.
 
 **Note**: Workers (background job processing) should continue running on Fly.io or another service that supports long-running processes, as Vercel is serverless and doesn't support persistent workers.
+
+## Deploy to Railway
+
+For deployment to Railway (containerized deployments with Docker):
+
+### Quick Deploy
+
+1. **Via Railway Dashboard** (Recommended):
+   - Go to [railway.app](https://railway.app)
+   - Click "New Project" > "Deploy from GitHub repo"
+   - Select your repository
+   - Railway will auto-detect the Dockerfile
+   - Set environment variables in Service > Settings > Variables
+   - **Important**: Mark `NEXT_PUBLIC_*` variables as "Build-time" variables
+   - Deploy!
+
+2. **Via CLI**:
+   ```bash
+   # Install Railway CLI
+   npm i -g @railway/cli
+   
+   # Login
+   railway login
+   
+   # Initialize project
+   railway init
+   
+   # Set environment variables
+   railway variables set DATABASE_URL="your-database-url"
+   railway variables set BETTER_AUTH_SECRET="your-secret"
+   railway variables set NEXT_PUBLIC_SITE_URL="https://your-app.up.railway.app" --build
+   railway variables set NEXT_PUBLIC_GEMINI_API_KEY="your-key" --build
+   railway variables set NEXT_PUBLIC_REPLICATE_API_TOKEN="your-token" --build
+   
+   # Deploy
+   railway up
+   ```
+
+### Environment Variables
+
+Set these in Railway Dashboard (Service > Settings > Variables):
+- `DATABASE_URL` - Neon PostgreSQL connection string
+- `BETTER_AUTH_SECRET` - Authentication secret
+- `NEXT_PUBLIC_SITE_URL` - Your Railway app URL (mark as "Build-time")
+- `NEXT_PUBLIC_GEMINI_API_KEY` - Google Gemini API key (mark as "Build-time")
+- `NEXT_PUBLIC_REPLICATE_API_TOKEN` - Replicate API token (mark as "Build-time")
+- Redis, Backblaze B2, and other variables from `env.railway.template`
+
+**Important**: `NEXT_PUBLIC_*` variables must be marked as "Build-time" variables in Railway, as they're inlined into the client JavaScript bundle during Docker build.
+
+See [docs/RAILWAY_DEPLOYMENT.md](./docs/RAILWAY_DEPLOYMENT.md) for detailed deployment instructions.
 
 ## Database
 

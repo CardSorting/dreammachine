@@ -25,8 +25,9 @@ WORKDIR /app
 # Copy package files first for better layer caching
 # Install all dependencies (including devDependencies) as builder needs them
 # Use BuildKit cache mount for npm cache (faster rebuilds)
+# Note: Railway requires 'id' parameter for cache mounts
 COPY package.json package-lock.json* ./
-RUN --mount=type=cache,target=/root/.npm \
+RUN --mount=type=cache,target=/root/.npm,id=npm-cache \
     npm ci --ignore-scripts && \
     npm cache clean --force
 
@@ -62,7 +63,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # Using the same memory settings as package.json
 # Build machines should have at least 4GB memory for Next.js builds
 # Use BuildKit cache mount for Next.js cache (faster rebuilds)
-RUN --mount=type=cache,target=/app/.next/cache \
+# Note: Railway requires 'id' parameter for cache mounts
+RUN --mount=type=cache,target=/app/.next/cache,id=nextjs-cache \
     NODE_OPTIONS='--max-old-space-size=3072' npm run build
 
 # Verify standalone build was created (fail fast if build failed)

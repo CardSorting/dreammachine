@@ -4,7 +4,10 @@ const nextConfig: NextConfig = {
   /* config options here */
   reactStrictMode: true,
   // WebCodecs and other browser APIs work client-side only, no special config needed
-  // Note: output: 'standalone' removed for Vercel deployment (Vercel uses its own optimized build)
+  
+  // Enable standalone output for containerized deployments (Cloud Run, Fly.io, Docker)
+  // This creates a self-contained server.js file with all dependencies
+  output: 'standalone',
   
   // Mark server-only packages as external to prevent bundling in client code
   serverExternalPackages: [
