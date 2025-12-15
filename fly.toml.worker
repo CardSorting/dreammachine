@@ -39,9 +39,10 @@ kill_timeout = 45
 # ============================================================================
 [processes]
   # Worker process for BullMQ queue processing
-  # Uses tsx to run TypeScript directly without compilation
+  # Uses node_modules/.bin/tsx to run TypeScript directly without compilation
+  # Using the full path ensures tsx is found and has proper permissions
   # This allows for faster iteration and simpler deployment
-  worker = "tsx scripts/worker-production.ts"
+  worker = "node_modules/.bin/tsx scripts/worker-production.ts"
 
 # ============================================================================
 # MACHINE CONFIGURATION

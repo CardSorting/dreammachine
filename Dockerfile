@@ -142,12 +142,17 @@ COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
 # Ensure all copied files have correct ownership and permissions
 # Set read permissions for all files and execute permissions for scripts
 # Preserve execute permissions for node binaries and scripts
+# Fix permissions for esbuild and other nested binaries (tsx uses esbuild)
+# IMPORTANT: Set execute permissions for binaries BEFORE setting general files to 644
 RUN chown -R nextjs:nodejs /app && \
-    find /app -type f -exec chmod 644 {} \; && \
-    find /app -type d -exec chmod 755 {} \; && \
     find /app/node_modules/.bin -type f -exec chmod 755 {} \; 2>/dev/null || true && \
+    find /app/node_modules/@esbuild -type f -exec chmod 755 {} \; 2>/dev/null || true && \
+    find /app/node_modules -type f -path "*/esbuild/bin/esbuild" -exec chmod 755 {} \; 2>/dev/null || true && \
+    find /app/node_modules -type f -name "esbuild" -exec chmod 755 {} \; 2>/dev/null || true && \
     find /app/scripts -type f \( -name "*.sh" -o -name "*.ts" \) -exec chmod 755 {} \; 2>/dev/null || true && \
-    chmod 755 /app/server.js 2>/dev/null || true
+    chmod 755 /app/server.js 2>/dev/null || true && \
+    find /app -type f -not -path "/app/node_modules/.bin/*" -not -path "/app/node_modules/@esbuild/*" -not -path "*/esbuild/bin/*" -not -path "/app/scripts/*" -not -name "server.js" -exec chmod 644 {} \; && \
+    find /app -type d -exec chmod 755 {} \;
 
 # Switch to non-root user for security
 # This must be done before CMD to ensure the process runs as non-root
