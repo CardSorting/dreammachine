@@ -79,8 +79,8 @@ export const LandingFooter: React.FC = () => {
                 </a>
               </li>
               <li>
-                <Link href="/feed" className="hover:text-white transition-colors">
-                  Feed
+                <Link href="/create" className="hover:text-white transition-colors">
+                  Create
                     </Link>
               </li>
               <li>

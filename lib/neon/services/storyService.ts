@@ -128,6 +128,8 @@ export async function getPublicStories(options?: {
 export async function getDraftStories(options?: {
   limit?: number;
   offset?: number;
+  orderBy?: string;
+  orderDirection?: 'asc' | 'desc';
 }): Promise<AppStory[]> {
   const userId = await requireUserId();
   const stories = await select<Story>(
@@ -137,8 +139,8 @@ export async function getDraftStories(options?: {
     {
       limit: options?.limit,
       offset: options?.offset,
-      orderBy: 'created_at',
-      orderDirection: 'desc',
+      orderBy: options?.orderBy || 'created_at',
+      orderDirection: options?.orderDirection || 'desc',
     }
   );
   return stories.map(convertStoryToAppStory);

@@ -90,20 +90,6 @@ export type StoryBookmark = {
   created_at: string
 }
 
-export type Hashtag = {
-  id: string
-  name: string
-  usage_count: number
-  created_at: string
-  updated_at: string
-}
-
-export type StoryHashtag = {
-  id: string
-  story_id: string
-  hashtag_id: string
-  created_at: string
-}
 
 export type GeminiUsage = {
   id: string
@@ -163,20 +149,6 @@ export type StoryBookmarkInsert = Omit<StoryBookmark, 'id' | 'created_at'> & {
   created_at?: string
 }
 
-export type HashtagInsert = Omit<Hashtag, 'id' | 'created_at' | 'updated_at'> & {
-  id?: string
-  created_at?: string
-  updated_at?: string
-}
-
-export type HashtagUpdate = Partial<Omit<Hashtag, 'id' | 'created_at'>> & {
-  updated_at?: string
-}
-
-export type StoryHashtagInsert = Omit<StoryHashtag, 'id' | 'created_at'> & {
-  id?: string
-  created_at?: string
-}
 
 export type GeminiUsageInsert = Omit<GeminiUsage, 'id' | 'created_at'> & {
   id?: string

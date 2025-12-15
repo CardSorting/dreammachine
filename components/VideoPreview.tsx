@@ -147,9 +147,9 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({ videoResult, onReset
 
       setUploadState('success');
       
-      // Navigate to feed after a short delay to show success message
+      // Navigate to profile after a short delay to show success message
       setTimeout(() => {
-        router.push('/feed');
+        router.push(user ? `/profile/${user.id}` : '/');
       }, 1500);
     } catch (err: any) {
       console.error('Upload error:', err);
@@ -197,7 +197,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({ videoResult, onReset
                 <div className="flex-1 space-y-2">
                   <input
                     type="text"
-                    placeholder="Add description or hashtags (optional)"
+                    placeholder="Add description (optional)"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     className="w-full px-4 py-2 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -213,10 +213,10 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({ videoResult, onReset
                 </div>
               ) : (
                 <Button
-                  onClick={() => router.push('/feed')}
+                  onClick={() => router.push(user ? `/profile/${user.id}` : '/')}
                   className="flex-1"
                 >
-                  View in Feed
+                  View Profile
                 </Button>
               )}
             </>

@@ -109,7 +109,7 @@ export const VideoExportModal: React.FC<VideoExportModalProps> = ({ story, onClo
               <textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Add a caption, hashtags, or description for your video..."
+                placeholder="Add a caption or description for your video..."
                 className="w-full px-4 py-2 border border-stone-300 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 rows={3}
                 maxLength={500}
@@ -154,8 +154,8 @@ export const VideoExportModal: React.FC<VideoExportModalProps> = ({ story, onClo
             {exportState === 'completed' && (
               <>
                 <Button variant="secondary" onClick={handleClose}>Close</Button>
-                <Button onClick={() => router.push('/feed')}>
-                  View in Feed
+                <Button onClick={() => router.push(user ? `/profile/${user.id}` : '/')}>
+                  View Profile
                 </Button>
               </>
             )}

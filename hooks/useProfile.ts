@@ -10,7 +10,7 @@
  */
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { getPublicProfileAction, getUserPublicStoriesAction, isFollowingAction, getUserImagePostsAction } from '@/app/actions/social';
+import { getPublicProfileAction, getUserPublicStoriesAction, getUserImagePostsAction } from '@/app/actions/social';
 import { getDraftsAction } from '@/app/actions/drafts';
 import { useAuth } from '@/hooks/useAuth';
 import type { UserProfile, Story } from '@/types';
@@ -27,12 +27,10 @@ interface UseProfileReturn {
   images: ImagePost[];
   isLoading: boolean;
   error: string | null;
-  isFollowing: boolean;
   isOwnProfile: boolean;
   refetch: () => Promise<void>;
   refetchDrafts: () => Promise<void>;
   refetchImages: () => Promise<void>;
-  handleFollowChange: (newIsFollowing: boolean) => void;
 }
 
 // ============================================================================
@@ -46,7 +44,6 @@ export function useProfile(userId: string): UseProfileReturn {
   const [drafts, setDrafts] = useState<Story[]>([]);
   const [images, setImages] = useState<ImagePost[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isFollowing, setIsFollowing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Computed: is viewing own profile
@@ -148,26 +145,9 @@ export function useProfile(userId: string): UseProfileReturn {
     }
   }, [userId]);
 
-  const checkFollowing = useCallback(async () => {
-    if (!user || user.id === userId) return;
-
-    try {
-      const { isFollowing: following } = await isFollowingAction(userId);
-      setIsFollowing(following);
-    } catch (error) {
-      console.error('Failed to check follow status:', error);
-    }
-  }, [user, userId]);
-
   useEffect(() => {
     loadProfile();
   }, [loadProfile]);
-
-  useEffect(() => {
-    if (profile && user && user.id !== userId) {
-      checkFollowing();
-    }
-  }, [profile, user, userId, checkFollowing]);
 
   useEffect(() => {
     // Load drafts if viewing own profile
@@ -185,24 +165,6 @@ export function useProfile(userId: string): UseProfileReturn {
     loadImages();
   }, [loadImages]);
 
-  /**
-   * Handle follow state change with optimistic update
-   */
-  const handleFollowChange = useCallback(
-    (newIsFollowing: boolean) => {
-      setIsFollowing(newIsFollowing);
-      if (profile) {
-        setProfile({
-          ...profile,
-          followerCount: newIsFollowing
-            ? (profile.followerCount || 0) + 1
-            : Math.max(0, (profile.followerCount || 0) - 1),
-        });
-      }
-    },
-    [profile]
-  );
-
   // ============================================================================
   // Return
   // ============================================================================
@@ -215,12 +177,10 @@ export function useProfile(userId: string): UseProfileReturn {
       images,
       isLoading,
       error,
-      isFollowing,
       isOwnProfile,
       refetch: loadProfile,
       refetchDrafts: loadDrafts,
       refetchImages: loadImages,
-      handleFollowChange,
     }),
     [
       profile,
@@ -229,12 +189,10 @@ export function useProfile(userId: string): UseProfileReturn {
       images,
       isLoading,
       error,
-      isFollowing,
       isOwnProfile,
       loadProfile,
       loadDrafts,
       loadImages,
-      handleFollowChange,
     ]
   );
 }

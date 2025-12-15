@@ -68,7 +68,8 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
       }
     }
 
-    revalidatePath('/feed');
+    // Revalidate user's profile page
+    revalidatePath(`/profile/${userId}`);
 
     console.log('[saveStoryAction] Story saved successfully:', storyId);
     return { id: storyId, error: null };
@@ -80,8 +81,11 @@ export async function saveStoryAction(story: Story): Promise<{ id: string | null
 
 export async function deleteStoryAction(storyId: string): Promise<{ error: string | null }> {
   try {
+    const story = await storyService.getStoryById(storyId);
     await storyService.deleteStory(storyId);
-    revalidatePath('/feed');
+    if (story?.userId) {
+      revalidatePath(`/profile/${story.userId}`);
+    }
     return { error: null };
   } catch (error: unknown) {
     return { error: getErrorMessage(error) };
@@ -118,8 +122,11 @@ export async function getPublicStoriesAction(limit: number = 20, offset: number 
 
 export async function toggleStoryVisibilityAction(storyId: string, isPublic: boolean): Promise<{ error: string | null }> {
   try {
+    const story = await storyService.getStoryById(storyId);
     await storyService.toggleStoryVisibility(storyId, isPublic);
-    revalidatePath('/feed');
+    if (story?.userId) {
+      revalidatePath(`/profile/${story.userId}`);
+    }
     return { error: null };
   } catch (error: unknown) {
     return { error: getErrorMessage(error) };
@@ -155,7 +162,7 @@ export async function duplicateStoryAction(storyId: string): Promise<{ id: strin
       pages: [], // Videos don't have pages
     });
 
-    revalidatePath('/feed');
+    revalidatePath(`/profile/${userId}`);
 
     return { id: newStoryId, error: null };
   } catch (error: unknown) {

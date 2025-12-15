@@ -43,7 +43,7 @@ function storyToDraftWithMetadata(story: Story): DraftWithMetadata {
  * Revalidate draft-related paths
  */
 function revalidateDraftPaths(): void {
-  revalidatePath('/feed');
+  // Revalidation handled by profile updates
   revalidatePath('/profile');
 }
 

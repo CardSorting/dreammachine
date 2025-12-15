@@ -6,7 +6,6 @@ import Link from 'next/link';
 import { ProgressDisplay } from '@/components/ui/ProgressDisplay';
 import { PublicStoryCard } from '@/components/PublicStoryCard';
 import { EnhancedStoryCard } from '@/components/dashboard/EnhancedStoryCard';
-import { FollowButton } from '@/components/social/FollowButton';
 import { Button } from '@/components/Button';
 import { useAuth } from '@/hooks/useAuth';
 import { useProfile } from '@/hooks/useProfile';
@@ -25,7 +24,7 @@ export default function ProfilePageClient() {
   const params = useParams();
   const userId = params.userId as string;
   const { user } = useAuth();
-  const { profile, stories, drafts, images, isLoading, error, isFollowing, handleFollowChange, refetch, refetchDrafts, refetchImages } = useProfile(userId);
+  const { profile, stories, drafts, images, isLoading, error, refetch, refetchDrafts, refetchImages } = useProfile(userId);
   const isOwnProfile = user?.id === userId;
   const [activeTab, setActiveTab] = useState<ProfileTab>(isOwnProfile ? 'drafts' : 'videos');
   
@@ -90,8 +89,8 @@ export default function ProfilePageClient() {
         title="Profile Not Found"
         message={error || 'The profile you are looking for does not exist.'}
         action={{
-          label: 'Back to Discover',
-          href: '/feed',
+          label: 'Back to Home',
+          href: '/',
         }}
       />
     );
@@ -135,19 +134,13 @@ export default function ProfilePageClient() {
 
                 {/* Action Button */}
                 <div className="flex justify-center md:justify-end gap-3">
-                  {!isOwnProfile ? (
-                    <FollowButton
-                      userId={userId}
-                      initialIsFollowing={isFollowing}
-                      onFollowChange={handleFollowChange}
-                    />
-                  ) : (
+                  {isOwnProfile && (
                     <>
                       <Link href="/profile/settings">
                         <Button variant="outline">Edit Profile</Button>
                       </Link>
-                      <Link href="/feed">
-                        <Button>View Feed</Button>
+                      <Link href="/create">
+                        <Button>Create Story</Button>
                       </Link>
                     </>
                   )}

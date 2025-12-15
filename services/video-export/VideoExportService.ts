@@ -136,7 +136,7 @@ export class VideoExportService {
    * Requires export to be completed first
    * 
    * @param storyId - Story ID to upload video for
-   * @param description - Optional description/hashtags
+   * @param description - Optional description
    */
   async uploadVideo(storyId: string, description?: string): Promise<void> {
     try {

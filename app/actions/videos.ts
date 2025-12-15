@@ -28,7 +28,7 @@ import {
  * Revalidate video-related paths
  */
 function revalidateVideoPaths(): void {
-  revalidatePath('/feed');
+  // Revalidation handled by story updates
   revalidatePath('/profile');
 }
 

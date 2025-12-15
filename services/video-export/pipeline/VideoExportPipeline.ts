@@ -3,7 +3,6 @@ import { VideoExportOrchestrator } from '../orchestration/VideoExportOrchestrato
 import { DEFAULT_ENCODING_CONFIG } from '../core/VideoExportConfig';
 import { prepareUploadMetadata, createUploadFormData, UploadMetadata } from '../upload/videoUploadPreparation';
 import { uploadStoryVideoAction } from '../../../app/actions/videos';
-import { addHashtagsToStoryAction } from '../../../app/actions/hashtags';
 
 export type ProgressCallback = (percent: number) => void;
 
@@ -148,14 +147,6 @@ export class VideoExportPipeline {
 
       if (!result.success) {
         throw new Error(result.error || 'Upload failed');
-      }
-
-      // Add hashtags if description contains them (non-blocking)
-      if (description) {
-        addHashtagsToStoryAction(storyId, description).catch((err) => {
-          console.error('Error adding hashtags:', err);
-          // Don't fail upload if hashtags fail
-        });
       }
 
       this.setState('completed');

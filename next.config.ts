@@ -95,22 +95,27 @@ const nextConfig: NextConfig = {
     return config;
   },
   
-  // Redirect legacy routes to new feed route
+  // Redirect legacy routes to profile or create
   async redirects() {
     return [
       {
         source: '/discover',
-        destination: '/feed',
+        destination: '/create',
         permanent: true,
       },
       {
         source: '/videos',
-        destination: '/feed',
+        destination: '/create',
         permanent: true,
       },
       {
         source: '/dashboard',
-        destination: '/feed',
+        destination: '/create',
+        permanent: true,
+      },
+      {
+        source: '/feed',
+        destination: '/create',
         permanent: true,
       },
       {

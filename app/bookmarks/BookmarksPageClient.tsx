@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { ProgressDisplay } from '@/components/ui/ProgressDisplay';
 import { PublicStoryCard } from '@/components/PublicStoryCard';
-import { getBookmarkedStoriesAction } from '@/app/actions/social';
+// Bookmarks feature removed - redirecting to profile
 import { useAuth } from '@/hooks/useAuth';
 import type { Story } from '@/types';
 import Link from 'next/link';
@@ -30,52 +30,12 @@ export default function BookmarksPageClient() {
     }
   }, [user, authLoading]);
 
-  const loadBookmarks = async (pageNum: number) => {
-    if (!user) return;
-
-    try {
-      setIsLoading(true);
-      setError(null);
-      const offset = pageNum * limit;
-      const { stories: bookmarkedStories, error: storiesError } = await getBookmarkedStoriesAction(limit, offset);
-      
-      if (storiesError) {
-        setError(storiesError);
-      } else {
-        // Transform bookmarked stories to Story format
-        const transformedStories = (bookmarkedStories || []).map((bookmark: any) => {
-          const story = bookmark.story || bookmark;
-          return {
-            ...story,
-            id: story.id,
-            title: story.title,
-            pages: [], // Videos don't have pages
-            isPublic: story.is_public,
-            viewCount: story.view_count,
-            likeCount: story.like_count,
-            commentCount: story.comment_count,
-            bookmarkCount: story.bookmark_count,
-            creatorName: story.creator_name || story.profiles?.full_name,
-            creatorAvatar: story.creator_avatar || story.profiles?.avatar_url,
-            userId: story.user_id,
-            styleId: story.style_id,
-            isBookmarked: true,
-          } as Story;
-        });
-
-        if (pageNum === 0) {
-          setStories(transformedStories);
-        } else {
-          setStories((prev) => [...prev, ...transformedStories]);
-        }
-        setHasMore(transformedStories.length === limit);
-      }
-    } catch (err: any) {
-      setError(err.message || 'Failed to load bookmarks');
-    } finally {
-      setIsLoading(false);
+  // Bookmarks feature removed - redirecting to profile
+  useEffect(() => {
+    if (user && !authLoading) {
+      window.location.href = `/profile/${user.id}`;
     }
-  };
+  }, [user, authLoading]);
 
   const loadMore = () => {
     const nextPage = page + 1;
@@ -146,8 +106,8 @@ export default function BookmarksPageClient() {
             title="No bookmarks yet"
             description="Start exploring stories and bookmark your favorites!"
             action={{
-              label: 'Explore Stories',
-              href: '/feed',
+              label: 'View Profile',
+              href: user ? `/profile/${user.id}` : '/',
             }}
           />
         )}
