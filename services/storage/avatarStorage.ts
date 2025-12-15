@@ -5,10 +5,10 @@
  * All operations are server-side only and use proper authentication.
  */
 
-import { requireServerUserId } from '@/lib/supabase/auth/server';
+import { requireUserId } from '@/lib/neon/auth/session';
 import { backblazeConfig } from './core/backblaze-config';
 import { uploadToB2, deleteFromB2 } from './core/backblaze-client';
-import { StorageError, ValidationError } from '@/lib/supabase/errors';
+import { DatabaseError as StorageError, ValidationError } from '@/lib/neon/utils/errors';
 
 /**
  * Maximum file sizes (in bytes)
@@ -88,9 +88,9 @@ export async function uploadAvatar(
   validateImageFile(file);
 
   // Verify user is authenticated and matches userId
-  const authenticatedUserId = await requireServerUserId();
+  const authenticatedUserId = await requireUserId();
   if (authenticatedUserId !== userId) {
-    throw new StorageError('Unauthorized: User does not match', 401);
+    throw new StorageError('Unauthorized: User does not match');
   }
 
   // Determine file extension from MIME type
@@ -140,9 +140,9 @@ export async function uploadAvatar(
  */
 export async function deleteAvatar(userId: string): Promise<void> {
   // Verify user is authenticated and matches userId
-  const authenticatedUserId = await requireServerUserId();
+  const authenticatedUserId = await requireUserId();
   if (authenticatedUserId !== userId) {
-    throw new StorageError('Unauthorized: User does not match', 401);
+    throw new StorageError('Unauthorized: User does not match');
   }
 
   const bucketFolder = backblazeConfig.storage.avatars;

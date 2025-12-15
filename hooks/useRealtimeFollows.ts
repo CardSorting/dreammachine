@@ -1,8 +1,12 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import type { PostgrestError } from '@supabase/supabase-js';
-import { createClient } from '@/lib/supabase/client';
+
+/**
+ * NOTE: Realtime functionality needs to be re-implemented
+ * Neon doesn't have built-in realtime like Supabase.
+ * Currently uses polling as a temporary solution.
+ */
 
 interface UseRealtimeFollowsOptions {
   userId: string;
@@ -13,6 +17,7 @@ interface UseRealtimeFollowsOptions {
 
 /**
  * Hook to subscribe to real-time follow updates for a user
+ * Currently uses polling as a temporary solution
  */
 export function useRealtimeFollows({
   userId,
@@ -20,70 +25,45 @@ export function useRealtimeFollows({
   onFollowingCountChange,
   enabled = true,
 }: UseRealtimeFollowsOptions) {
-  const supabase = createClient();
-  const subscriptionRef = useRef<any>(null);
+  const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const lastFollowerCountRef = useRef<number | null>(null);
+  const lastFollowingCountRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!enabled || !userId) return;
 
-    // Subscribe to follow changes for this user
-    subscriptionRef.current = supabase
-      .channel(`user-follows-${userId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'user_follows',
-          filter: `following_id=eq.${userId}`,
-        },
-        () => {
-          // Fetch updated follower count
-          if (onFollowerCountChange) {
-            supabase
-              .from('profiles')
-              .select('follower_count')
-              .eq('id', userId)
-              .single()
-              .then(({ data, error }: { data: { follower_count: number } | null; error: PostgrestError | null }) => {
-                if (!error && data) {
-                  onFollowerCountChange(data.follower_count || 0);
-                }
-              });
+    // Poll for follower/following count updates every 5 seconds
+    const pollFollowCounts = async () => {
+      try {
+        const response = await fetch(`/api/profiles/${userId}`);
+        if (response.ok) {
+          const data = await response.json();
+          const followerCount = data.followerCount || 0;
+          const followingCount = data.followingCount || 0;
+          
+          if (followerCount !== lastFollowerCountRef.current) {
+            lastFollowerCountRef.current = followerCount;
+            onFollowerCountChange?.(followerCount);
+          }
+          
+          if (followingCount !== lastFollowingCountRef.current) {
+            lastFollowingCountRef.current = followingCount;
+            onFollowingCountChange?.(followingCount);
           }
         }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'user_follows',
-          filter: `follower_id=eq.${userId}`,
-        },
-        () => {
-          // Fetch updated following count
-          if (onFollowingCountChange) {
-            supabase
-              .from('profiles')
-              .select('following_count')
-              .eq('id', userId)
-              .single()
-              .then(({ data, error }: { data: { following_count: number } | null; error: PostgrestError | null }) => {
-                if (!error && data) {
-                  onFollowingCountChange(data.following_count || 0);
-                }
-              });
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      if (subscriptionRef.current) {
-        supabase.removeChannel(subscriptionRef.current);
-        subscriptionRef.current = null;
+      } catch (error) {
+        console.error('Error polling follow counts:', error);
       }
     };
-  }, [userId, enabled, onFollowerCountChange, onFollowingCountChange, supabase]);
+
+    // Poll every 5 seconds
+    pollIntervalRef.current = setInterval(pollFollowCounts, 5000);
+    pollFollowCounts(); // Initial poll
+
+    return () => {
+      if (pollIntervalRef.current) {
+        clearInterval(pollIntervalRef.current);
+      }
+    };
+  }, [userId, enabled, onFollowerCountChange, onFollowingCountChange]);
 }

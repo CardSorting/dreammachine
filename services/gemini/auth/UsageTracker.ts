@@ -12,10 +12,10 @@ if (typeof window !== 'undefined') {
   throw new Error('Usage tracker can only be used on the server');
 }
 
-import { createClient } from '@/lib/supabase/server';
+import { insert, execute } from '@/lib/neon/query-builder';
 import { getRateLimiterService } from '@/lib/redis/services';
 import type { TextStoryGenerationConfig, AudioStoryGenerationConfig } from '../interfaces';
-import type { Json } from '@/lib/supabase/types';
+import type { Json, GeminiUsageInsert } from '@/lib/neon/types';
 
 export type CallType = 'text' | 'audio';
 
@@ -42,17 +42,13 @@ export async function trackUsage(
 ): Promise<void> {
   // Fire-and-forget database insert for analytics
   // Don't await - analytics shouldn't block the main flow
-  createClient()
-    .then(async (supabase) => {
-      const { error } = await supabase.from('gemini_usage').insert({
+  Promise.resolve()
+    .then(async () => {
+      await insert<GeminiUsageInsert>('gemini_usage', {
         user_id: userId,
         call_type: callType,
         metadata: (metadata ?? {}) as Json,
       });
-
-      if (error) {
-        console.error('Failed to track Gemini usage:', error);
-      }
     })
     .catch((error) => {
       // Log error but don't throw - usage tracking should not break the main flow
@@ -73,22 +69,19 @@ export async function getUsageCount(
   windowMinutes: number = 60
 ): Promise<number> {
   try {
-    const supabase = await createClient();
     const windowStart = new Date();
     windowStart.setMinutes(windowStart.getMinutes() - windowMinutes);
 
-    const { count, error } = await supabase
-      .from('gemini_usage')
-      .select('*', { count: 'exact', head: true })
-      .eq('user_id', userId)
-      .gte('created_at', windowStart.toISOString());
+    const result = await execute<{ count: string }>(
+      `
+      SELECT COUNT(*) as count
+      FROM gemini_usage
+      WHERE user_id = $1 AND created_at >= $2
+      `,
+      [userId, windowStart.toISOString()]
+    );
 
-    if (error) {
-      console.error('Failed to get usage count:', error);
-      return 0;
-    }
-
-    return count ?? 0;
+    return parseInt(result[0]?.count || '0', 10);
   } catch (error) {
     console.error('Error getting usage count:', error);
     return 0;

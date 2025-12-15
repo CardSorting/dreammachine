@@ -2,7 +2,23 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import type { FeedImagePost } from '@/lib/supabase/server/queries/feed';
+// FeedImagePost type definition
+type FeedImagePost = {
+  id: string;
+  storyId: string;
+  pageIndex: number;
+  imageUrl: string;
+  imagePrompt: string;
+  format: 'square' | 'portrait';
+  createdAt: string;
+  creator_name?: string;
+  creator_username?: string;
+  creator_avatar?: string;
+  creator_id?: string;
+  likeCount?: number;
+  commentCount?: number;
+  bookmarkCount?: number;
+};
 import { LikeButton } from '@/components/social/LikeButton';
 import { BookmarkButton } from '@/components/social/BookmarkButton';
 import { CommentSection } from '@/components/social/CommentSection';

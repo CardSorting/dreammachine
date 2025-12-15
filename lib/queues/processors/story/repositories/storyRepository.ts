@@ -4,8 +4,9 @@
  * Follows Repository pattern for better testability and separation of concerns
  */
 
-import { createClient } from '@/lib/supabase/server';
+import { insert } from '@/lib/neon/query-builder';
 import type { Story, StoryPage } from '@/types';
+import type { Story as StoryRow } from '@/lib/neon/types';
 
 /**
  * Story data for database insertion
@@ -55,24 +56,21 @@ export class StoryRepository implements IStoryRepository {
    * Create a new story record
    */
   async createStory(data: StoryInsertData): Promise<CreateStoryResult> {
-    const supabase = await createClient();
-
     const storyData = {
       user_id: data.userId,
       title: data.title,
       style_id: data.styleId ?? null,
       audio_id: data.audioId ?? null,
+      is_public: false,
+      has_video: false,
+      view_count: 0,
+      like_count: 0,
+      comment_count: 0,
+      bookmark_count: 0,
+      video_views: 0,
     };
 
-    const { data: storyRecord, error: storyError } = await supabase
-      .from('stories')
-      .insert(storyData)
-      .select()
-      .single();
-
-    if (storyError) {
-      throw new Error(`Failed to create story: ${storyError.message}`);
-    }
+    const storyRecord = await insert<StoryRow>('stories', storyData);
 
     if (!storyRecord?.id) {
       throw new Error('Failed to get story ID after creation');

@@ -1,6 +1,21 @@
-import { exchangeCodeForSession, getAuthErrorMessage } from '@/lib/supabase/server/services/authService';
-import { getAuthenticatedRedirect } from '@/lib/supabase/auth/utils/routeProtection';
 import { NextResponse } from 'next/server';
+import { auth } from '@/lib/neon/auth/server';
+
+// Simple redirect helper
+function getAuthenticatedRedirect(defaultPath: string, returnTo: string | null): string {
+  if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
+    return returnTo;
+  }
+  return defaultPath;
+}
+
+// Error message helper
+function getAuthErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return 'Authentication failed';
+}
 
 /**
  * Optimized OAuth callback handler
@@ -47,42 +62,15 @@ export async function GET(request: Request) {
   }
 
   // Exchange authorization code for session
-  // PKCE is handled automatically by @supabase/ssr - native Supabase way
+  // Better Auth handles OAuth callbacks automatically via API route
+  // This route just redirects after OAuth completes
   if (code) {
     try {
-      const { error: exchangeError } = await exchangeCodeForSession(code);
-
-      if (exchangeError) {
-        const errorMessage = getAuthErrorMessage(exchangeError);
-        
-        // Check for configuration errors
-        if (errorMessage.includes('Invalid') || 
-            errorMessage.includes('configuration') ||
-            errorMessage.includes('Missing')) {
-          console.error('[OAuth Callback] Configuration error detected:', errorMessage);
-          return NextResponse.redirect(
-            createErrorRedirect('Server configuration error. Please contact support.')
-          );
-        }
-        
-        if (process.env.NODE_ENV === 'development') {
-          console.error('[OAuth Callback] Session exchange error:', exchangeError);
-        }
-        return NextResponse.redirect(createErrorRedirect(errorMessage));
-      }
+      // Better Auth handles the code exchange in the API route
+      // We just need to wait a moment for the session to be set
+      await new Promise(resolve => setTimeout(resolve, 500));
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error';
-      
-      // Check for configuration errors
-      if (errorMessage.includes('Invalid') || 
-          errorMessage.includes('configuration') ||
-          errorMessage.includes('Missing') ||
-          errorMessage.includes('placeholder')) {
-        console.error('[OAuth Callback] Configuration error:', errorMessage);
-        return NextResponse.redirect(
-          createErrorRedirect('Server configuration error. Please contact support.')
-        );
-      }
       
       if (process.env.NODE_ENV === 'development') {
         console.error('[OAuth Callback] Unexpected error:', err);

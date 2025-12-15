@@ -9,9 +9,9 @@
  * @module app/actions/drafts
  */
 
-import { requireServerUserId } from '@/lib/supabase/auth/server';
-import { getErrorMessage } from '@/lib/supabase/errors';
-import * as storyService from '@/lib/supabase/server/services/storyService';
+import { requireUserId } from '@/lib/neon/auth/session';
+import { getErrorMessage } from '@/lib/neon/utils/errors';
+import * as storyService from '@/lib/neon/services/storyService';
 import { revalidatePath } from 'next/cache';
 import type { Story } from '@/types';
 import type {
@@ -63,7 +63,7 @@ export async function getDraftsAction(
   options: DraftQueryOptions = {}
 ): Promise<ListResult<DraftWithMetadata>> {
   try {
-    await requireServerUserId();
+    await requireUserId();
     
     const { 
       limit = DEFAULT_DRAFT_QUERY_OPTIONS.limit, 
@@ -106,7 +106,7 @@ export async function getDraftAction(
   draftId: string
 ): Promise<ActionResult<DraftWithMetadata | null>> {
   try {
-    await requireServerUserId();
+    await requireUserId();
     
     const story = await storyService.getStoryById(draftId);
     
@@ -141,7 +141,7 @@ export async function createDraftAction(data: {
   try {
     console.log('[createDraftAction] Starting draft creation with data:', data);
     
-    const userId = await requireServerUserId();
+    const userId = await requireUserId();
     console.log('[createDraftAction] User ID obtained:', userId);
 
     // Use centralized validation service
@@ -197,7 +197,7 @@ export async function updateDraftAction(
   }
 ): Promise<MutationResult> {
   try {
-    await requireServerUserId();
+    await requireUserId();
 
     // Validate draft ID
     if (!draftValidationService.validateDraftId(draftId)) {
@@ -227,7 +227,7 @@ export async function updateDraftAction(
  */
 export async function deleteDraftAction(draftId: string): Promise<MutationResult> {
   try {
-    await requireServerUserId();
+    await requireUserId();
 
     await storyService.deleteStory(draftId);
     revalidateDraftPaths();
@@ -246,7 +246,7 @@ export async function deleteDraftAction(draftId: string): Promise<MutationResult
  */
 export async function duplicateDraftAction(draftId: string): Promise<CreateResult> {
   try {
-    await requireServerUserId();
+    await requireUserId();
 
     // Validate draft ID
     if (!draftValidationService.validateDraftId(draftId)) {
@@ -296,7 +296,7 @@ export async function duplicateDraftAction(draftId: string): Promise<CreateResul
  */
 export async function publishDraftAction(draftId: string): Promise<PublishDraftResult> {
   try {
-    await requireServerUserId();
+    await requireUserId();
 
     // Validate draft ID
     if (!draftValidationService.validateDraftId(draftId)) {
@@ -327,7 +327,7 @@ export async function publishDraftAction(draftId: string): Promise<PublishDraftR
  */
 export async function unpublishDraftAction(draftId: string): Promise<PublishDraftResult> {
   try {
-    await requireServerUserId();
+    await requireUserId();
 
     await storyService.toggleStoryVisibility(draftId, false);
     revalidateDraftPaths();
@@ -375,7 +375,7 @@ export async function saveDraftAction(
   publish: boolean = false
 ): Promise<CreateResult> {
   try {
-    await requireServerUserId();
+    await requireUserId();
 
     let finalDraftId: string;
 

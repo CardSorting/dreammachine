@@ -6,7 +6,7 @@
  */
 
 import type { Story } from '@/types';
-import type { FeedImagePost } from '@/lib/supabase/server/queries/feed';
+import type { FeedImagePost } from '../types';
 import type {
   UnifiedFeedItem,
   FeedContentType,

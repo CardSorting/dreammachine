@@ -6,9 +6,11 @@
  * @module services/gemini/auth/client
  */
 
-import { getClientUser } from '@/lib/supabase/auth/client';
+'use client';
+
+import { authClient } from '@/lib/neon/auth/client';
 import { GeminiAuthError } from '../../errors';
-import type { User } from '@supabase/supabase-js';
+import type { User } from 'better-auth/types';
 
 /**
  * Verify authentication in client context
@@ -17,16 +19,15 @@ import type { User } from '@supabase/supabase-js';
  * @throws {GeminiAuthError} If user is not authenticated
  */
 export async function verifyClientAuth(): Promise<User> {
-  const { user, error } = await getClientUser();
+  const result = await authClient.auth.getSession();
 
-  if (error || !user) {
+  if (!result.data?.user) {
     throw new GeminiAuthError(
-      'Authentication required to use Gemini service',
-      error
+      'Authentication required to use Gemini service'
     );
   }
 
-  return user;
+  return result.data.user as User;
 }
 
 /**
@@ -34,6 +35,6 @@ export async function verifyClientAuth(): Promise<User> {
  * Returns null if not authenticated
  */
 export async function getClientUserId(): Promise<string | null> {
-  const { user } = await getClientUser();
-  return user?.id ?? null;
+  const result = await authClient.auth.getSession();
+  return result.data?.user?.id ?? null;
 }

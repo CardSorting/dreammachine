@@ -10,6 +10,7 @@ import {
   deleteStory as deleteStoryQuery,
   incrementStoryViews as incrementStoryViewsQuery,
 } from '../queries/stories';
+import { execute } from '../query-builder';
 import { requireUserId } from '../auth/session';
 import { convertStoryToAppStory, convertStoryToInsert } from '../utils/converters';
 import { select } from '../query-builder';
@@ -155,4 +156,39 @@ export async function toggleStoryVisibility(storyId: string, isPublic: boolean):
  */
 export async function incrementStoryViews(storyId: string): Promise<void> {
   await incrementStoryViewsQuery(storyId);
+}
+
+/**
+ * Update story video information
+ */
+export async function updateStoryVideo(
+  storyId: string,
+  videoData: {
+    videoUrl?: string;
+    videoThumbnailUrl?: string;
+    videoDescription?: string;
+    hasVideo?: boolean;
+    videoDuration?: number;
+  }
+): Promise<void> {
+  const updates: Record<string, unknown> = {};
+  if (videoData.videoUrl !== undefined) updates.video_url = videoData.videoUrl;
+  if (videoData.videoThumbnailUrl !== undefined) updates.video_thumbnail_url = videoData.videoThumbnailUrl;
+  if (videoData.videoDescription !== undefined) updates.video_description = videoData.videoDescription;
+  if (videoData.hasVideo !== undefined) updates.has_video = videoData.hasVideo;
+  if (videoData.videoDuration !== undefined) updates.video_duration = videoData.videoDuration;
+
+  if (Object.keys(updates).length > 0) {
+    await updateStoryQuery(storyId, updates);
+  }
+}
+
+/**
+ * Increment video views
+ */
+export async function incrementVideoViews(storyId: string): Promise<void> {
+  await execute(
+    'UPDATE stories SET video_views = video_views + 1 WHERE id = $1',
+    [storyId]
+  );
 }

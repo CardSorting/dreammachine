@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { AuthError } from '@supabase/supabase-js';
 import { getAuthErrorMessage, isNetworkError, isRateLimitError } from '@/lib/errors/authErrors';
 
 interface ErrorDisplayProps {
@@ -14,7 +13,7 @@ export const ErrorDisplay: React.FC<ErrorDisplayProps> = ({ error, className = '
 
   const errorMessage = typeof error === 'string' 
     ? error 
-    : getAuthErrorMessage(error as AuthError | Error);
+    : getAuthErrorMessage(error as Error);
 
   const isNetwork = typeof error !== 'string' && isNetworkError(error as Error);
   const isRateLimit = typeof error !== 'string' && isRateLimitError(error as Error);

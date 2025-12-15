@@ -10,7 +10,13 @@ import { useAuth } from '../../hooks/useAuth';
 import { Button } from '../../components/Button';
 import { ErrorDisplay } from '../../components/auth/ErrorDisplay';
 import { ProgressDisplay } from '../../components/ui/ProgressDisplay';
-import { getAuthenticatedRedirect } from '../../lib/supabase/auth/utils/routeProtection';
+// Simple redirect helper
+function getAuthenticatedRedirect(defaultPath: string, returnTo: string | null): string {
+  if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
+    return returnTo;
+  }
+  return defaultPath;
+}
 import { Header } from '../../components/Header';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 
@@ -322,9 +328,9 @@ export default function AuthPageClient() {
         
         // Check for common error patterns
         const errorMsg = error.message || '';
-        if (errorMsg.includes('Supabase') || errorMsg.includes('supabase')) {
-          console.error('[AuthPageClient] ⚠️ Supabase-related error detected');
-          console.error('[AuthPageClient] This may indicate a configuration issue. Check NEXT_PUBLIC_SUPABASE_* environment variables.');
+        if (errorMsg.includes('auth') || errorMsg.includes('authentication')) {
+          console.error('[AuthPageClient] ⚠️ Authentication error detected');
+          console.error('[AuthPageClient] This may indicate a configuration issue. Check BETTER_AUTH_SECRET and DATABASE_URL environment variables.');
         }
       }}
       fallback={

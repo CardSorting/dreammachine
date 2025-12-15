@@ -4,7 +4,7 @@
  * Provides audit trail and analytics data
  */
 
-import { createClient } from '@/lib/supabase/server';
+import { insert } from '@/lib/neon/query-builder';
 
 /**
  * Data for saving an image generation record
@@ -65,8 +65,6 @@ export class ImageGenerationRepository implements IImageGenerationRepository {
         return;
       }
 
-      const supabase = await createClient();
-
       const insertData = {
         story_id: data.storyId,
         user_id: data.userId,
@@ -80,27 +78,13 @@ export class ImageGenerationRepository implements IImageGenerationRepository {
         generation_time_ms: data.generationTimeMs ?? null,
       };
 
-      // Note: image_generations table is not in generated types yet, using type assertion
-      const { error } = await (supabase as any)
-        .from('image_generations')
-        .insert(insertData);
+      await insert('image_generations', insertData);
 
-      if (error) {
-        // Log error but don't throw - saving prompt is non-critical
-        console.error('Failed to save image generation to database:', {
-          error: error.message,
-          errorCode: error.code,
-          storyId: data.storyId,
-          pageIndex: data.pageIndex,
-          imageUrl: data.imageUrl.substring(0, 100),
-        });
-      } else {
-        console.debug('Image generation saved to database successfully', {
-          storyId: data.storyId,
-          pageIndex: data.pageIndex,
-          imageUrl: data.imageUrl.substring(0, 100),
-        });
-      }
+      console.debug('Image generation saved to database successfully', {
+        storyId: data.storyId,
+        pageIndex: data.pageIndex,
+        imageUrl: data.imageUrl.substring(0, 100),
+      });
     } catch (error) {
       // Log error but don't throw - saving prompt is non-critical
       console.error('Error saving image generation to database:', {

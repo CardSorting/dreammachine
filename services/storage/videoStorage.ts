@@ -5,10 +5,10 @@
  * All operations are server-side only and use proper authentication.
  */
 
-import { requireServerUserId } from '@/lib/supabase/auth/server';
+import { requireUserId } from '@/lib/neon/auth/session';
 import { backblazeConfig } from './core/backblaze-config';
 import { uploadToB2, deleteFromB2, fileExistsInB2, listFilesInB2, getB2FileUrl } from './core/backblaze-client';
-import { StorageError, ValidationError } from '@/lib/supabase/errors';
+import { DatabaseError as StorageError, ValidationError } from '@/lib/neon/utils/errors';
 
 /**
  * Maximum file sizes (in bytes)
@@ -57,9 +57,9 @@ export async function uploadVideo(
   }
 
   // Verify user is authenticated and matches userId
-  const authenticatedUserId = await requireServerUserId();
+  const authenticatedUserId = await requireUserId();
   if (authenticatedUserId !== userId) {
-    throw new StorageError('Unauthorized: User does not match', 401);
+    throw new StorageError('Unauthorized: User does not match');
   }
 
   const filePath = `${userId}/${storyId}/video.mp4`;
@@ -112,9 +112,9 @@ export async function uploadVideoThumbnail(
   }
 
   // Verify user is authenticated and matches userId
-  const authenticatedUserId = await requireServerUserId();
+  const authenticatedUserId = await requireUserId();
   if (authenticatedUserId !== userId) {
-    throw new StorageError('Unauthorized: User does not match', 401);
+    throw new StorageError('Unauthorized: User does not match');
   }
 
   const filePath = `${userId}/${storyId}/thumbnail.png`;
@@ -231,9 +231,9 @@ export async function deleteVideo(storyId: string, userId: string): Promise<void
   }
 
   // Verify user is authenticated and matches userId
-  const authenticatedUserId = await requireServerUserId();
+  const authenticatedUserId = await requireUserId();
   if (authenticatedUserId !== userId) {
-    throw new StorageError('Unauthorized: User does not match', 401);
+    throw new StorageError('Unauthorized: User does not match');
   }
 
   const bucketFolder = backblazeConfig.storage.videos;

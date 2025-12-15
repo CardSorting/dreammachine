@@ -1,7 +1,5 @@
 import { useAuth } from './useAuth';
-import type { Database } from '../lib/supabase/types';
-
-type Profile = Database['public']['Tables']['profiles']['Row'];
+import type { Profile } from '@/lib/neon/types';
 
 export function useUser() {
   const { user, profile, loading } = useAuth();

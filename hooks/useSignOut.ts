@@ -28,23 +28,50 @@
 
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { useAuth } from './useAuth';
-import type { AuthError } from '@supabase/supabase-js';
-import {
-  performSignOutRedirect,
-  logSignOutError,
-  type SignOutOptions,
-  DEFAULT_SIGN_OUT_OPTIONS,
-} from '../lib/supabase/auth/utils/signOutUtils';
+import { useRouter } from 'next/navigation';
+
+// Sign out utilities
+const DEFAULT_SIGN_OUT_OPTIONS = {
+  redirectTo: '/',
+  redirectDelay: 500,
+  useFullReload: false,
+};
+
+type SignOutOptions = {
+  redirectTo?: string;
+  redirectDelay?: number;
+  useFullReload?: boolean;
+  onBeforeRedirect?: () => void;
+};
+
+function performSignOutRedirect(options: SignOutOptions) {
+  const { redirectTo = '/', redirectDelay = 500, useFullReload = false, onBeforeRedirect } = options;
+  
+  onBeforeRedirect?.();
+  
+  setTimeout(() => {
+    if (useFullReload) {
+      window.location.href = redirectTo;
+    } else {
+      window.location.href = redirectTo;
+    }
+  }, redirectDelay);
+}
+
+function logSignOutError(error: Error, prefix = '') {
+  if (process.env.NODE_ENV === 'development') {
+    console.error(`[useSignOut]${prefix} Error:`, error);
+  }
+}
 
 /**
- * Normalize AuthError to Error type
+ * Normalize error to Error type
  */
-function normalizeAuthError(error: AuthError | Error | unknown): Error {
+function normalizeError(error: Error | unknown): Error {
   if (error instanceof Error) {
     return error;
   }
   
-  // Handle Supabase AuthError
   if (error && typeof error === 'object' && 'message' in error) {
     return new Error(String(error.message));
   }
@@ -79,7 +106,7 @@ export interface UseSignOutReturn {
   /**
    * Error that occurred during signout, if any
    */
-  error: AuthError | Error | null;
+  error: Error | null;
   
   /**
    * Reset error state
@@ -96,7 +123,7 @@ export interface UseSignOutReturn {
 export function useSignOut(options: UseSignOutOptions = {}): UseSignOutReturn {
   const { signOut: authSignOut, isLoading: isAuthLoading, user } = useAuth();
   const [isSigningOut, setIsSigningOut] = useState(false);
-  const [error, setError] = useState<AuthError | Error | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   const redirectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const resetTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isRedirectingRef = useRef(false);
@@ -207,12 +234,11 @@ export function useSignOut(options: UseSignOutOptions = {}): UseSignOutReturn {
       await new Promise(resolve => setTimeout(resolve, 500));
 
       if (signOutError) {
-        // Normalize AuthError to Error type for consistent handling
-        const normalizedError = normalizeAuthError(signOutError);
+        // Normalize error to Error type for consistent handling
+        const normalizedError = normalizeError(signOutError);
         
         logSignOutError(normalizedError);
         setError(normalizedError);
-        // onError expects Error type, which we've normalized
         if (onError) {
           onError(normalizedError);
         }
@@ -271,11 +297,10 @@ export function useSignOut(options: UseSignOutOptions = {}): UseSignOutReturn {
       }
     } catch (err) {
       // Handle unexpected errors
-      const normalizedError = normalizeAuthError(err);
+      const normalizedError = normalizeError(err);
       
       logSignOutError(normalizedError, ' Unexpected');
       setError(normalizedError);
-      // onError expects Error type, which we've normalized
       if (onError) {
         onError(normalizedError);
       }

@@ -17,7 +17,7 @@ import { getImageRepository } from './repositories/ImageRepository';
 import { getStoryStorageRepository } from './repositories/StoryStorageRepository';
 
 // Re-export errors for backward compatibility
-export { StorageError, ValidationError } from '@/lib/supabase/errors';
+export { DatabaseError as StorageError, ValidationError } from '@/lib/neon/utils/errors';
 
 /**
  * Upload audio file to Backblaze B2 Storage
@@ -97,7 +97,7 @@ export async function uploadAudioFromBlob(
  * 
  * @example
  * ```ts
- * const supabaseUrl = await uploadImageFromUrl('https://replicate.delivery/...', storyId, pageId, userId);
+ * const imageUrl = await uploadImageFromUrl('https://replicate.delivery/...', storyId, pageId, userId);
  * ```
  */
 export async function uploadImageFromUrl(

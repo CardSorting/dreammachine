@@ -4,7 +4,7 @@ import React, { useState, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '../../hooks/useAuth';
 import { Button } from '../Button';
-import { getClientSiteUrl } from '@/lib/supabase/env';
+import { getClientSiteUrl } from '@/lib/neon/env';
 
 interface OAuthButtonsProps {
   onSuccess?: () => void;

@@ -1,8 +1,12 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import type { RealtimePostgresChangesPayload, PostgrestError } from '@supabase/supabase-js';
-import { createClient } from '@/lib/supabase/client';
+
+/**
+ * NOTE: Realtime functionality needs to be re-implemented
+ * Neon doesn't have built-in realtime like Supabase.
+ * Currently uses polling as a temporary solution.
+ */
 
 interface UseRealtimeLikesOptions {
   storyId: string;
@@ -12,50 +16,44 @@ interface UseRealtimeLikesOptions {
 
 /**
  * Hook to subscribe to real-time like updates for a story
+ * Currently uses polling as a temporary solution
  */
 export function useRealtimeLikes({
   storyId,
   onLikeChange,
   enabled = true,
 }: UseRealtimeLikesOptions) {
-  const supabase = createClient();
-  const subscriptionRef = useRef<any>(null);
+  const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const lastLikeCountRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!enabled || !storyId) return;
 
-    // Subscribe to like changes for this story
-    subscriptionRef.current = supabase
-      .channel(`story-likes-${storyId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'story_likes',
-          filter: `story_id=eq.${storyId}`,
-        },
-        (payload: RealtimePostgresChangesPayload<Record<string, any>>) => {
-          // Fetch updated like count from stories table
-          supabase
-            .from('stories')
-            .select('like_count')
-            .eq('id', storyId)
-            .single()
-            .then(({ data, error }: { data: { like_count: number } | null; error: PostgrestError | null }) => {
-              if (!error && data && onLikeChange) {
-                onLikeChange(data.like_count || 0);
-              }
-            });
+    // Poll for like count updates every 5 seconds
+    const pollLikeCount = async () => {
+      try {
+        const response = await fetch(`/api/stories/${storyId}/likes/count`);
+        if (response.ok) {
+          const data = await response.json();
+          const likeCount = data.likeCount || 0;
+          if (likeCount !== lastLikeCountRef.current) {
+            lastLikeCountRef.current = likeCount;
+            onLikeChange?.(likeCount);
+          }
         }
-      )
-      .subscribe();
-
-    return () => {
-      if (subscriptionRef.current) {
-        supabase.removeChannel(subscriptionRef.current);
-        subscriptionRef.current = null;
+      } catch (error) {
+        console.error('Error polling like count:', error);
       }
     };
-  }, [storyId, enabled, onLikeChange, supabase]);
+
+    // Poll every 5 seconds
+    pollIntervalRef.current = setInterval(pollLikeCount, 5000);
+    pollLikeCount(); // Initial poll
+
+    return () => {
+      if (pollIntervalRef.current) {
+        clearInterval(pollIntervalRef.current);
+      }
+    };
+  }, [storyId, enabled, onLikeChange]);
 }

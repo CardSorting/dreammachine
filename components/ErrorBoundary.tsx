@@ -104,9 +104,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
     console.error('[ErrorBoundary] Component Stack:', errorDetails.componentStack);
     
     // Check for common error patterns
-    if (errorDetails.message.includes('Supabase') || errorDetails.message.includes('supabase')) {
-      console.error('[ErrorBoundary] ⚠️ Supabase-related error detected!');
-      console.error('[ErrorBoundary] This may indicate a configuration issue. Check NEXT_PUBLIC_SUPABASE_* environment variables.');
+    if (errorDetails.message.includes('auth') || errorDetails.message.includes('authentication')) {
+      console.error('[ErrorBoundary] ⚠️ Authentication-related error detected!');
+      console.error('[ErrorBoundary] This may indicate a configuration issue. Check BETTER_AUTH_SECRET and DATABASE_URL environment variables.');
     }
     
     if (errorDetails.message.includes('hydration') || errorDetails.message.includes('Hydration')) {

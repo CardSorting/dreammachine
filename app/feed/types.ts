@@ -5,7 +5,24 @@
  */
 
 import type { Story } from '@/types';
-import type { FeedImagePost } from '@/lib/supabase/server/queries/feed';
+
+// FeedImagePost type definition
+export type FeedImagePost = {
+  id: string;
+  storyId: string;
+  pageIndex: number;
+  imageUrl: string;
+  imagePrompt: string;
+  format: 'square' | 'portrait';
+  createdAt: string;
+  creator_name?: string;
+  creator_username?: string;
+  creator_avatar?: string;
+  creator_id?: string;
+  likeCount?: number;
+  commentCount?: number;
+  bookmarkCount?: number;
+};
 
 // =============================================================================
 // Feed Tab Types

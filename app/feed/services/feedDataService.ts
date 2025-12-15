@@ -14,7 +14,21 @@ import {
   getFollowingImagePostsAction,
 } from '@/app/actions/social';
 import type { Story } from '@/types';
-import type { FeedImagePost } from '@/lib/supabase/server/queries/feed';
+// FeedImagePost type - define locally or import from appropriate location
+type FeedImagePost = {
+  id: string;
+  storyId: string;
+  pageIndex: number;
+  imageUrl: string;
+  imagePrompt: string;
+  createdAt: string;
+  creator?: {
+    id: string;
+    username?: string;
+    fullName?: string;
+    avatarUrl?: string;
+  };
+};
 import type { FeedTab, FeedDataResult } from '../types';
 
 // =============================================================================

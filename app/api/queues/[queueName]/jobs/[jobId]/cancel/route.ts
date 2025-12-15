@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cancel } from '@/lib/queues/queueService';
-import { getServerUser } from '@/lib/supabase/auth/server';
+import { getCurrentUser } from '@/lib/neon/auth/session';
 import { QUEUE_NAMES } from '@/lib/queues/types';
 
 /**
@@ -21,9 +21,9 @@ export async function DELETE(
 ) {
   try {
     // Require authentication
-    const { user, error: authError } = await getServerUser();
+    const user = await getCurrentUser();
     
-    if (authError || !user) {
+    if (!user) {
       return NextResponse.json(
         { error: 'Authentication required' },
         { status: 401 }

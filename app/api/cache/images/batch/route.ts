@@ -6,7 +6,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerUser } from '@/lib/supabase/auth/server';
+import { getCurrentUser } from '@/lib/neon/auth/session';
 import { getImageCacheService } from '@/lib/redis/server';
 import { getCachedResource, writeResource } from '@/utils/resourceCache';
 import { CacheKeyGenerator } from '@/services/imageBufferService/CacheKeyGenerator';
@@ -24,9 +24,9 @@ export const maxDuration = 30;
 export async function POST(request: NextRequest) {
   try {
     // Require authentication
-    const { user, error: authError } = await getServerUser();
+    const user = await getCurrentUser();
     
-    if (authError || !user) {
+    if (!user) {
       return NextResponse.json(
         { error: 'Authentication required' },
         { status: 401 }

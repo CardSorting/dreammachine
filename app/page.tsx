@@ -6,7 +6,13 @@ import { useAuth } from '../hooks/useAuth';
 import { ProgressDisplay } from '../components/ui/ProgressDisplay';
 import { Header } from '../components/Header';
 import { LandingPage } from '../components/landing/LandingPage';
-import { getAuthenticatedRedirect } from '../lib/supabase/auth/utils/routeProtection';
+// Simple redirect helper - replace route protection utility
+function getAuthenticatedRedirect(defaultPath: string, returnTo: string | null): string {
+  if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
+    return returnTo;
+  }
+  return defaultPath;
+}
 
 // Prevent static generation since this page depends on auth state and uses event handlers
 export const dynamic = 'force-dynamic';

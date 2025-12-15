@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { enqueueImage } from '@/lib/queues/queueService';
-import { getServerUser } from '@/lib/supabase/auth/server';
+import { getCurrentUser } from '@/lib/neon/auth/session';
 import type { ImageGenerationJobData } from '@/lib/queues/types';
 
 /**
@@ -28,9 +28,9 @@ interface BatchJobRequest {
 export async function POST(request: NextRequest) {
   try {
     // Require authentication
-    const { user, error: authError } = await getServerUser();
+    const user = await getCurrentUser();
     
-    if (authError || !user) {
+    if (!user) {
       return NextResponse.json(
         { error: 'Authentication required' },
         { status: 401 }

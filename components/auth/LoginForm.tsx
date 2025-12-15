@@ -5,7 +5,24 @@ import { useAuth } from '../../hooks/useAuth';
 import { Button } from '../Button';
 import { ErrorDisplay } from './ErrorDisplay';
 import { getAuthErrorMessage } from '../../lib/errors/authErrors';
-import { validateSignInForm } from '../../lib/supabase/auth/utils/validation';
+
+// Simple validation function
+function validateSignInForm(email: string, password: string): { isValid: boolean; errors: { email?: string; password?: string } } {
+  const errors: { email?: string; password?: string } = {};
+  
+  if (!email || !email.includes('@')) {
+    errors.email = 'Please enter a valid email address';
+  }
+  
+  if (!password || password.length < 6) {
+    errors.password = 'Password must be at least 6 characters';
+  }
+  
+  return {
+    isValid: Object.keys(errors).length === 0,
+    errors,
+  };
+}
 
 interface LoginFormProps {
   onSuccess?: () => void;

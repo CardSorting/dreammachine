@@ -10,11 +10,11 @@
 import { createVideoGenerationOrchestrator } from '@/services/video-generation';
 import type { VideoGenerationInput } from '@/services/video-generation';
 import type { Story } from '@/types';
-import { getErrorMessage } from '@/lib/supabase/errors';
+import { getErrorMessage } from '@/lib/neon/utils/errors';
 import { base64ToBlob } from '@/utils/blobUtils';
 import { createSerializableError } from '@/services/shared/errors/VideoGenerationErrors';
-import * as storyService from '@/lib/supabase/server/services/storyService';
-import { requireServerUserId } from '@/lib/supabase/auth/server';
+import * as storyService from '@/lib/neon/services/storyService';
+import { requireUserId } from '@/lib/neon/auth/session';
 
 /**
  * Server-side result type for story generation
@@ -55,7 +55,7 @@ export async function generateVideoFromAudioAction(
     // Get user ID for saving draft (optional - allow anonymous generation)
     let userId: string | null = null;
     try {
-      userId = await requireServerUserId();
+      userId = await requireUserId();
     } catch {
       // User not authenticated - proceed without saving draft
     }

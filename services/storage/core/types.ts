@@ -5,7 +5,8 @@
  * @module services/storage/core/types
  */
 
-import type { SupabaseClient } from '@supabase/supabase-js';
+// StorageClient type - no longer needed since we're using Backblaze B2 directly
+// Kept for backward compatibility with existing code
 
 /**
  * Storage operation context for logging and tracing

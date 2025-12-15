@@ -6,7 +6,23 @@ import { StoryCard } from './StoryCard';
 import { VideoStoryCard } from './VideoStoryCard';
 import { ImagePostFeedCard } from './ImagePostFeedCard';
 import type { Story } from '@/types';
-import type { FeedImagePost } from '@/lib/supabase/server/queries/feed';
+// FeedImagePost type definition
+type FeedImagePost = {
+  id: string;
+  storyId: string;
+  pageIndex: number;
+  imageUrl: string;
+  imagePrompt: string;
+  format: 'square' | 'portrait';
+  createdAt: string;
+  creator_name?: string;
+  creator_username?: string;
+  creator_avatar?: string;
+  creator_id?: string;
+  likeCount?: number;
+  commentCount?: number;
+  bookmarkCount?: number;
+};
 import type { UnifiedFeedItem } from '@/app/feed/types';
 
 interface VerticalFeedProps {

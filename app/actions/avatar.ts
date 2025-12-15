@@ -1,8 +1,8 @@
 'use server';
 
-import { getErrorMessage } from '@/lib/supabase/errors';
+import { getErrorMessage } from '@/lib/neon/utils/errors';
 import { uploadAvatar, deleteAvatar } from '@/services/storage/avatarStorage';
-import { requireServerUserId } from '@/lib/supabase/auth/server';
+import { requireUserId } from '@/lib/neon/auth/session';
 
 /**
  * Upload avatar image
@@ -14,7 +14,7 @@ export async function uploadAvatarAction(
   formData: FormData
 ): Promise<{ avatarUrl: string | null; error: string | null }> {
   try {
-    const userId = await requireServerUserId();
+    const userId = await requireUserId();
     const file = formData.get('avatar') as File;
 
     if (!file) {
@@ -35,7 +35,7 @@ export async function uploadAvatarAction(
  */
 export async function deleteAvatarAction(): Promise<{ error: string | null }> {
   try {
-    const userId = await requireServerUserId();
+    const userId = await requireUserId();
     await deleteAvatar(userId);
     return { error: null };
   } catch (error: unknown) {

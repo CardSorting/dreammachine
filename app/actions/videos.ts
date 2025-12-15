@@ -9,11 +9,10 @@
  * @module app/actions/videos
  */
 
-import { requireServerUserId } from '@/lib/supabase/auth/server';
-import { getErrorMessage } from '@/lib/supabase/errors';
-import * as storyService from '@/lib/supabase/server/services/storyService';
+import { requireUserId } from '@/lib/neon/auth/session';
+import { getErrorMessage } from '@/lib/neon/utils/errors';
+import * as storyService from '@/lib/neon/services/storyService';
 import { uploadVideo, uploadVideoThumbnail } from '@/services/storage/videoStorage';
-import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import {
   checkVideoRateLimit,
@@ -50,7 +49,7 @@ export async function uploadStoryVideoAction(
   formData: FormData
 ): Promise<{ success: boolean; error: string | null }> {
   try {
-    const userId = await requireServerUserId();
+    const userId = await requireUserId();
 
     // Check rate limit
     const rateLimitCheck = await checkVideoRateLimit(userId);
@@ -105,17 +104,7 @@ export async function incrementVideoViewsAction(
   storyId: string
 ): Promise<{ success: boolean; error: string | null }> {
   try {
-    const supabase = await createClient();
-
-    // Use the database function to increment views
-    const { error } = await supabase.rpc('increment_video_views', {
-      story_id_param: storyId,
-    });
-
-    if (error) {
-      return { success: false, error: getErrorMessage(error) };
-    }
-
+    await storyService.incrementVideoViews(storyId);
     return { success: true, error: null };
   } catch (error: unknown) {
     return { success: false, error: getErrorMessage(error) };
@@ -133,7 +122,7 @@ export async function uploadVideoAction(
   formData: FormData
 ): Promise<{ success: boolean; videoId: string | null; error: string | null }> {
   try {
-    const userId = await requireServerUserId();
+    const userId = await requireUserId();
 
     // Check rate limit
     const rateLimitCheck = await checkVideoRateLimit(userId);
@@ -149,8 +138,6 @@ export async function uploadVideoAction(
 
     const { videoFile, thumbnailFile, description, duration } = parseResult.data!;
 
-    const supabase = await createClient();
-
     // Generate video ID
     const videoId = crypto.randomUUID();
 
@@ -163,70 +150,25 @@ export async function uploadVideoAction(
       thumbnailUrl = await uploadVideoThumbnail(thumbnailFile, videoId, userId);
     }
 
-    // Verify auth user matches userId for RLS policy
-    const { data: { user: authUser }, error: authError } = await supabase.auth.getUser();
-    
-    if (authError) {
-      console.error('[uploadVideoAction] Auth error when getting user:', {
-        message: authError.message,
-        status: authError.status,
-      });
-      return { success: false, videoId: null, error: `Authentication failed: ${authError.message}` };
-    }
-
-    if (!authUser) {
-      console.error('[uploadVideoAction] No authenticated user found. RLS policy will reject insert.');
-      return { success: false, videoId: null, error: 'No authenticated user found. Please ensure you are logged in.' };
-    }
-
-    console.log('[uploadVideoAction] Auth check:', {
-      authUserId: authUser.id,
-      userId,
-      match: authUser.id === userId,
-    });
-
-    if (authUser.id !== userId) {
-      console.error('[uploadVideoAction] User ID mismatch:', {
-        authUserId: authUser.id,
-        providedUserId: userId,
-      });
-      return { success: false, videoId: null, error: 'User ID mismatch: authenticated user does not match provided user ID' };
-    }
-
     // Create public video record
-    const insertData = {
-      id: videoId,
-      user_id: userId,
+    const storyId = await storyService.createStoryServer({
       title: description || 'Untitled Video',
-      is_public: true,
-      has_video: true,
-      video_url: videoUrl,
-      video_thumbnail_url: thumbnailUrl,
-      video_description: description || undefined,
-      video_duration: duration,
-    };
-
-    console.log('[uploadVideoAction] Inserting story:', {
-      ...insertData,
-      video_url: videoUrl ? 'exists' : 'missing',
-      video_thumbnail_url: thumbnailUrl ? 'exists' : 'missing',
+      styleId: undefined,
+      audioId: undefined,
+      pages: [],
     });
 
-    const { data: insertedStory, error: storyError } = await supabase
-      .from('stories')
-      .insert(insertData)
-      .select()
-      .single();
+    // Update with video information
+    await storyService.updateStoryVideo(storyId, {
+      videoUrl,
+      videoThumbnailUrl: thumbnailUrl,
+      videoDescription: description || undefined,
+      hasVideo: true,
+      videoDuration: duration,
+    });
 
-    if (storyError) {
-      console.error('[uploadVideoAction] Insert error:', {
-        message: storyError.message,
-        code: storyError.code,
-        details: storyError.details,
-        hint: storyError.hint,
-        authUserId: authUser.id,
-        userId,
-      });
+    // Make it public
+    await storyService.toggleStoryVisibility(storyId, true);
 
       // Check for RLS policy violations
       if (storyError.code === '42501' || storyError.message?.includes('permission denied') || storyError.message?.includes('row-level security')) {
@@ -269,36 +211,29 @@ export async function uploadVideoAction(
  */
 export async function getUserVideosAction(): Promise<{ videos: any[]; error: string | null }> {
   try {
-    const userId = await requireServerUserId();
-    const supabase = await createClient();
-
+    const userId = await requireUserId();
     // Get stories with videos
-    const { data: stories, error: storiesError } = await supabase
-      .from('stories')
-      .select('*')
-      .eq('user_id', userId)
-      .eq('has_video', true)
-      .order('created_at', { ascending: false });
+    const stories = await storyService.getStoriesServer({
+      limit: 100, // Adjust as needed
+    });
 
-    if (storiesError) {
-      return { videos: [], error: getErrorMessage(storiesError) };
-    }
-
-    // Convert to video format
-    const videos = (stories || []).map((story: any) => ({
+    // Filter for videos and convert to video format
+    const videos = stories
+      .filter((story) => story.hasVideo)
+      .map((story) => ({
       id: story.id,
       title: story.title,
-      videoUrl: story.video_url,
-      videoThumbnailUrl: story.video_thumbnail_url,
-      videoDescription: story.video_description,
-      videoDuration: story.video_duration,
-      videoViews: story.video_views,
-      createdAt: story.created_at,
-      updatedAt: story.updated_at,
-      isPublic: story.is_public,
-      likeCount: story.like_count,
-      commentCount: story.comment_count,
-      bookmarkCount: story.bookmark_count,
+      videoUrl: story.videoUrl,
+      videoThumbnailUrl: story.videoThumbnailUrl,
+      videoDescription: story.videoDescription,
+      videoDuration: story.videoDuration,
+      videoViews: story.videoViews || 0,
+      createdAt: story.createdAt,
+      updatedAt: story.updatedAt,
+      isPublic: story.isPublic,
+      likeCount: story.likeCount || 0,
+      commentCount: story.commentCount || 0,
+      bookmarkCount: story.bookmarkCount || 0,
     }));
 
     return { videos, error: null };
@@ -331,66 +266,39 @@ export async function getVideoByIdAction(
   allowPublic: boolean = false
 ): Promise<{ video: any | null; error: string | null }> {
   try {
-    const supabase = await createClient();
+    // Get story with video
+    const story = await storyService.getStoryById(videoId, allowPublic);
 
-    // Build query with creator profile join
-    let query = supabase
-      .from('stories')
-      .select(`
-        *,
-        profiles!stories_user_id_fkey (
-          id,
-          username,
-          full_name,
-          avatar_url,
-          follower_count
-        )
-      `)
-      .eq('id', videoId)
-      .eq('has_video', true)
-      .single();
-
-    // RLS policies handle access control
-    // If allowPublic is false, we still need auth for RLS
-    if (!allowPublic) {
-      await requireServerUserId();
-    }
-
-    const { data: story, error: storyError } = await query;
-
-    if (storyError) {
-      if (storyError.code === 'PGRST116') {
-        return { video: null, error: null }; // Not found
-      }
-      return { video: null, error: getErrorMessage(storyError) };
-    }
-
-    if (!story) {
+    if (!story || !story.hasVideo) {
       return { video: null, error: null };
     }
+
+    // Get creator profile
+    const { getProfileById } = await import('@/lib/neon/queries/profiles');
+    const creator = await getProfileById(story.userId || '');
 
     // Convert to Video type with creator info
     const video = {
       id: story.id,
       title: story.title,
-      videoUrl: story.video_url,
-      videoThumbnailUrl: story.video_thumbnail_url,
-      videoDescription: story.video_description,
-      videoDuration: story.video_duration,
-      videoViews: story.video_views || 0,
-      createdAt: story.created_at,
-      updatedAt: story.updated_at,
-      isPublic: story.is_public,
-      userId: story.user_id,
-      likeCount: story.like_count || 0,
-      commentCount: story.comment_count || 0,
-      bookmarkCount: story.bookmark_count || 0,
-      creator: story.profiles ? {
-        id: story.profiles.id,
-        username: story.profiles.username || undefined,
-        fullName: story.profiles.full_name || undefined,
-        avatarUrl: story.profiles.avatar_url || undefined,
-        followerCount: story.profiles.follower_count || 0,
+      videoUrl: story.videoUrl,
+      videoThumbnailUrl: story.videoThumbnailUrl,
+      videoDescription: story.videoDescription,
+      videoDuration: story.videoDuration,
+      videoViews: story.videoViews || 0,
+      createdAt: story.createdAt,
+      updatedAt: story.updatedAt,
+      isPublic: story.isPublic,
+      userId: story.userId,
+      likeCount: story.likeCount || 0,
+      commentCount: story.commentCount || 0,
+      bookmarkCount: story.bookmarkCount || 0,
+      creator: creator ? {
+        id: creator.id,
+        username: creator.username || undefined,
+        fullName: creator.full_name || undefined,
+        avatarUrl: creator.avatar_url || undefined,
+        followerCount: creator.follower_count || 0,
       } : undefined,
     };
 
@@ -410,8 +318,6 @@ export async function getVideosAction(
   options: VideoQueryOptions = {}
 ): Promise<{ videos: any[]; error: string | null }> {
   try {
-    const supabase = await createClient();
-
     const {
       userId,
       isPublic,
@@ -421,55 +327,51 @@ export async function getVideosAction(
       search,
     } = options;
 
-    // Build query with creator profile join
-    let query = supabase
-      .from('stories')
-      .select(`
-        *,
-        profiles!stories_user_id_fkey (
-          id,
-          username,
-          full_name,
-          avatar_url,
-          follower_count
-        )
-      `)
-      .eq('has_video', true);
+    // Get stories with videos
+    const stories = isPublic !== false
+      ? await storyService.getPublicStories({ limit, offset })
+      : await storyService.getStoriesServer({ limit, offset });
 
-    // Apply filters
+    // Filter for videos
+    let videoStories = stories.filter((s) => s.hasVideo);
+
+    // Apply additional filters
     if (userId) {
-      query = query.eq('user_id', userId);
+      videoStories = videoStories.filter((s) => s.userId === userId);
     }
 
     if (isPublic !== undefined) {
-      query = query.eq('is_public', isPublic);
+      videoStories = videoStories.filter((s) => s.isPublic === isPublic);
     }
 
     // Apply search
     if (search) {
-      query = query.or(`title.ilike.%${search}%,video_description.ilike.%${search}%`);
+      const searchLower = search.toLowerCase();
+      videoStories = videoStories.filter(
+        (s) =>
+          s.title?.toLowerCase().includes(searchLower) ||
+          s.videoDescription?.toLowerCase().includes(searchLower)
+      );
     }
 
     // Apply sorting
-    let orderBy = 'created_at';
-    let ascending = false;
     switch (sortBy) {
       case 'oldest':
-        orderBy = 'created_at';
-        ascending = true;
+        videoStories.sort((a, b) =>
+          new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()
+        );
         break;
       case 'views':
-        orderBy = 'video_views';
-        ascending = false;
+        videoStories.sort((a, b) => (b.videoViews || 0) - (a.videoViews || 0));
         break;
       case 'likes':
-        orderBy = 'like_count';
-        ascending = false;
+        videoStories.sort((a, b) => (b.likeCount || 0) - (a.likeCount || 0));
         break;
       case 'newest':
       default:
-        orderBy = 'created_at';
-        ascending = false;
+        videoStories.sort((a, b) =>
+          new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+        );
         break;
     }
 
@@ -500,11 +402,36 @@ export async function getVideosAction(
       creator: story.profiles ? {
         id: story.profiles.id,
         username: story.profiles.username || undefined,
-        fullName: story.profiles.full_name || undefined,
-        avatarUrl: story.profiles.avatar_url || undefined,
-        followerCount: story.profiles.follower_count || 0,
-      } : undefined,
-    }));
+    // Get creator profiles for videos
+    const { getProfileById } = await import('@/lib/neon/queries/profiles');
+    const videos = await Promise.all(
+      videoStories.map(async (story) => {
+        const creator = story.userId ? await getProfileById(story.userId) : null;
+        return {
+          id: story.id,
+          title: story.title,
+          videoUrl: story.videoUrl,
+          videoThumbnailUrl: story.videoThumbnailUrl,
+          videoDescription: story.videoDescription,
+          videoDuration: story.videoDuration,
+          videoViews: story.videoViews || 0,
+          createdAt: story.createdAt,
+          updatedAt: story.updatedAt,
+          isPublic: story.isPublic,
+          userId: story.userId,
+          likeCount: story.likeCount || 0,
+          commentCount: story.commentCount || 0,
+          bookmarkCount: story.bookmarkCount || 0,
+          creator: creator ? {
+            id: creator.id,
+            username: creator.username || undefined,
+            fullName: creator.full_name || undefined,
+            avatarUrl: creator.avatar_url || undefined,
+            followerCount: creator.follower_count || 0,
+          } : undefined,
+        };
+      })
+    );
 
     return { videos, error: null };
   } catch (error: unknown) {

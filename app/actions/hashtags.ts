@@ -1,11 +1,10 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
-import { requireServerUserId } from '@/lib/supabase/auth/server';
-import { getErrorMessage } from '@/lib/supabase/errors';
+import { requireUserId } from '@/lib/neon/auth/session';
+import { getErrorMessage } from '@/lib/neon/utils/errors';
 import { extractAndValidateHashtags } from '@/utils/hashtagUtils';
-import * as hashtagQueries from '@/lib/supabase/server/queries/hashtags';
-import { convertStoryRowToStory } from '@/lib/supabase/shared/converters';
+import * as hashtagQueries from '@/lib/neon/queries/hashtags';
+import { getStoryById } from '@/lib/neon/queries/stories';
 
 /**
  * Add hashtags to a story
@@ -19,17 +18,11 @@ export async function addHashtagsToStoryAction(
   description: string
 ): Promise<{ success: boolean; error: string | null }> {
   try {
-    const userId = await requireServerUserId();
-    const supabase = await createClient();
+    const userId = await requireUserId();
 
     // Verify user owns the story
-    const { data: story, error: storyError } = await supabase
-      .from('stories')
-      .select('id, user_id')
-      .eq('id', storyId)
-      .single();
-
-    if (storyError || !story) {
+    const story = await getStoryById(storyId);
+    if (!story) {
       return { success: false, error: 'Story not found' };
     }
 
@@ -44,14 +37,11 @@ export async function addHashtagsToStoryAction(
       return { success: true, error: null };
     }
 
-    // Add each hashtag using the database function
+    // Add each hashtag
     for (const hashtag of hashtags) {
-      const { error } = await supabase.rpc('add_hashtag_to_story', {
-        story_id_param: storyId,
-        hashtag_name: hashtag,
-      });
-
-      if (error) {
+      try {
+        await hashtagQueries.addHashtagToStory(storyId, hashtag);
+      } catch (error) {
         console.error(`Error adding hashtag ${hashtag}:`, error);
         // Continue with other hashtags
       }
@@ -73,24 +63,7 @@ export async function getStoryHashtagsAction(
   storyId: string
 ): Promise<{ hashtags: string[]; error: string | null }> {
   try {
-    const supabase = await createClient();
-
-    const { data, error } = await supabase
-      .from('story_hashtags')
-      .select(`
-        hashtag_id,
-        hashtags!inner(name)
-      `)
-      .eq('story_id', storyId);
-
-    if (error) {
-      return { hashtags: [], error: getErrorMessage(error) };
-    }
-
-    const hashtags = (data || [])
-      .map((item: any) => item.hashtags?.name)
-      .filter((name: string | undefined): name is string => !!name);
-
+    const hashtags = await hashtagQueries.getStoryHashtags(storyId);
     return { hashtags, error: null };
   } catch (error: unknown) {
     return { hashtags: [], error: getErrorMessage(error) };
@@ -109,24 +82,11 @@ export async function searchHashtagsAction(
   limit: number = 20
 ): Promise<{ hashtags: Array<{ name: string; usageCount: number }>; error: string | null }> {
   try {
-    const supabase = await createClient();
-
-    const { data, error } = await supabase
-      .from('hashtags')
-      .select('name, usage_count')
-      .ilike('name', `%${query}%`)
-      .order('usage_count', { ascending: false })
-      .limit(limit);
-
-    if (error) {
-      return { hashtags: [], error: getErrorMessage(error) };
-    }
-
-    const hashtags = (data || []).map((tag) => ({
+    const result = await hashtagQueries.searchHashtags(query, limit);
+    const hashtags = result.map((tag) => ({
       name: tag.name,
       usageCount: tag.usage_count,
     }));
-
     return { hashtags, error: null };
   } catch (error: unknown) {
     return { hashtags: [], error: getErrorMessage(error) };
@@ -143,23 +103,11 @@ export async function getTrendingHashtagsAction(
   limit: number = 20
 ): Promise<{ hashtags: Array<{ name: string; usageCount: number }>; error: string | null }> {
   try {
-    const supabase = await createClient();
-
-    const { data, error } = await supabase
-      .from('hashtags')
-      .select('name, usage_count')
-      .order('usage_count', { ascending: false })
-      .limit(limit);
-
-    if (error) {
-      return { hashtags: [], error: getErrorMessage(error) };
-    }
-
-    const hashtags = (data || []).map((tag) => ({
+    const result = await hashtagQueries.getTrendingHashtags(limit);
+    const hashtags = result.map((tag) => ({
       name: tag.name,
       usageCount: tag.usage_count,
     }));
-
     return { hashtags, error: null };
   } catch (error: unknown) {
     return { hashtags: [], error: getErrorMessage(error) };

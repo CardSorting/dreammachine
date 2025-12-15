@@ -5,8 +5,7 @@
  */
 
 import type { Story } from '@/types';
-import type { FeedImagePost } from '@/lib/supabase/server/queries/feed';
-import type { FeedState, FeedLoadResult, UnifiedFeedItem } from '../types';
+import type { FeedImagePost, FeedState, FeedLoadResult, UnifiedFeedItem } from '../types';
 
 // =============================================================================
 // State Management Utilities

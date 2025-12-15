@@ -24,8 +24,8 @@ const nextConfig: NextConfig = {
     middlewareClientMaxBodySize: '350mb',
     // Optimize build performance
     optimizePackageImports: [
-      '@supabase/supabase-js',
       '@tanstack/react-query',
+      'better-auth',
     ],
     // Disable build-time optimizations that might cause stalls
     optimizeCss: false, // Disable CSS optimization during build to prevent stalls
@@ -81,8 +81,8 @@ const nextConfig: NextConfig = {
       // These packages use Node.js APIs that don't exist in the browser
       const serverOnlyPackages = [
         'ioredis',
-        '@supabase/supabase-js', // Only if used server-side
         'bullmq', // Queue processing
+        '@neondatabase/serverless',
       ];
       
       config.externals = config.externals || [];

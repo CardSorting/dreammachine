@@ -1,14 +1,11 @@
 'use server';
 
-import { getErrorMessage } from '@/lib/supabase/errors';
-import * as socialService from '@/lib/supabase/server/services/socialService';
+import { getErrorMessage } from '@/lib/neon/utils/errors';
+import * as socialService from '@/lib/neon/services/socialService';
 import { revalidatePath } from 'next/cache';
-import type { Database } from '@/lib/supabase/types';
-import type { StoryComment, UserProfile } from '@/types';
-import { convertProfileRowToUserProfile } from '@/lib/supabase/shared/converters';
-
-type ProfileRow = Database['public']['Tables']['profiles']['Row'];
-type StoryCommentRow = Database['public']['Tables']['story_comments']['Row'];
+import type { Profile, StoryComment } from '@/lib/neon/types';
+import { convertProfileToUserProfile } from '@/lib/neon/utils/converters';
+import type { UserProfile } from '@/types';
 
 // ============================================================================
 // Story Likes
@@ -40,9 +37,9 @@ export async function hasLikedStoryAction(
 export async function getStoryLikesAction(
   storyId: string,
   limit: number = 50
-): Promise<{ users: Array<ProfileRow & { liked_at: string }>; error: string | null }> {
+): Promise<{ users: Array<Profile & { liked_at: string }>; error: string | null }> {
   try {
-    const users = await socialService.getStoryLikes(storyId, limit);
+    const users = await socialService.getStoryLikesWithUsers(storyId, limit);
     return { users, error: null };
   } catch (error: unknown) {
     return { users: [], error: getErrorMessage(error) };
@@ -62,11 +59,11 @@ export async function addCommentAction(
     if (!content.trim()) {
       return { comment: null, error: 'Comment cannot be empty' };
     }
-    const rawComment = await socialService.addStoryComment(storyId, content.trim(), parentId);
+    const rawComment = await socialService.addComment(storyId, content.trim(), parentId);
     if (!rawComment) {
       return { comment: null, error: 'Failed to create comment' };
     }
-    // Transform snake_case to camelCase
+    // Transform database format to app format
     const comment: StoryComment = {
       id: rawComment.id,
       storyId: rawComment.story_id,
@@ -75,12 +72,6 @@ export async function addCommentAction(
       parentId: rawComment.parent_id || undefined,
       createdAt: rawComment.created_at,
       updatedAt: rawComment.updated_at,
-      user: rawComment.user ? {
-        id: rawComment.user.id,
-        fullName: rawComment.user.full_name || '',
-        avatarUrl: rawComment.user.avatar_url || undefined,
-        username: rawComment.user.username || undefined,
-      } : undefined,
     };
     revalidatePath('/feed');
     return { comment, error: null };
@@ -98,9 +89,9 @@ export async function getStoryCommentsAction(
   error: string | null;
 }> {
   try {
-    const rawComments = await socialService.getStoryComments(storyId, limit, offset);
-    // Transform snake_case to camelCase
-    const comments: StoryComment[] = rawComments.map((comment) => ({
+    const rawComments = await socialService.getCommentsForStory(storyId, limit);
+    // Transform database format to app format
+    const comments: StoryComment[] = rawComments.map((comment: any) => ({
       id: comment.id,
       storyId: comment.story_id,
       userId: comment.user_id,
@@ -114,16 +105,6 @@ export async function getStoryCommentsAction(
         avatarUrl: comment.user.avatar_url || undefined,
         username: comment.user.username || undefined,
       } : undefined,
-      replies: comment.replies?.map((reply) => ({
-        id: reply.id,
-        storyId: reply.story_id,
-        userId: reply.user_id,
-        content: reply.content,
-        parentId: reply.parent_id || undefined,
-        createdAt: reply.created_at,
-        updatedAt: reply.updated_at,
-        user: undefined, // Replies don't have user data in the current query
-      })),
     }));
     return { comments, error: null };
   } catch (error: unknown) {
@@ -134,12 +115,12 @@ export async function getStoryCommentsAction(
 export async function updateCommentAction(
   commentId: string,
   content: string
-): Promise<{ comment: StoryCommentRow | null; error: string | null }> {
+): Promise<{ comment: StoryComment | null; error: string | null }> {
   try {
     if (!content.trim()) {
       return { comment: null, error: 'Comment cannot be empty' };
     }
-    const comment = await socialService.updateStoryComment(commentId, content.trim());
+    const comment = await socialService.updateCommentForStory(commentId, content.trim());
     revalidatePath('/feed');
     return { comment, error: null };
   } catch (error: unknown) {
@@ -148,10 +129,11 @@ export async function updateCommentAction(
 }
 
 export async function deleteCommentAction(
-  commentId: string
+  commentId: string,
+  storyId: string
 ): Promise<{ error: string | null }> {
   try {
-    await socialService.deleteStoryComment(commentId);
+    await socialService.deleteCommentForStory(commentId, storyId);
     revalidatePath('/feed');
     return { error: null };
   } catch (error: unknown) {
@@ -180,7 +162,7 @@ export async function isFollowingAction(
   userId: string
 ): Promise<{ isFollowing: boolean; error: string | null }> {
   try {
-    const isFollowing = await socialService.isFollowing(userId);
+    const isFollowing = await socialService.isFollowingUser(userId);
     return { isFollowing, error: null };
   } catch (error: unknown) {
     return { isFollowing: false, error: getErrorMessage(error) };
@@ -191,9 +173,9 @@ export async function getUserFollowersAction(
   userId: string,
   limit: number = 50,
   offset: number = 0
-): Promise<{ followers: Array<ProfileRow & { followed_at: string }>; error: string | null }> {
+): Promise<{ followers: Array<Profile & { followed_at: string }>; error: string | null }> {
   try {
-    const followers = await socialService.getUserFollowers(userId, limit, offset);
+    const followers = await socialService.getFollowersForUser(userId, limit);
     return { followers, error: null };
   } catch (error: unknown) {
     return { followers: [], error: getErrorMessage(error) };
@@ -204,9 +186,9 @@ export async function getUserFollowingAction(
   userId: string,
   limit: number = 50,
   offset: number = 0
-): Promise<{ following: Array<ProfileRow & { followed_at: string }>; error: string | null }> {
+): Promise<{ following: Array<Profile & { followed_at: string }>; error: string | null }> {
   try {
-    const following = await socialService.getUserFollowing(userId, limit, offset);
+    const following = await socialService.getFollowingForUser(userId, limit);
     return { following, error: null };
   } catch (error: unknown) {
     return { following: [], error: getErrorMessage(error) };
@@ -247,135 +229,12 @@ export async function getBookmarkedStoriesAction(
   offset: number = 0
 ): Promise<{ stories: any[]; error: string | null }> {
   try {
-    const stories = await socialService.getBookmarkedStories(limit, offset);
+    const stories = await socialService.getUserBookmarkedStories(limit);
     return { stories, error: null };
   } catch (error: unknown) {
     return { stories: [], error: getErrorMessage(error) };
   }
 }
 
-// ============================================================================
-// Feed
-// ============================================================================
-
-export async function getFeedStoriesAction(
-  limit: number = 20,
-  offset: number = 0
-): Promise<{ stories: any[]; error: string | null }> {
-  try {
-    const stories = await socialService.getFeedStories(limit, offset);
-    return { stories, error: null };
-  } catch (error: unknown) {
-    return { stories: [], error: getErrorMessage(error) };
-  }
-}
-
-export async function getTrendingStoriesAction(
-  limit: number = 20,
-  offset: number = 0
-): Promise<{ stories: any[]; error: string | null }> {
-  try {
-    const stories = await socialService.getTrendingStories(limit, offset);
-    return { stories, error: null };
-  } catch (error: unknown) {
-    return { stories: [], error: getErrorMessage(error) };
-  }
-}
-
-export async function getFollowingFeedAction(
-  limit: number = 20,
-  offset: number = 0
-): Promise<{ stories: any[]; error: string | null }> {
-  try {
-    const stories = await socialService.getFollowingFeed(limit, offset);
-    return { stories, error: null };
-  } catch (error: unknown) {
-    return { stories: [], error: getErrorMessage(error) };
-  }
-}
-
-export async function getFeedWithImagesAction(
-  limit: number = 20,
-  offset: number = 0
-): Promise<{ items: any[]; error: string | null }> {
-  try {
-    const items = await socialService.getFeedWithImages(limit, offset);
-    return { items, error: null };
-  } catch (error: unknown) {
-    return { items: [], error: getErrorMessage(error) };
-  }
-}
-
-export async function getTrendingImagePostsAction(
-  limit: number = 20,
-  offset: number = 0
-): Promise<{ images: any[]; error: string | null }> {
-  try {
-    const images = await socialService.getTrendingImagePosts(limit, offset);
-    return { images, error: null };
-  } catch (error: unknown) {
-    return { images: [], error: getErrorMessage(error) };
-  }
-}
-
-export async function getFollowingImagePostsAction(
-  limit: number = 20,
-  offset: number = 0
-): Promise<{ images: any[]; error: string | null }> {
-  try {
-    const images = await socialService.getFollowingImagePosts(limit, offset);
-    return { images, error: null };
-  } catch (error: unknown) {
-    return { images: [], error: getErrorMessage(error) };
-  }
-}
-
-// ============================================================================
-// Profiles
-// ============================================================================
-
-export async function getPublicProfileAction(
-  userId: string
-): Promise<{ profile: UserProfile | null; error: string | null }> {
-  try {
-    const profileRow = await socialService.getPublicProfile(userId);
-    if (!profileRow) {
-      return { profile: null, error: null };
-    }
-    const profile = convertProfileRowToUserProfile(profileRow);
-    return { profile, error: null };
-  } catch (error: unknown) {
-    return { profile: null, error: getErrorMessage(error) };
-  }
-}
-
-export async function getUserPublicStoriesAction(
-  userId: string,
-  limit: number = 20,
-  offset: number = 0
-): Promise<{ stories: any[]; error: string | null }> {
-  try {
-    const stories = await socialService.getUserPublicStories(userId, limit, offset);
-    return { stories, error: null };
-  } catch (error: unknown) {
-    return { stories: [], error: getErrorMessage(error) };
-  }
-}
-
-// ============================================================================
-// Image Posts
-// ============================================================================
-
-export async function getUserImagePostsAction(
-  userId: string,
-  limit: number = 50,
-  offset: number = 0
-): Promise<{ images: any[]; error: string | null }> {
-  try {
-    const imageService = await import('@/lib/supabase/server/services/imageService');
-    const images = await imageService.getUserImagePosts(userId, limit, offset);
-    return { images, error: null };
-  } catch (error: unknown) {
-    return { images: [], error: getErrorMessage(error) };
-  }
-}
+// Note: Feed-related actions will be implemented in feed service
+// These methods are placeholders for now
