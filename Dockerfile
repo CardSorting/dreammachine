@@ -131,6 +131,14 @@ COPY --from=builder --chown=nextjs:nodejs /app/services ./services
 # Copy scripts directory for worker process
 COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
 
+# Copy utils directory for worker process (contains imageUtils, etc.)
+# Required by services/shared/storage/clientUtils.ts and other modules
+COPY --from=builder --chown=nextjs:nodejs /app/utils ./utils
+
+# Copy data directory for worker process (contains styles/registry, etc.)
+# Required by lib/queues/processors/story/storyGenerationOrchestrator.ts
+COPY --from=builder --chown=nextjs:nodejs /app/data ./data
+
 # Copy TypeScript config for worker process (tsx may need it for path resolution)
 COPY --from=builder --chown=nextjs:nodejs /app/tsconfig.json ./tsconfig.json
 
