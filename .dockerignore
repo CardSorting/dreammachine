@@ -113,3 +113,7 @@ queue.doc
 .fly/
 fly.toml.bak
 
+# Railway (don't include in build context)
+.railway/
+railway.json.bak
+

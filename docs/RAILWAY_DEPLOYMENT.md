@@ -125,8 +125,9 @@ Railway automatically passes build-time variables as Docker build arguments, so 
 
 Railway uses the health check endpoint configured in `railway.json`:
 - **Path**: `/api/health`
-- **Timeout**: 100ms
+- **Timeout**: 10000ms (10 seconds) - allows time for Redis/queue checks
 - **Interval**: Automatically managed by Railway
+- **Note**: The health endpoint checks Redis and queue connectivity, so a longer timeout ensures reliable health checks
 
 The Dockerfile also includes a HEALTHCHECK instruction for local Docker testing.
 
