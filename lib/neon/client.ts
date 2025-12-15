@@ -19,10 +19,10 @@ function sanitizeConnectionString(connectionString: string): string {
 }
 
 /**
- * Get a Neon database client instance
+ * Get a Neon database client instance (sql tagged template function)
  * Uses connection pooling for optimal performance
  * 
- * @returns Neon SQL client instance
+ * @returns Neon SQL tagged template function
  */
 export function getNeonClient() {
   const connectionString = neonConfig.databaseUrl;
@@ -50,10 +50,49 @@ export async function query<T = unknown>(
   sql: string,
   params?: unknown[]
 ): Promise<T[]> {
-  const client = getNeonClient();
-  const result = await client.query(sql, params || []);
-  // Neon client's query method returns Record<string, any>[] directly
-  return result as unknown as T[];
+  const sqlFn = getNeonClient();
+  
+  // @neondatabase/serverless v1.0.2+ requires tagged template literals or sql.query()
+  // Try using sql.query() first (as suggested by error message)
+  if (params && params.length > 0 && typeof (sqlFn as any).query === 'function') {
+    const result = await (sqlFn as any).query(sql, params);
+    return result as unknown as T[];
+  }
+  
+  // Fallback: Convert $1, $2, etc. to tagged template literal
+  if (params && params.length > 0) {
+    // Build template parts by replacing $N with ${param}
+    const parts: string[] = [];
+    const values: unknown[] = [];
+    let lastIndex = 0;
+    const placeholderRegex = /\$(\d+)/g;
+    let match;
+    
+    while ((match = placeholderRegex.exec(sql)) !== null) {
+      const paramIndex = parseInt(match[1], 10) - 1;
+      if (paramIndex >= 0 && paramIndex < params.length) {
+        // Add text before placeholder
+        parts.push(sql.slice(lastIndex, match.index));
+        // Add parameter value
+        values.push(params[paramIndex]);
+        lastIndex = match.index + match[0].length;
+      }
+    }
+    
+    // Add remaining text
+    parts.push(sql.slice(lastIndex));
+    
+    // Call tagged template function: sqlFn(parts, ...values)
+    // Tagged templates receive [strings, ...values] as arguments
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const result = await (sqlFn as any)(parts, ...values);
+    return result as unknown as T[];
+  } else {
+    // No parameters - use simple tagged template
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const result = await (sqlFn as any)`${sql}`;
+    return result as unknown as T[];
+  }
 }
 
 /**
