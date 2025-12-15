@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/Button';
 import { QuickActionsMenu } from './QuickActionsMenu';
+import { VideoShareButton } from '@/components/video/VideoShareButton';
 
 export interface Video {
   id: string;
@@ -148,8 +149,16 @@ export const VideoCard: React.FC<VideoCardProps> = ({
         </p>
 
         {/* Actions */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex gap-2">
+            {video.videoUrl && (
+              <VideoShareButton
+                videoId={video.id}
+                videoUrl={video.videoUrl}
+                videoTitle={video.title}
+                variant="icon"
+              />
+            )}
             <Link href="/create">
               <Button
                 variant="secondary"

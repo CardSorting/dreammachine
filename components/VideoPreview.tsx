@@ -6,6 +6,7 @@ import type { VideoGenerationResult } from '@/services/video-generation/client';
 import { useAuth } from '@/hooks/useAuth';
 import { uploadStoryVideoAction, uploadVideoAction } from '@/app/actions/videos';
 import { useRouter } from 'next/navigation';
+import { VideoShareButton } from './video/VideoShareButton';
 
 // ============================================================================
 // Types
@@ -183,6 +184,15 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({ videoResult, onReset
             </svg>
             Download Video
           </Button>
+
+          {/* Share button - available even before upload */}
+          <VideoShareButton
+            videoId={videoResult.story.id || 'preview'}
+            videoUrl={videoResult.videoUrl}
+            videoTitle={videoResult.story.title}
+            variant="button"
+            className="flex-1"
+          />
 
           {user && (
             <>

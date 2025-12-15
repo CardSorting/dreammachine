@@ -71,20 +71,58 @@ export const QuickActionsMenu: React.FC<QuickActionsMenuProps> = ({
     setShowDeleteConfirm(false);
   };
 
-  const handleShare = () => {
-    if (typeof window !== 'undefined' && story.id && story.videoUrl) {
-      // Share video URL directly if available
-      navigator.clipboard.writeText(story.videoUrl).then(() => {
-        alert('Video link copied to clipboard!');
+  const handleShare = async () => {
+    if (typeof window === 'undefined') return;
+
+    const shareUrl = story.videoUrl || (story.id && story.userId 
+      ? `${window.location.origin}/profile/${story.userId}`
+      : `${window.location.origin}/`);
+    
+    const shareText = story.title 
+      ? `Check out "${story.title}" on DreamBees Art`
+      : 'Check out this video on DreamBees Art';
+
+    try {
+      // Try Web Share API first (mobile)
+      if (navigator.share && typeof navigator.share === 'function') {
+        await navigator.share({
+          title: story.title || 'Video',
+          text: shareText,
+          url: shareUrl,
+        });
         setIsOpen(false);
-      });
-    } else if (typeof window !== 'undefined' && story.id) {
-      // Fallback to homepage (public) for sharing
-      const shareUrl = `${window.location.origin}/`;
-      navigator.clipboard.writeText(shareUrl).then(() => {
-        alert('Link copied to clipboard!');
+      } else {
+        // Fallback to clipboard
+        await navigator.clipboard.writeText(shareUrl);
+        // Show brief feedback
+        const shareButton = document.querySelector('[data-share-video]') as HTMLElement;
+        if (shareButton) {
+          const original = shareButton.textContent;
+          shareButton.textContent = '✓ Copied!';
+          setTimeout(() => {
+            shareButton.textContent = original;
+          }, 2000);
+        }
         setIsOpen(false);
-      });
+      }
+    } catch (err) {
+      // User cancelled or error - try clipboard fallback
+      if ((err as Error).name !== 'AbortError') {
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          const shareButton = document.querySelector('[data-share-video]') as HTMLElement;
+          if (shareButton) {
+            const original = shareButton.textContent;
+            shareButton.textContent = '✓ Copied!';
+            setTimeout(() => {
+              shareButton.textContent = original;
+            }, 2000);
+          }
+        } catch (clipboardErr) {
+          console.error('Failed to copy link:', clipboardErr);
+        }
+      }
+      setIsOpen(false);
     }
   };
 
@@ -140,13 +178,14 @@ export const QuickActionsMenu: React.FC<QuickActionsMenuProps> = ({
           {isPublic && (
             <button
               onClick={handleShare}
+              data-share-video
               className="w-full text-left px-4 py-2 text-sm text-stone-700 hover:bg-stone-50 transition-colors"
             >
               <div className="flex items-center gap-2">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
                 </svg>
-                Copy Link
+                Share Video
               </div>
             </button>
           )}

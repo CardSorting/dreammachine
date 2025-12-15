@@ -4,6 +4,7 @@ import React from 'react';
 import type { Story } from '../types';
 import Link from 'next/link';
 import { Avatar } from '@/components/ui/Avatar';
+import { VideoShareButton } from '@/components/video/VideoShareButton';
 
 interface PublicStoryCardProps {
   story: Story;
@@ -109,11 +110,32 @@ export const PublicStoryCard: React.FC<PublicStoryCardProps> = ({ story }) => {
     : '/create';
 
   return (
-    <Link
-      href={href}
-      className="block bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden hover:shadow-lg transition-all duration-200 group"
-    >
-      {cardContent}
-    </Link>
+    <div className="relative bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden hover:shadow-lg transition-all duration-200 group">
+      <Link
+        href={href}
+        className="block"
+      >
+        {cardContent}
+      </Link>
+      {/* Share button overlay - positioned absolutely to avoid link interference */}
+      {hasVideo && story.videoUrl && story.id && (
+        <div 
+          className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+        >
+          <VideoShareButton
+            videoId={story.id}
+            videoUrl={story.videoUrl}
+            videoTitle={story.title}
+            creatorName={story.creatorName || story.creator?.fullName}
+            variant="icon"
+            className="bg-white/90 hover:bg-white shadow-lg"
+          />
+        </div>
+      )}
+    </div>
   );
 };

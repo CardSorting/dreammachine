@@ -10,8 +10,10 @@ interface ShareButtonsProps {
 
 export const ShareButtons: React.FC<ShareButtonsProps> = ({ storyId, storyTitle, className = '' }) => {
   const [copied, setCopied] = useState(false);
-  // Share link to homepage (public) or create page for authenticated users
-  const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/` : '';
+  // Share link - prefer story/video link if storyId provided, otherwise homepage
+  const shareUrl = typeof window !== 'undefined' 
+    ? (storyId ? `${window.location.origin}/profile/${storyId}` : `${window.location.origin}/`)
+    : '';
 
   const handleCopyLink = async () => {
     try {
